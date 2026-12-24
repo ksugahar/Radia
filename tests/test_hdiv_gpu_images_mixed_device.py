@@ -342,7 +342,7 @@ def test_the_kernel_expansion_refuses_images(meshes, cuda):
 
 
 def test_a_compressed_trace_a_periodic_sector_and_a_field_request_refuse(meshes, prepared, cuda):
-    with pytest.raises(NotImplementedError, match="compressed normal trace"):
+    with pytest.raises(NotImplementedError, match="pure HEX family"):
         prepared.PreparedHDivLinear(meshes["cut"], backend="gpu", order=1, gram_compression="dense", **_RECEIPT, image="+x")
     with pytest.raises(NotImplementedError, match="pure HEX"):
         prepared._DeviceImages(None, 6, False, ("periodic_min", "periodic_max")).checked_terms(None, 1, prepared._MIXED)

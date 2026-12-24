@@ -1,7 +1,7 @@
 // FP64 material solve A = B^T G B + inv_chi M, explicit diagonal PCG.
 // This is not the default CPU mass-Riesz preconditioner, nor an FE assembler.
 #pragma once
-#include "hmatrix_resident.cuh"
+#include "hdiv_patch_preconditioner.cuh"
 #include <cublas_v2.h>
 #include <cusolverDn.h>
 #include <sstream>
@@ -76,7 +76,7 @@ struct HostMass {
 };
 template<class Allocator>
 inline MaterialSolution solveMaterialOperand(Resident& op,const MassOperand& mass,const std::vector<double,Allocator>& rhs,double invChi,double tolerance,int maxIterations,const double* massFactorData,bool massPolynomial,bool polynomialGraph,bool massChebyshev,int chebyshevDegree,double chebyshevLowerFraction,const std::function<void(const double*,double*,cudaStream_t)>& materialAction,
-    const double* externalRhs=nullptr,double* externalSolution=nullptr,bool includeDemag=true){
+    const double* externalRhs=nullptr,double* externalSolution=nullptr,bool includeDemag=true,PatchPreconditioner* patches=nullptr){
     const auto n=op.dimension();
     const bool residentVectors=externalRhs!=nullptr;
     if(residentVectors!=(externalSolution!=nullptr)||(residentVectors&&!rhs.empty()))
@@ -140,7 +140,8 @@ inline MaterialSolution solveMaterialOperand(Resident& op,const MassOperand& mas
         else preconditionGraph.capture(stream,polynomialSubmit);
     }
     auto precondition=[&](){
-        if(polynomialGraph){preconditionGraph.launch(stream);++result.preconditionerGraphLaunches;
+        if(patches)patches->apply(r.data,z.data,stream);
+        else if(polynomialGraph){preconditionGraph.launch(stream);++result.preconditionerGraphLaunches;
         }else if(massChebyshev){
             chebyshevSubmit();
         }else if(massPolynomial){
@@ -220,7 +221,7 @@ struct MassCholeskyFactor {
     }
 };
 // Explicit linear material preconditioner over the device-resident mass.
-enum class MassPreconditioner {diagonal,cholesky,polynomial,polynomialGraph,chebyshev,chebyshevGraph};
+enum class MassPreconditioner {diagonal,cholesky,polynomial,polynomialGraph,chebyshev,chebyshevGraph,patch};
 template<class Allocator>
 inline MaterialSolution solveLinearMaterial(Resident& op,const MassOperand& mass,const std::vector<double,Allocator>& rhs,double invChi,double tolerance,int maxIterations,MassPreconditioner preconditioner,int chebyshevDegree=8,double chebyshevLowerFraction=.1){
     const auto n=op.dimension();
@@ -229,8 +230,12 @@ inline MaterialSolution solveLinearMaterial(Resident& op,const MassOperand& mass
     const bool polynomial=preconditioner==P::polynomial||preconditioner==P::polynomialGraph,chebyshev=preconditioner==P::chebyshev||preconditioner==P::chebyshevGraph;
     const bool graph=preconditioner==P::polynomialGraph||preconditioner==P::chebyshevGraph;
     HostUnique<MassCholeskyFactor> factor;
+    if(preconditioner==P::patch){
+        if(!op.patches)throw std::invalid_argument("This operator was prepared without preconditioner patches");
+        op.patches->factor(*mass.map,mass.map->values.data,invChi,op.executionStream());
+    }
     if(preconditioner==P::cholesky)factor=makeHostUnique<MassCholeskyFactor>("material.mass-cholesky",mass,op.executionStream());
-    auto result=solveMaterialOperand(op,mass,rhs,invChi,tolerance,maxIterations,factor?factor->factor.data:nullptr,polynomial,graph,chebyshev,chebyshevDegree,chebyshevLowerFraction,{});
+    auto result=solveMaterialOperand(op,mass,rhs,invChi,tolerance,maxIterations,factor?factor->factor.data:nullptr,polynomial,graph,chebyshev,chebyshevDegree,chebyshevLowerFraction,{},nullptr,nullptr,true,preconditioner==P::patch?op.patches.get():nullptr);
     if(factor)result.ownedBytes+=factor->bytes;return result;
 }
 }

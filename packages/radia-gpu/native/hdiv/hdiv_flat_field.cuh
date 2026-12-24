@@ -266,7 +266,7 @@ inline HexFieldResult flatDeviceField(const FlatBlock& block,Resident& resident,
     }
     result.farPairs=0;
     result.exactPairs=checkedProduct(rowCount,hosts);
-    result.fieldRule=multipole?"multipole":"direct";
+    result.fieldRule=expand?"multipole":"direct";
     rows.allocate(checkedProduct(rowCount,3));field.allocate(points.size());
     // A curved host integrates its map at every probe, so its launches stay one row long.
     const std::size_t launchRows=block.curved?1:fieldLaunchRows(rowCount);

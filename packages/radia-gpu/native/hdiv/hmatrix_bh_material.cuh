@@ -3,6 +3,7 @@
 #pragma once
 #include "hmatrix_inverse_bh.cuh"
 #include "hdiv_flat_evaluation.cuh"
+#include "hdiv_patch_preconditioner.cuh"
 #include "rad_planar_energy.h"
 namespace radia_hdiv_bh {
 __global__ void materialAmplitudes(std::size_t n,const double* v,double* a){
@@ -379,6 +380,13 @@ public:
         radia_hmatrix_cuda::check(cudaGetLastError());
     }
     std::size_t assembledTangentEpoch() const { return assembledEpoch; }
+    // Factor the caller's patches with the assembled tangent of this epoch.
+    void factorPatches(radia_hmatrix_cuda::PatchPreconditioner& patches,cudaStream_t stream,std::size_t epoch)
+    {
+        if(!matrixFree||!epoch||epoch!=assembledEpoch)
+            throw std::invalid_argument("Stale assembled Newton tangent");
+        patches.factor(M,frozenValues.data,1.,stream);
+    }
     // The shared Newton driver can evaluate trials between tangent solves.
     // Its explicitly selected Jacobian lives in frozenValues, independent of
     // the disposable point fields. Ordinary linearization epochs still expire.

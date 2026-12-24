@@ -37,6 +37,7 @@ OPERATOR_REL = 1e-9
 ACA_OPERATOR_REL = 1e-5
 RING_REL = 1e-5
 FIELD_REL = 1e-9
+DISTORTED_FIELD_REL = 1e-5
 SOLVE_REL = 1e-7
 # The CPU Newton stops on its residual: at 1e-9 it stands 1.6e-7 from its own converged state on the HEX -x cut, and two
 # runs on one input can take different paths there. At 1e-11 it is converged, so the reference is that state.
@@ -351,7 +352,10 @@ _SOLVE_CASES = [("gap", 1, "dense", dict(image="-x")), ("cut", 2, "dense", dict(
                 ("poles", 1, "dense", dict(image_cyclic=6)), ("poles", 2, "dense", dict(image_cyclic=6)),
                 ("poles", 2, "aca", dict(image_cyclic=6)), ("cut", 2, "aca", dict(image="-x")),
                 ("distorted", 1, "dense", dict(image="-x")),
-                ("poles", 2, "dense", dict(image_cyclic=6, image_cyclic_alternating=True))]
+                ("poles", 2, "dense", dict(image_cyclic=6, image_cyclic_alternating=True)),
+                # a '+' plane through the iron takes the normal trace on it out of the unknowns
+                ("cut", 1, "dense", dict(image="+x")), ("cut", 2, "dense", dict(image="+x")),
+                ("corner", 2, "aca", dict(image="+x-y"))]
 
 
 def _cpu_equation(path, order, terms, rhs):
@@ -410,14 +414,17 @@ def test_linear_solve_and_field_match_cpu(meshes, request, prepared, cuda, name,
     field_relative = np.linalg.norm(same_state["field"] - field_cpu)/np.linalg.norm(field_cpu)
     request.node.user_properties += [("solve_relative", float(relative)), ("field_relative", float(field_relative)),
                                      ("iterations", int(solved["iterations"])), ("field_route", same_state["route"])]
-    assert rows[("image_transforms", "H2D")] == 72*terms["image_masks"].size
+    if order == 2:   # the two-stage Gram gets every host once per image, and the sign of each
+        assert rows[("image_signs", "H2D")] == 8*(terms["image_masks"].size + 1)
+    else:
+        assert rows[("image_transforms", "H2D")] == 72*terms["image_masks"].size
     limit = SOLVE_REL if compression == "dense" else ACA_SOLVE_REL
     assert relative <= limit, f"{name} order={order} {compression} {images} relative={relative:.3e} limit={limit:.0e}"
     assert field_relative <= FIELD_REL, (f"{name} order={order} {images} field relative={field_relative:.3e} "
                                          f"actual={same_state['field'].tolist()} expected={field_cpu.tolist()}")
 
 
-@pytest.mark.parametrize("name,order,images", [("cut", 2, dict(image="-x")), ("poles", 2, dict(image_cyclic=6))])
+@pytest.mark.parametrize("name,order,images", [("cut", 2, dict(image="-x")), ("cut", 2, dict(image="+x")), ("poles", 2, dict(image_cyclic=6))])
 @pytest.mark.gpu_device
 def test_nonlinear_solve_matches_cpu(meshes, request, prepared, cuda, name, order, images):
     cpu, x_cpu = _cpu_solve(meshes[name], order, bh_table=_BH, nl_tol=REFERENCE_NL_TOL, **images)
@@ -474,10 +481,26 @@ def test_cyclic_hex_field_on_source_face_matches_cpu(meshes, prepared):
     assert np.linalg.norm(actual - expected) <= FIELD_REL * np.linalg.norm(expected)
 
 
+@pytest.mark.parametrize("order", (1, 2))
 @pytest.mark.gpu_device
-def test_a_plus_plane_solve_and_a_labeled_seam_refuse(meshes, prepared):
-    with pytest.raises(NotImplementedError, match="compressed normal trace"):
-        prepared.PreparedHDivLinear(meshes["cut"], backend="gpu", order=1, gram_compression="dense", **_RECEIPT, image="+x")
+def test_distorted_hex_field_matches_cpu(meshes, prepared, order):
+    """Guards: outside and inside distorted HEX the device takes the same field rule as the CPU route.
+
+    Assumes: the same mesh, mirror image, state and direct field algorithm; B outside the iron is mu0 H.
+    """
+    points = np.vstack((_PROBES, [[0.005, -0.004, 0.006]]))   # the last one is inside the iron
+    cpu, _ = _cpu_solve(meshes["distorted"], order, mu_r=500.0, image="-x")
+    with prepared.PreparedHDivLinear(meshes["distorted"], backend="gpu", order=order,
+                                     gram_compression="dense", **_RECEIPT, image="-x") as device:
+        state = np.asarray(cpu["_m_coefficients"], dtype=np.float64)
+        expected = np.asarray(radia.Field(cpu, "h", points, algorithm="direct"), dtype=float)
+        actual = device.Field(state, points, algorithm="direct")
+    relative = np.linalg.norm(actual["field"] - expected, axis=1)/np.linalg.norm(expected, axis=1)
+    assert relative.max() <= DISTORTED_FIELD_REL, f"order={order} relative={relative.tolist()} limit={DISTORTED_FIELD_REL:.0e}"
+
+
+@pytest.mark.gpu_device
+def test_a_labeled_seam_refuses(meshes, prepared):
     with pytest.raises(NotImplementedError, match="azimuthal"):
         prepared.PreparedHDivLinear(meshes["sector"], backend="gpu", order=1, gram_compression="dense", **_RECEIPT, image_cyclic=8)
 

@@ -218,6 +218,15 @@
       "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
     },
     {
+      "route": "hdiv-distorted-hex-field",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.Field",
+      "cpu_oracle": "radia.Solve and radia.Field",
+      "pytest_node": "tests/test_hdiv_gpu_images_device.py::test_distorted_hex_field_matches_cpu[2]",
+      "criterion": "B <= 1e-5 relative at every probe",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
       "route": "hdiv-nonlinear-cyclic",
       "module": "_hdiv_cuda",
       "entry": "hdiv_gpu.PreparedHDivNonlinear.FromBHTable and hdiv_gpu.PreparedHDivNonlinear.Solve and hdiv_gpu.PreparedHDivNonlinear.PrepareExcitation and hdiv_gpu.PreparedHDivNonlinear.Field",

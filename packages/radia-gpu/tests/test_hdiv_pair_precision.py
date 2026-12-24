@@ -23,7 +23,7 @@ def test_pair_precision_counts_describe_materialized_tet_products(tmp_path):
         **setup["charge_gram"], dofs=setup["dofs"], backend="gpu")
     try:
         counts = operator.assembly()["pair_precision_counts"]
-        assert counts["fp32_tet_pairs"] > 0, counts
-        assert counts["fp64_hex_mixed_pairs"] == 0, counts
+        assert counts["fp32_pairs"] > 0, counts
+        assert counts["fp64_pairs"] == 0, counts
     finally:
         operator.close()

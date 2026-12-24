@@ -5,10 +5,12 @@
 #include "hdiv_flat_gram.cuh"
 #include "hdiv_flat_diagnostic.cuh"
 #include "hdiv_flat_aca.cuh"
+#include "hdiv_hex_two_stage.cuh"
 #include "hdiv_aca_diagnostic.cuh"
 #include "hdiv_flat_charge_map.cuh"
 #include "hdiv_flat_field.cuh"
 #include "classic_field.cuh"
+#include <map>
 #include <mutex>
 #include <sstream>
 #include <atomic>
@@ -200,7 +202,35 @@ public:
         planTransfer(plan);
         record.transfers.push_back({"analytic_geometry","H2D",block.sources.size()*sizeof(radia_hmatrix_cuda::AnalyticSource)+block.quadrature.size()*sizeof(radia_hmatrix_cuda::QuadraturePoint)});
     }
+    std::size_t coefficientBytes()const{return resident->tileCoefficientBytes();}
     // B and B^T are generated on the device from NGSolve tables; no CSR crosses.
+    // Change of the charge basis of a pure order 2 HEX mesh: entry (a, c) for cells, then for faces. Every host lists the same exponents.
+    static radia_hmatrix_cuda::HostVector<double> recentring(const FlatInput& flat,const ChargeMapInput& charges,double shift){
+        const std::size_t cm=charges.cellMonomials,fm=charges.faceMonomials,first=charges.cellClass.size()*cm;
+        if(cm!=27||fm!=9||flat.host.size()!=first+charges.faceClass.size()*fm)throw std::invalid_argument("The HEX pair Gram needs 27 charges per cell and 9 per face");
+        for(std::size_t i=0;i<flat.host.size();++i){const std::size_t from=i<first?i%cm:first+(i-first)%fm;
+            for(int c=0;c<3;++c)if(flat.expo[3*i+c]!=flat.expo[3*from+c])throw std::invalid_argument("HEX charges must list the same exponents on every host");}
+        radia_hmatrix_cuda::HostVector<double> m(cm*cm+fm*fm,0.);
+        // Powers of xi are functions, xi^a = sum_c R(a,c;1/2) (xi-1/2)^c, so a density with raw coefficients q has centred ones R^T q.
+        for(std::size_t a=0;a<cm;++a)for(std::size_t c=0;c<cm;++c)m[c*cm+a]=radia_hmatrix_cuda::hex_two_stage::recentre(&flat.expo[3*a],&flat.expo[3*c],shift);
+        if(!charges.faceClass.empty())for(std::size_t a=0;a<fm;++a)for(std::size_t c=0;c<fm;++c)
+            m[cm*cm+c*fm+a]=radia_hmatrix_cuda::hex_two_stage::recentre(&flat.expo[3*(first+a)],&flat.expo[3*(first+c)],shift);
+        return m;
+    }
+    static ChargeMapInput centred(const FlatInput& flat,const ChargeMapInput& charges){
+        const auto m=recentring(flat,charges,.5);
+        ChargeMapInput out=charges;
+        const auto change=[](radia_hmatrix_cuda::HostVector<double>& table,const double* change,std::size_t n,std::size_t width){
+            for(std::size_t at=0;at+n*width<=table.size();at+=n*width)for(std::size_t w=0;w<width;++w){
+                double column[27];
+                for(std::size_t a=0;a<n;++a)column[a]=table[at+a*width+w];
+                for(std::size_t c=0;c<n;++c){double sum=0.;for(std::size_t a=0;a<n;++a)sum+=change[c*n+a]*column[a];table[at+c*width+w]=sum;}
+            }
+        };
+        change(out.cellTables,m.data(),charges.cellMonomials,charges.cellWidth);
+        change(out.faceTables,m.data()+charges.cellMonomials*charges.cellMonomials,charges.faceMonomials,charges.faceWidth);
+        return out;
+    }
     // The dense oracle allocates its workspace after B is built; ACA factors
     // and prepared charges are already live while the resident and B exist.
     template<class Oracle>
@@ -211,8 +241,24 @@ public:
         radia_hdiv_bh::FlatChargeMapBuilder builder;
         resident=radia_hmatrix_cuda::makeHostUnique<radia_hmatrix_cuda::Resident>("python.resident-object",plan,nullptr,0);
         resident->buildChargeMap(charges.dofs,builder.nonzeros(charges),radia_hdiv_bh::FlatChargeMapBuilder::scratchBound(flat,charges),
-            [&](radia_hmatrix_cuda::DeviceMap& B,radia_hmatrix_cuda::DeviceMap& BT){builder.build(flat,charges,B,BT);});
+            [&](radia_hmatrix_cuda::DeviceMap& B,radia_hmatrix_cuda::DeviceMap& BT){
+                if constexpr(std::is_same_v<Oracle,radia_hmatrix_cuda::HexTwoStageOracle>)builder.build(flat,centred(flat,charges),B,BT);
+                else builder.build(flat,charges,B,BT);});
+        if constexpr(std::is_same_v<Oracle,radia_hmatrix_cuda::HexTwoStageOracle>){
+            const auto raw=recentring(flat,charges,-.5);
+            resident->setRawBasis(raw,charges.cellClass.size());
+            oracle.record("charge_basis","H2D",raw.size()*sizeof(double));
+        }
         resident->materializeDeferred(plan,oracle);
+        if constexpr(std::is_same_v<Oracle,radia_hmatrix_cuda::HexTwoStageOracle>){
+            if(!flat.patchDofs.empty()){
+                resident->preparePatches(plan,flat.patchDofs,flat.patchWidth);
+                oracle.record("patch_tables","H2D",resident->patches->indexUploadBytes);
+                oracle.record("patch_charge_indices","D2H",resident->patches->indexDownloadBytes);
+            }
+            resident->storeTiles(plan,flat.fp32Pairs);
+            oracle.record("matrix_tiles","H2D",resident->tileTaskBytes());
+        }
         resident->setupPeakOwnedBytes=resident->ownedBytes+(oracleLive?oracle.ownedBytes+builder.scratchBytes:std::max(oracle.ownedBytes,builder.scratchBytes));
         record={flat.family=="mixed"?"device-mixed":flat.family=="hex"?"device-hex":flat.family=="curved-tet"?"device-curved-tet":"device-flat-tet",plan.n,resident->setupPeakOwnedBytes,oracle.launches+builder.launches,{}};
         record.compression=flat.compression;
@@ -349,10 +395,42 @@ std::size_t materialEnergyDiagnostic(const radia_hmatrix_cuda::HostVector<double
     radia_hdiv_bh::launchMaterialEnergyReduction(energy.size(),e.data,a.data,partials.data,result.data,nullptr);
     double out[2];check(cudaMemcpy(out,result.data,2*sizeof(double),cudaMemcpyDeviceToHost));sum=out[0];maximum=out[1];return blocks;
 }
+namespace {
+// Entries of the order 2 HEX Gram in the powers of xi, from one dense leaf of the production kernel.
+radia_hmatrix_cuda::HostVector<double> pairKernelEntries(const FlatInput& input,const radia_hmatrix_cuda::FlatBlock& block,
+    const radia_hmatrix_cuda::HostVector<std::size_t>& rows,const radia_hmatrix_cuda::HostVector<std::size_t>& cols){
+    using namespace radia_hmatrix_cuda;
+    const std::size_t n=block.charges();
+    if(n>4096)throw std::invalid_argument("Flat diagnostic entries of the pair kernel take at most 4096 charges");
+    for(std::size_t i=0;i<rows.size();++i)if(rows[i]>=n||cols[i]>=n)throw std::invalid_argument("Flat diagnostic charge index out of range");
+    HostVector<std::size_t> permutation(n);for(std::size_t i=0;i<n;++i)permutation[i]=i;
+    HostVector<LeafInput> leaves;leaves.push_back(LeafInput{0,0,n,n,0,{},{},true});
+    const auto plan=packLeaves(n,leaves,permutation,HostVector<double>(n,1.));
+    FlatAcaOptions options;options.eps=1e-10;options.eta=1.;options.leafSize=1;options.maxRank=1;
+    FlatAcaPartition whole;whole.elements=n;whole.permutation=permutation;whole.blocks.push_back({0,0,n,n,false,0,0});
+    HexTwoStageOracle oracle(block,options,std::move(whole));oracle.compress();
+    Buffer<double> matrix,scale;matrix.allocate(plan.coefficientCount);scale.allocate(n);
+    oracle.fillDense(plan,matrix.data,nullptr,scale.data,nullptr);
+    HostVector<double> g(n*n),s(n);
+    check(cudaMemcpy(g.data(),matrix.data+plan.deferredDense[0].offset,n*n*sizeof(double),cudaMemcpyDeviceToHost));
+    check(cudaMemcpy(s.data(),scale.data,n*sizeof(double),cudaMemcpyDeviceToHost));
+    std::map<std::pair<int,int>,std::vector<std::size_t>> hosts;
+    for(std::size_t i=0;i<n;++i)hosts[{input.kind[i],input.host[i]}].push_back(i);
+    HostVector<double> out(rows.size());
+    for(std::size_t e=0;e<rows.size();++e){double sum=0.;
+        for(auto c:hosts[{input.kind[rows[e]],input.host[rows[e]]}])for(auto d:hosts[{input.kind[cols[e]],input.host[cols[e]]}])
+            sum+=hex_two_stage::recentre(&input.expo[3*rows[e]],&input.expo[3*c],.5)*hex_two_stage::recentre(&input.expo[3*cols[e]],&input.expo[3*d],.5)
+                *g[c*n+d]*s[c]*s[d];
+        out[e]=sum;}
+    return out;
+}
+}
 radia_hmatrix_cuda::HostVector<double> flatDiagnosticEntries(const FlatInput& input,const radia_hmatrix_cuda::HostVector<std::size_t>& rows,
     const radia_hmatrix_cuda::HostVector<std::size_t>& cols){
     if(input.host.empty())throw std::invalid_argument("Flat diagnostic entries require charges");
-    return radia_hmatrix_cuda::flatDiagnosticEntries(flatBlock(input),rows,cols);
+    const auto block=flatBlock(input);
+    if(radia_hmatrix_cuda::HexTwoStageOracle::supports(block))return pairKernelEntries(input,block,rows,cols);
+    return radia_hmatrix_cuda::flatDiagnosticEntries(block,rows,cols);
 }
 #ifdef RADIA_PYTHON_LATTICE_FFT
 namespace {
@@ -779,6 +857,13 @@ std::shared_ptr<DeviceOperator> createFlat(const FlatInput& input,const ChargeMa
         radia_hmatrix_cuda::HostVector<LeafInput> leaves;leaves.push_back(LeafInput{0,0,n,n,0,{},{},true});
         radia_hmatrix_cuda::HostVector<std::size_t> permutation(n);for(std::size_t i=0;i<n;++i)permutation[i]=i;
         auto plan=radia_hmatrix_cuda::packLeaves(n,leaves,permutation,radia_hmatrix_cuda::HostVector<double>(n,1.));
+        if(radia_hmatrix_cuda::HexTwoStageOracle::supports(block)){
+            // One near leaf; the ACA options are unused.
+            radia_hmatrix_cuda::FlatAcaOptions options;options.eps=1e-10;options.eta=1.;options.leafSize=1;options.maxRank=1;
+            radia_hmatrix_cuda::FlatAcaPartition whole;whole.elements=n;whole.permutation=permutation;whole.blocks.push_back({0,0,n,n,false,0,0});
+            radia_hmatrix_cuda::HexTwoStageOracle oracle(block,options,std::move(whole));oracle.compress();
+            return std::allocate_shared<Operator>(owner,plan,oracle,true,input,charges,budget);
+        }
         radia_hmatrix_cuda::FlatGramOracle oracle(block);
         return std::allocate_shared<Operator>(owner,plan,oracle,false,input,charges,budget);
     }
@@ -789,8 +874,9 @@ std::shared_ptr<DeviceOperator> createFlat(const FlatInput& input,const ChargeMa
         auto shared=input.compression=="aca"
             ?radia_hmatrix_cuda::sharedAcaPartition(n,input.acaPermutation,input.acaBlocks)
             :radia_hmatrix_cuda::FlatAcaPartition{};
-        radia_hmatrix_cuda::FlatAcaOracle oracle(block,options,std::move(shared));oracle.compress(useFmm);
-        auto plan=radia_hmatrix_cuda::packLeaves(n,oracle.leaves<LeafInput>(),oracle.permutation(),radia_hmatrix_cuda::HostVector<double>(n,1.));
+        const auto materialize=[&](auto& oracle){
+        oracle.compress(useFmm);
+        auto plan=radia_hmatrix_cuda::packLeaves(n,oracle.template leaves<LeafInput>(),oracle.permutation(),radia_hmatrix_cuda::HostVector<double>(n,1.));
         auto result=std::allocate_shared<Operator>(owner,plan,oracle,true,input,charges,budget);
         if(useFmm)result->setPointFmm(*fmm,input,n);
         const auto& s=oracle.stats;
@@ -806,6 +892,19 @@ std::shared_ptr<DeviceOperator> createFlat(const FlatInput& input,const ChargeMa
         if(options.expansionOrder){result->record.counters.push_back({"expansion_order",s.expansionOrder});result->record.counters.push_back({"kernel_rank_sum",s.kernelRankSum});
             result->record.counters.push_back({"moment_coefficients",s.momentCoefficients});result->record.counters.push_back({"moment_microseconds",s.momentMicroseconds});}
         return result;
+        };
+        // Pure BDM2 HEX: the pair kernel shared with the CPU and the two-stage far leaves.
+        if(input.compression=="aca"&&radia_hmatrix_cuda::HexTwoStageOracle::supports(block)){
+            radia_hmatrix_cuda::HexTwoStageOracle oracle(block,options,std::move(shared));
+            auto result=materialize(oracle);
+            result->record.counters.push_back({"kernel_rank_sum",oracle.stats.kernelRankSum});
+            result->record.counters.push_back({"coefficient_bytes",result->coefficientBytes()});
+            return result;
+        }
+        if(block.fp32Pairs&&block.hex&&block.hostTypes.empty())
+            throw std::invalid_argument("FP32 on a pure HEX mesh requires BDM2 charges");
+        radia_hmatrix_cuda::FlatAcaOracle oracle(block,options,std::move(shared));
+        return materialize(oracle);
     }
     throw std::invalid_argument("Flat charge Gram compression must be explicit 'dense', 'aca' or 'hca'");
 }
@@ -863,7 +962,7 @@ public:
         using namespace radia_hmatrix_cuda;
         std::lock_guard<std::mutex> lock(mutex);
         if(!context||state.size()!=op.dimension()||state.size()!=context->dofs()||
-           options.preconditioner<0||options.preconditioner>2)
+           options.preconditioner<0||options.preconditioner>3||(options.preconditioner==3&&!op.patches))
             throw std::invalid_argument("Invalid prepared adjoint configuration");
         for(double value:state)if(!std::isfinite(value))throw std::invalid_argument("Nonfinite adjoint state");
         Buffer<double> fixed;fixed.upload(state);
@@ -873,8 +972,11 @@ public:
         auto tangent=[&](const double* x,double* y,cudaStream_t actionStream){
             context->applyFrozenDevice(x,y,actionStream,epoch);
         };
+        const bool patch=options.preconditioner==3,chebyshev=options.preconditioner==1||options.preconditioner==2;
+        if(patch)context->factorPatches(*op.patches,stream,epoch);
         const auto result=solveMaterialOperand(op,context->massOperand(),rhs,1.,options.tolerance,options.maximumIterations,
-            nullptr,false,options.preconditioner==2,options.preconditioner!=0,options.degree,options.lowerFraction,tangent);
+            nullptr,false,options.preconditioner==2,chebyshev,options.degree,options.lowerFraction,tangent,
+            nullptr,nullptr,true,patch?op.patches.get():nullptr);
         radia_hdiv_python::LinearResult out;
         out.x.assign(result.x.begin(),result.x.end());
         out.iterations=result.iterations;
@@ -926,9 +1028,15 @@ public:
                 }
             };
         }
+        const bool patch=options.preconditioner==3,chebyshev=options.preconditioner==1||options.preconditioner==2;
+        if(patch){
+            // One assembled tangent holds both terms only when they share the quadrature rule.
+            if(!op.patches||!sameRule)throw std::invalid_argument("Patch preconditioning requires prepared patches and one material rule");
+            context->factorPatches(*op.patches,stream,cachedVolumeEpoch);
+        }
         const auto result=solveMaterialOperand(op,mass,rhs,1.,options.tolerance,options.maximumIterations,
-            nullptr,false,options.preconditioner==2,options.preconditioner!=0,options.degree,
-            options.lowerFraction,action,nullptr,nullptr,cone!=nullptr);
+            nullptr,false,options.preconditioner==2,chebyshev,options.degree,
+            options.lowerFraction,action,nullptr,nullptr,cone!=nullptr,patch?op.patches.get():nullptr);
         radia_hdiv_python::LinearResult out;
         out.x.assign(result.x.begin(),result.x.end());
         out.iterations=result.iterations;
@@ -1025,7 +1133,7 @@ radia_hdiv_python::LinearResult radia_hdiv_python::adjointBridge(radia_hmatrix_c
 }
 radia_hdiv_python::LinearResult radia_hdiv_python::linearBridge(radia_hmatrix_cuda::Resident& op,radia_hdiv_bh::MassOperator& mass,const radia_hmatrix_cuda::HostVector<double>& rhs,const LinearOptions& options){
     auto* owner=dynamic_cast<radia_hdiv_bh::MassOwner*>(&mass);if(!owner)throw std::invalid_argument("Mass owner ABI mismatch");
-    if(options.preconditioner<0||options.preconditioner>5)throw std::invalid_argument("Unsupported material preconditioner");
+    if(options.preconditioner<0||options.preconditioner>6)throw std::invalid_argument("Unsupported material preconditioner");
     std::lock_guard<std::mutex> lock(owner->guard());
     const auto solution=radia_hmatrix_cuda::solveLinearMaterial(op,owner->operand(),rhs,options.invChi,options.tolerance,options.maximumIterations,
         radia_hmatrix_cuda::MassPreconditioner(options.preconditioner),options.degree,options.lowerFraction);

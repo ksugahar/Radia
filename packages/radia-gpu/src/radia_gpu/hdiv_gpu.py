@@ -99,7 +99,7 @@ def _solve_energy_newton(owner, rhs, initial, tolerance, linear_tolerance, max_i
             result, _, _, launches = resident._solve_cone_step(
                 volume, None, empty, empty, np.ascontiguousarray(right), owner._cone_cap, 0.,
                 min(linear_tolerance, tolerance), max_linear_iterations,
-                preconditioner, degree, lower_fraction)
+                "reference-diagonal" if preconditioner == "patch" else preconditioner, degree, lower_fraction)
             self.graph_launches += launches
             self.energy.bytes_in += right.nbytes
             self.energy.bytes_out += result.nbytes
@@ -164,7 +164,7 @@ class PreparedHDivNonlinear:
       isoparametric P2 tetrahedra (``curve_order=2``), or pure hexahedra
       (linear or ``Curve(2)``, family ``hex``, detected from the mesh, with the
       CPU graded near family on thin and non-conforming BDM1 pairs), HDiv
-      order 1 or 2, one soft-iron law with at most 4096 table rows;
+      order 1 or 2, one soft-iron law with at most 65536 table rows;
     - material rule: NGSolve ``IntegrationRule(TET or HEX, 2*max(6, 2*order+2))``
       (343 points per TET element), shared with the CPU route and never reduced;
     - material: no fixed element, DOF or point cap. Numbering is int32, and
@@ -219,7 +219,7 @@ class PreparedHDivNonlinear:
             from radia.vim._nonlinear import _validate_bh_table, _bh_inverse_payload
             table = np.asarray(bh_table, dtype=np.float64)
             _validate_bh_table(table, context="shared HDiv GPU")
-            if table.shape[0] > 4096:
+            if table.shape[0] > 65536:
                 raise ValueError("BH table exceeds the shared material budget")
             law, cone_cap = _bh_inverse_payload(table[:, 0], table[:, 1], with_capacity=True)
             prepared = cls.__new__(cls)
@@ -351,7 +351,7 @@ class PreparedHDivNonlinear:
             raise ValueError("excitation_scale must be a finite real scalar")
         if excitation_scale != 1.0 and not isinstance(applied_field, _PreparedExcitation):
             raise ValueError("excitation_scale requires PrepareExcitation")
-        if preconditioner not in ("reference-diagonal", "reference-chebyshev", "reference-chebyshev-graph"):
+        if preconditioner not in ("reference-diagonal", "reference-chebyshev", "reference-chebyshev-graph", "patch"):
             raise ValueError("Unsupported explicit shared Newton preconditioner")
         for value, limit in ((tolerance, 1e-6), (linear_tolerance, 1e-4)):
             if isinstance(value, bool) or not isinstance(value, numbers.Real) or not math.isfinite(value) or not 0 < value <= limit:
@@ -594,7 +594,7 @@ class PreparedHDivLinear:
 
 
 _LINEAR_PRECONDITIONERS = ("mass-diagonal", "mass-cholesky", "mass-polynomial", "mass-polynomial-graph",
-                           "mass-chebyshev", "mass-chebyshev-graph")
+                           "mass-chebyshev", "mass-chebyshev-graph", "patch")
 # TET geometry family per NGSolve curve order: affine TET, or isoparametric P2 TET
 # (Mesh.Curve(2), the CPU curved route's geometry). A pure-HEX mesh is the
 # family "hex" at either curve order: its Q2 lattice carries linear and Curve(2) maps.
@@ -780,6 +780,17 @@ _ACA_COUNTERS = ("elements", "clusters", "dense_leaves", "lowrank_leaves", "admi
 # The explicit kernel expansion route of mixed meshes: far blocks from the Laplace kernel at Chebyshev nodes of their
 # clusters, recompressed by ACA. Its parameters have no preset; the order and tolerance are the caller's measured choice.
 _GRAM_EXPANSION = "hca"
+# Pure BDM2 HEX: the pair kernel shared with the CPU, far leaves by ACA on 1/r between quadrature points.
+_TWO_STAGE_OPTIONAL_ROWS = tuple((name, "H2D") for name in (
+    "far_points", "far_weights", "far_images", "far_rules", "host_dimensions", "leaf_exponents",
+    "far_leaves", "far_leaf_hosts", "far_leaf_charges", "aca_factor_moves", "dense_spans")) + (("aca_rank_status", "D2H"),)
+
+
+def _two_stage_gram(arguments):
+    return (arguments["family"] == _HEX and arguments["compression"] in ("dense", "aca")
+            and int(arguments["charge_exponents"].max()) == 2)
+
+
 _HCA_COUNTERS = _ACA_COUNTERS + ("expansion_order", "kernel_rank_sum", "moment_coefficients", "moment_microseconds")
 _HCA_OPTIONAL_ROWS = (("hca_boxes", "H2D"), ("hca_moment_items", "H2D"), ("hca_moment_flag", "D2H"), ("hca_product_spans", "H2D"))
 
@@ -895,6 +906,19 @@ _IMAGE_ROW_BYTES = 72
 
 def _expected_hex_ledger(arguments):
     hosts = arguments["cell_class"].size + arguments["face_class"].size
+    if _two_stage_gram(arguments):
+        images = 1 + (0 if arguments.get("image_masks") is None else arguments["image_masks"].size)
+        charges = arguments["charge_host"].size
+        expected = {(name, "H2D"): size for name, size in (
+            ("host_nodes", 648*hosts*images), ("image_signs", 8*images), ("quadrature", 1536), ("charge_first", 4*(hosts + 1)),
+            ("charge_exponents", 12*charges), ("charge_positions", 4*charges), ("host_pairs", None), ("matrix_tiles", None),
+            ("charge_map_invalid_flag", 4), ("charge_basis", 6480), ("resident_plan", None))}
+        expected.update((("charge_" + name, "H2D"), arguments[name].nbytes) for name in _CHARGE_TABLE_KEYS
+                        if not name.endswith("exponents"))
+        expected.update({(name, "D2H"): 4 for name in ("energy_flag", "dense_flag", "charge_map_flag")})
+        if "patch_dofs" in arguments:
+            expected.update({("patch_tables", "H2D"): None, ("patch_charge_indices", "D2H"): None})
+        return expected
     expected = {(name, "H2D"): size for name, size in (
         ("cell_q2_nodes_m", arguments["cell_vertices"].nbytes), ("face_q2_nodes_m", arguments["face_vertices"].nbytes),
         ("hex_host_first", 4*hosts), ("hex_host_count", 4*hosts), ("charge_host", arguments["charge_host"].nbytes),
@@ -954,19 +978,22 @@ def _checked_device_assembly(assembly, arguments):
         raise RuntimeError("HDiv Gram compression %r, requested %r"
                            % (assembly.get("compression"), arguments["compression"]))
     counters = assembly.get("hmatrix")
-    want_counters = {"aca": _ACA_COUNTERS, _GRAM_EXPANSION: _HCA_COUNTERS}.get(arguments["compression"])
+    two_stage = _two_stage_gram(arguments)
+    want_counters = {"aca": _ACA_COUNTERS + (("kernel_rank_sum", "coefficient_bytes") if two_stage else ()),
+                     _GRAM_EXPANSION: _HCA_COUNTERS}.get(arguments["compression"])
     if want_counters is not None and (set(counters) != set(want_counters) or not all(
             type(v) is int and v >= 0 for v in counters.values())):
         raise RuntimeError("HDiv ACA Gram counters rejected: %r" % (counters,))
     assembly["charge_budget"] = _checked_charge_budget(assembly.get("charge_budget"), arguments["compression"])
     expected = _expected_device_ledger(arguments)
     if arguments.get("fp32_pairs"):
-        expected["pair_precision_counts", "D2H"] = 16
+        if not two_stage:   # the two-stage route counts its pairs on the host
+            expected["pair_precision_counts", "D2H"] = 16
         pairs = assembly.get("pair_precision_counts")
-        if (not isinstance(pairs, dict) or set(pairs) != {"fp32_tet_pairs", "fp64_hex_mixed_pairs"}
+        if (not isinstance(pairs, dict) or set(pairs) != {"fp32_pairs", "fp64_pairs"}
                 or not all(type(value) is int and value >= 0 for value in pairs.values())):
             raise RuntimeError("HDiv pair precision counts rejected: %r" % (pairs,))
-    optional = (set(_ACA_OPTIONAL_ROWS) if arguments["compression"] == "aca"
+    optional = (set(_TWO_STAGE_OPTIONAL_ROWS) if two_stage else set(_ACA_OPTIONAL_ROWS) if arguments["compression"] == "aca"
                 else set(_ACA_OPTIONAL_ROWS + _HCA_OPTIONAL_ROWS) if arguments["compression"] == _GRAM_EXPANSION else set())
     seen = {}
     for row in assembly["transfer_ledger"]:
@@ -1015,7 +1042,9 @@ def _expected_hex_field_ledger(result, arguments):
     expected[("field_host_affine", "D2H")] = hosts
     if result["route"] == "device-hex-polynomial":
         expected[("field_polynomial_flag", "D2H")] = 4
-    elif result["route"] != "device-hex-cloud":
+    elif result["route"] == "device-hex-mapped":
+        expected.update({("field_rules", "H2D"): 4192, ("field_host_bounds", "H2D"): 48*hosts})
+    else:
         raise RuntimeError("Unexpected device field route: %r" % (result["route"],))
     return expected
 
@@ -1113,29 +1142,34 @@ class _DeviceImages:
                 raise NotImplementedError("Device connected antiperiodic HDiv sectors are not wired")
 
     def reduced_space(self, mesh, order):
-        """The CPU route's ``Compress(Periodic(HDiv))`` of the identified sector faces, after its mesh checks."""
+        """The CPU route's space after its mesh checks: identified sector faces joined, or the normal trace on the
+        '+' mirror planes removed."""
         from radia.vim._solve import _hdiv_space_with_image_constraints
-        return _hdiv_space_with_image_constraints(mesh, order, [], self.periodic)[0]
+        return _hdiv_space_with_image_constraints(mesh, order, self.planes(), self.periodic)[0]
+
+    def planes(self):
+        from radia.vim import _image
+        return list(_image.parse_image_string(self.image)) if self.image is not None else []
 
     def checked_terms(self, mesh, order, family):
-        """Native Gram terms, or ``None``, after the ``radia.Solve`` mesh checks of a space without a compressed trace."""
+        """Native Gram terms, or ``None``, after the ``radia.Solve`` mesh checks. Sets ``removed``: whether a '+' mirror
+        plane cuts the iron, so that its normal trace leaves the unknowns."""
+        self.removed = False
         if self.terms is None:
             return None
         if self.periodic and family != _HEX:
             raise NotImplementedError("A connected periodic sector needs the pure HEX family, not %r" % (family,))
-        from radia.vim import _image
         from radia.vim._solve import _hdiv_space_with_image_constraints
         if self.cyclic is not None and not self.periodic:
             labels = [name for name in mesh.GetBoundaries() if "periodic" in name.lower() or "cyclic" in name.lower()]
             if labels:
                 raise NotImplementedError("Device cyclic route has an unidentified azimuthal seam: the mesh has "
                                           "boundary labels %r; pass cyclic_periodic_boundaries" % (labels,))
-        planes = _image.parse_image_string(self.image) if self.image is not None else []
-        _, constrained, _ = _hdiv_space_with_image_constraints(mesh, order, list(planes), self.periodic)
-        if constrained:
-            raise NotImplementedError("Device solve with a '+' mirror plane needs the compressed normal trace of %d "
-                                      "DOFs, which the device tables do not carry; the '-' planes and rotations do not"
-                                      % (len(constrained),))
+        _, constrained, _ = _hdiv_space_with_image_constraints(mesh, order, self.planes(), self.periodic)
+        self.removed = len(constrained) > 0
+        if self.removed and family != _HEX:
+            raise NotImplementedError("Device solve with a '+' mirror plane through the iron needs the pure HEX family, not %r"
+                                      % (family,))
         return self.terms
 
 
@@ -1331,8 +1365,8 @@ def _prepare_device_components(path, order, native, *, aca, compression=_GRAM_CO
     if precision == "fp32":
         has_tets = family in ("affine-tet", "curved-tet") or (
             family == "mixed" and any(element.type == ng.TET for element in mesh.Elements()))
-        if not has_tets or compression not in ("dense", "aca"):
-            raise ValueError("FP32 pair products require tetrahedral touching/near blocks in a dense or ACA Gram")
+        if not (has_tets and compression in ("dense", "aca") or family == _HEX and order == 2 and compression == "aca"):
+            raise ValueError("FP32 requires tetrahedral touching/near blocks in a dense or ACA Gram, or a BDM2 HEX ACA Gram")
     image_terms = None if images is None else images.checked_terms(mesh, order, family)
     periodic = () if images is None else images.periodic
     if q2_deformation is not None and (family != _HEX or curve_order != 2):
@@ -1343,10 +1377,15 @@ def _prepare_device_components(path, order, native, *, aca, compression=_GRAM_CO
         _require_curve_order(mesh, 2, "HDiv device prepare")
     fes = ng.HDiv(mesh, order=order)
     evaluation = _device_evaluation_tables(path, fes, native, staged_curve, family, periodic)
-    numbering = _reduced_numbering(fes, images.reduced_space(mesh, order), mesh) if periodic else None
+    removed = images is not None and images.removed
+    numbering = _reduced_numbering(fes, images.reduced_space(mesh, order), mesh, removed) if periodic or removed else None
     if periodic:
         for group in evaluation["tables"]:
             group.update(element_dofs=numbering[group["element_dofs"]], periodic_trace=True)
+    if removed:
+        for group in evaluation["tables"]:
+            group.update(zip(("element_class", "element_dofs", "reference_shapes"), _without_removed_dofs(
+                group["element_class"], group["element_dofs"], group["reference_shapes"], numbering)))
     budget = _checked_material_budget(native._ResidentBHMaterial.validate_flat_tables(
         **evaluation, dofs=fes.ndof if numbering is None else int(numbering.max()) + 1))
     if family == _MIXED:
@@ -1364,8 +1403,14 @@ def _prepare_device_components(path, order, native, *, aca, compression=_GRAM_CO
     if periodic:
         arguments.update(cell_dofs=numbering[arguments["cell_dofs"]], face_dofs=numbering[arguments["face_dofs"]],
                          periodic_trace=True)
+    if removed:
+        for host in ("cell", "face"):
+            keys = [host + suffix for suffix in ("_class", "_dofs", "_tables")]
+            arguments.update(zip(keys, _without_removed_dofs(*(arguments[key] for key in keys), numbering)))
     deformation = None if q2_deformation is None else _deformed_lattices(mesh, order, periodic, q2_deformation, arguments, evaluation)
-    space = images.reduced_space(mesh, order) if periodic else (fes if deformation is None else ng.HDiv(mesh, order=order))
+    space = images.reduced_space(mesh, order) if periodic or removed else (fes if deformation is None else ng.HDiv(mesh, order=order))
+    if _two_stage_gram(arguments):
+        arguments["patch_dofs"] = _preconditioner_patches(mesh, space, periodic)
     if compression == _GRAM_COMPRESSION:
         from radia.vim._vim import build_charge_gram
         plan_images = {} if image_terms is None else {
@@ -1374,12 +1419,13 @@ def _prepare_device_components(path, order, native, *, aca, compression=_GRAM_CO
             "image_rot_angle": image_terms.get("image_rotations", ()),
         }
         _, gram, _ = build_charge_gram(
-            fes if periodic else space, curve_order=curve_order if curve_order == 2 or deformation is not None else None,
+            fes if periodic or removed else space, curve_order=curve_order if curve_order == 2 or deformation is not None else None,
             excluded_boundaries=periodic, _materialize_mass=False, _build_hmatrix=False,
             **plan_images,
         )
         permutation, blocks = gram._aca_geometry(aca["leaf_size"], aca["eta"])
-        arguments["aca"]["eps"] = gram._effective_aca_tolerance(aca["eps"])
+        if not _two_stage_gram(arguments):   # only ACA on the matrix entries needs the tighter tolerance
+            arguments["aca"]["eps"] = gram._effective_aca_tolerance(aca["eps"])
         if len(permutation) != len(arguments["charge_host"]):
             raise ValueError("CPU and GPU ACA charge dimensions differ")
         digest = hashlib.sha256()
@@ -1484,23 +1530,95 @@ def _applied_source(fespace, uniform, applied_field):
     return np.ascontiguousarray(vector)
 
 
-def _reduced_numbering(plain, reduced, mesh):
-    """Plain HDiv DOF -> ``Compress(Periodic(HDiv))`` DOF, read element by element from NGSolve; fails on any conflict."""
+def _reduced_numbering(plain, reduced, mesh, removed=False):
+    """Plain HDiv DOF -> DOF of the compressed space, read element by element from NGSolve; fails on any conflict.
+
+    ``removed`` allows DOFs that left the space; they map to -1.
+    """
     import numpy as np
     import ngsolve as ng
     numbering = np.full(plain.ndof, -1, dtype=np.int32)
     for region in (ng.VOL, ng.BND):
         for element in mesh.Elements(region):
             source, target = plain.GetDofNrs(element), reduced.GetDofNrs(element)
-            if len(source) != len(target) or min(target) < 0:
+            if len(source) != len(target) or min(target) < 0 and not removed:
                 raise NotImplementedError("Device tables carry no removed DOF: element %r maps %r to %r" % (element, source, target))
             for a, b in zip(source, target):
                 if numbering[a] not in (-1, b):
                     raise RuntimeError("NGSolve reduced numbering is not a map: DOF %d to %d and %d" % (a, numbering[a], b))
                 numbering[a] = b
-    if numbering.min() < 0 or not np.array_equal(np.unique(numbering), np.arange(reduced.ndof)):
+    kept = numbering[numbering >= 0] if removed else numbering
+    if not np.array_equal(np.unique(kept), np.arange(reduced.ndof)):
         raise RuntimeError("Reduced numbering does not cover the %d reduced DOFs" % (reduced.ndof,))
     return numbering
+
+
+def _without_removed_dofs(classes, dofs, tables, numbering):
+    """Class, DOF and table arrays without the DOFs that ``numbering`` maps to -1.
+
+    The device tables have a fixed width, so a removed slot stays with zero values: hosts that lose slots get classes of
+    their own. Its number must still be a DOF that the host does not list; the slots are spread over the DOFs with the
+    fewest hosts, so that no row of the device tangent grows long.
+    """
+    import numpy as np
+    target = numbering[dofs]
+    gone = target < 0
+    if not gone.any():
+        return classes, np.ascontiguousarray(target, dtype=np.int32), tables
+    keys, renumbered = np.unique(np.column_stack((classes, gone)), axis=0, return_inverse=True)
+    zeroed = tables[keys[:, 0]].copy()
+    for table, mask in zip(zeroed, keys[:, 1:] != 0):
+        table[:, mask] = 0.0
+    hosts = np.bincount(target[~gone], minlength=numbering.max() + 1)
+    spare = np.flatnonzero(hosts == hosts.min())
+    at = 0
+    for host, slot in zip(*np.nonzero(gone)):
+        for _ in range(target.shape[1] + 1):
+            number, at = spare[at], (at + 1) % len(spare)
+            if number not in target[host]:
+                target[host, slot] = number
+                break
+        else:
+            raise RuntimeError("No spare DOF for a removed slot of host %d" % (host,))
+    return (np.ascontiguousarray(renumbered.reshape(-1), dtype=np.int32), np.ascontiguousarray(target, dtype=np.int32),
+            np.ascontiguousarray(zeroed))
+
+
+def _preconditioner_patches(mesh, space, periodic):
+    """Degrees of freedom of the additive patch preconditioner, one row per patch, -1 in unused slots.
+
+    A patch holds the face DOFs around one vertex, or all DOFs of one cell. Vertices at one point, as on the two sides
+    of a material interface, and the two images of a periodic vertex share their patch: split there, the PCG needs
+    several times more iterations.
+    """
+    import numpy as np
+    import ngsolve as ng
+    points = np.array([vertex.point for vertex in mesh.vertices])
+    parent = np.arange(len(points))
+
+    def root(vertex):
+        while parent[vertex] != vertex:
+            parent[vertex] = vertex = parent[parent[vertex]]
+        return vertex
+
+    from scipy.spatial import cKDTree
+    pairs = cKDTree(points).query_pairs(1e-9*np.linalg.norm(np.ptp(points, axis=0)), output_type="ndarray").tolist()
+    if periodic:
+        pairs += [pair for pair, _ in mesh.GetPeriodicNodePairs(ng.VERTEX)]
+    for a, b in pairs:
+        parent[root(a)] = root(b)
+    face_dofs = [[dof for dof in space.GetDofNrs(ng.NodeId(ng.FACE, k)) if dof >= 0] for k in range(mesh.nface)]
+    around = {}
+    for face in mesh.faces:
+        for vertex in face.vertices:
+            around.setdefault(root(vertex.nr), set()).update(face_dofs[face.nr])
+    patches = [dofs for dofs in around.values() if dofs]
+    patches += [{dof for dof in space.GetDofNrs(element) if dof >= 0} for element in mesh.Elements(ng.VOL)]
+    width = max(map(len, patches))
+    table = np.full((len(patches), width + width%2), -1, dtype=np.int32)
+    for row, dofs in zip(table, patches):
+        row[:len(dofs)] = sorted(dofs)
+    return table
 
 
 def _hex_lattice_signs(nodes):

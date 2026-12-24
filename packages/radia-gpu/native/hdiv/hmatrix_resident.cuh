@@ -199,6 +199,7 @@ template<class T> struct Buffer {
         const auto bytes=checkedProduct(n,sizeof(T));check(cudaGetDevice(&device));
         if(n)check(cudaMalloc(reinterpret_cast<void**>(&data),bytes));size=n;
     }
+    void release(){if(data)check(cudaFree(data));data=nullptr;size=0;}
     // Complete each pageable copy before releasing or rewriting its source chunk.
     void uploadChunk(const T* source,std::size_t offset,std::size_t count){
         if(offset>size||count>size-offset)
@@ -238,6 +239,13 @@ __global__ void sparseMapApply(std::size_t rows,const std::size_t* offsets,const
     auto i=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;if(i>=rows)return;
     CompensatedDeviceSum result;for(auto k=offsets[i];k<offsets[i+1];++k)result.addProduct(values[k],x[indices[k]]);y[i]=result.get();
 }
+// In-place change of the charge basis of every host: 27 charges per cell, then 9 per face.
+__global__ void rawCharges(std::size_t cells,std::size_t hosts,const double* matrix,double* q){
+    const auto h=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;if(h>=hosts)return;
+    const bool cell=h<cells;const int m=cell?27:9;double* x=q+(cell?27*h:27*cells+9*(h-cells));const double* A=cell?matrix:matrix+729;
+    double in[27];for(int k=0;k<m;++k)in[k]=x[k];
+    for(int a=0;a<m;++a){double sum=0.;for(int c=0;c<m;++c)sum+=A[a*m+c]*in[c];x[a]=sum;}
+}
 struct DeviceMap {
     Buffer<std::size_t> offsets,indices;Buffer<double> values;std::size_t rows=0;
     void upload(const SparseMap& map){rows=map.rows;offsets.upload(map.offsets);indices.upload(map.indices);values.upload(map.values);}
@@ -253,6 +261,10 @@ struct MassOperand {DeviceMap* map=nullptr;const double* diagonal=nullptr;double
 #include "analytic_matrix_build.cuh"
 #include "hdiv_curved_gram.cuh"
 namespace radia_hmatrix_cuda {
+} // namespace radia_hmatrix_cuda
+#include "hmatrix_tiles.cuh"
+namespace radia_hmatrix_cuda {
+class PatchPreconditioner;   // hdiv_patch_preconditioner.cuh
 struct ResidentChargeAction {
     virtual ~ResidentChargeAction()=default;
     virtual void add(const double* charges,double* gram,cudaStream_t stream)=0;
@@ -269,9 +281,11 @@ class Resident {
     Buffer<double> compositeChargeOutput;
     std::shared_ptr<ResidentChargeAction> addedChargeAction;
     bool replacementOnly=false;
+    TiledLeaves tiles;
     cudaStream_t stream=nullptr;std::size_t n,count;bool initialized=false,materialized=true;int device=0;
     void valid(bool incomplete=false){if(!materialized&&!incomplete)throw std::runtime_error("Deferred matrix is not materialized");int current;check(cudaGetDevice(&current));if(current!=device)throw std::runtime_error("H-matrix context belongs to another GPU");auto status=cudaStreamQuery(stream);if(status!=cudaSuccess&&status!=cudaErrorNotReady)check(status);}
 public:
+    std::shared_ptr<PatchPreconditioner> patches;
     std::size_t ownedBytes=0,setupPeakOwnedBytes=0,applications=0,kernelsPerApplication=4;
     bool assemblyProfileEnabled=false;double assemblyProfileSeconds[6]={};
     std::size_t assemblyFrameLeaves=0,assemblyFrameDenseCoefficients=0,assemblyFrameStorageCapCoefficients=0;
@@ -363,6 +377,20 @@ public:
         oracle.fillDense(p,coefficients.data,permutation.data,scale.data,stream);
         check(cudaStreamSynchronize(stream));materialized=true;
     }
+    // Store the finished coefficients as FP32 or FP64 tiles and release the packed ones.
+    void storeTiles(const Plan& p,bool fp32){
+        valid();if(p.n!=n||p.directions.size()!=count||p.coefficientCount!=coefficients.size)throw std::invalid_argument("The plan does not match the resident H-matrix");
+        const auto packed=checkedProduct(coefficients.size,sizeof(double));
+        tiles.build(p,fp32,directions.data,coefficients.data,stream);
+        setupPeakOwnedBytes=std::max(setupPeakOwnedBytes,ownedBytes+tiles.coefficientBytes+tiles.taskBytes);
+        coefficients.release();ownedBytes+=tiles.coefficientBytes+tiles.taskBytes;ownedBytes-=packed;
+        // A range wider than one tile column takes several output slots per row.
+        if(tiles.partialCount>partial.size){ownedBytes+=(tiles.partialCount-partial.size)*sizeof(double);partial.release();partial.allocate(tiles.partialCount);}
+    }
+    // Patch blocks read the packed coefficients: call this before storeTiles.
+    template<class Table> void preparePatches(const Plan& p,const Table& table,int width);
+    std::size_t tileTaskBytes()const{return tiles.taskBytes;}
+    std::size_t tileCoefficientBytes()const{return tiles.coefficientBytes;}
     void assemble(const AnalyticBlock& block){
         valid(true);if(materialized||initialized||count!=1||coefficients.size!=checkedProduct(n,n)||block.sources.size()!=n)
             throw std::invalid_argument("Analytic assembly requires a fresh single dense block");
@@ -471,7 +499,11 @@ public:
     cudaStream_t executionStream(){valid();return stream;}
     std::size_t fieldStateSize()const{return dofs;}
     // Device charges q = B x for a field evaluation; only the resident charge map acts.
-    void chargeProducts(const double* x,double* q){valid();if(!dofs)throw std::invalid_argument("This resident has no charge map");chargeMap.apply(x,q,stream);check(cudaGetLastError());check(cudaStreamSynchronize(stream));}
+    // The map gives charges in another basis of each host: matrix = per cell 27x27, then per face 9x9, back to the powers of xi.
+    Buffer<double> rawBasis;std::size_t rawCells=0;
+    void setRawBasis(const HostVector<double>& matrix,std::size_t cells){rawBasis.upload(matrix);rawCells=cells;ownedBytes+=rawBasis.size*sizeof(double);}
+    void chargeProducts(const double* x,double* q){valid();if(!dofs)throw std::invalid_argument("This resident has no charge map");chargeMap.apply(x,q,stream);
+        if(rawBasis.data){const auto hosts=rawCells+(n-27*rawCells)/9;rawCharges<<<unsigned((hosts+63)/64),64,0,stream>>>(rawCells,hosts,rawBasis.data,q);}check(cudaGetLastError());check(cudaStreamSynchronize(stream));}
     // Internal device-to-device application for Krylov vectors. No host
     // vector transfer or synchronization; accepted uploaded state is untouched.
     void setChargeAction(std::shared_ptr<ResidentChargeAction> action){
@@ -508,10 +540,13 @@ public:
         if(dofs)chargeMap.apply(x,state.data,stream);
         const double* source=dofs?state.data:x;
         gatherInput<<<unsigned((n+255)/256),256,0,stream>>>(n,permutation.data,scale.data,source,input.data);check(cudaGetLastError());
-        projectRanks<<<unsigned(count),128,0,stream>>>(directions.data,count,coefficients.data,input.data,tmp.data);check(cudaGetLastError());
-        applyLeaves<<<unsigned(count),128,0,stream>>>(directions.data,count,coefficients.data,input.data,tmp.data,partial.data);check(cudaGetLastError());
         double* target=addedChargeAction?compositeChargeOutput.data:(dofs?state.data:y);
-        reduceOutput<<<unsigned((n+255)/256),256,0,stream>>>(n,rowOffsets.data,partialIndices.data,permutation.data,scale.data,partial.data,target);check(cudaGetLastError());
+        if(tiles)tiles.apply(input.data,tmp.data,partial.data,permutation.data,scale.data,target,stream);
+        else{
+            projectRanks<<<unsigned(count),128,0,stream>>>(directions.data,count,coefficients.data,input.data,tmp.data);check(cudaGetLastError());
+            applyLeaves<<<unsigned(count),128,0,stream>>>(directions.data,count,coefficients.data,input.data,tmp.data,partial.data);check(cudaGetLastError());
+            reduceOutput<<<unsigned((n+255)/256),256,0,stream>>>(n,rowOffsets.data,partialIndices.data,permutation.data,scale.data,partial.data,target);check(cudaGetLastError());
+        }
         if(addedChargeAction)addedChargeAction->add(source,target,stream);
         if(dofs)chargeTranspose.apply(target,y,stream);
     }

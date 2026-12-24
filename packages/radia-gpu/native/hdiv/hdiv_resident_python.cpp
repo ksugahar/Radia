@@ -26,7 +26,7 @@ radia_hdiv_bh::Law lawFromDict(py::dict lawData,std::size_t& bytes){
     for(const char* key:{"knots","coefficients","integral_base","cap","barrier_slope","last_field","initial_reluctivity"})if(!lawData.contains(key))throw py::value_error("Incomplete inverse BH law");
     if(!py::isinstance<Array<double>>(lawData["knots"])||!py::isinstance<Array<double>>(lawData["coefficients"])||!py::isinstance<Array<double>>(lawData["integral_base"]))throw py::value_error("Inverse BH arrays require contiguous float64");
     auto knots=py::cast<Array<double>>(lawData["knots"]),coefficients=py::cast<Array<double>>(lawData["coefficients"]),base=py::cast<Array<double>>(lawData["integral_base"]);
-    if(knots.ndim()!=1||knots.size()<2||knots.size()>4096||coefficients.ndim()!=1||coefficients.size()!=4*(knots.size()-1)||base.ndim()!=1||base.size()!=knots.size())throw py::value_error("Inverse BH law shape exceeded");
+    if(knots.ndim()!=1||knots.size()<2||knots.size()>65536||coefficients.ndim()!=1||coefficients.size()!=4*(knots.size()-1)||base.ndim()!=1||base.size()!=knots.size())throw py::value_error("Inverse BH law shape exceeded");
     return radia_hdiv_bh::Law{snapshot<double,radia_hmatrix_cuda::HostFaultAllocator<double>>(knots,bytes),snapshot<double,radia_hmatrix_cuda::HostFaultAllocator<double>>(coefficients,bytes),snapshot<double,radia_hmatrix_cuda::HostFaultAllocator<double>>(base,bytes),py::cast<double>(lawData["cap"]),py::cast<double>(lawData["barrier_slope"]),py::cast<double>(lawData["last_field"]),py::cast<double>(lawData["initial_reluctivity"])};
 }
 template<class T>radia_hmatrix_cuda::HostVector<T> rows(Array<T> a,std::size_t width,std::size_t& bytes,const char* what){
@@ -100,7 +100,7 @@ std::shared_ptr<DeviceOperator> constructFlat(Array<double> cells,Array<double> 
     const std::string& family,py::object cellNumbers,py::object faceNumbers,py::object curveGl,py::object curveGw,
     py::object cellMassRule,py::object faceMassRule,py::object hexRules,py::object hexBands,py::object hostTypes,py::object mixedCharges,
     py::object imageMasks,py::object imageSigns,py::object imageRotations,bool periodicTrace,py::object pointFmm,py::object acaPartition,
-    std::shared_ptr<LatticeChargeOperator> lattice, bool fp32Pairs) {
+    std::shared_ptr<LatticeChargeOperator> lattice, bool fp32Pairs,py::object patchDofs) {
     if(backend!="gpu")throw py::value_error("The device charge Gram requires explicit backend='gpu'");
     if(compression!="dense"&&compression!="aca"&&compression!="hca"&&compression!="fmm")
         throw py::value_error("compression must be explicit dense, aca, hca or experimental fmm");
@@ -135,8 +135,8 @@ std::shared_ptr<DeviceOperator> constructFlat(Array<double> cells,Array<double> 
     FlatInput input{snapshot(cells,bytes),snapshot(faces,bytes),flat(tet),flat(tri),flat(tetLow),flat(triLow),
         integers(host),integers(kind),integers(expo),farFactor,compression};
     input.family=family;
-    if(fp32Pairs&&(family=="hex"||lattice||compression=="fmm"||compression=="hca"))
-        throw py::value_error("FP32 pair products require tetrahedral touching/near blocks in a dense or ACA Gram");
+    if(fp32Pairs&&((family=="hex"&&compression!="aca")||lattice||compression=="fmm"||compression=="hca"))
+        throw py::value_error("FP32 requires tetrahedral touching/near blocks in a dense or ACA Gram, or a pure HEX ACA Gram");
     input.fp32Pairs=fp32Pairs;
     auto typed=[](const py::object& value,const char* what,auto tag){using T=decltype(tag);
         if(!py::isinstance<Array<T>>(value))throw py::value_error(std::string(what)+" requires a contiguous array of the declared dtype");
@@ -149,6 +149,11 @@ std::shared_ptr<DeviceOperator> constructFlat(Array<double> cells,Array<double> 
     if(hostTypes.is_none()==mixed||mixedCharges.is_none()==mixed)throw py::value_error("host_types and mixed_charges are required for family='mixed' and rejected otherwise");
     if(mixed)input.hostTypes=integers(typed(hostTypes,"host_types",std::int32_t{}));
     if(imageMasks.is_none()!=imageSigns.is_none())throw py::value_error("image_masks and image_signs go together");
+    if(!patchDofs.is_none()){
+        auto patches=typed(patchDofs,"patch_dofs",std::int32_t{});
+        if(patches.ndim()!=2||patches.shape(1)<2||patches.shape(1)>INT_MAX)throw py::value_error("patch_dofs requires (patches,width) int32 rows");
+        input.patchDofs=integers(patches.reshape({-1}));input.patchWidth=int(patches.shape(1));
+    }
     if(!imageMasks.is_none()){input.imageMasks=integers(typed(imageMasks,"image_masks",std::int32_t{}));input.imageSigns=flat(typed(imageSigns,"image_signs",double{}));
         if(!imageRotations.is_none())input.imageAngles=flat(typed(imageRotations,"image_rotations",double{}));}
     else if(!imageRotations.is_none())throw py::value_error("image_rotations requires image_masks");
@@ -214,11 +219,13 @@ std::shared_ptr<DeviceOperator> constructFlat(Array<double> cells,Array<double> 
 void registerMaterialStaging(py::module_&);
 static int newtonMode(const std::string& preconditioner){
     if(preconditioner=="reference-diagonal")return 0;if(preconditioner=="reference-chebyshev")return 1;if(preconditioner=="reference-chebyshev-graph")return 2;
+    if(preconditioner=="patch")return 3;
     throw py::value_error("Unsupported explicit Newton reference preconditioner");
 }
 static int massMode(const std::string& preconditioner){
     if(preconditioner=="mass-diagonal")return 0;if(preconditioner=="mass-cholesky")return 1;if(preconditioner=="mass-polynomial")return 2;
     if(preconditioner=="mass-polynomial-graph")return 3;if(preconditioner=="mass-chebyshev")return 4;if(preconditioner=="mass-chebyshev-graph")return 5;
+    if(preconditioner=="patch")return 6;
     throw py::value_error("Unsupported material preconditioner");
 }
 static py::dict publishNewton(const NewtonResult& result){
@@ -371,7 +378,7 @@ PYBIND11_MODULE(_hdiv_cuda,m) {
     m.def("_inverse_bh_samples",[](Array<double> knots,Array<double> coefficients,Array<double> base,
         Array<double> amplitudes,double cap,double barrier,double last,double initial,const std::string& backend){
         if(backend!="gpu")throw py::value_error("Inverse BH requires explicit backend='gpu'");
-        if(knots.ndim()!=1||knots.size()<2||knots.size()>4096||coefficients.ndim()!=1||coefficients.size()!=4*(knots.size()-1)||
+        if(knots.ndim()!=1||knots.size()<2||knots.size()>65536||coefficients.ndim()!=1||coefficients.size()!=4*(knots.size()-1)||
            base.ndim()!=1||base.size()!=knots.size()||amplitudes.ndim()!=1||amplitudes.size()<1||amplitudes.size()>65536)
             throw py::value_error("Inverse BH payload shape or budget exceeded");
         std::size_t bytes=0;radia_hdiv_bh::Law law{snapshot<double,radia_hmatrix_cuda::HostFaultAllocator<double>>(knots,bytes),snapshot<double,radia_hmatrix_cuda::HostFaultAllocator<double>>(coefficients,bytes),snapshot<double,radia_hmatrix_cuda::HostFaultAllocator<double>>(base,bytes),cap,barrier,last,initial};
@@ -463,13 +470,13 @@ PYBIND11_MODULE(_hdiv_cuda,m) {
            py::arg("curve_gl")=py::none(),py::arg("curve_gw")=py::none(),py::arg("cell_mass_rule")=py::none(),
            py::arg("face_mass_rule")=py::none(),py::arg("hex_rules")=py::none(),py::arg("hex_bands")=py::none(),
            py::arg("host_types")=py::none(),py::arg("mixed_charges")=py::none(),
-           py::arg("image_masks")=py::none(),py::arg("image_signs")=py::none(),py::arg("image_rotations")=py::none(),py::arg("periodic_trace")=false,py::arg("point_fmm")=py::none(),py::arg("aca_partition")=py::none(),py::arg("lattice")=nullptr,py::arg("fp32_pairs")=false,
+           py::arg("image_masks")=py::none(),py::arg("image_signs")=py::none(),py::arg("image_rotations")=py::none(),py::arg("periodic_trace")=false,py::arg("point_fmm")=py::none(),py::arg("aca_partition")=py::none(),py::arg("lattice")=nullptr,py::arg("fp32_pairs")=false,py::arg("patch_dofs")=py::none(),
            "Generate the flat-TET BDM1/BDM2 charge Gram (explicit 'dense' block or device 'aca' leaves), B and B^T on the device; only geometry, monomials, rules, NGSolve tables and the geometric partition cross.")
       .def("assembly",[](DeviceOperator& self){Assembly a;{py::gil_scoped_release release;a=self.assembly();}
           py::dict d;d["route"]=a.route;d["charges"]=a.charges;d["setup_peak_device_bytes"]=a.setupBytes;
           d["kernel_launches"]=a.launches;d["compression"]=a.compression;
-          if(a.reportsPairCounts){py::dict pairs;pairs["fp32_tet_pairs"]=a.pairCounts[0];
-              pairs["fp64_hex_mixed_pairs"]=a.pairCounts[1];d["pair_precision_counts"]=pairs;}
+          if(a.reportsPairCounts){py::dict pairs;pairs["fp32_pairs"]=a.pairCounts[0];
+              pairs["fp64_pairs"]=a.pairCounts[1];d["pair_precision_counts"]=pairs;}
           py::dict counters;
           for(const auto& c:a.counters)counters[py::str(c.first)]=c.second;d["hmatrix"]=counters;py::list ledger;
           if(a.budget.empty())d["charge_budget"]=py::none();
@@ -551,7 +558,7 @@ PYBIND11_MODULE(_hdiv_cuda,m) {
           if(rhs.ndim()!=1||std::size_t(rhs.size())!=n)throw py::value_error("Linear material RHS dimension mismatch");
           const int mode=massMode(preconditioner);LinearOptions options{invChi,tolerance,maximumIterations,mode};
           if(!degree.is_none()||!lower.is_none()){
-              if(mode<4)throw py::value_error("Chebyshev settings require mass-chebyshev");
+              if(mode!=4&&mode!=5)throw py::value_error("Chebyshev settings require mass-chebyshev");
               if(!degree.is_none())options.degree=py::cast<int>(degree);if(!lower.is_none())options.lowerFraction=py::cast<double>(lower);}
           std::size_t bytes=0;const auto b=snapshot(rhs,bytes);LinearResult result;
           {py::gil_scoped_release release;result=self.solve_linear(mass,b,options);}

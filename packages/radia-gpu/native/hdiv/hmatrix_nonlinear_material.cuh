@@ -19,12 +19,14 @@ template<class RhsAllocator,class StateAllocator>inline radia_hdiv_python::Newto
     const auto n=op.dimension();
     if(!op.isDemag()||material.dofs()!=n||rhs.size()!=n||initial.size()!=n||!preparedReferenceMass.map||!preparedReferenceMass.diagonal||preparedReferenceMass.n!=n||
        !std::isfinite(options.tolerance)||options.tolerance<=0||options.tolerance>1e-6||!std::isfinite(options.linearTolerance)||options.linearTolerance<=0||options.linearTolerance>1e-4||
-       options.maximumIterations<1||options.maximumIterations>100||options.maximumLinearIterations<1||options.maximumLinearIterations>100000||options.preconditioner<0||options.preconditioner>2||options.degree<1||options.degree>64||!std::isfinite(options.lowerFraction)||options.lowerFraction<=0||options.lowerFraction>=1)
+       options.maximumIterations<1||options.maximumIterations>100||options.maximumLinearIterations<1||options.maximumLinearIterations>100000||options.preconditioner<0||options.preconditioner>3||options.degree<1||options.degree>64||!std::isfinite(options.lowerFraction)||options.lowerFraction<=0||options.lowerFraction>=1)
         throw std::invalid_argument("Invalid shared Newton options or dimensions");
-    if(options.preconditioner!=0&&!preparedReferenceMass.hasBound)throw std::invalid_argument("Reference mass lacks its spectral bound");
+    const bool patch=options.preconditioner==3;
+    if(patch&&!op.patches)throw std::invalid_argument("This operator was prepared without preconditioner patches");
+    if(options.preconditioner!=0&&!patch&&!preparedReferenceMass.hasBound)throw std::invalid_argument("Reference mass lacks its spectral bound");
     for(double v:rhs)if(!std::isfinite(v))throw std::invalid_argument("Nonfinite Newton RHS");
     for(double v:initial)if(!std::isfinite(v))throw std::invalid_argument("Nonfinite Newton initial state");
-    const bool chebyshev=options.preconditioner!=0,graph=options.preconditioner==2;
+    const bool chebyshev=options.preconditioner==1||options.preconditioner==2,graph=options.preconditioner==2;
     const std::size_t bytes=checkedProduct(n,sizeof(double)),workBytes=checkedProduct(bytes,chebyshev?6:7);
     std::size_t free,total;
     check(cudaMemGetInfo(&free,&total));
@@ -92,9 +94,10 @@ template<class RhsAllocator,class StateAllocator>inline radia_hdiv_python::Newto
         const auto action=[&](const double* direction,double* output,cudaStream_t actionStream){
             material.applyFrozenDevice(direction,output,actionStream,epoch);
         };
+        if(patch)material.factorPatches(*op.patches,stream,epoch);
         if(!chebyshev)material.frozenDiagonal(preparedReferenceMass.diagonal,diagonal.data,stream,epoch);
         const auto linear=solveMaterialOperand(op,referenceMass,HostVector<double>{},1.,options.linearTolerance,
-            options.maximumLinearIterations,nullptr,false,graph,chebyshev,options.degree,options.lowerFraction,action,r.data,delta.data);
+            options.maximumLinearIterations,nullptr,false,graph,chebyshev,options.degree,options.lowerFraction,action,r.data,delta.data,true,patch?op.patches.get():nullptr);
         result.graphLaunches+=linear.preconditionerGraphLaunches;
         result.scalarResultBytes+=linear.scalarResultBytes;
         const double decrement=dot(r.data,delta.data);

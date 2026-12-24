@@ -137,51 +137,47 @@ __global__ void flatMassDiagnostics(std::size_t nd,const std::size_t* offsets,co
         sum+=fabs(v/d);}
     diagonal[row]=d;rowBound[row]=sum;
 }
-// Rows [first, first+count) of the frozen material tangent on the reference mass pattern:
-// T_rs = sum_q E_qr^T w_q (sec_q I + (dif_q - sec_q) n_q n_q^T) E_qs, the action of materialPointFields.
-// One thread per row over its incident (element, slot) entries in ascending element order:
-// deterministic, with no floating-point atomics. Groups add up, one launch after another.
-__global__ void flatTangentRows(std::size_t first,std::size_t count,std::size_t local,std::size_t rule,std::size_t nq,std::size_t nodes,
-    const double* vertices,const double* maps,const int* elementClass,const int* elementDofs,const int* elementPoints,const double* shapes,
-    const std::size_t* incidenceOffsets,const unsigned* incidence,const std::size_t* massOffsets,const std::size_t* massIndices,
-    const double* v,const double* amplitude,const double* law,const double* weights,double* values,int* invalid,
-    const double* coneSlack,double coneCap,double coneBarrier){
-    const auto index=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;if(index>=count)return;const auto d=first+index;
-    for(auto at=incidenceOffsets[d];at<incidenceOffsets[d+1];++at){
-        const auto e=std::size_t(incidence[at])/local,i=std::size_t(incidence[at])%local;double affine[3][3];double det=0.;const double (*J)[3]=affine;
-        if(nodes==4)det=affineTet(vertices+12*e,affine);
-        const double* S=shapes+std::size_t(elementClass[e])*rule*local*3;const int* dofs=elementDofs+e*local;
-        for(std::size_t j=0;j<local;++j){radia_hmatrix_cuda::CompensatedDeviceSum sum;
-            for(std::size_t k=0;k<rule;++k){if(nodes!=4){const double* row=maps+elementMapDoubles*(e*rule+k);J=tabulatedJacobian(row);det=row[9];}
-                const auto q=std::size_t(elementPoints[e*rule+k]);
-                const double* Sk=S+k*local*3;
-                const double w=weights[q];
-                double column[3];
-                for(int c=0;c<3;++c)column[c]=piolaValue(J,det,Sk+3*j,c);
-                if(coneSlack){
-                    const double point[3]={v[q],v[nq+q],v[2*nq+q]};
-                    double tensor[9],logSlack;
-                    radia_planar_energy::HDivConePoint(point,coneCap,coneSlack[q],coneBarrier,tensor,logSlack);
-                    for(int c=0;c<3;++c){
-                        double action=0.;
-                        for(int d=0;d<3;++d)action+=tensor[3*c+d]*column[d];
-                        sum.addProduct(piolaValue(J,det,Sk+3*i,c),w*action);
-                    }
-                }else{
-                    const double sec=law[q],dif=law[nq+q],a=amplitude[q];
-                    double direction[3];
-                    radia_hmatrix_cuda::CompensatedDeviceSum dot;
-                    for(int c=0;c<3;++c){
-                        direction[c]=a>0?v[std::size_t(c)*nq+q]/a:0.;
-                        dot.addProduct(direction[c],column[c]);
-                    }
-                    for(int c=0;c<3;++c)
-                        sum.addProduct(piolaValue(J,det,Sk+3*i,c),w*(sec*column[c]+(dif-sec)*direction[c]*dot.get()));
-                }
-            }
-            std::size_t slot=0;if(!flatMassFind(massOffsets,massIndices,d,std::size_t(dofs[j]),slot)){atomicExch(invalid,1);return;}
-            values[slot]+=sum.get();}
-    }
+// Frozen material tangent K_rs = sum_q E_qr^T w_q T_q E_qs on the reference mass pattern, in two launches per
+// element batch, with T_q = sec_q I + (dif_q - sec_q) n_q n_q^T (the action of materialPointFields) or the cone tensor.
+// E = J S/det J, so R_q = w_q J^T T_q J/det^2 acts on the tabulated shapes S: this kernel stores R_q S_j of every point.
+__global__ void flatTangentColumns(std::size_t first,std::size_t count,std::size_t local,std::size_t rule,std::size_t nq,std::size_t nodes,
+    const double* vertices,const double* maps,const int* elementClass,const int* elementPoints,const double* shapes,
+    const double* v,const double* amplitude,const double* law,const double* weights,
+    const double* coneSlack,double coneCap,double coneBarrier,double* columns){
+    const auto t=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;if(t>=count*rule)return;
+    const auto e=first+t/rule,k=t%rule,q=std::size_t(elementPoints[e*rule+k]);
+    double affine[3][3];double det=0.;const double (*J)[3]=affine;
+    if(nodes==4)det=affineTet(vertices+12*e,affine);else{const double* row=maps+elementMapDoubles*(e*rule+k);J=tabulatedJacobian(row);det=row[9];}
+    const double point[3]={v[q],v[nq+q],v[2*nq+q]};double T[9];
+    if(coneSlack){double logSlack;radia_planar_energy::HDivConePoint(point,coneCap,coneSlack[q],coneBarrier,T,logSlack);}
+    else{const double sec=law[q],dif=law[nq+q],a=amplitude[q];
+        for(int c=0;c<3;++c)for(int d=0;d<3;++d)T[3*c+d]=(c==d?sec:0.)+(a>0?(dif-sec)*(point[c]/a)*(point[d]/a):0.);}
+    double R[9];const double scale=weights[q]/det/det;
+    for(int a=0;a<3;++a)for(int b=0;b<3;++b){double sum=0.;
+        for(int c=0;c<3;++c)for(int d=0;d<3;++d)sum+=J[c][a]*T[3*c+d]*J[d][b];
+        R[3*a+b]=scale*sum;}
+    const double* S=shapes+(std::size_t(elementClass[e])*rule+k)*local*3;double* out=columns+3*rule*local*(t/rule)+3*k;
+    for(std::size_t j=0;j<local;++j)for(int a=0;a<3;++a)out[3*rule*j+a]=R[3*a]*S[3*j]+R[3*a+1]*S[3*j+1]+R[3*a+2]*S[3*j+2];
+}
+// One thread per element-local pair of the batch. A launch adds the elements that come `rank`-th among those of their row's
+// DOF, so no two threads of a launch meet in one slot: ascending element order, no floating-point atomics.
+__global__ void flatTangentEntries(std::size_t first,std::size_t count,std::size_t rank,std::size_t local,std::size_t rule,
+    const int* elementClass,const int* elementDofs,const double* shapes,const std::size_t* incidenceOffsets,const unsigned* incidence,
+    const std::size_t* massOffsets,const std::size_t* massIndices,const double* columns,double* values,int* invalid){
+    const auto t=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;if(t>=count*local*local)return;
+    const auto b=t/(local*local),e=first+b,i=(t/local)%local,j=t%local;const int* dofs=elementDofs+e*local;
+    const auto row=std::size_t(dofs[i]),at=incidenceOffsets[row]+rank;
+    if(at>=incidenceOffsets[row+1]||std::size_t(incidence[at])!=e*local+i)return;
+    // A periodic element one cell across lists a DOF twice: its first slot takes all of them.
+    for(std::size_t m=0;m<j;++m)if(dofs[m]==dofs[j])return;
+    const double* S=shapes+std::size_t(elementClass[e])*rule*local*3+3*i;double sum=0.;
+    for(std::size_t m=j;m<local;++m){if(dofs[m]!=dofs[j])continue;const double* V=columns+3*rule*(local*b+m);
+        for(std::size_t k=0;k<rule;++k){const double* s=S+3*local*k;sum+=s[0]*V[3*k]+s[1]*V[3*k+1]+s[2]*V[3*k+2];}}
+    std::size_t slot=0;if(!isfinite(sum)||!flatMassFind(massOffsets,massIndices,row,std::size_t(dofs[j]),slot)){atomicExch(invalid,1);return;}
+    values[slot]+=sum;
+}
+__global__ void flatMostElements(std::size_t nd,const std::size_t* offsets,int* most){
+    const auto d=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;if(d<nd)atomicMax(most,int(offsets[d+1]-offsets[d]));
 }
 // Sums one group's transpose into the mesh vector (mixed meshes only).
 __global__ void flatEvaluationAdd(std::size_t nd,const double* partial,double* g){
@@ -194,6 +190,7 @@ struct FlatEvaluationGroup {
     std::size_t ne=0,local=0,rule=0,nq=0,nd=0,nodes=4;
     Buffer<double> vertices,shapes,ruleRows,maps;Buffer<int> classes,dofs,points;Buffer<unsigned char> order;
     Buffer<std::size_t> incidenceOffsets;Buffer<unsigned> incidence;
+    std::size_t mostElements=0;   // elements sharing one degree of freedom, counted on first use
     std::size_t bytes()const{
         return (vertices.size+shapes.size+ruleRows.size+maps.size)*sizeof(double)+(classes.size+dofs.size+points.size)*sizeof(int)+order.size+
                incidenceOffsets.size*sizeof(std::size_t)+incidence.size*sizeof(unsigned);
@@ -209,12 +206,23 @@ struct FlatEvaluationGroup {
     }
     void addFrozenTangent(const radia_hmatrix_cuda::DeviceMap& pattern,const double* v,const double* amplitude,const double* law,const double* weights,double* values,int* invalid,cudaStream_t stream,
                           const double* coneSlack=nullptr,double coneCap=0.,double coneBarrier=0.){
-        // One launch per row batch: a row costs local*rule products per incident slot.
-        constexpr std::size_t batch=8192;
-        for(std::size_t first=0;first<nd;first+=batch){const auto rows=std::min(batch,nd-first);
-            flatTangentRows<<<unsigned((rows+63)/64),64,0,stream>>>(first,rows,local,rule,nq,nodes,vertices.data,maps.data,classes.data,dofs.data,points.data,shapes.data,
-                incidenceOffsets.data,incidence.data,pattern.offsets.data,pattern.indices.data,v,amplitude,law,weights,values,invalid,coneSlack,coneCap,coneBarrier);
-            radia_hmatrix_cuda::check(cudaGetLastError());}
+        using namespace radia_hmatrix_cuda;
+        if(!mostElements){
+            Buffer<int> most;most.upload(HostVector<int>{0});
+            flatMostElements<<<unsigned((nd+255)/256),256,0,stream>>>(nd,incidenceOffsets.data,most.data);check(cudaGetLastError());
+            int value=0;check(cudaMemcpyAsync(&value,most.data,sizeof(int),cudaMemcpyDeviceToHost,stream));check(cudaStreamSynchronize(stream));
+            if(value<1)throw std::runtime_error("The material evaluation has no element degrees of freedom");
+            mostElements=std::size_t(value);
+        }
+        const std::size_t one=checkedProduct(3*rule,local),batch=std::min(ne,std::max<std::size_t>(1,(std::size_t(1)<<23)/one));
+        Buffer<double> columns;columns.allocate(checkedProduct(batch,one));
+        for(std::size_t first=0;first<ne;first+=batch){const auto elements=std::min(batch,ne-first);
+            flatTangentColumns<<<unsigned((elements*rule+63)/64),64,0,stream>>>(first,elements,local,rule,nq,nodes,vertices.data,maps.data,classes.data,points.data,
+                shapes.data,v,amplitude,law,weights,coneSlack,coneCap,coneBarrier,columns.data);check(cudaGetLastError());
+            for(std::size_t rank=0;rank<mostElements;++rank){
+                flatTangentEntries<<<unsigned((elements*local*local+127)/128),128,0,stream>>>(first,elements,rank,local,rule,classes.data,dofs.data,shapes.data,
+                    incidenceOffsets.data,incidence.data,pattern.offsets.data,pattern.indices.data,columns.data,values,invalid);check(cudaGetLastError());}}
+        check(cudaStreamSynchronize(stream));   // the batch buffer ends here
     }
 };
 // Tet, pyramid and hex groups write disjoint points of E x; E^T y sums the groups in order.

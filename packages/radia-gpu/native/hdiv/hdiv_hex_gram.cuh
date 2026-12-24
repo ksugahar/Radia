@@ -31,6 +31,7 @@
 #include "hmatrix_resident.cuh"
 #include "rad_hdiv_quadrature.h"
 #define RADIA_TYPED_KERNEL __device__
+#define RADIA_TYPED_SHARED __host__ __device__
 #define RADIA_TYPED_FIELD rad_hdiv_cuda
 #include "hdiv_typed_host_math.inc"
 namespace radia_hmatrix_cuda {

@@ -22,7 +22,7 @@ struct NewtonStep {double residual=0,energy=0,alpha=0,linearResidual=0;int linea
 struct NewtonResult {radia_hdiv_bh::BoundaryVector<double> x;radia_hdiv_bh::BoundaryVector<NewtonStep> history;double residual=0,energy=0;std::size_t graphLaunches=0,inputBytes=0,outputBytes=0,scalarResultBytes=0;};
 // Linear material solve A=B^T G B+inv_chi M over a device-built mass context.
 // preconditioner: 0 mass-diagonal, 1 mass-cholesky, 2 mass-polynomial, 3 mass-polynomial-graph,
-// 4 mass-chebyshev, 5 mass-chebyshev-graph.
+// 4 mass-chebyshev, 5 mass-chebyshev-graph, 6 patch.
 struct LinearOptions {double invChi=0,tolerance=0;int maximumIterations=0,preconditioner=0,degree=8;double lowerFraction=.1;};
 struct LinearResult {radia_hdiv_bh::BoundaryVector<double> x;int iterations=0;double relativeResidual=0;std::size_t ownedBytes=0,graphLaunches=0;};
 struct Stats {std::size_t dimension,owned_bytes,applications;bool closed;};
@@ -57,6 +57,8 @@ struct FlatInput {
     radia_hmatrix_cuda::HostVector<int> imageMasks;
     radia_hmatrix_cuda::HostVector<double> imageSigns,imageAngles;
     bool fp32Pairs=false;
+    // Patches of the additive preconditioner: rows of patchWidth degrees of freedom, -1 in unused slots; empty: none.
+    radia_hmatrix_cuda::HostVector<int> patchDofs;int patchWidth=0;
 };
 // NGSolve charge-projection tables per vertex-rank class: B rows are generated
 // on the device from these and the FlatInput geometry; no B value crosses.
