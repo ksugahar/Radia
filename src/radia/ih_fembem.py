@@ -1105,7 +1105,10 @@ class _ClosedBoundary:
         self._SetLoops(loops)
 
     def Apply(self, flux):
-        return self.air @ flux
+        if not np.iscomplexobj(flux):
+            return self.air @ flux
+        potential = self.air @ np.column_stack((flux.real, flux.imag))
+        return potential[:, 0] + 1j * potential[:, 1]
 
     def _SetLoops(self, loops):
         self.loop_h = [h for h, _ in loops]
@@ -1236,7 +1239,7 @@ class _NativeVolume:
 
 
 class _ClosedVolumeInverse:
-    """Volume-only sparse Cholesky preconditioner for the general boundary route."""
+    """Volume-only BDDC preconditioner for the general boundary route."""
 
     def __init__(self, volume, rule, rules, conductivity, omega, reluctivity, surface_coefficient):
         space = ng.HCurl(volume.mesh, order=volume.globalorder, complex=True)
@@ -1250,11 +1253,19 @@ class _ClosedVolumeInverse:
             integrator.SetIntegrationRule(kind, quadrature)
         form += integrator
         normal = ng.specialcf.normal(3)
-        form += (surface_coefficient * (ng.curl(u).Trace() * normal)
-                 * (ng.curl(v).Trace() * normal)) * ng.ds(bonus_intorder=4)
-        self.factor = form.Assemble().mat.Inverse(space.FreeDofs(), inverse="sparsecholesky")
-        self.source = self.factor.CreateColVector()
-        self.result = self.factor.CreateRowVector()
+        if volume.globalorder == 1:
+            # Evaluate the same boundary integral using volume-side facet
+            # shapes. The facet rule needs two fewer bonus orders here.
+            form += (surface_coefficient * (ng.curl(u) * normal)
+                     * (ng.curl(v) * normal)) * ng.ds(skeleton=True, bonus_intorder=2)
+        else:
+            form += (surface_coefficient * (ng.curl(u).Trace() * normal)
+                     * (ng.curl(v).Trace() * normal)) * ng.ds(bonus_intorder=4)
+        self.preconditioner = ng.Preconditioner(form, "bddc", inverse="sparsecholesky")
+        self.form = form.Assemble()
+        self.factor = self.preconditioner.mat
+        self.source = self.form.mat.CreateColVector()
+        self.result = self.form.mat.CreateRowVector()
 
     def __call__(self, rhs):
         self.source.FV().NumPy()[:] = rhs
