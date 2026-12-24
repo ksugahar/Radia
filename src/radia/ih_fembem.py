@@ -250,6 +250,34 @@ def _rotation_blocks(matrix, rows, cols, name):
     return blocks
 
 
+def _check_outward_normal(mesh, face, owner):
+    """Test the boundary normal against an inward direction of the volume map."""
+    triangle = [(1, 0), (0, 1), (0, 0)]
+    square = [(0, 0), (1, 0), (1, 1), (0, 1)]
+    references = {
+        ng.ET.TET: [(1, 0, 0), (0, 1, 0), (0, 0, 1), (0, 0, 0)],
+        ng.ET.PRISM: [(x, y, z) for z in (0, 1) for x, y in triangle],
+        ng.ET.HEX: [(x, y, z) for z in (0, 1) for x, y in square],
+        ng.ET.PYRAMID: [(x, y, 0) for x, y in square] + [(0, 0, 1)],
+    }
+    vertices = references[owner.type]
+    local = dict(zip((v.nr for v in owner.vertices), vertices, strict=True))
+    reference_face = np.mean([local[v.nr] for v in face.vertices], axis=0)
+    inward = np.mean(vertices, axis=0) - reference_face
+    points = np.array([reference_face, reference_face + 1e-5 * inward])
+    position = ng.CF((ng.x, ng.y, ng.z))
+    mapped = mesh.GetTrafo(owner)(ng.IntegrationRule(points.tolist(), [1., 1.]))
+    origin, inside = np.asarray(position(mapped))
+    center = (1 / 3, 1 / 3) if face.type == ng.ET.TRIG else (.5, .5)
+    mapped_face = mesh.GetTrafo(face)(ng.IntegrationRule([center], [1.]))
+    surface, = np.asarray(position(mapped_face))
+    normal, = np.asarray(ng.specialcf.normal(3)(mapped_face))
+    scale = np.linalg.norm(inside - origin)
+    if not (scale > 0 and np.linalg.norm(origin - surface) <= .01 * scale
+            and normal @ (inside - origin) < 0):
+        raise ValueError("Workpiece boundary normal must point out of the adjacent steel cell")
+
+
 def _check_revolved_boundary(mesh, planes):
     elements = list(mesh.Elements(ng.VOL))
     if not elements or len(elements) % planes:
@@ -260,7 +288,7 @@ def _check_revolved_boundary(mesh, planes):
     for i, element in enumerate(elements):
         for face in element.faces:
             counts[face.nr] += 1
-            owners[face.nr] = i // per_sector
+            owners[face.nr] = i // per_sector, element
     if max(counts.values()) > 2:
         raise ValueError("Revolved volume has a non-manifold face")
     exterior = {face for face, count in counts.items() if count == 1}
@@ -270,7 +298,7 @@ def _check_revolved_boundary(mesh, planes):
         face, = element.faces
         if face.nr not in exterior or face.nr in labelled:
             raise ValueError("Revolved boundary face is duplicated or is not exterior")
-        sector = owners[face.nr]
+        sector, _ = owners[face.nr]
         expected = "rotation_section" if sector < 2 else "surface"
         if element.mat != expected:
             raise ValueError("Boundary labels must select exactly one rotation period")
@@ -278,6 +306,9 @@ def _check_revolved_boundary(mesh, planes):
         labelled.add(face.nr)
     if labelled != exterior or len(sectors) != planes or len(set(sectors.values())) != 1:
         raise ValueError("Revolved mesh is missing exterior faces or rotation sectors")
+    for element in mesh.Elements(ng.BND):
+        face, = element.faces
+        _check_outward_normal(mesh, element, owners[face.nr][1])
 
 
 class _RevolvedBoundary:
@@ -377,12 +408,120 @@ class _RevolvedBoundary:
 
 
 
+def _check_component_flux(mesh, h, components):
+    """Check net normal flux relative to the integrated field magnitude."""
+    faces = list(mesh.Elements(ng.BND))
+    normal_flux = h * ng.specialcf.normal(3)
+    magnitude = ng.sqrt(h.real * h.real + h.imag * h.imag)
+    flux = np.asarray(ng.Integrate(normal_flux, mesh, ng.BND, order=10, element_wise=True))
+    scale = np.asarray(ng.Integrate(magnitude, mesh, ng.BND, order=10, element_wise=True))
+    for _, vertices in components:
+        indices = [face.nr for face in faces
+                   if all(vertex.nr in vertices for vertex in face.vertices)]
+        total = np.sum(flux[indices])
+        reference = np.sum(scale[indices])
+        if not (np.isfinite(reference) and abs(total) <= 1e-5 * reference):
+            raise ValueError("Impressed or auxiliary H has nonzero net flux through a closed component")
+
+
+def _check_surface_fields(mesh, h, a):
+    """Check face circulation and Stokes' law, and return the edge periods."""
+    mu0 = 4e-7 * np.pi
+    position = ng.CF((ng.x, ng.y, ng.z))
+    normal = ng.specialcf.normal(3)
+    nodes, weights = np.polynomial.legendre.leggauss(12)
+    weights *= .5
+    edges = {}
+    fluxes = np.asarray(ng.Integrate(h * normal, mesh, ng.BND, order=10, element_wise=True))
+    h_scale = 0.
+    for face in mesh.Elements(ng.BND):
+        trafo = mesh.GetTrafo(face)
+        triangle = face.type == ng.ET.TRIG
+        corners = np.array([(1, 0), (0, 1), (0, 0)] if triangle else
+                           [(0, 0), (1, 0), (1, 1), (0, 1)])
+        vertices = [v.nr for v in face.vertices]
+        integrals = []
+        for i, u in enumerate(vertices):
+            j = (i + 1) % len(vertices)
+            v = vertices[j]
+            direction = corners[j] - corners[i]
+            points = corners[i] + .5 * (nodes[:, None] + 1) * direction
+            def mapped(points):
+                return trafo(ng.IntegrationRule(points.tolist(), weights.tolist()))
+            samples = mapped(points)
+            step = 1e-5
+            tangent = (np.asarray(position(mapped(points + step * direction)))
+                       - np.asarray(position(mapped(points - step * direction)))) / (2 * step)
+            h_values = np.asarray(h(samples))
+            a_values = np.asarray(a(samples)) / mu0
+            hc = (h_values * tangent).sum(axis=1) * weights
+            ac = (a_values * tangent).sum(axis=1) * weights
+            integrals.append((sum(hc), sum(ac), sum(abs(hc)), sum(abs(ac))))
+            edge = min(u, v), max(u, v)
+            edges[edge] = sum(hc) if u < v else -sum(hc)
+
+        samples = trafo(ng.IntegrationRule(face.type, 10))
+        flux = fluxes[face.nr]
+        physical = np.asarray(position(trafo(ng.IntegrationRule(
+            corners.tolist(), [1.] * len(corners)))))
+        outward = np.asarray(normal(samples))[0]
+        sign = np.sign(np.cross(physical[1] - physical[0],
+                                physical[-1] - physical[0]) @ outward)
+        hc, ac, hs, av = np.sum(integrals, axis=0)
+        h_scale = max(h_scale, hs.real)
+        # Scales bound cancellation in the edge sums. The small floor covers
+        # roundoff on a face where the incident field is tangent to every edge.
+        if not (abs(hc) <= 1e-4 * hs.real + 1e-10
+                and abs(sign * ac - flux) <= 1e-4 * (av.real + abs(flux)) + 1e-10):
+            raise ValueError(
+                f"Surface H circulation or H/A Stokes consistency failed on face {face.nr}: "
+                f"circulation {abs(hc):.3g} (scale {hs.real:.3g}), "
+                f"Stokes defect {abs(sign * ac - flux):.3g} (scale {av.real + abs(flux):.3g})"
+            )
+    return edges, h_scale
+
+
+def _check_loop_periods(fields):
+    if not fields:
+        return
+    adjacency = defaultdict(list)
+    for u, v in fields[0][0]:
+        adjacency[u].append(v)
+        adjacency[v].append(u)
+    columns = []
+    for edges, scale in fields:
+        potential = {}
+        for root in adjacency:
+            if root in potential:
+                continue
+            potential[root] = 0.
+            pending = [root]
+            while pending:
+                u = pending.pop()
+                for v in adjacency[u]:
+                    if v not in potential:
+                        edge = min(u, v), max(u, v)
+                        potential[v] = potential[u] + edges[edge] * (1 if u < v else -1)
+                        pending.append(v)
+        periods = np.array([value - (potential[v] - potential[u])
+                            for (u, v), value in edges.items()])
+        columns.append(periods / max(scale, np.finfo(float).tiny))
+    if np.linalg.svd(np.column_stack(columns), compute_uv=False)[-1] <= 1e-3:
+        raise ValueError("Auxiliary loops must link independent workpiece handles")
+
+
 def _drive_vector(boundary, impressed_h, impressed_a, loop_h, loop_a):
     """Return the incident load and eliminated circulation update.
 
     A coefficients are in T m, and H coefficients in A/m.
     """
     mesh, volume, flux = boundary.mesh, boundary.volume, boundary.flux
+    components = ClosedSurfaceComponents(mesh)
+    _check_component_flux(mesh, impressed_h, components)
+    _check_component_flux(mesh, loop_h, components)
+    _check_surface_fields(mesh, impressed_h, impressed_a)
+    periods, scale = _check_surface_fields(mesh, loop_h, loop_a)
+    _check_loop_periods([(periods, scale)])
     region = mesh.Boundaries("rotation_section|surface")
     normal = ng.specialcf.normal(3)
     test = volume.TestFunction()
@@ -699,9 +838,11 @@ class _RotationInverse:
 def ClosedSurfaceComponents(mesh):
     """Return each closed boundary's genus and vertex IDs."""
     volume_faces = defaultdict(int)
+    owners = {}
     for element in mesh.Elements(ng.VOL):
         for face in element.faces:
             volume_faces[face.nr] += 1
+            owners[face.nr] = element
     if not volume_faces or max(volume_faces.values()) > 2:
         raise ValueError("Workpiece volume has missing or non-manifold faces")
     exterior = {index for index, count in volume_faces.items() if count == 1}
@@ -709,6 +850,8 @@ def ClosedSurfaceComponents(mesh):
     covered = [face.nr for element in boundary for face in element.faces]
     if len(covered) != len(exterior) or set(covered) != exterior:
         raise ValueError("Workpiece boundary must cover each exterior face once")
+    for element, index in zip(boundary, covered, strict=True):
+        _check_outward_normal(mesh, element, owners[index])
     faces = [tuple(vertex.nr for vertex in element.vertices) for element in boundary]
     if not faces:
         raise ValueError("Workpiece has no boundary faces")
@@ -785,9 +928,15 @@ class _ClosedBoundary:
         from ngsolve.bem import LaplaceDL, LaplaceSL
 
         components = ClosedSurfaceComponents(mesh)
+        self.components = components
         genus = sum(count for count, _ in components)
         if len(loops) != genus:
             raise ValueError(f"Workpiece requires {genus} auxiliary loop pairs, got {len(loops)}")
+        if any(h.is_complex or a.is_complex for h, a in loops):
+            raise ValueError("Auxiliary loop fields must be real")
+        for h, _ in loops:
+            _check_component_flux(mesh, h, components)
+        _check_loop_periods([_check_surface_fields(mesh, h, a) for h, a in loops])
         self.mesh = mesh
         self.volume = volume = ng.HCurl(mesh, order=order)
         surface = mesh.Boundaries(".*")
@@ -854,8 +1003,6 @@ class _ClosedBoundary:
     def _SetLoops(self, loops):
         from scipy.linalg import cholesky, solve_triangular
 
-        if any(h.is_complex or a.is_complex for h, a in loops):
-            raise ValueError("Auxiliary loop fields must be real")
         self.loop_h = [h for h, _ in loops]
         self.loop_flux = [self.NormalFlux(h) for h in self.loop_h]
         self.loop_columns = np.empty((self.volume.ndof, len(loops)))
@@ -872,7 +1019,7 @@ class _ClosedBoundary:
             raise ValueError("Auxiliary loop Gram matrix must be finite")
         scale = abs(gram).max()
         if abs(gram - gram.T).max() > 1e-9 * scale:
-            raise ValueError("Auxiliary loop Gram matrix is not symmetric")
+            raise ValueError(f"Auxiliary loop Gram matrix is not symmetric: {abs(gram - gram.T).max() / scale:.3g} relative defect")
         gram = (gram + gram.T) / 2
         if np.linalg.eigvalsh(gram)[0] <= 1e-10 * scale:
             raise ValueError("Auxiliary loops do not form an independent positive basis")
@@ -902,11 +1049,13 @@ class _ClosedBoundary:
     def FluxLinkage(self, a, loop_h, flux, loop_flux):
         normal = ng.specialcf.normal(3)
         integrand = -ng.Cross(a, loop_h) * normal
-        return ng.Integrate(integrand * ng.ds(bonus_intorder=6), self.mesh) - loop_flux @ self.Apply(flux)
+        return ng.Integrate(integrand, self.mesh, ng.BND, order=24) - loop_flux @ self.Apply(flux)
 
     def Drive(self, h, a):
         from scipy.linalg import solve_triangular
 
+        _check_component_flux(self.mesh, h, self.components)
+        _check_surface_fields(self.mesh, h, a)
         flux = self.NormalFlux(h)
         incident = self.IncidentLoad(h, flux)
         if not self.loop_h:
@@ -987,7 +1136,7 @@ class _ReactionExpansion:
             expansions.append(expansion)
         return expansions
 
-    def _Potential(self, points):
+    def _Potential(self, points, clearance=None):
         potential = np.zeros((len(points), 3), dtype=complex)
         stack = [(self.root, np.arange(len(points)))]
         while stack:
@@ -999,6 +1148,8 @@ class _ReactionExpansion:
                 if expansions is None:
                     expansions = self._Build(cluster)
                 selected = targets[far]
+                if clearance is not None:
+                    clearance[selected] = np.minimum(clearance[selected], distance[far] - radius)
                 for component, expansion in enumerate(expansions):
                     potential[selected, component] += np.asarray(expansion.Evaluate(points[selected]))
             if not np.all(far):
@@ -1018,14 +1169,17 @@ class _ReactionExpansion:
         if not len(points):
             return np.empty((0, 3), complex), np.empty((0, 3), complex)
         mu0 = 4e-7 * np.pi
-        step = self.scale * 5e-4
-        stencil = np.concatenate([points + multiple * step * axis
+        clearance = np.full(len(points), np.inf)
+        potential = mu0 * self._Potential(points, clearance)
+        # Each accepted cluster bounds the distance to its quadrature sources.
+        step = 5e-4 * np.minimum(self.scale, clearance)
+        if np.any(step <= 4 * np.spacing(np.max(np.abs(points), axis=1))):
+            raise ValueError("Reaction observation is too close to resolve the field derivative")
+        stencil = np.concatenate([points + multiple * step[:, None] * axis
                                   for axis in np.eye(3) for multiple in (1, -1, 2, -2)])
-        values = self._Potential(np.concatenate([points, stencil]))
-        potential = mu0 * values[:len(points)]
-        shifted = values[len(points):].reshape(3, 4, len(points), 3)
+        shifted = self._Potential(stencil).reshape(3, 4, len(points), 3)
         derivative = (8 * (shifted[:, 0] - shifted[:, 1])
-                      - shifted[:, 2] + shifted[:, 3]) / (12 * step)
+                      - shifted[:, 2] + shifted[:, 3]) / (12 * step[:, None])
         magnetic_field = np.column_stack((
             derivative[1, :, 2] - derivative[2, :, 1],
             derivative[2, :, 0] - derivative[0, :, 2],
@@ -1271,6 +1425,11 @@ class VolumeFEMBEMSource:
         """Return reaction A (T m) and H (A/m) at exterior points."""
         if self.gf is None:
             raise RuntimeError("Update must succeed before requesting reaction fields")
+        points = np.asarray(points, dtype=float)
+        if points.ndim != 2 or points.shape[1] != 3 or not np.isfinite(points).all():
+            raise ValueError("Reaction points must be a finite array of shape (n, 3)")
+        if any(self.mesh(*point).nr >= 0 for point in points):
+            raise ValueError("Reaction observation points must be outside the steel")
         if self._reaction_expansion is None:
             rule, _ = self.boundary.material_rule
             vector = ng.GridFunction(ng.VectorValued(rule, dim=3))

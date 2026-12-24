@@ -315,6 +315,55 @@ def test_general_closed_source_rotates_with_complex_drive():
     assert np.linalg.norm(difference) <= 1e-6 * np.linalg.norm(field)
 
 
+def test_two_handles_can_be_driven_independently():
+    class LinearMaterial:
+        def Conductivity(self, temperature):
+            return 1e5
+
+        def Reluctivity(self, temperature, amplitude):
+            value = np.full_like(amplitude, 1 / (8e-7 * np.pi))
+            return value, value
+
+    def winding(x, radius, horizontal=False):
+        h = a = ng.CF((0., 0., 0.))
+        for q in 2 * np.pi * np.arange(192) / 192:
+            y, z = radius * np.cos(q), radius * np.sin(q)
+            d = ng.CF((ng.x - x, ng.y - radius - y, ng.z - z))
+            dl = (2 * np.pi / 192) * ng.CF((0., -z, y))
+            if horizontal:
+                d = ng.CF((ng.x - x - y, ng.y - z, ng.z))
+                dl = (2 * np.pi / 192) * ng.CF((-z, y, 0.))
+            distance = ng.sqrt(d * d)
+            h += ng.Cross(dl, d) / (4 * np.pi * distance**3)
+            a += 1e-7 * dl / distance
+        return h.Compile(), a.Compile()
+
+    mesh = _mesh_with_holes([-.5, .5])
+    loops = [winding(-.5, .31, horizontal=True), winding(.5, .31, horizontal=True)]
+    drives = [winding(-.45, .85), winding(.45, .85)]
+    zero = ng.CF((0., 0., 0.))
+    ng.SetNumThreads(2)
+    with ng.TaskManager():
+        source = VolumeFEMBEMSource(mesh, LinearMaterial(), 1., *drives[0],
+                                    loops=loops, order=1)
+        fields = []
+        for h, a in drives:
+            source.UpdateDrive(h, a)
+            source.Update(293.)
+            assert source.power > 0
+            assert source.update_work["relative_residuals"][-1] <= 1e-6
+            fields.append(source.gf.vec.FV().NumPy().copy())
+        with pytest.raises(ValueError, match="Stokes"):
+            source.UpdateDrive(drives[0][0], zero)
+        with pytest.raises(ValueError, match="independent workpiece handles"):
+            VolumeFEMBEMSource(mesh, LinearMaterial(), 1., *drives[0],
+                               loops=[loops[0], loops[0]], order=1)
+        with pytest.raises(ValueError, match="independent workpiece handles"):
+            VolumeFEMBEMSource(mesh, LinearMaterial(), 1., *drives[0],
+                               loops=[loops[0], (zero, zero)], order=1)
+    assert np.linalg.matrix_rank(fields) == 2
+
+
 def test_reaction_multipoles_match_direct_kernel():
     from radia.ih_fembem import _ReactionExpansion
 
