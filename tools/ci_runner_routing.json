@@ -152,6 +152,7 @@
         "packages/radia-gpu/src/radia_gpu/_cuda_runtime_windows.py",
         "packages/radia-gpu/build_python_gpu.py",
         "packages/radia-gpu/src/radia_gpu/hdiv_gpu.py",
+        "tools/assemble_radia_gpu_wheel.py",
         "tools/python_gpu_payload.py",
         "tools/prepare_hdiv_mesh_receipt.py",
         "tools/check_python_gpu_coexistence.py",
@@ -162,7 +163,7 @@
         "tools/prequalify_workstation_gpu.py",
         "packages/radia-gpu/agreement_routes.json"
       ],
-      "audit_sha256": "5e75d0aa04de26994b7cf7c1fc1eb8a85233a092a511b0f416d6e85cbab6e856",
+      "audit_sha256": "92b25c3077119d433eb4dc39136c1f92cff300a50f061a0b683fb5d1437a5e56",
       "deferred_or_mocked_imports": {
         "tools/verify_cpu_wheel.py": [
           "radia",

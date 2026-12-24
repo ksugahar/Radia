@@ -66,10 +66,25 @@ def strip_cuda(path):
         os.replace(repacked, path)
 
 
-def verify_import():
+def verify_import(*, bundled_gpu=False):
     import importlib.metadata
     import importlib.util
-    import radia
+    class RejectGPUImport:
+        def find_spec(self, fullname, path=None, target=None):
+            if fullname == "radia._gpu" or fullname.startswith("radia._gpu."):
+                raise AssertionError(f"CPU import attempted to load {fullname}")
+            return None
+
+    guard = RejectGPUImport()
+    sys.meta_path.insert(0, guard)
+    try:
+        import radia
+        from radia.fin_volume import SolveFinVolumeGraphicsProcessingUnit
+        # Classic CPU construction and field evaluation exercise the installed native module.
+        source = radia.MagnetBox([0, 0, 0], [1, 1, 1], [0, 0, 1])
+        radia.Field(source, "bz", [0, 0, 2])
+    finally:
+        sys.meta_path.remove(guard)
 
     if not Path(radia.__file__).resolve().is_relative_to(Path(sys.prefix).resolve()):
         raise ValueError("Radia import is outside the wheel environment")
@@ -78,18 +93,18 @@ def verify_import():
     if any(d.metadata["Name"].lower().startswith("nvidia-") for d in importlib.metadata.distributions()):
         raise ValueError("The CPU import test environment contains CUDA runtime distributions")
 
-    from radia.fin_volume import SolveFinVolumeGraphicsProcessingUnit
     try:
         SolveFinVolumeGraphicsProcessingUnit(None, frequency=1.0, sigma=1.0, current_A=1.0)
     except RuntimeError as error:
-        if str(error) != "This Radia wheel does not contain GPU parts":
+        expected = "Install radia[gpu] for the exact CUDA runtime" if bundled_gpu else "This Radia wheel does not contain GPU parts"
+        if str(error) != expected:
             raise
     else:
         raise ValueError("An explicit GPU request did not fail on the CPU wheel")
 
 
 
-def verify(path: Path, *, cuda_free=False) -> dict:
+def verify(path: Path, *, cuda_free=False, bundled_gpu=False, source_sha=None) -> dict:
     with zipfile.ZipFile(path) as archive:
         names = archive.namelist()
         if len(names) != len(set(names)):
@@ -137,6 +152,30 @@ def verify(path: Path, *, cuda_free=False) -> dict:
                         cuda.append(name)
             if cuda:
                 raise ValueError("CPU wheel contains CUDA content: " + ", ".join(cuda))
+        bundled = [name for name in names if name.startswith("radia/_gpu/")]
+        if bundled_gpu:
+            from python_gpu_payload import MODULES, verify_payload
+            if not path.name.endswith("-win_amd64.whl") or path.stat().st_size > 100_000_000:
+                raise ValueError("Unexpected bundled Windows wheel platform or size")
+            binaries = [name for name in bundled if name.endswith(".pyd")]
+            if {PurePosixPath(name).name.split(".")[0] for name in binaries} != set(MODULES) or len(binaries) != len(MODULES):
+                raise ValueError("Expected exactly six bundled CUDA modules")
+            if "radia/_gpu/__init__.py" not in bundled or any(
+                not name.endswith((".py", ".pyd", ".pyd.build.json")) for name in bundled
+            ):
+                raise ValueError("Unexpected bundled CUDA package contents")
+            commits = set()
+            for name in binaries:
+                record = json.loads(archive.read(name + ".build.json"))
+                commit = record.get("source_commit", "")
+                verify_payload(PurePosixPath(name).name, archive.read(name), record, commit)
+                if source_sha is not None and commit != source_sha:
+                    raise ValueError("Bundled CUDA module source differs from the candidate")
+                commits.add(commit)
+            if len(commits) != 1:
+                raise ValueError("Bundled CUDA modules have different source commits")
+        elif bundled:
+            raise ValueError("CPU wheel contains bundled GPU content")
         if gpu_payloads:
             raise ValueError('CPU wheel contains GPU payload: ' + ', '.join(gpu_payloads))
         if retired_equation:
@@ -144,7 +183,7 @@ def verify(path: Path, *, cuda_free=False) -> dict:
         if forbidden:
             raise ValueError('CPU wheel contains radia-simulink integration payload: ' + ', '.join(forbidden))
     return dict(passed=True, distribution='radia', version=metadata['Version'],
-                gpu_integration_absent=True, runtime_qualified=False,
+                gpu_integration_absent=not bundled_gpu, runtime_qualified=False,
                 retired_equation_absent=True, files=len(names))
 
 
@@ -153,13 +192,14 @@ if __name__ == '__main__':
     parser.add_argument('wheel', type=Path)
     parser.add_argument("--cuda-free", action="store_true")
     parser.add_argument("--strip-cuda", action="store_true")
+    parser.add_argument("--bundled-gpu", action="store_true")
     parser.add_argument("--verify-import", action="store_true")
     args = parser.parse_args()
     if args.strip_cuda:
         strip_cuda(args.wheel)
-    report = verify(args.wheel, cuda_free=args.cuda_free or args.strip_cuda)
+    report = verify(args.wheel, cuda_free=args.cuda_free or args.strip_cuda, bundled_gpu=args.bundled_gpu)
     if args.verify_import:
-        verify_import()
+        verify_import(bundled_gpu=args.bundled_gpu)
         report["runtime_qualified"] = True
         report["cuda_free"] = args.cuda_free or args.strip_cuda
         with args.wheel.open("rb") as stream:

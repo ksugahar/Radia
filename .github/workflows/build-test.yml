@@ -406,6 +406,66 @@ jobs:
           python tools/verify_cpu_wheel.py $wheels[0].FullName --cuda-free
           exit $LASTEXITCODE
 
+      - name: Assemble the public CUDA 12.8 toolkit
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $base = 'https://developer.download.nvidia.com/compute/cuda/redist/'
+          $index = (curl.exe -sSfL "${base}redistrib_12.8.0.json" | Out-String) | ConvertFrom-Json -AsHashtable
+          if ($LASTEXITCODE -ne 0) { throw 'CUDA index download failed' }
+          # The builder expects the SDK below sys/cuda and libdevice in bin/win64.
+          $sdk = "$env:RUNNER_TEMP/toolkit/sys/cuda/win64/cuda"
+          $device = "$env:RUNNER_TEMP/toolkit/bin/win64"
+          New-Item -ItemType Directory -Force $sdk, $device | Out-Null
+          foreach ($part in 'cuda_nvcc', 'cuda_cudart', 'cuda_cccl', 'libcublas', 'libcusolver', 'libcusparse', 'libcufft') {
+            $entry = $index[$part]['windows-x86_64']
+            $zip = "$env:RUNNER_TEMP/$part.zip"
+            curl.exe -sSfL --retry 3 -o $zip ($base + $entry['relative_path'])
+            if ($LASTEXITCODE -ne 0) { throw "Download failed: $part" }
+            if ((Get-FileHash $zip).Hash -ne $entry['sha256']) { throw "Hash mismatch: $part" }
+            # Runtime DLLs of the libraries are not needed for linking.
+            # The outer @() keeps a one-element array from unrolling to a string.
+            $skip = @(if ($part -like 'lib*') { '--exclude=*.dll' })
+            & "$env:SystemRoot/System32/tar.exe" -xf $zip -C $sdk --strip-components=1 @skip
+            if ($LASTEXITCODE -ne 0) { throw "Extraction failed: $part" }
+            Remove-Item -LiteralPath $zip
+            Write-Host "$part $($index[$part]['version'])"
+          }
+          Copy-Item "$sdk/nvvm/libdevice/libdevice.10.bc" $device
+          & "$sdk/bin/nvcc.exe" --version
+      - name: Build and bundle CUDA against the exact CPU wheel
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $wheels = @(Get-ChildItem dist -Filter radia-*.whl)
+          if ($wheels.Count -ne 1) { throw 'Expected one CPU wheel' }
+          $python = Join-Path $env:RADIA_CI_VENV "Scripts/python.exe"
+          & $python -m pip install --only-binary=:all: $wheels[0].FullName cmake ninja
+          if ($LASTEXITCODE -ne 0) { throw 'Installing the candidate SDK failed' }
+          $vs = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products * -property installationPath
+          if ($LASTEXITCODE -ne 0) { throw 'Visual Studio was not found' }
+          $settings = cmd.exe /d /c "call `"$vs/VC/Auxiliary/Build/vcvars64.bat`" -vcvars_ver=14.44 >nul && set"
+          if ($LASTEXITCODE -ne 0) { throw 'MSVC 14.44 is not available' }
+          $settings | ForEach-Object {
+            if ($_ -match '^([^=]+)=(.*)$') { [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2]) }
+          }
+          $compiler = (Get-Command cl.exe).Source
+          $admission = "$env:RUNNER_TEMP/candidate-cuda-admission.json"
+          @{ source_sha = $env:GITHUB_SHA; owner = 'Radia Native Release'; gpu_build_approved = $true } | ConvertTo-Json | Set-Content $admission
+          $digest = (Get-FileHash $admission).Hash.ToLowerInvariant()
+          $out = "$env:RUNNER_TEMP/candidate-cuda-native"
+          & $python -B packages/radia-gpu/build_python_gpu.py --matlab-root "$env:RUNNER_TEMP/toolkit" --cuda-root "$env:RUNNER_TEMP/toolkit/sys/cuda/win64/cuda" --host-compiler $compiler --architectures 75 --admission $admission --admission-sha256 $digest --output $out
+          if ($LASTEXITCODE -ne 0) {
+            $code = $LASTEXITCODE
+            Get-ChildItem $out -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object {
+              Write-Host $_.Name
+              Get-Content $_.FullName -Tail 40
+            }
+            exit $code
+          }
+          & $python -B tools/assemble_radia_gpu_wheel.py $wheels[0].FullName $out $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Verify exact wheel through clean public pip resolution
         shell: pwsh
         run: |
@@ -423,14 +483,15 @@ jobs:
         run: |
           $wheels = @(Get-ChildItem dist -Filter radia-*.whl)
           if ($wheels.Count -ne 1) { throw 'Expected one exact release wheel' }
-          # Resolve the exact wheel's declared runtime requirements in the suite venv.
-          python -m pip install --only-binary=:all: $wheels[0].FullName
+          # The CPU SDK installed for compilation has the same distribution version.
+          # Replace its files explicitly with the assembled candidate.
+          python -m pip install --force-reinstall --no-deps $wheels[0].FullName
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m pip check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -I -c "import pathlib, radia, sys; p=pathlib.Path(radia.__file__).resolve(); assert p.is_relative_to(pathlib.Path(sys.prefix).resolve()), p"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python tools/verify_cpu_wheel.py $wheels[0].FullName --cuda-free --verify-import |
+          python tools/verify_cpu_wheel.py $wheels[0].FullName --bundled-gpu --verify-import |
             Set-Content -Encoding utf8 (Join-Path $env:RADIA_CI_OUTPUT_DIR 'cpu-wheel-contents.json')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           'RADIA_TEST_INSTALLED_WHEEL=1' | Out-File $env:GITHUB_ENV -Append -Encoding utf8

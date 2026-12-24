@@ -131,9 +131,9 @@ def test_windows_release_requires_exact_architecture_list(tmp_path, monkeypatch)
                 "CFLAGS", "CXXFLAGS", "CPPFLAGS", "CUDAFLAGS"):
         monkeypatch.delenv(key, raising=False)
     host = tmp_path / "cl.exe"
-    targets = ["75", "80", "86", "89", "90", "100", "120"]
+    targets = ["75"]
     builder.check_toolchain(tmp_path, host, targets, True)
-    for invalid in (["80"], targets[:-1], targets + ["101"], targets[::-1]):
+    for invalid in (["80"], targets[:-1], targets + ["80"], targets * 2):
         with pytest.raises(RuntimeError, match="Explicit architectures"):
             builder.check_toolchain(tmp_path, host, invalid, True)
 

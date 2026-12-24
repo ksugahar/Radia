@@ -141,11 +141,25 @@ def test_rejects_incompatible_loop_work_operator_before_loading_geometry(
         "--coil-step", "not-read.step", "--vol", "not-read.vol",
         "--wp-loop-work-backend", loop_backend,
     ])
-    import importlib.util
+    from importlib import metadata, util
+    import sys
 
-    missing = backend == "gpu" and importlib.util.find_spec("radia._gpu") is None
-    with pytest.raises(RuntimeError if missing else ValueError,
-                       match="This Radia wheel does not contain GPU parts" if missing else message):
+    if backend == "gpu":
+        if util.find_spec("radia._gpu") is None:
+            with pytest.raises(RuntimeError, match="does not contain GPU parts"):
+                calc_inductance.RunInductance(args)
+            return
+        if sys.platform == "win32":
+            from radia._gpu._cuda_runtime import _pins
+
+            try:
+                for package in _pins():
+                    metadata.distribution(package)
+            except metadata.PackageNotFoundError:
+                with pytest.raises(RuntimeError, match=r"radia\[gpu\]"):
+                    calc_inductance.RunInductance(args)
+                return
+    with pytest.raises(ValueError, match=message):
         calc_inductance.RunInductance(args)
 
 

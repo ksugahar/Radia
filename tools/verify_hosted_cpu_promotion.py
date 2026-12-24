@@ -43,10 +43,12 @@ def verify_lane(api, lane, run_id, source, version, expected_hash, candidate, ca
     require(wheel.name.startswith(prefix) and tags <= platforms
             and (lane == "windows" or "manylinux_2_28_x86_64" in tags), "Unexpected wheel identity or platform")
     require(HASH.fullmatch(expected_hash) and digest(wheel) == expected_hash, "Wheel SHA-256 mismatch")
-    require(verify_cpu_wheel(wheel, cuda_free=True)["version"] == version, "Wheel metadata version differs")
+    bundled_gpu = lane == "windows"
+    require(verify_cpu_wheel(wheel, cuda_free=not bundled_gpu, bundled_gpu=bundled_gpu,
+                             source_sha=source)["version"] == version, "Wheel metadata version differs")
     evidence = candidate / "evidence" / lane
     contents = strict_json((evidence / "cpu-wheel-contents.json").read_bytes())
-    require(contents.get("cuda_free") is True and contents.get("runtime_qualified") is True
+    require(contents.get("cuda_free") is (not bundled_gpu) and contents.get("runtime_qualified") is True
             and contents.get("wheel_sha256") == expected_hash, "CPU-only import receipt is missing or mismatched")
     report = strict_json((evidence / "adopted-cases.json").read_bytes())
     require(report.get("schema") == "radia.adopted-cpu-wheel.v1" and report.get("passed") is True,

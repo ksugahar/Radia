@@ -1,14 +1,23 @@
 """Bundled CUDA backend for Radia."""
 
 from functools import cache
-from importlib import import_module
+from importlib import import_module, metadata
 import json
 from pathlib import Path
+import sys
 
 
 def _load_component(component):
     if component not in {"gpu", "fem_gpu", "hdiv_gpu", "peec_bem_gpu"}:
         raise ImportError(f"Radia GPU backend does not provide {component!r}")
+    if sys.platform == "win32":
+        from ._cuda_runtime import _pins
+
+        for package in _pins():
+            try:
+                metadata.distribution(package)
+            except metadata.PackageNotFoundError as error:
+                raise RuntimeError("Install radia[gpu] for the exact CUDA runtime") from error
     return import_module(f".{component}", __name__)
 
 

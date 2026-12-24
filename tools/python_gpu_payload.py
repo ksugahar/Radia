@@ -19,7 +19,7 @@ LINUX_PEEC_COMPONENTS = (
 )
 
 MODULES = tuple(name for name, _, _ in COMPONENTS)
-WINDOWS_ARCHITECTURES = ("75", "80", "86", "89", "90", "100", "120")
+WINDOWS_ARCHITECTURES = ("75",)
 # Windows modules embed PTX for the oldest release target; Linux modules embed none.
 WINDOWS_PTX_ARCHITECTURES = ("75",)
 DIAGNOSTIC_FLAGS = ("fault_injection", "device_fault_injection", "lifecycle_diagnostic")

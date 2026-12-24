@@ -29,6 +29,7 @@
           "readme",
           "requires-python",
           "license",
+          "license-files",
           "authors",
           "maintainers",
           "keywords",
@@ -38,6 +39,10 @@
           "scripts"
         ],
         "extras": {
+          "gpu": [
+            "radia",
+            "radia-gpu"
+          ],
           "optuna": [
             "radia"
           ],
@@ -849,6 +854,12 @@
     },
     {
       "pattern": "tools/release_quad.py",
+      "owners": [
+        "radia"
+      ]
+    },
+    {
+      "pattern": "tools/assemble_radia_gpu_wheel.py",
       "owners": [
         "radia"
       ]

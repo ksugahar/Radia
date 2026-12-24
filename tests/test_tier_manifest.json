@@ -397,6 +397,9 @@
     "tests/test_hdiv_gpu_mesh_integration.py": [
       "tests/test_hdiv_gpu_mesh_integration.py"
     ],
+    "tools/assemble_radia_gpu_wheel.py": [
+      "tests/test_python_gpu_distribution.py"
+    ],
     "tools/python_gpu_payload.py": [
       "tests/test_python_gpu_distribution.py"
     ],

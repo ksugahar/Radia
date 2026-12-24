@@ -197,11 +197,28 @@ def test_hosted_promotion_dry_run_verifies_both_receipts_without_staging(tmp_pat
         with ZipFile(wheel, "w") as archive:
             archive.writestr("radia-5.5.1.dist-info/METADATA", "Name: radia\nVersion: 5.5.1\n")
             archive.writestr("radia/__init__.py", "# fixture")
+            if lane == "windows":
+                from python_gpu_payload import MODULES
+                archive.writestr("radia/_gpu/__init__.py", "# fixture")
+                for module in MODULES:
+                    name = f"{module}.cp312-win_amd64.pyd"
+                    data = module.encode()
+                    archive.writestr(f"radia/_gpu/{name}", data)
+                    archive.writestr(f"radia/_gpu/{name}.build.json", json.dumps({
+                        "schema": "radia.native-build-provenance.v1",
+                        "source_commit": source, "source_dirty": False,
+                        "binary_name": name, "binary_sha256": hashlib.sha256(data).hexdigest(),
+                        "architectures": ["75"], "ptx_architectures": ["75"],
+                        "fault_injection": False, "device_fault_injection": False,
+                        "lifecycle_diagnostic": False,
+                        "source_hashes": {"kernel.cu": "b" * 64},
+                        "pybind_header_hashes": {"pybind11/header.h": "c" * 64},
+                    }))
         sha = hashlib.sha256(wheel.read_bytes()).hexdigest()
         evidence = tmp_path / "candidate" / "evidence" / lane
         evidence.mkdir(parents=True)
         (evidence / "cpu-wheel-contents.json").write_text(json.dumps({
-            "cuda_free": True, "runtime_qualified": True, "wheel_sha256": sha,
+            "cuda_free": lane == "linux", "runtime_qualified": True, "wheel_sha256": sha,
         }), encoding="utf-8")
         (evidence / "adopted-cases.json").write_text(json.dumps({
             "schema": "radia.adopted-cpu-wheel.v1", "passed": True, "wheel": wheel.name,
