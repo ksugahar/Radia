@@ -587,3 +587,56 @@ def test_default_flow_opening_needs_a_heat_condition(record, heat_support, heat_
             flow_laws.validate_scalar_laws(stage)
     else:
         flow_laws.validate_scalar_laws(stage)
+
+
+@pytest.mark.parametrize("heat_regions, flow_regions, flow_kind, rejected", [
+    (["fluid"], ["fluid"], None, True), (["fluid"], ["fluid", "porous"], None, True),
+    (["fluid"], ["fluid"], "solid_wall", False), (["fluid", "solid"], ["fluid"], None, False),
+    ([], ["fluid"], None, False), (["fluid"], [], None, False),
+])
+def test_insulated_face_left_to_a_default_flow_opening(record, heat_regions, flow_regions, flow_kind, rejected):
+    """Guards: explicit insulation on a fluid face whose flow condition is a default opening."""
+    stage, make = record
+    stage.GetDefaultPrim().CreateAttribute("model:irVersion", Sdf.ValueTypeNames.String).Set("1.1.0")
+    flow = make("Flow", "Field", field_formulation="fluid")
+    heat = make("Heat", "Field", field_formulation="thermal")
+    heat.GetRelationship("field:advectingField").SetTargets([flow.GetPath()])
+    regions = {name: make(name, "Region") for name in ("fluid", "porous", "solid")}
+    for field, names in ((heat, heat_regions), (flow, flow_regions)):
+        field.GetRelationship("field:regions").SetTargets([regions[name].GetPath() for name in names])
+    face = make("Face", "SupportDescriptor", support_kind="face")
+    opening = make("Opening", "BoundaryCondition", boundary_kind="inlet_outlet", boundary_field=flow)
+    flow.GetRelationship("field:defaultBoundaryCondition").SetTargets([opening.GetPath()])
+    if flow_kind:
+        make("FaceFlow", "BoundaryCondition", boundary_kind=flow_kind, boundary_field=flow, boundary_supports=face)
+    make("FaceHeat", "BoundaryCondition", boundary_kind="insulation", boundary_field=heat, boundary_supports=face)
+    if rejected:
+        with pytest.raises(ValueError, match="no_diffusion"):
+            flow_laws.validate_scalar_laws(stage)
+    else:
+        flow_laws.validate_scalar_laws(stage)
+
+
+@pytest.mark.parametrize("heat_studies, opening_studies, rejected", [
+    (["A", "B"], [], False), (["A"], [], True), (["A"], ["A"], False), (["B"], ["A"], True),
+    ([], [], False), (["A"], ["FlowOnly"], True), (["A"], ["A", "FlowOnly"], False), (["A", "B"], ["FlowOnly"], False),
+])
+def test_heat_condition_of_an_opening_by_study(record, heat_studies, opening_studies, rejected):
+    """Guards: a heat condition limited to studies covers an opening in the studies that solve for heat."""
+    stage, make = record
+    stage.GetDefaultPrim().CreateAttribute("model:irVersion", Sdf.ValueTypeNames.String).Set("1.1.0")
+    flow = make("Flow", "Field", field_formulation="fluid")
+    heat = make("Heat", "Field", field_formulation="thermal", field_defaultBoundary="insulation")
+    heat.GetRelationship("field:advectingField").SetTargets([flow.GetPath()])
+    studies = {name: make(name, "Study", study_kind="stationary") for name in ("A", "B", "FlowOnly")}
+    studies["FlowOnly"].GetRelationship("study:fields").SetTargets([flow.GetPath()])
+    face = make("Face", "SupportDescriptor", support_kind="face")
+    for name, kind, field, scope in (("Opening", "outlet", flow, opening_studies),
+                                     ("OpeningHeat", "no_diffusion", heat, heat_studies)):
+        condition = make(name, "BoundaryCondition", boundary_kind=kind, boundary_field=field, boundary_supports=face)
+        condition.GetRelationship("boundary:studies").SetTargets([studies[s].GetPath() for s in scope])
+    if rejected:
+        with pytest.raises(ValueError, match="no_diffusion"):
+            flow_laws.validate_scalar_laws(stage)
+    else:
+        flow_laws.validate_scalar_laws(stage)

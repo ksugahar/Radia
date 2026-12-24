@@ -649,13 +649,20 @@ def _fail_insulated_opening(boundary, field):
           "a heat condition for that opening must use the same support prim as the flow condition")
 
 
+def _only_within(field, flow_field):
+    """whether the record states that the field lies wholly in the flow domain"""
+    domains = [(set(_targets(field, name)), set(_targets(flow_field, name)))
+               for name in ("field:bodies", "field:regions")]
+    return any(own for own, _ in domains) and all(own <= flow for own, flow in domains)
+
+
 def _reject_insulated_openings(field, boundary, boundaries, *, default):
     flow = _targets(field, "field:advectingField")
     if not flow:
         return
     stage = field.GetStage()
+    flow_field = _prim(stage, flow[0])
     if default:
-        flow_field = _prim(stage, flow[0])
         for name in ("field:bodies", "field:regions"):
             domain = set(_targets(field, name))
             flow_domain = set(_targets(flow_field, name))
@@ -665,12 +672,24 @@ def _reject_insulated_openings(field, boundary, boundaries, *, default):
     supports = {path for path in _targets(boundary, "boundary:supports")
                 if stage.GetPrimAtPath(path)}
     studies = set(_targets(boundary, "boundary:studies"))
-    claimed = set()
+    if not default and _only_within(field, flow_field) and any(
+            _value(_prim(stage, path), "boundary:kind") in _FLOW_OPENINGS
+            for path in _targets(flow_field, "field:defaultBoundaryCondition")):
+        # An outer face of the fluid without a flow condition of its own.
+        if supports - {support for condition in boundaries
+                       if flow[0] in _targets(condition, "boundary:field")
+                       for support in _targets(condition, "boundary:supports")}:
+            _fail_insulated_opening(boundary, field)
+    heated = {}
     if default:
+        solved = {study.GetPath() for study in stage.Traverse() if study.HasAPI("StudyAPI")
+                  and (not _targets(study, "study:fields")
+                       or field.GetPath() in _targets(study, "study:fields"))}
         for condition in boundaries:
-            if (field.GetPath() in _targets(condition, "boundary:field")
-                    and not _targets(condition, "boundary:studies")):
-                claimed.update(_targets(condition, "boundary:supports"))
+            if field.GetPath() in _targets(condition, "boundary:field"):
+                for support in _targets(condition, "boundary:supports"):
+                    heated.setdefault(support, set()).update(
+                        _targets(condition, "boundary:studies") or solved or {None})
         for path in _targets(flow_field, "field:defaultBoundaryCondition"):
             if _value(_prim(stage, path), "boundary:kind") not in _FLOW_OPENINGS:
                 continue
@@ -691,7 +710,12 @@ def _reject_insulated_openings(field, boundary, boundaries, *, default):
             continue
         opening_supports = {path for path in _targets(opening, "boundary:supports")
                             if stage.GetPrimAtPath(path)}
-        overlap = opening_supports - claimed if default else opening_supports & supports
+        if default:
+            needed = opening_studies & solved or solved or {None}
+            overlap = {path for path in opening_supports
+                       if None not in heated.get(path, ()) and not needed <= heated.get(path, set())}
+        else:
+            overlap = opening_supports & supports
         if overlap:
             _fail_insulated_opening(boundary, field)
 

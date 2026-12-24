@@ -699,12 +699,12 @@ _JSON_FIELDS = {
 
 
 _COUNT = lambda v: type(v) is int and v >= 0
-_NUMBERS = lambda v: isinstance(v, list) and all(type(i) is int for i in v)
+_INDICES = lambda v: isinstance(v, list) and len(v) > 0 and all(_COUNT(i) for i in v)
 _TEXT = lambda v: isinstance(v, str)
 # (group, kind of selector): {key: test of its value}; "by" and, for a face, "region" may always stand beside them
 _FIND = {
-    ("regions", "shape"): {"shape": _TEXT, "bodies": _NUMBERS},
-    ("faces", "shape"): {"shape": _TEXT, "faces": _NUMBERS},
+    ("regions", "shape"): {"shape": _TEXT, "bodies": _INDICES},
+    ("faces", "shape"): {"shape": _TEXT, "faces": _INDICES},
     ("faces", "outer"): {},
     ("faces", "recipe outer"): {"outer": lambda v: v is True},
     ("faces", "recipe plane"): {"plane": lambda v: v in ("Top", "Front", "Right"), "offset": lambda v: type(v) in (int, float, str)},
@@ -723,6 +723,8 @@ def _find_fields(name, group, find):
     keys = _FIND[group, kind]
     extra = find.keys() - keys.keys() - ({"by", "region"} if group == "faces" else {"by"})
     need(not extra, f"{name}: find by {kind} has no {sorted(extra)}")
+    lost = {"shape": {"shape", *keys}, "recipe feature": {"feature", "side"}}.get(kind, set()) - find.keys()
+    need(not lost, f"{name}: find by {kind} needs {sorted(lost)}")
     wrong = sorted(k for k, test in keys.items() if k in find and not test(find[k]))
     need(not wrong, f"{name}: find has a wrong value for {wrong}")
 

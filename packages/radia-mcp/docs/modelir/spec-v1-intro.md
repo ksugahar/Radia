@@ -743,7 +743,9 @@ and `no_diffusion` sets the normal diffusive flux to zero.
 For thermal fields, `insulation` describes an impermeable surface with zero normal heat flux. For thermal and passive-scalar fields, `no_diffusion` sets the normal diffusive flux to zero (including turbulent conduction for heat) and leaves advective transport unrestricted. As a default boundary condition, `no_diffusion` can cover both flow openings and solid walls, where it gives an adiabatic thermal wall. Describe each face by one support prim and
 refer to that same prim from the flow and the heat condition; supports are compared by prim.
 A record is refused when `insulation` falls on a flow opening, named or left to the default
-condition of the flow field, unless a heat condition covers that opening. The reader resolves flow openings when their supports cannot be compared from the record.
+condition of the flow field, unless a heat condition covers that opening in every study that solves for heat there.
+An explicit `insulation` on a face without a flow condition is refused when the default flow condition is an opening and the bodies or regions
+of the thermal field are all listed in the flow field; otherwise the face may belong to a solid. The reader resolves flow openings when their supports cannot be compared from the record.
 
 At each point of an `inflow_scalar` opening, let v.n be the velocity of the
 advecting field dotted with the outward normal and D_eff = D + nu_t/Sc_t.

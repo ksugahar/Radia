@@ -62,9 +62,9 @@ numbers in metres. With a `feature` ID and a zero-based integer `copy`, the
 recipe point follows that feature's pattern transform. The two keys go together
 and need `point`.
 
-A region or face can have a `find` object. `by` chooses `shape`, `recipe`,
-or `outer`. A shape selector uses the filename in `shape` and integer
-zero-based `bodies` or `faces` indices. A face selector can restrict the
+A region or face can have a `find` object; null is the same as leaving it out. `by` chooses `shape`, `recipe`,
+or `outer`. A shape selector uses the filename in `shape` and a nonempty
+array of integer zero-based `bodies` or `faces` indices. A face selector can restrict the
 selection with the string `region`. Recipe selectors can use `outer: true`,
 `plane` (Top, Front, or Right) with an optional millimetre `offset` number or
 expression, or a `feature` ID and `side` (start, end, or side). Optional
@@ -72,7 +72,8 @@ expression, or a `feature` ID and `side` (start, end, or side). Optional
 allows matching faces across bodies. The 2-D form names regions, edges, and
 nodes by number and has no face selectors, named periodic faces, or volumes.
 
-Only the keys of the chosen selector are allowed. Every other key, and every
+All keys of the chosen selector are required except those marked optional, and
+only they are allowed. Every other key, and every
 value of another type, makes the document invalid.
 
 | Selector | Keys besides `by` | Face may add `region` |
