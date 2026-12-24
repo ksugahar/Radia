@@ -47,10 +47,9 @@ crystallized as its own package.
 - Define incremental B-H permeability and DC coil bias.
 - Define alternating cylindrical and circular-arc magnet poles.
 - Describe the isotropic Hall law and electrode deposit growth.
-- Describe additional turbulence models, B-H extrapolation, structural point loads and
-  load stages, and temperature-dependent film coefficients in ModelIR 1.1.0.
-- Describe volume and point charge, applied magnetic fields, flow boundary
-  conditions and buoyancy, and transported scalars in ModelIR 1.1.0.
+- Describe B-H extrapolation in ModelIR 1.1.0.
+- Define geometry tolerances for second-order asymptotic boundaries.
+- Describe volume and point charge and applied magnetic fields in ModelIR 1.1.0.
 - Record frequency-source phase and peak or RMS current amplitudes in ModelIR, and declare HDF5 dependencies for the affected extras.
 - Describe and validate first-order asymptotic open boundaries for three-dimensional electrostatics in ModelIR 1.1.0.
 
@@ -71,7 +70,8 @@ crystallized as its own package.
 - Define tangent and secant thermal expansion tables for scalar and tensor coefficients.
 - Describe staged structural body loads and generated cylinders.
 - Describe structural joint loads and isotropic thermoelastic damping.
-- Describe multilinear isotropic hardening, two-phase flow and material coordinate systems.
+- Describe multilinear isotropic hardening and material coordinate systems.
+- Describe structural point loads and load stages in ModelIR 1.1.0.
 - Describe structural region activity and inactive-region treatment by load stage.
 - Describe prescribed translation and whole-machine rotational dynamics in ModelIR 1.1.
 
@@ -83,7 +83,8 @@ crystallized as its own package.
 - Define paired internal fans for incompressible flow in ModelIR.
 - Define power-mean velocity wall blending and thermal wall functions with optional Kader blending.
 - Define potential-flow initial velocity for incompressible single-phase flow.
-- Define temperature-stage ramps and geometry tolerances for second-order asymptotic boundaries.
+- Describe two-phase flow, additional turbulence models, flow boundary conditions, buoyancy and transported scalars.
+- Define temperature-stage ramps and temperature-dependent film coefficients.
 - Use edge supports for planar and axisymmetric flow wall motion, velocity potential, scalar boundary values, and floating temperature.
 - Define frozen stationary velocity imports and turbulent thermal diffusivity.
 - Define an inflow scalar value per opening through the total entering flux.
@@ -98,7 +99,7 @@ crystallized as its own package.
 - Describe acoustic incident plane waves and dispersive fluid properties.
 - Describe inlet-outlet pressure and optional inflow temperature and turbulence state.
 - Describe floating thermal boundaries with a prescribed total outward heat flow.
-- Add a total heat power source to ModelIR.
+- Define a thermal source by its total power.
 
 ### CAD mesh format
 
@@ -106,7 +107,7 @@ crystallized as its own package.
 
 ### Knowledge corrections
 
-- Update CAD-to-PEEC, hysteresis, scalar potential, ESIM and BEM examples to use the Radia 5.7.0 API.
+- Update CAD-to-PEEC, hysteresis, scalar potential, ESIM and BEM examples to use the Radia 5.7.0 API, including finite-slab result keys and FastHenry conductivity units.
 - Correct the TEAM Problem 7 description from its problem statement: plate, square hole, racetrack coil, 2742 ampere-turns, 50 and 200 Hz, measured flux density, and a warning about the surface labels of the eddy-current tables.
 - Recommend total potential in the iron with AMG-preconditioned CG for mixed total/reduced Omega with a Radia release after 5.7.0, and correct where the reduced-potential cancellation error occurs: in high-permeability, weakly saturated iron.
 - Document a disposable Netgen mesh cache for repeated loads inside TaskManager.
