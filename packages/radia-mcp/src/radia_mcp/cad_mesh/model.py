@@ -424,8 +424,8 @@ def _turn(kind, n):
 def save(folder, model, mesh=None, shapes=(), overwrite=False):
     """Write a folder and read it back.  shapes: [(source file, name in the folder, length unit)].
     The new folder is written and loaded beside the old one, and then takes its place as a whole: a model that is refused, or a
-    folder that is in use, leaves the old one as it was.  Files that are not part of the old model move along; one that has the name
-    of a file to be written stops the saving.  If an earlier saving was cut off, overwrite=True first takes the old folder back."""
+    folder that is in use, leaves the old one as it was. Files that are not part of the old model move along. A file written under
+    the same name must match its contents exactly. If an earlier saving was cut off, overwrite=True first takes the old folder back."""
     folder = os.path.abspath(folder)
     if os.path.lexists(folder):
         _check_tree(folder)
@@ -488,11 +488,14 @@ def _check_tree(path):
 
 def _owned_files(folder):
     recognized = False
+    foreign_format = None
     try:
         with open(os.path.join(folder, "model.json"), encoding="utf-8") as f:
             old = json.load(f, object_pairs_hook=_once)
         recognized = old["format"] == FORMAT
-        need(recognized, "unknown model format")
+        if not recognized:
+            foreign_format = repr(old["format"])
+            return None, recognized, foreign_format
         rows = old["shapes"]
         need(isinstance(rows, list), "invalid shape rows")
         entries = {}
@@ -507,9 +510,9 @@ def _owned_files(folder):
             need(mesh["unit"] in UNITS and mesh["dimension"] in (1, 2, 3), "invalid mesh row")
             entries["mesh.npz"] = ("mesh.npz", mesh["sha256"])
         need(all(re.fullmatch(r"[0-9a-f]{64}", digest) for _, digest in entries.values()), "invalid hash")
-        return entries, recognized
+        return entries, recognized, foreign_format
     except (OSError, ValueError, KeyError, TypeError):
-        return None, recognized
+        return None, recognized, foreign_format
 
 
 def _snapshot(folder):
@@ -534,9 +537,9 @@ def _bring_along(folder, draft):
     if not os.path.isdir(folder):
         return {}
     snapshot = _snapshot(folder)
-    owned, recognized = _owned_files(folder)
+    owned, recognized, foreign_format = _owned_files(folder)
     entries = owned or {}
-    written = {name.casefold() for name in os.listdir(draft)}
+    written = {name.casefold(): name for name in os.listdir(draft)}
     clashes, rest = [], []
     for name in os.listdir(folder):
         key = name.casefold()
@@ -545,8 +548,13 @@ def _bring_along(folder, draft):
             continue
         if key in entries and name == entries[key][0] and os.path.isfile(a) and snapshot.get(name) == entries[key][1]:
             continue
+        if (written.get(key) == name and snapshot.get(name) is not None
+                and os.path.isfile(b) and sha256(b) == snapshot[name]):
+            continue
         why = "changed since it was saved" if key in entries else "is not part of the model there (not named in a valid old manifest)"
-        if owned is None and os.path.isfile(os.path.join(folder, "model.json")):
+        if foreign_format is not None:
+            why += f" (model.json uses another format: {foreign_format})"
+        elif owned is None and os.path.isfile(os.path.join(folder, "model.json")):
             why += " (model.json is damaged)"
         if key in written:
             clashes.append(f"{name} {why}")

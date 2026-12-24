@@ -9,6 +9,8 @@ crystallized as its own package.
 
 - build123d writes exports to a temporary file and replaces the destination only after a successful check. Cleaned export names get a stable digest suffix.
 
+- CAD folder saves accept an edited file when the replacement has identical contents and report the format token for foreign manifests.
+
 ### Requirements
 
 - Install Radia 5.7.0 or newer for Radia-backed extras.

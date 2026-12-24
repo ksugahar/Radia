@@ -590,3 +590,19 @@ def test_overwrite_preserves_an_unrecognized_model_json(tmp_path):
     with pytest.raises(cm.ModelError, match="model.json.*not named"):
         cm.save(folder, {}, overwrite=True)
     assert payload.read_text(encoding="utf-8") == '{"unrelated": true}'
+
+
+def test_overwrite_reuses_edited_shape(saved):
+    folder, _ = saved
+    target = folder / "x"
+    shape = target / "s.txt"
+    shape.write_bytes(b"edited by user")
+    cm.save(target, {}, shapes=[(shape, shape.name, "mm")], overwrite=True)
+    assert shape.read_bytes() == b"edited by user"
+    assert cm.load(target)[0]["shapes"][0]["file"] == shape.name
+
+
+def test_overwrite_reports_foreign_format(tmp_path):
+    (tmp_path / "model.json").write_bytes(b'{"format": "another-format-v1"}')
+    with pytest.raises(cm.ModelError, match="model.json.*another format.*another-format-v1"):
+        cm.save(tmp_path, {}, overwrite=True)
