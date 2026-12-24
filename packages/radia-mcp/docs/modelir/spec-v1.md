@@ -1870,7 +1870,11 @@ terms of piezoelectricity. In a coupled pair the elastic field's rule
 covers elasticity and coupling, and the electric field's rule covers
 permittivity. A single piezoelectric field's rule covers all three. A
 reader refuses different stated stiffness rules on the coupled pair.
-Valid formulations are elastic, electrostatic, and piezoelectric.
+From ModelIR 1.2.0, thermal formulations also use this rule for the
+conductive term grad v · k grad T. At each of the four points, a
+temperature-dependent scalar or tensor k is evaluated at the temperature
+of that point. The reader states its own rule for heat capacity, volume
+heat, advection, and boundary terms.
 
 `field:massQuadrature = four_point | eleven_point` integrates mass on
 structural and piezoelectric fields used by a frequency or eigenfrequency

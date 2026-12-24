@@ -53,3 +53,7 @@ exercise thermal boundary quadrature, nodal plate coefficient evaluation,
 the study radiation constant, and selected rigid accelerations. They also
 check that the new words require ModelIR 1.2.0 and verify the plate flux and
 structural resultants from small reference inputs.
+
+The [integration-rule tests](../../../tests/test_modelir_integration_rules.py)
+accept four-point stiffness quadrature on both thermal formulations in
+ModelIR 1.2.0 and refuse its use on fluid fields or in a 1.1.0 record.

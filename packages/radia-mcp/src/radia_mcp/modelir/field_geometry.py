@@ -45,7 +45,8 @@ def validate_field_geometry(stage):
 
 
 _STRUCTURAL = FORMULATIONS_BY_PHYSICS["elasticity"] + FORMULATIONS_BY_PHYSICS["piezoelectricity"]
-_STIFFNESS = _STRUCTURAL + FORMULATIONS_BY_PHYSICS["electrostatics"]
+_THERMAL = FORMULATIONS_BY_PHYSICS["heat transfer"]
+_STIFFNESS = _STRUCTURAL + FORMULATIONS_BY_PHYSICS["electrostatics"] + _THERMAL
 _RULES = {
     "field:stiffnessQuadrature": ("four_point",),
     "field:massQuadrature": ("four_point", "eleven_point"),
@@ -60,10 +61,9 @@ def _validate_quadrature(field, study_kinds):
     plate = "field:plateCoefficientEvaluation"
     if field.GetAttribute(plate).HasAuthoredValueOpinion():
         mode = _value(field, plate)
-        thermal = FORMULATIONS_BY_PHYSICS["heat transfer"]
         if mode != "nodal_maximum":
             _fail(field, plate, f"got {mode!r}; expected nodal_maximum")
-        if formulation not in (None, *thermal):
+        if formulation not in (None, *_THERMAL):
             _fail(field, plate, f"got formulation {formulation!r}; expected a thermal formulation")
         quadrature = field.GetAttribute("field:boundaryMatrixQuadrature")
         if not quadrature.HasAuthoredValueOpinion():

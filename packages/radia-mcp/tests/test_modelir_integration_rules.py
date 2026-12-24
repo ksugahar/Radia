@@ -18,7 +18,11 @@ from pxr import Sdf, Usd
 
 @pytest.mark.parametrize("word,token,context,invalid,diagnostic", [
     ("field:stiffnessQuadrature", "four_point", ("elastic", None, None),
-     ("thermal", None, None), "thermal.*expected.*elastic"),
+     ("fluid", None, None), "fluid.*expected.*elastic"),
+    ("field:stiffnessQuadrature", "four_point", ("thermal", None, None),
+     ("fluid", None, None), "fluid.*expected.*thermal"),
+    ("field:stiffnessQuadrature", "four_point", ("heat_transfer", None, None),
+     ("fluid", None, None), "fluid.*expected.*heat_transfer"),
     ("field:massQuadrature", "eleven_point", ("piezoelectric", None, "eigenfrequency"),
      ("piezoelectric", None, "stationary"), "stationary.*expected a frequency or eigenfrequency"),
     ("field:bodyForceQuadrature", "four_point", ("elastic", None, None),
