@@ -689,14 +689,42 @@ _JSON_FIELDS = {
     "mesh": frozenset({"sha256", "unit", "dimension"}),
     "shape": frozenset({"file", "unit", "sha256", "kind"}),
     "regions": frozenset({"origin", "mesh", "find", "point", "point_m", "feature", "copy", "cad_volume_m3", "mesh_volume_m3"}),
-    "faces": frozenset({"origin", "mesh", "find", "cad_volume_m3", "mesh_volume_m3"}),
-    "edges": frozenset({"origin", "mesh", "cad_volume_m3", "mesh_volume_m3"}),
-    "nodes": frozenset({"origin", "mesh", "cad_volume_m3", "mesh_volume_m3"}),
+    "faces": frozenset({"origin", "mesh", "find"}),
+    "edges": frozenset({"origin", "mesh"}),
+    "nodes": frozenset({"origin", "mesh"}),
     "interfaces": frozenset({"origin", "mesh"}),
-    "find": frozenset({"by", "region", "shape", "bodies", "faces", "outer", "plane", "offset", "feature", "side", "edge", "copy", "all"}),
     "mesh_request": frozenset({"size_m", "faces", "regions", "order"}),
     "periodic": frozenset({"from", "to", "shift_m", "axis", "angle_deg", "axis_point_m"}),
 }
+
+
+_COUNT = lambda v: type(v) is int and v >= 0
+_NUMBERS = lambda v: isinstance(v, list) and all(type(i) is int for i in v)
+_TEXT = lambda v: isinstance(v, str)
+# (group, kind of selector): {key: test of its value}; "by" and, for a face, "region" may always stand beside them
+_FIND = {
+    ("regions", "shape"): {"shape": _TEXT, "bodies": _NUMBERS},
+    ("faces", "shape"): {"shape": _TEXT, "faces": _NUMBERS},
+    ("faces", "outer"): {},
+    ("faces", "recipe outer"): {"outer": lambda v: v is True},
+    ("faces", "recipe plane"): {"plane": lambda v: v in ("Top", "Front", "Right"), "offset": lambda v: type(v) in (int, float, str)},
+    ("faces", "recipe feature"): {"feature": _TEXT, "side": lambda v: v in ("start", "end", "side"), "shape": _COUNT, "edge": _COUNT, "copy": _COUNT,
+                                  "all": lambda v: isinstance(v, bool)},
+}
+
+
+def _find_fields(name, group, find):
+    """a key that the chosen selector would not read is refused, like an unknown one"""
+    need(isinstance(find, dict) and find.get("by") in ("recipe", "shape", "outer"), f"{name}: find by recipe, shape or outer")
+    kind = find["by"]
+    if kind == "recipe":
+        kind = next((f"recipe {k}" for k in ("outer", "plane", "feature") if k in find), None)
+        need(kind, f"{name}: a recipe selector needs outer, plane or feature")
+    keys = _FIND[group, kind]
+    extra = find.keys() - keys.keys() - ({"by", "region"} if group == "faces" else {"by"})
+    need(not extra, f"{name}: find by {kind} has no {sorted(extra)}")
+    wrong = sorted(k for k, test in keys.items() if k in find and not test(find[k]))
+    need(not wrong, f"{name}: find has a wrong value for {wrong}")
 
 
 def _json_fields(row, kind):
@@ -727,6 +755,7 @@ def _load(folder):
         _json_fields(s, "shape")
         file_name(s["file"])
         need(s["unit"] in UNITS, f"unknown length unit {s['unit']!r}")
+        need("kind" not in s or s["kind"] == s["file"].rsplit(".", 1)[-1].lower(), f"{s['file']}: kind {s.get('kind')!r} is not its suffix")
         need(os.path.isfile(os.path.join(folder, s["file"])) and sha256(os.path.join(folder, s["file"])) == s["sha256"], f"{s['file']} is missing or was changed")
     need(len({s["file"].casefold() for s in m["shapes"]}) == len(m["shapes"]), "two shape files have one name")
     mesh = None
@@ -749,7 +778,7 @@ def _load(folder):
             if mesh:
                 need(row.get("mesh"), f"{name}: no {group} in the mesh")
                 need(len(set(row["mesh"])) == len(row["mesh"]) and set(row["mesh"]) <= known, f"{name}: a number is not in the mesh")
-            for k in ("cad_volume_m3", "mesh_volume_m3"):
+            for k in ("cad_volume_m3", "mesh_volume_m3") if group == "regions" else ():
                 need(row.get(k) is None or (type(row[k]) in (int, float) and row[k] > 0), f"{name}: {k} must be positive")
     if mesh and mesh.dimension == 2:
         need(not m["faces"] and not m["periodic"] and not any(r.get("find") or "point" in r or "point_m" in r or r.get("cad_volume_m3") or r.get("mesh_volume_m3") for r in m["regions"].values()),
@@ -757,7 +786,9 @@ def _load(folder):
     for name, row in m["regions"].items():
         need((row.get("find") or {}).get("by") in (None, "shape"), f"{name}: a region is found by shape or by a point")
         need("point" not in row or m["recipe"], f"{name}: its point needs a recipe")
-        need("point" not in row or isinstance(row["point"], list) and len(row["point"]) == 3, f"{name}: a point has three coordinates")
+        need("point" not in row or isinstance(row["point"], list) and len(row["point"]) == 3 and all(type(v) in (int, float, str) for v in row["point"]), f"{name}: a point has three coordinates")
+        if "feature" in row or "copy" in row:
+            need("point" in row and _TEXT(row.get("feature")) and _COUNT(row.get("copy")), f"{name}: feature and copy (an integer from 0) go together, with a point")
         if "point_m" in row:
             _numbers(row["point_m"], 3, f"{name}: point_m")
     joints = {int(i) for k in el.INTERFACES if mesh and f"{k}_interface" in mesh.arrays for i in mesh.arrays[f"{k}_interface"]}
@@ -766,17 +797,14 @@ def _load(folder):
     if mesh and "periodic_entry" in mesh.arrays:
         need(set(mesh.arrays["periodic_entry"].tolist()) <= set(range(len(m["periodic"]))), "periodic_entry: no such periodic entry")
     files = {s["file"] for s in m["shapes"]}
-    for name, row in list(m["regions"].items()) + list(m["faces"].items()):
+    for group, name, row in [(g, n, r) for g in ("regions", "faces") for n, r in m[g].items()]:
         find = row.get("find")
-        if not find:
+        if find is None:
             continue
-        need(isinstance(find, dict) and find.get("by") in ("recipe", "shape", "outer"), f"{name}: find by recipe, shape or outer")
-        _json_fields(find, "find")
+        _find_fields(name, group, find)
         need("region" not in find or find["region"] in m["regions"], f"{name}: unknown region {find.get('region')!r}")
         need(find["by"] != "recipe" or m["recipe"], f"{name}: there is no recipe")
         need(find["by"] != "shape" or find.get("shape") in files, f"{name}: unknown shape file")
-        for k in ("bodies", "faces"):
-            need(k not in find or isinstance(find[k], list) and all(type(i) is int for i in find[k]), f"{name}: {k} is a list of numbers")
     check_rows(m["coils"], m["regions"], bool(m["recipe"]))
     need(all(r["origin"] in ORIGINS for r in m["coils"].values()), f"coils: origin must be one of {ORIGINS}")
     q = m["mesh_request"]

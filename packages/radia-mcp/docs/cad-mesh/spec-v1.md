@@ -54,12 +54,13 @@ use reserved device names, trailing dots or spaces, or the two format filenames.
 A name record's `origin` is `person`, `recipe`, or `auto`. Its `mesh` is an
 array of integer identifiers in the corresponding mesh table, or null when there
 is no mesh. Nodes refer to point indices. `cad_volume_m3` and `mesh_volume_m3`
-are positive numbers in cubic metres or null.
+belong to regions only and are positive numbers in cubic metres or null.
 
 A region may use `point`, a three-coordinate location in recipe millimetres
 whose components are numbers or recipe expressions, or `point_m`, three
 numbers in metres. With a `feature` ID and a zero-based integer `copy`, the
-recipe point follows that feature's pattern transform.
+recipe point follows that feature's pattern transform. The two keys go together
+and need `point`.
 
 A region or face can have a `find` object. `by` chooses `shape`, `recipe`,
 or `outer`. A shape selector uses the filename in `shape` and integer
@@ -71,6 +72,18 @@ expression, or a `feature` ID and `side` (start, end, or side). Optional
 allows matching faces across bodies. The 2-D form names regions, edges, and
 nodes by number and has no face selectors, named periodic faces, or volumes.
 
+Only the keys of the chosen selector are allowed. Every other key, and every
+value of another type, makes the document invalid.
+
+| Selector | Keys besides `by` | Face may add `region` |
+| --- | --- | --- |
+| region, `by: shape` | `shape`, `bodies` | |
+| face, `by: shape` | `shape`, `faces` | yes |
+| face, `by: outer` | | yes |
+| face, `by: recipe`, outer surface | `outer` (true) | yes |
+| face, `by: recipe`, plane | `plane`, optional `offset` | yes |
+| face, `by: recipe`, feature | `feature`, `side`, optional `shape`, `edge`, `copy`, `all` | yes |
+
 Each periodic record names distinct existing faces in `from` and `to`.
 Use either `shift_m` (three numbers in metres) or `axis` (three numbers
 specifying a direction) and `angle_deg` (signed degrees), optionally with
@@ -80,6 +93,7 @@ specifying a direction) and `angle_deg` (signed degrees), optionally with
 
 Unknown fields in these records are refused. Recipe plan and variable objects
 follow the build plan grammar. Named tables use the names as object keys.
+The selector table above gives the fields of `find`.
 
 | Record | Fields |
 | --- | --- |
@@ -88,11 +102,10 @@ follow the build plan grammar. Named tables use the names as object keys.
 | `mesh` | `dimension`, `sha256`, `unit` |
 | `shape` | `file`, `kind`, `sha256`, `unit` |
 | `regions` | `cad_volume_m3`, `copy`, `feature`, `find`, `mesh`, `mesh_volume_m3`, `origin`, `point`, `point_m` |
-| `faces` | `cad_volume_m3`, `find`, `mesh`, `mesh_volume_m3`, `origin` |
-| `edges` | `cad_volume_m3`, `mesh`, `mesh_volume_m3`, `origin` |
-| `nodes` | `cad_volume_m3`, `mesh`, `mesh_volume_m3`, `origin` |
+| `faces` | `find`, `mesh`, `origin` |
+| `edges` | `mesh`, `origin` |
+| `nodes` | `mesh`, `origin` |
 | `interfaces` | `mesh`, `origin` |
-| `find` | `all`, `bodies`, `by`, `copy`, `edge`, `faces`, `feature`, `offset`, `outer`, `plane`, `region`, `shape`, `side` |
 | `mesh_request` | `faces`, `order`, `regions`, `size_m` |
 | `periodic` | `angle_deg`, `axis`, `axis_point_m`, `from`, `shift_m`, `to` |
 | `coil` | `origin`, `turns`, `current_A`, `up`, `width_mm`, `height_mm`, `start_mm`, `path`, `region` |
