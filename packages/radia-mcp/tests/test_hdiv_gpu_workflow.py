@@ -42,7 +42,11 @@ def test_mcp_reuse_failure_evidence_and_release(tmp_path, monkeypatch, fail, tab
             return dict(x=np.array(field), relative_residual=np.float64(0.), nested={"iterations": np.int64(3)})
 
     monkeypatch.setitem(sys.modules, "ngsolve", types.SimpleNamespace(TaskManager=Region))
-    monkeypatch.setitem(sys.modules, "radia_gpu.hdiv_gpu", types.SimpleNamespace(PreparedHDivNonlinear=Prepared))
+    def load_backend(component):
+        assert component == "hdiv_gpu"
+        return types.SimpleNamespace(PreparedHDivNonlinear=Prepared)
+
+    monkeypatch.setitem(sys.modules, "radia.backends", types.SimpleNamespace(LoadGPUBackend=load_backend))
     law = tmp_path / "law.json"
     law.write_text(json.dumps(dict(schema="radia.bh-table.v1", table=[[0., 0.], [1., .1]])) if table_form else "{}")
     result = tmp_path / "result.json"
