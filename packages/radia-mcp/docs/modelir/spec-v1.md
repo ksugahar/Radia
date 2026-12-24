@@ -1724,6 +1724,38 @@ such a field is rejected.
 Both measures conserve mass. Loss factors multiply only the material
 stiffness. The stationary base-state stress is real and contributes no loss.
 
+### Magnetic nodal force
+
+From ModelIR 1.1.0, `coupling:forceStress = maxwell_hb` applies to
+`magnetic_force` couplings with `coupling:forceRepresentation = nodal_force`.
+Use linear constitutive laws B = mu H + Br and obtain H from the local
+material law. The stress is T_ij = H_i B_j - (H dot B) delta_ij/2. The
+nodal force component is the integral of -T_ij d_j N over the contributing
+elements containing the node. Nodes belonging exclusively to air are
+excluded from transfer.
+
+`coupling:forceStressRegions = all` includes every element, including air.
+The resultant on an air-surrounded body is independent of the choice of
+material stress, while the distribution depends on it. Where H and B are
+not parallel, the stress is nonsymmetric and the nodal forces carry an
+extra moment equal to the integral of H cross B. A reader refuses to
+compute torque from these forces.
+
+`nonmagnetic` includes only regions with exact B = mu0 H and zero current.
+For a node touching a region with prescribed current, use the integral
+of N (J cross B) over the conductor elements instead. At an iron-conductor
+contact this omits the interface force, so resultant and moment are valid
+only for bodies surrounded by air. A reader refuses a conductor touching
+a magnet, a conductor with only induced current, or a relative permeability
+merely close to one. A stated stress requires explicit regions at read time.
+
+`coupling:forceQuadrature = four_point` requires a stress law. It uses
+tetrahedral barycentric points (a,b,b,b) and its permutations, with
+a = (5 + 3 sqrt(5))/20 and b = (5 - sqrt(5))/20. At each point use
+|det J|/24, interpolate B with the element shape functions, form the
+stress, and evaluate the shape gradients. A reader refuses other shapes.
+When the quadrature word is absent the reader selects its rule.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -2163,6 +2195,9 @@ above and reads the typed OpenBoundaryAPI block.
 | `coupling:direction` | token | — | Optional | — | `one_way`, `two_way` | Direction |
 | `coupling:temporalMode` | token | — | Optional | — | `stationary`, `instantaneous`, `period_average`, `harmonic`, `second_harmonic` | Temporal mode |
 | `coupling:lossComponents` | token[] | — | Optional | — | — | Distinct contributions to electromagnetic loss, including total_core_loss for combined core loss. |
+| `coupling:forceStress` | token | — | Optional | — | `maxwell_hb` | Force stress |
+| `coupling:forceStressRegions` | token | — | Optional | — | `all`, `nonmagnetic` | Force stress regions |
+| `coupling:forceQuadrature` | token | — | Optional | — | `four_point` | Force quadrature |
 | `coupling:forceRepresentation` | token | — | Optional | — | `body_force_density`, `surface_traction`, `nodal_force` | Spatial representation of the transferred force, when stated. |
 | `coupling:sourceField` | relationship | — | Required with CouplingAPI from 1.1.0 | — | — | USD target paths for source Field |
 | `coupling:targetField` | relationship | — | Required with CouplingAPI from 1.1.0 | — | — | USD target paths for target Field |

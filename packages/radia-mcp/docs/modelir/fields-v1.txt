@@ -315,6 +315,9 @@ CouplingAPI.coupling:referenceTemperature
 CouplingAPI.coupling:direction
 CouplingAPI.coupling:temporalMode
 CouplingAPI.coupling:lossComponents
+CouplingAPI.coupling:forceStress
+CouplingAPI.coupling:forceStressRegions
+CouplingAPI.coupling:forceQuadrature
 CouplingAPI.coupling:forceRepresentation
 CouplingAPI.coupling:sourceField
 CouplingAPI.coupling:targetField

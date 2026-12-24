@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Define magnetic nodal stress, integration regions and tetrahedral quadrature.
+
 - Define staged nominal initial strain for large deformation.
 
 - Define strain measures for linearization about a deformed state.

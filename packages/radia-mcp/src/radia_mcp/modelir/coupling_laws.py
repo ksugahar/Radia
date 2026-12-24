@@ -1,11 +1,11 @@
 """Versioned validation and reference calculations for field couplings."""
 
-from .registration import require_schema_registration
-
 from math import sqrt
 
-from .laws import _fail, _require_fields, _targets, _token, _value
+from .laws import _fail, _prim, _require_fields, _targets, _token, _value
 from .materials import FORMULATIONS_BY_PHYSICS as FORMULATIONS
+
+from .registration import require_schema_registration
 
 _THERMAL = FORMULATIONS["heat transfer"]
 _ELASTIC = FORMULATIONS["elasticity"]
@@ -89,6 +89,31 @@ def _validate_options(prim, quantity, source, frequency_studies):
                     _token(study, "study:phasorAmplitude", ("peak", "rms"))
 
 
+def _validate_force_stress(stage, prims, coupling, quantity, source):
+    stress = "coupling:forceStress"
+    regions = "coupling:forceStressRegions"
+    quadrature = "coupling:forceQuadrature"
+    options = {prop.GetName() for prop in coupling.GetAuthoredProperties()}
+    if not options.intersection((stress, regions, quadrature)):
+        return
+    _token(coupling, stress, ("maxwell_hb",))
+    if quantity != "magnetic_force" or _value(coupling, "coupling:forceRepresentation") != "nodal_force":
+        _fail(coupling, stress, "requires magnetic_force with nodal_force")
+    if regions in options:
+        _token(coupling, regions, ("all", "nonmagnetic"))
+    if quadrature in options:
+        _token(coupling, quadrature, ("four_point",))
+    field = _prim(stage, source)
+    region_paths = _targets(field, "field:regions")
+    for region in prims:
+        if not region.HasAPI("RegionAPI") or region_paths and region.GetPath() not in region_paths:
+            continue
+        for path in _targets(region, "region:material"):
+            material = _prim(stage, path)
+            if material and _targets(material, "magnetic:bhCurve"):
+                _fail(coupling, stress, "source field uses a nonlinear magnetic B-H law")
+
+
 def validate_coupling_laws(stage):
     """Check the field coupling vocabulary for ModelIR 1.1 and later."""
     require_schema_registration()
@@ -116,6 +141,7 @@ def validate_coupling_laws(stage):
         if source == target:
             _fail(prim, "coupling:targetField", "requires a field different from the source")
         _validate_options(prim, quantity, source, frequency_studies)
+        _validate_force_stress(stage, prims, prim, quantity, source)
         if _value(prim, name) is not None:
             if quantity == "thermoelastic_damping":
                 _fail(prim, name, "not used with thermoelastic_damping")
@@ -157,3 +183,24 @@ def fluid_traction(pressure, viscous_stress, normal):
         -pressure * component + sum(stress * axis for stress, axis in zip(row, normal, strict=True))
         for component, row in zip(normal, viscous_stress, strict=True)
     )
+
+
+def maxwell_hb_stress(magnetic_field, flux_density):
+    """Return H_i B_j minus half the scalar product on the diagonal."""
+    trace = sum(h * b for h, b in zip(magnetic_field, flux_density, strict=True))
+    return tuple(tuple(h * b - (trace / 2 if i == j else 0)
+                       for j, b in enumerate(flux_density))
+                 for i, h in enumerate(magnetic_field))
+
+
+def magnetic_nodal_force_density(stress, shape_gradient):
+    """Return one node's force integrand at a quadrature point."""
+    return tuple(-sum(t * d for t, d in zip(row, shape_gradient, strict=True))
+                 for row in stress)
+
+
+def tetrahedron_four_point_rule():
+    """Return barycentric points and weights normalized to unit total weight."""
+    a = (5 + 3 * sqrt(5)) / 20
+    b = (5 - sqrt(5)) / 20
+    return tuple((tuple(a if i == j else b for j in range(4)), 1 / 4) for i in range(4))

@@ -261,3 +261,82 @@ def test_undeclared_version_uses_current_rules():
     assert stage.GetDefaultPrim().RemoveProperty("model:irVersion")
     with pytest.raises(ValueError, match="coupling:quantity"):
         validate_laws(stage)
+
+
+@pytest.mark.parametrize("quantity, options, error", [
+    ("magnetic_force", {}, None),
+    ("magnetic_force", {"forceStressRegions": "nonmagnetic", "forceQuadrature": "four_point"}, None),
+    ("magnetic_force", {"forceStress": None, "forceStressRegions": "all"}, "forceStress"),
+    ("magnetic_force", {"forceStress": None, "forceQuadrature": "four_point"}, "forceStress"),
+    ("magnetic_force", {"forceStress": "unknown"}, "forceStress"),
+    ("magnetic_force", {"forceStressRegions": "unknown"}, "forceStressRegions"),
+    ("magnetic_force", {"forceQuadrature": "unknown"}, "forceQuadrature"),
+    ("magnetic_force", {"forceRepresentation": "surface_traction"}, "nodal_force"),
+    ("lorentz_force", {}, "magnetic_force"),
+])
+def test_force_stress_usd(quantity, options, error):
+    """Guards: nodal magnetic stress metadata and legacy acceptance.
+
+    Assumes: a magnetic source and elastic receiver.
+    """
+    stage = record()
+    endpoints = fields(stage, "magnetostatic", "elastic")
+    words = {"forceRepresentation": "nodal_force", "forceStress": "maxwell_hb"} | options
+    coupling(stage, quantity, *endpoints, **{k: v for k, v in words.items() if v is not None})
+    stage = round_trip(stage)
+    if error:
+        with pytest.raises(ValueError, match=error):
+            validate_laws(stage)
+    else:
+        validate_laws(stage)
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.0.0")
+    validate_laws(stage)
+
+
+def test_force_stress_nonlinear_magnetics():
+    """Guards: a referenced B-H law cannot define the linear nodal stress.
+
+    Assumes: the source field explicitly supports the nonlinear material region.
+    """
+    from radia_mcp.modelir.coupling_laws import validate_coupling_laws
+
+    stage = record()
+    source, target = fields(stage, "magnetostatic", "elastic")
+    material = api(stage, "Material", "MagneticMaterialAPI", targets=[("magnetic:bhCurve", ["/Model/Curve"])])
+    region = api(stage, "Region", "RegionAPI", targets=[("region:material", [material.GetPath()])])
+    stage.GetPrimAtPath(source).GetRelationship("field:regions").SetTargets([region.GetPath()])
+    coupling(stage, "magnetic_force", source, target,
+             forceRepresentation="nodal_force", forceStress="maxwell_hb")
+    with pytest.raises(ValueError, match="nonlinear magnetic"):
+        validate_coupling_laws(round_trip(stage))
+
+
+def test_four_point_moments_and_nodal_force():
+    """Guards: quadratic tetrahedral exactness and signs of constant nodal forces.
+
+    Assumes: Cartesian unit tetrahedron and uniform H and B along x.
+    """
+    from itertools import product
+    from math import factorial, prod
+
+    from radia_mcp.modelir.coupling_laws import (
+        magnetic_nodal_force_density, maxwell_hb_stress, tetrahedron_four_point_rule,
+    )
+
+    rule = tetrahedron_four_point_rule()
+
+    def integrate(powers):
+        return sum(weight * prod(x**degree for x, degree in zip(point[1:], powers))
+                   for point, weight in rule) / 6
+
+    for powers in product(range(3), repeat=3):
+        if sum(powers) <= 2:
+            exact = prod(map(factorial, powers)) / factorial(3 + sum(powers))
+            assert integrate(powers) == pytest.approx(exact)
+    assert integrate((3, 0, 0)) != pytest.approx(1 / 120)
+    stress = maxwell_hb_stress((2, 0, 0), (3, 0, 0))
+    gradients = ((-1, -1, -1), (1, 0, 0), (0, 1, 0), (0, 0, 1))
+    forces = [tuple(x / 6 for x in magnetic_nodal_force_density(stress, grad))
+              for grad in gradients]
+    assert forces[1] == pytest.approx((-.5, 0, 0))
+    assert list(map(sum, zip(*forces))) == pytest.approx((0, 0, 0))
