@@ -1,9 +1,6 @@
-"""A / Omega coenergy bracket: aggregator logic and the recorded golden.
+"""Coenergy bracket: the judgement on synthetic records and the recorded golden.
 
-No solver runs here (one level takes minutes to hours); run_energy_bracket.py produces the per-level results and
-analyze_energy_bracket.py the summary.  This test checks the ordering logic on synthetic records and re-derives the
-recorded golden (results/energy_bracket_golden.json) from its own per-level values, so the golden cannot claim a
-bracket its numbers do not show.
+No C-type solve runs here (minutes to hours per level). The golden's summary is re-derived from its own records.
 
 python -m pytest validation_test/c_type_three_engine/test_energy_bracket.py
 """
@@ -14,7 +11,7 @@ from pathlib import Path
 import pytest
 
 HERE = Path(__file__).resolve().parent
-GOLDEN = HERE / "results" / "energy_bracket_golden.json"
+GOLDENS = {"nonlinear": "energy_bracket_golden.json", "linear": "energy_bracket_linear_golden.json"}
 
 
 def _load(name):
@@ -27,37 +24,42 @@ def _load(name):
 analyze = _load("analyze_energy_bracket")
 
 
-def _record(level, n, wa, wo, ba, bo):
-    engine = lambda w, b: {"coenergy_J": w, "energy_J": w, "gap_centre_B_T": [0., 0., b], "converged": True}
-    return {"mesh_level": level, "kelvin_elements": n, "mode": "linear", "fem_order": 2,
-            "engines": {"reduced_a": engine(wa, ba), "mixed_total_reduced_omega": engine(wo, bo)}}
+def _record(level, reaction, width, source=1.0, defect=0.0, **over):
+    engine = {"gap_centre_B_T": [0., 0., .2], "converged": True}
+    return {"mesh_level": level, "kelvin_elements": 10, "mode": "nonlinear", "fem_order": 2, "energy_quadrature_order": 6,
+            "mu_r": None, "bh_table_sha256": "x",
+            "bracket": {"source_energy_J": source, "lower_minus_source_J": reaction, "width_J": width,
+                        "orthogonality_defect_J": defect},
+            "engines": {"reduced_a": dict(engine), "mixed_total_reduced_omega": dict(engine)}, **over}
 
 
-def test_summary_accepts_a_shrinking_bracket():
-    s = analyze.summarize([_record("c", 10, 1.0, 1.2, .20, .21), _record("m", 20, 1.05, 1.15, .205, .208)])
-    assert all(s["checks"].values())
-    assert s["observations"]["Bz_A_below_Omega_every_level"]
+def test_summary_accepts_two_shrinking_series_and_shares_one_source_energy():
+    s = analyze.summarize([_record("c", 1.0, .04, source=1.5), _record("f", 1.01, .02)], [_record("e", 1.02, .001)])
+    assert all(s["checks"].values()) and s["series"] == {"scale": ["c", "f"], "edge": ["f", "e"]}
+    assert s["levels"][0]["coenergy_lower_J"] == 2.0     # U of the finest scale level, not its own 1.5
 
 
-def test_summary_flags_inverted_or_growing_bracket():
-    s = analyze.summarize([_record("c", 10, 1.0, 1.1, .21, .20), _record("m", 20, 0.99, 1.2, .21, .20)])
-    c = s["checks"]
-    assert c["coenergy_bracketed_every_level"]          # still W'_A <= W'_Omega
-    assert not c["coenergy_A_nondecreasing"] and not c["coenergy_Omega_nonincreasing"]
-    assert not c["coenergy_interval_shrinks"]
-    assert not s["observations"]["Bz_A_below_Omega_every_level"]   # recorded, not a failure
-    s = analyze.summarize([_record("c", 10, 1.2, 1.0, .2, .2)])
-    assert not s["checks"]["coenergy_bracketed_every_level"]
+@pytest.mark.parametrize("scale, edge, failed", [
+    ([(1.0, .02), (1.0, .04)], [(1.0, .001)], "width_shrinks_scale"),
+    ([(1.0, .04), (1.0, .02)], [(1.0, .001), (1.0, .0015)], "width_shrinks_edge"),
+    ([(1.0, .04), (1.0, .02)], [(1.0, .003)], "final_width_within_limit"),
+])
+def test_summary_rejects(scale, edge, failed):
+    checks = analyze.summarize([_record("s", *x) for x in scale], [_record("e", *x) for x in edge])["checks"]
+    assert [k for k, ok in checks.items() if not ok] == [failed]
 
 
-@pytest.mark.skipif(not GOLDEN.is_file(), reason="no recorded golden")
-def test_golden_is_consistent_with_its_own_levels():
-    golden = json.loads(GOLDEN.read_text(encoding="utf-8"))
-    assert golden["schema"] == "radia.validation.c-type-energy-bracket-golden.v1"
-    for series in golden["series"]:
-        records = series["records"]
-        assert [r["mesh_level"] for r in records] == series["levels"]
-        assert analyze.summarize(records) == series["summary"]
-        for r in records:
-            for name, e in r["engines"].items():
-                assert e["runtime_s"] > 0 and e["energy_evaluation_s"] >= 0, name
+def test_summary_rejects_a_direct_upper_bound_that_disagrees_and_mixed_settings():
+    good = [_record("c", 1.0, .04), _record("f", 1.0, .02)]
+    assert not analyze.summarize(good, [_record("e", 1.0, .001, defect=.0002)])["checks"]["direct_upper_agrees"]
+    with pytest.raises(ValueError):
+        analyze.summarize(good, [_record("e", 1.0, .001, fem_order=3)])
+
+
+@pytest.mark.parametrize("mode", GOLDENS)
+def test_golden_is_consistent_with_its_own_records(mode):
+    golden = json.loads((HERE / "results" / GOLDENS[mode]).read_text(encoding="utf-8"))
+    assert {r["mode"] for r in golden["scale"] + golden["edge"]} == {mode}
+    assert golden["schema"] == "radia.validation.c-type-energy-bracket-golden.v2"
+    assert analyze.summarize(golden["scale"], golden["edge"]) == golden["summary"]
+    assert all(golden["summary"]["checks"].values())

@@ -373,30 +373,40 @@ The cause remains unresolved. This is not evidence of BDM1 mesh convergence
 or an accuracy certificate. The offline audit now recomputes and retains
 this result alongside the BDM2 results, from the same immutable 2606 records.
 
-## Coenergy bracket of reduced A and mixed Omega with Kelvin (2026-12-18)
+## Coenergy bracket of reduced A and mixed Omega with Kelvin (2026-12-24)
 
-`run_energy_bracket.py` solves one Cubit mesh-family level with both engines (Kelvin open boundary on each) and
-records energy, coenergy and the gap-centre field; `analyze_energy_bracket.py` checks the order over the levels.
-For the current-driven problem the Omega coenergy integral of H_Omega is an upper bound of the true coenergy. The
-variational lower bound on the A side is the primal functional, source work minus stored energy, int J.A dV - W(B_A).
-W'_A in this table is not that functional: it is the coenergy density int_0^H B dH evaluated at H(B_A) and integrated
-over the domain. In reduced A the coil field is prescribed and only the reaction part is solved, so the two A-side values
-need not agree on a discrete solution, and W'_A here is an empirical comparison value, not a certified lower bound.
-The observed order W'_A <= W'_Omega, rising W'_A and falling W'_Omega under refinement are measurements, not a proof.
-The golden is
-`results/energy_bracket_golden.json`; `test_energy_bracket.py` re-derives its summary from its own levels.
+`run_energy_bracket.py` solves one mesh with both engines, each with the Kelvin open boundary, and records a lower and an
+upper bound of the coenergy. `analyze_energy_bracket.py` judges the meshes. The approved criterion is: lower <= upper on
+every mesh, the width shrinks under refinement, and it is at most 0.1 % on the finest mesh.
 
-| Series | Level (elements) | W'_A (J) | W'_Omega (J) | Interval | Bz(0) A / Omega (mT) |
+With b = curl A_r the reaction field of reduced A, B_A = B_s + b, w the stored energy density, w* its conjugate and
+U = int mu0 H_s^2 / 2 the energy of the coil alone:
+
+- lower = U - int_{air, exterior} b^2 / (2 mu0) + int_iron (H_s . B_A - w(B_A) - mu0 H_s^2 / 2)
+- width = int_iron (w(B_A) + w*(H_Omega) - B_A . H_Omega) + int_{air, exterior} (b - mu0 h)^2 / (2 mu0), never negative
+- upper = lower + width
+
+The width needs no reference solution. As a check, the scale meshes also integrate w*(H_Omega) directly; it differs from
+the upper bound by at most 1.3 % of the width. The bounds hold up to quadrature, the geometry of the mesh and the solver
+tolerance. U moves both bounds together and does not enter the width in joules. Its value, 0.118630 J, comes from the
+372,614-tetrahedra mesh at quadrature order 10; other meshes and orders of 10 and above agree within 0.00005 J.
+
+| Mesh (tetrahedra) | Nonlinear, lower / upper (J) | Width | Bz(0) A / Omega (mT) | Linear mu_r = 1000, lower / upper (J) | Width |
 |---|---|---|---|---|---|
-| linear, order 2 | coarse (23 284) | 1.68613 | 1.75189 | 3.8 % | 229.504 / 229.392 |
-| | medium (35 102) | 1.68806 | 1.73832 | 2.9 % | 229.490 / 229.505 |
-| | fine (52 170) | 1.69000 | 1.72789 | 2.2 % | 229.487 / 229.502 |
-| | finer (91 794) | 1.69258 | 1.71486 | 1.3 % | 229.485 / 229.510 |
-| nonlinear, order 2 | coarse | 1.79404 | 1.83225 | 2.1 % | 249.441 / 249.344 |
-| | medium | 1.79617 | 1.82912 | 1.8 % | 249.435 / 249.432 |
-| | fine | 1.79816 | 1.82554 | 1.5 % | 249.420 / 249.432 |
-| | finer | 1.80091 | 1.82036 | 1.1 % | 249.420 / 249.420 |
-| linear, order 3 | medium | 1.69488 | 1.70731 | 0.73 % | 229.494 / 229.525 |
+| coarse (23 284) | 1.793606 / 1.832349 | 2.114 % | 249.436 / 249.344 | 1.685652 / 1.721960 | 2.109 % |
+| medium (35 102) | 1.796021 / 1.828585 | 1.781 % | 249.429 / 249.432 | 1.687910 / 1.718579 | 1.785 % |
+| fine (52 170) | 1.798110 / 1.825142 | 1.481 % | 249.414 / 249.432 | 1.689943 / 1.715315 | 1.479 % |
+| finer (91 794) | 1.800879 / 1.820169 | 1.060 % | 249.414 / 249.420 | 1.692551 / 1.710690 | 1.060 % |
+| edge 2 mm (372 614) | 1.807332 / 1.809790 | 0.136 % | 249.411 / 249.394 | 1.698749 / 1.700929 | 0.128 % |
+| edge 1 mm (828 074) | 1.807855 / 1.808968 | **0.0615 %** | 249.419 / 249.397 | 1.699220 / 1.700201 | **0.0577 %** |
 
-All runs converged; the observed interval holds at every level and shrinks monotonically in both series. The order of |Bz(0)|
-between the engines is not guaranteed and changes with the level. Host 100, 6 threads.
+All fields are order 2. The last two meshes add `--edge-size` to `build_cubit_meshes.py`, which refines along the sharp
+iron edges. Uniform refinement alone is slow because the error sits at those edges. The bounds cover the coenergy only,
+not Bz(0).
+
+The goldens are `results/energy_bracket_golden.json` (nonlinear) and `results/energy_bracket_linear_golden.json`;
+`test_energy_bracket.py` re-derives their summaries from their own records. They need the seam orientation fix of the AMS
+coarse solver (after 5.7.0): without it reduced A does not reach its residual limit on the 1 mm mesh. On
+Windows with 8 threads the 1 mm nonlinear mesh takes about 45 minutes for A and 40 minutes for Omega.
+The fast surrogate of the bracket is `tests/test_c_type_coenergy_bracket.py`.
+

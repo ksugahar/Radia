@@ -351,6 +351,14 @@ def solve_hdiv(
     }
 
 
+def dense_bh_table(table, per_interval: int = 40) -> list[list[float]]:
+    """[H, B] samples of the shared PCHIP law, fine enough for piecewise linear H(B)."""
+    from radia.bh_law import MonotoneBHPiecewiseCubicHermiteInterpolator
+    knots = np.asarray(table, dtype=float)
+    h = np.unique(np.concatenate([np.linspace(a, b, per_interval + 1) for a, b in zip(knots[:, 0], knots[1:, 0])]))
+    return np.column_stack([h, MonotoneBHPiecewiseCubicHermiteInterpolator(knots[:, 0], knots[:, 1])(h)]).tolist()
+
+
 def solve_reduced_a(
     mesh: ng.Mesh,
     coil: int,
@@ -370,8 +378,12 @@ def solve_reduced_a(
     nu_initial=None,
     observation_points=None,
     energy_observer=None,
+    nonlinear_method: str = "picard",
 ) -> tuple[np.ndarray, dict[str, object]]:
     """HCurl reduced-A on the Kelvin mesh.
+
+    ``nonlinear_method="newton"`` uses the energy Newton solver on a dense table of
+    the same PCHIP law; ``relax`` and the Picard options do not apply to it.
 
     ``anderson_depth`` enables the constrained Anderson mixing of the per-element
     reluctivity, ``nu_initial`` is the per-element warm start of an earlier
@@ -392,7 +404,12 @@ def solve_reduced_a(
     )
     solver.SetSourceCoefficientFunction(radia.FieldCoefficient(coil, "b"))
     with ng.TaskManager():
-        if nonlinear:
+        if nonlinear and nonlinear_method == "newton":
+            solution = solver.SolveNonlinearNewton(
+                dense_bh_table(material), tol=nonlinear_tolerance,
+                maxiter=nonlinear_maximum_iterations, dirichlet="GND",
+                verbose=nonlinear_verbose, solver=linear_solver, bonus_intorder=4)
+        elif nonlinear:
             solution = solver.SolveNonlinear(
                 material,
                 tol=nonlinear_tolerance,
@@ -426,6 +443,7 @@ def solve_reduced_a(
         "ndof": int(solution.space.ndof),
         "nonlinear": nonlinear,
         "linear_solver": linear_solver,
+        "nonlinear_method": nonlinear_method if nonlinear else None,
         "relax": float(relax),
         "bh_interpolation": (
             "exact inverse of shared monotone PCHIP B(H), with vacuum-slope "
@@ -457,6 +475,7 @@ def solve_omega(
     exact_exterior_source: bool = False,
     material_bonus_intorder: int | None = None,
     source_load: str = "auto",
+    linear_solver: str = "cg",
     progress_callback=None,
     energy_observer=None,
 ) -> tuple[np.ndarray, dict[str, object]]:
@@ -505,6 +524,7 @@ def solve_omega(
             nonlinear_max_iterations=nonlinear_maximum_iterations,
             nonlinear_material_bonus_intorder=material_bonus_intorder if nonlinear else None,
             reduced_source_load=source_load,
+            linear_solver=linear_solver,
             nonlinear_progress_callback=progress_callback,
             nonlinear_mu_r_initial=float(mu_r_initial),
             nonlinear_observation_points=observation_points,
@@ -549,6 +569,7 @@ def solve_omega(
         "kelvin_center_m": list(kelvin_center),
         "kelvin_radius_m": kelvin_radius,
         "bonus_intorder": bonus_intorder,
+        "linear_solver": linear_solver,
         "mesh_elements": int(mesh.ne),
         "mesh_vertices": int(mesh.nv),
         "ndof": int(result["fes"].ndof),

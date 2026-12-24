@@ -1,0 +1,600 @@
+{
+ "schema": "radia.validation.c-type-energy-bracket-golden.v2",
+ "scale": [
+  {
+   "mesh_level": "coarse",
+   "kelvin_elements": 23284,
+   "mode": "linear",
+   "fem_order": 2,
+   "energy_quadrature_order": 6,
+   "mu_r": 1000.0,
+   "kelvin_domain_vol_sha256": "1756a17677f6a7d9b5f0391f38e4226c5b3c7e993e4ccd23c808068d0025c9da",
+   "bh_table_sha256": null,
+   "runner_sha256": "948db6592762dc25bb9b69c53b2153ffd28cf56aa04d714cb2d594a72ab76f0c",
+   "energy_implementation_sha256": "8f82552ea69a85e083b9436dfbcca36ff6cef050360332f40a49661d405ea7be",
+   "generated_at_utc": "2026-12-24T01:48:25.838888+00:00",
+   "wall_s": 94.25241230000393,
+   "bracket": {
+    "source_energy_J": 0.118630432116,
+    "source_energy_from": "argument",
+    "lower_minus_source_J": 1.5670213359280118,
+    "lower_regions_J": {
+     "air": -1.3357223399985074,
+     "kelvin": -0.08732663259099113,
+     "iron": 2.9900703085175104
+    },
+    "width_J": 0.03630806568723992,
+    "width_regions_J": {
+     "iron": 0.001704878456246312,
+     "air": 0.03414736420960701,
+     "kelvin": 0.00045582302138659297
+    },
+    "coenergy_lower_J": 1.685651768044012,
+    "coenergy_upper_J": 1.7219598337312518,
+    "width_rel": 0.02108531510201681,
+    "direct_upper_J": 1.721982615759842,
+    "orthogonality_defect_J": -2.2782028590073722e-05
+   },
+   "engines": {
+    "reduced_a": {
+     "gap_centre_B_T": [
+      -3.071436141580219e-07,
+      2.4441524397607192e-06,
+      0.22950437682483033
+     ],
+     "linear_solver": "bddc_ams",
+     "converged": true,
+     "nonlinear_iterations": null,
+     "nonlinear_stats": {},
+     "source_trace": null,
+     "runtime_s": 15.964784100011457,
+     "energy_evaluation_s": 3.7898252999875695
+    },
+    "mixed_total_reduced_omega": {
+     "gap_centre_B_T": [
+      -6.871667653347369e-15,
+      -3.6820201004597175e-13,
+      0.22939960368285783
+     ],
+     "linear_solver": "cg",
+     "converged": true,
+     "nonlinear_iterations": null,
+     "nonlinear_stats": {},
+     "source_trace": {
+      "load_selection": {
+       "requested": {
+        "reduced": "auto"
+       },
+       "reduced": "surface_flux"
+      },
+      "requested_source_load": "auto",
+      "iron_interface_boundary": "iron_air_interface",
+      "projection_order": 2,
+      "iron_relative_tangential_residual": 0.027521776535504878,
+      "reduced_source_load": "surface_flux",
+      "kelvin_interface_boundary": "kelvin_int",
+      "kelvin_relative_tangential_residual": null,
+      "kelvin_exterior_source": "exact pulled-back field",
+      "relative_tolerance": 0.05,
+      "cut_policy": "a coil that links the iron raises; the Kelvin jump carries the orientation-reversed exact source 0-form"
+     },
+     "runtime_s": 49.139113800018094,
+     "energy_evaluation_s": 0.19509339999058284
+    }
+   }
+  },
+  {
+   "mesh_level": "medium",
+   "kelvin_elements": 35102,
+   "mode": "linear",
+   "fem_order": 2,
+   "energy_quadrature_order": 6,
+   "mu_r": 1000.0,
+   "kelvin_domain_vol_sha256": "272f193fdb40a7f697280542ed8a28a01c11a221c9408210d3d57223d410a951",
+   "bh_table_sha256": null,
+   "runner_sha256": "948db6592762dc25bb9b69c53b2153ffd28cf56aa04d714cb2d594a72ab76f0c",
+   "energy_implementation_sha256": "8f82552ea69a85e083b9436dfbcca36ff6cef050360332f40a49661d405ea7be",
+   "generated_at_utc": "2026-12-24T02:00:44.220014+00:00",
+   "wall_s": 176.1020540999889,
+   "bracket": {
+    "source_energy_J": 0.118630432116,
+    "source_energy_from": "argument",
+    "lower_minus_source_J": 1.5692799441045584,
+    "lower_regions_J": {
+     "air": -1.337188005258327,
+     "kelvin": -0.08796151251633122,
+     "iron": 2.9944294618792164
+    },
+    "width_J": 0.030668948418025952,
+    "width_regions_J": {
+     "iron": 0.0016811635351537916,
+     "air": 0.028672875898518142,
+     "kelvin": 0.0003149089843540194
+    },
+    "coenergy_lower_J": 1.6879103762205583,
+    "coenergy_upper_J": 1.7185793246385843,
+    "width_rel": 0.01784552390357402,
+    "direct_upper_J": 1.7189635283749325,
+    "orthogonality_defect_J": -0.0003842037363481765
+   },
+   "engines": {
+    "reduced_a": {
+     "gap_centre_B_T": [
+      -5.674648206876161e-07,
+      -6.957080606311907e-06,
+      0.22948966487657213
+     ],
+     "linear_solver": "bddc_ams",
+     "converged": true,
+     "nonlinear_iterations": null,
+     "nonlinear_stats": {},
+     "source_trace": null,
+     "runtime_s": 22.885056700004498,
+     "energy_evaluation_s": 5.368108499998925
+    },
+    "mixed_total_reduced_omega": {
+     "gap_centre_B_T": [
+      -1.8768157648878596e-12,
+      1.6738677599090192e-12,
+      0.22951310170097988
+     ],
+     "linear_solver": "cg",
+     "converged": true,
+     "nonlinear_iterations": null,
+     "nonlinear_stats": {},
+     "source_trace": {
+      "load_selection": {
+       "requested": {
+        "reduced": "auto"
+       },
+       "reduced": "surface_flux"
+      },
+      "requested_source_load": "auto",
+      "iron_interface_boundary": "iron_air_interface",
+      "projection_order": 2,
+      "iron_relative_tangential_residual": 0.02327189598244747,
+      "reduced_source_load": "surface_flux",
+      "kelvin_interface_boundary": "kelvin_int",
+      "kelvin_relative_tangential_residual": null,
+      "kelvin_exterior_source": "exact pulled-back field",
+      "relative_tolerance": 0.05,
+      "cut_policy": "a coil that links the iron raises; the Kelvin jump carries the orientation-reversed exact source 0-form"
+     },
+     "runtime_s": 106.92921119998209,
+     "energy_evaluation_s": 0.33180519999586977
+    }
+   }
+  },
+  {
+   "mesh_level": "fine",
+   "kelvin_elements": 52170,
+   "mode": "linear",
+   "fem_order": 2,
+   "energy_quadrature_order": 6,
+   "mu_r": 1000.0,
+   "kelvin_domain_vol_sha256": "4db09b3959cc3ab3025b3c632659e096aa5425afa00ae99cb669c6945c1b7780",
+   "bh_table_sha256": null,
+   "runner_sha256": "948db6592762dc25bb9b69c53b2153ffd28cf56aa04d714cb2d594a72ab76f0c",
+   "energy_implementation_sha256": "8f82552ea69a85e083b9436dfbcca36ff6cef050360332f40a49661d405ea7be",
+   "generated_at_utc": "2026-12-24T02:10:50.104571+00:00",
+   "wall_s": 254.62798550000298,
+   "bracket": {
+    "source_energy_J": 0.118630432116,
+    "source_energy_from": "argument",
+    "lower_minus_source_J": 1.571312684933972,
+    "lower_regions_J": {
+     "air": -1.3386093490809199,
+     "kelvin": -0.08842526924374434,
+     "iron": 2.9983473032586363
+    },
+    "width_J": 0.025371663610052844,
+    "width_regions_J": {
+     "iron": 0.0013233865846562275,
+     "air": 0.02388119149923385,
+     "kelvin": 0.00016708552616276665
+    },
+    "coenergy_lower_J": 1.689943117049972,
+    "coenergy_upper_J": 1.7153147806600249,
+    "width_rel": 0.01479125808050826,
+    "direct_upper_J": 1.715534253965623,
+    "orthogonality_defect_J": -0.00021947330559823897
+   },
+   "engines": {
+    "reduced_a": {
+     "gap_centre_B_T": [
+      -2.1584227757154674e-07,
+      -1.5760771318024767e-06,
+      0.22948685158551066
+     ],
+     "linear_solver": "bddc_ams",
+     "converged": true,
+     "nonlinear_iterations": null,
+     "nonlinear_stats": {},
+     "source_trace": null,
+     "runtime_s": 33.77505270001711,
+     "energy_evaluation_s": 8.138171800004784
+    },
+    "mixed_total_reduced_omega": {
+     "gap_centre_B_T": [
+      7.157687422622648e-15,
+      -3.664306078974684e-13,
+      0.22950754388050568
+     ],
+     "linear_solver": "cg",
+     "converged": true,
+     "nonlinear_iterations": null,
+     "nonlinear_stats": {},
+     "source_trace": {
+      "load_selection": {
+       "requested": {
+        "reduced": "auto"
+       },
+       "reduced": "surface_flux"
+      },
+      "requested_source_load": "auto",
+      "iron_interface_boundary": "iron_air_interface",
+      "projection_order": 2,
+      "iron_relative_tangential_residual": 0.018987738118548404,
+      "reduced_source_load": "surface_flux",
+      "kelvin_interface_boundary": "kelvin_int",
+      "kelvin_relative_tangential_residual": null,
+      "kelvin_exterior_source": "exact pulled-back field",
+      "relative_tolerance": 0.05,
+      "cut_policy": "a coil that links the iron raises; the Kelvin jump carries the orientation-reversed exact source 0-form"
+     },
+     "runtime_s": 147.91426090002642,
+     "energy_evaluation_s": 0.4320363000151701
+    }
+   }
+  },
+  {
+   "mesh_level": "finer",
+   "kelvin_elements": 91794,
+   "mode": "linear",
+   "fem_order": 2,
+   "energy_quadrature_order": 6,
+   "mu_r": 1000.0,
+   "kelvin_domain_vol_sha256": "eff02bce4a38873a0f86c8499b1355231b566c499eda0fe66946e384e5effbfe",
+   "bh_table_sha256": null,
+   "runner_sha256": "948db6592762dc25bb9b69c53b2153ffd28cf56aa04d714cb2d594a72ab76f0c",
+   "energy_implementation_sha256": "8f82552ea69a85e083b9436dfbcca36ff6cef050360332f40a49661d405ea7be",
+   "generated_at_utc": "2026-12-24T02:08:18.702621+00:00",
+   "wall_s": 427.6854164999968,
+   "bracket": {
+    "source_energy_J": 0.118630432116,
+    "source_energy_from": "argument",
+    "lower_minus_source_J": 1.5739208343048736,
+    "lower_regions_J": {
+     "air": -1.3403788913376102,
+     "kelvin": -0.08909673443995673,
+     "iron": 3.0033964600824405
+    },
+    "width_J": 0.018138998601992362,
+    "width_regions_J": {
+     "iron": 0.0010396296046161603,
+     "air": 0.017021246678313097,
+     "kelvin": 7.812231906310582e-05
+    },
+    "coenergy_lower_J": 1.6925512664208737,
+    "coenergy_upper_J": 1.7106902650228661,
+    "width_rel": 0.01060332134511206,
+    "direct_upper_J": 1.7108827650648069,
+    "orthogonality_defect_J": -0.00019250004194071302
+   },
+   "engines": {
+    "reduced_a": {
+     "gap_centre_B_T": [
+      -2.066331378857766e-06,
+      2.504509004599261e-06,
+      0.2294846026773626
+     ],
+     "linear_solver": "bddc_ams",
+     "converged": true,
+     "nonlinear_iterations": null,
+     "nonlinear_stats": {},
+     "source_trace": null,
+     "runtime_s": 60.38681180001004,
+     "energy_evaluation_s": 13.173550599982264
+    },
+    "mixed_total_reduced_omega": {
+     "gap_centre_B_T": [
+      1.3433602958827821e-14,
+      -3.5379008842961293e-13,
+      0.22950997092473316
+     ],
+     "linear_solver": "cg",
+     "converged": true,
+     "nonlinear_iterations": null,
+     "nonlinear_stats": {},
+     "source_trace": {
+      "load_selection": {
+       "requested": {
+        "reduced": "auto"
+       },
+       "reduced": "surface_flux"
+      },
+      "requested_source_load": "auto",
+      "iron_interface_boundary": "iron_air_interface",
+      "projection_order": 2,
+      "iron_relative_tangential_residual": 0.011347900745333768,
+      "reduced_source_load": "surface_flux",
+      "kelvin_interface_boundary": "kelvin_int",
+      "kelvin_relative_tangential_residual": null,
+      "kelvin_exterior_source": "exact pulled-back field",
+      "relative_tolerance": 0.05,
+      "cut_policy": "a coil that links the iron raises; the Kelvin jump carries the orientation-reversed exact source 0-form"
+     },
+     "runtime_s": 225.35684589997982,
+     "energy_evaluation_s": 0.7556368999939878
+    }
+   }
+  }
+ ],
+ "edge": [
+  {
+   "mesh_level": "edge2",
+   "kelvin_elements": 372614,
+   "mode": "linear",
+   "fem_order": 2,
+   "energy_quadrature_order": 6,
+   "mu_r": 1000.0,
+   "kelvin_domain_vol_sha256": "7e61bd79c19fd2b6c63f737ec2e13b4629ae1bab59da6492bc73c9ec5769998d",
+   "bh_table_sha256": null,
+   "runner_sha256": "948db6592762dc25bb9b69c53b2153ffd28cf56aa04d714cb2d594a72ab76f0c",
+   "energy_implementation_sha256": "8f82552ea69a85e083b9436dfbcca36ff6cef050360332f40a49661d405ea7be",
+   "generated_at_utc": "2026-12-24T01:58:02.969622+00:00",
+   "wall_s": 657.5449308000098,
+   "bracket": {
+    "source_energy_J": 0.118630432116,
+    "source_energy_from": "argument",
+    "lower_minus_source_J": 1.5801185825798303,
+    "lower_regions_J": {
+     "air": -1.344908423302888,
+     "kelvin": -0.09049329571176046,
+     "iron": 3.0155203015944787
+    },
+    "width_J": 0.00217988486819305,
+    "width_regions_J": {
+     "iron": 6.743728518685849e-05,
+     "air": 0.0020959741224046294,
+     "kelvin": 1.6473460601561882e-05
+    },
+    "coenergy_lower_J": 1.6987490146958302,
+    "coenergy_upper_J": 1.7009288995640233,
+    "width_rel": 0.001281584943822044
+   },
+   "engines": {
+    "reduced_a": {
+     "gap_centre_B_T": [
+      -3.82814116611096e-06,
+      1.2749381715568123e-06,
+      0.2295133938734986
+     ],
+     "linear_solver": "bddc_ams",
+     "converged": true,
+     "nonlinear_iterations": null,
+     "nonlinear_stats": {},
+     "source_trace": null,
+     "runtime_s": 218.66088209999725,
+     "energy_evaluation_s": 51.25290870000026
+    },
+    "mixed_total_reduced_omega": {
+     "gap_centre_B_T": [
+      4.7634283652440456e-14,
+      -3.708797556826488e-13,
+      0.2294794902189281
+     ],
+     "linear_solver": "cg",
+     "converged": true,
+     "nonlinear_iterations": null,
+     "nonlinear_stats": {},
+     "source_trace": {
+      "load_selection": {
+       "requested": {
+        "reduced": "auto"
+       },
+       "reduced": "surface_flux"
+      },
+      "requested_source_load": "auto",
+      "iron_interface_boundary": "iron_air_interface",
+      "projection_order": 2,
+      "iron_relative_tangential_residual": 0.001021954399498803,
+      "reduced_source_load": "surface_flux",
+      "kelvin_interface_boundary": "kelvin_int",
+      "kelvin_relative_tangential_residual": null,
+      "kelvin_exterior_source": "exact pulled-back field",
+      "relative_tolerance": 0.05,
+      "cut_policy": "a coil that links the iron raises; the Kelvin jump carries the orientation-reversed exact source 0-form"
+     },
+     "runtime_s": 375.89789039999596,
+     "energy_evaluation_s": 2.2577593000023626
+    }
+   }
+  },
+  {
+   "mesh_level": "edge1",
+   "kelvin_elements": 828074,
+   "mode": "linear",
+   "fem_order": 2,
+   "energy_quadrature_order": 6,
+   "mu_r": 1000.0,
+   "kelvin_domain_vol_sha256": "3ac209870a1ff3bf622af2f015dd0725fe6d628c1e9f649570de9e482e23092e",
+   "bh_table_sha256": null,
+   "runner_sha256": "948db6592762dc25bb9b69c53b2153ffd28cf56aa04d714cb2d594a72ab76f0c",
+   "energy_implementation_sha256": "8f82552ea69a85e083b9436dfbcca36ff6cef050360332f40a49661d405ea7be",
+   "generated_at_utc": "2026-12-24T02:19:17.183931+00:00",
+   "wall_s": 1241.2553503999952,
+   "bracket": {
+    "source_energy_J": 0.118630432116,
+    "source_energy_from": "argument",
+    "lower_minus_source_J": 1.5805891820228608,
+    "lower_regions_J": {
+     "air": -1.345272954352973,
+     "kelvin": -0.09054709179518122,
+     "iron": 3.016409228171015
+    },
+    "width_J": 0.0009816069199498562,
+    "width_regions_J": {
+     "iron": 2.6532427662371827e-05,
+     "air": 0.0009383000001671477,
+     "kelvin": 1.6774492120336627e-05
+    },
+    "coenergy_lower_J": 1.699219614138861,
+    "coenergy_upper_J": 1.7002012210588107,
+    "width_rel": 0.0005773474973383177
+   },
+   "engines": {
+    "reduced_a": {
+     "gap_centre_B_T": [
+      -4.6212278348612215e-06,
+      -1.406308494280914e-05,
+      0.22951919987444544
+     ],
+     "linear_solver": "bddc_ams",
+     "converged": true,
+     "nonlinear_iterations": null,
+     "nonlinear_stats": {},
+     "source_trace": null,
+     "runtime_s": 515.5639999000123,
+     "energy_evaluation_s": 104.57194419999723
+    },
+    "mixed_total_reduced_omega": {
+     "gap_centre_B_T": [
+      -6.372140891453941e-15,
+      -3.4914278008789854e-13,
+      0.22948926985159737
+     ],
+     "linear_solver": "cg",
+     "converged": true,
+     "nonlinear_iterations": null,
+     "nonlinear_stats": {},
+     "source_trace": {
+      "load_selection": {
+       "requested": {
+        "reduced": "auto"
+       },
+       "reduced": "surface_flux"
+      },
+      "requested_source_load": "auto",
+      "iron_interface_boundary": "iron_air_interface",
+      "projection_order": 2,
+      "iron_relative_tangential_residual": 0.0008454608502679596,
+      "reduced_source_load": "surface_flux",
+      "kelvin_interface_boundary": "kelvin_int",
+      "kelvin_relative_tangential_residual": null,
+      "kelvin_exterior_source": "exact pulled-back field",
+      "relative_tolerance": 0.05,
+      "cut_policy": "a coil that links the iron raises; the Kelvin jump carries the orientation-reversed exact source 0-form"
+     },
+     "runtime_s": 597.3211569999985,
+     "energy_evaluation_s": 5.204303100006655
+    }
+   }
+  }
+ ],
+ "summary": {
+  "source_energy_J": 0.118630432116,
+  "source_energy_level": "finer",
+  "levels": [
+   {
+    "level": "coarse",
+    "kelvin_elements": 23284,
+    "coenergy_lower_J": 1.685651768044012,
+    "coenergy_upper_J": 1.7219598337312518,
+    "width_J": 0.03630806568723992,
+    "width_rel": 0.02108531510201681,
+    "defect_over_width": -0.000627464673726208,
+    "abs_Bz_A_T": 0.22950437682483033,
+    "abs_Bz_Omega_T": 0.22939960368285783,
+    "converged": true
+   },
+   {
+    "level": "medium",
+    "kelvin_elements": 35102,
+    "coenergy_lower_J": 1.6879103762205583,
+    "coenergy_upper_J": 1.7185793246385843,
+    "width_J": 0.030668948418025952,
+    "width_rel": 0.01784552390357402,
+    "defect_over_width": -0.012527450602850057,
+    "abs_Bz_A_T": 0.22948966487657213,
+    "abs_Bz_Omega_T": 0.22951310170097988,
+    "converged": true
+   },
+   {
+    "level": "fine",
+    "kelvin_elements": 52170,
+    "coenergy_lower_J": 1.689943117049972,
+    "coenergy_upper_J": 1.7153147806600249,
+    "width_J": 0.025371663610052844,
+    "width_rel": 0.01479125808050826,
+    "defect_over_width": -0.008650331683858465,
+    "abs_Bz_A_T": 0.22948685158551066,
+    "abs_Bz_Omega_T": 0.22950754388050568,
+    "converged": true
+   },
+   {
+    "level": "finer",
+    "kelvin_elements": 91794,
+    "coenergy_lower_J": 1.6925512664208737,
+    "coenergy_upper_J": 1.7106902650228661,
+    "width_J": 0.018138998601992362,
+    "width_rel": 0.01060332134511206,
+    "defect_over_width": -0.010612495549758138,
+    "abs_Bz_A_T": 0.2294846026773626,
+    "abs_Bz_Omega_T": 0.22950997092473316,
+    "converged": true
+   },
+   {
+    "level": "edge2",
+    "kelvin_elements": 372614,
+    "coenergy_lower_J": 1.6987490146958302,
+    "coenergy_upper_J": 1.7009288995640233,
+    "width_J": 0.00217988486819305,
+    "width_rel": 0.001281584943822044,
+    "defect_over_width": null,
+    "abs_Bz_A_T": 0.2295133938734986,
+    "abs_Bz_Omega_T": 0.2294794902189281,
+    "converged": true
+   },
+   {
+    "level": "edge1",
+    "kelvin_elements": 828074,
+    "coenergy_lower_J": 1.699219614138861,
+    "coenergy_upper_J": 1.7002012210588107,
+    "width_J": 0.0009816069199498562,
+    "width_rel": 0.0005773474973383177,
+    "defect_over_width": null,
+    "abs_Bz_A_T": 0.22951919987444544,
+    "abs_Bz_Omega_T": 0.22948926985159737,
+    "converged": true
+   }
+  ],
+  "series": {
+   "scale": [
+    "coarse",
+    "medium",
+    "fine",
+    "finer"
+   ],
+   "edge": [
+    "finer",
+    "edge2",
+    "edge1"
+   ]
+  },
+  "checks": {
+   "all_converged": true,
+   "lower_below_upper": true,
+   "width_shrinks_scale": true,
+   "width_shrinks_edge": true,
+   "final_width_within_limit": true,
+   "direct_upper_agrees": true
+  },
+  "observations": {
+   "lower_rises_scale": true,
+   "lower_rises_edge": true,
+   "upper_falls_scale": true,
+   "upper_falls_edge": true
+  }
+ }
+}

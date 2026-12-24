@@ -14,6 +14,39 @@ import numpy as np
 MU0 = 4e-7 * np.pi
 
 
+def _table_energies(law, b, h):
+    """W(B) and W'(H) of one [H, B] table for whole arrays; same law and same results as the scalar production functions."""
+    from radia.bh_law import MonotoneBHPiecewiseCubicHermiteInterpolator
+    curve = MonotoneBHPiecewiseCubicHermiteInterpolator(law[:, 0], law[:, 1], extrapolate=False)
+    slope, primitive = curve.derivative(), curve.antiderivative()
+    h_max, b_max = law[-1]
+    base, top = float(primitive(0.)), float(primitive(h_max) - primitive(0.))
+
+    def coenergy(x):
+        over = np.maximum(x - h_max, 0.)
+        return np.where(x <= h_max, primitive(np.minimum(x, h_max)) - base, top + b_max * over + MU0 * over**2 / 2)
+
+    # H(B): Newton on the monotone cubic, kept inside the knot interval by bisection.
+    inside = b <= b_max
+    target = np.minimum(b, b_max)
+    k = np.clip(np.searchsorted(law[:, 1], target, side="right") - 1, 0, len(law) - 2)
+    low, high = law[k, 0].copy(), law[k + 1, 0].copy()
+    x = low + (high - low) * (target - law[k, 1]) / (law[k + 1, 1] - law[k, 1])
+    for _ in range(80):
+        r = curve(x) - target
+        high, low = np.where(r > 0, x, high), np.where(r > 0, low, x)
+        step = x - r / np.maximum(slope(x), MU0 * 1e-6)
+        new = np.where((step > low) & (step < high), step, (low + high) / 2)
+        done = np.abs(new - x) <= 1e-13 * h_max + 1e-14 * x
+        x = np.where(np.abs(r) <= 1e-15 * b_max, x, new)
+        if np.all(done | (np.abs(r) <= 1e-15 * b_max)):
+            break
+    if np.abs(curve(x) - target).max(initial=0.) > 1e-12 * b_max:
+        raise RuntimeError("inverse of the B(H) table did not converge")
+    hb = np.where(inside, x, h_max + (b - b_max) / MU0)
+    return hb * b - coenergy(hb), coenergy(h)
+
+
 def integrate_energy(B, H, weights, regions, laws):
     """Integrate independent W(B) and W'(H) with the same material law.
 
@@ -21,9 +54,6 @@ def integrate_energy(B, H, weights, regions, laws):
     A nonzero Fenchel gap measures constitutive inconsistency; we never force
     W+W'=H.B by constructing one observable from the other returned field.
     """
-    from radia.scalar_potential_solver import _build_bh_coenergy_interpolator
-    from radia.vector_potential_solver import _build_nu_of_b_interpolator
-
     B, H = np.asarray(B), np.asarray(H)
     w = np.asarray(weights, dtype=float)
     labels = np.asarray(regions)
@@ -49,11 +79,7 @@ def integrate_energy(B, H, weights, regions, laws):
                     or not np.isfinite(law).all() or np.any(law[0] != 0)
                     or np.any(np.diff(law, axis=0) <= 0)):
                 raise ValueError("single-valued strictly increasing [H,B] table from (0,0) required")
-            primitive = _build_bh_coenergy_interpolator(law)
-            reluctivity, _ = _build_nu_of_b_interpolator(law)
-            hb = np.array([reluctivity(x) * x for x in b[take]])
-            energy = hb * b[take] - np.array([primitive(x) for x in hb])
-            coenergy = np.array([primitive(x) for x in h[take]])
+            energy, coenergy = _table_energies(law, b[take], h[take])
         hb_density = np.einsum("ij,ij->i", H[take], B[take])
         rows[str(label)] = {
             "volume_m3": float(w[take].sum()),
@@ -66,6 +92,19 @@ def integrate_energy(B, H, weights, regions, laws):
         key: sum(row[key] for row in rows.values())
         for key in ("volume_m3", "energy_J", "coenergy_J", "H_dot_B_J", "fenchel_gap_J")
     }}
+
+
+def integrate_energy_density(B, H, regions, laws):
+    """w(B) + w*(H) - B.H at every point (J/m3), for the location of the bracket width."""
+    b, h = np.linalg.norm(B, axis=1), np.linalg.norm(H, axis=1)
+    out = -np.einsum("ij,ij->i", H, B)
+    for label in set(regions):
+        take, law = regions == label, np.asarray(laws[label], dtype=float)
+        if law.ndim == 0:
+            out[take] += b[take]**2 / (2 * MU0 * float(law)) + MU0 * float(law) * h[take]**2 / 2
+        else:
+            out[take] += sum(_table_energies(law, b[take], h[take]))
+    return out
 
 
 def compare_energy(records):
@@ -285,3 +324,122 @@ class PhysicalVolumeEnergy:
         gf = result["gfM"]
         B[selected] += MU0 * np.asarray(gf(gf.space.mesh(*self.points[selected].T)))
         return self._record(B, H)
+
+
+class CoenergyBracket:
+    """Lower and upper bound of the coenergy from a reduced-A and a mixed-Omega solution on one Kelvin mesh.
+
+    With H_s the coil field in vacuum, U = int mu0 H_s^2 / 2 over all space (``source_energy``), b = curl A_r and
+    h = -grad phi the reaction parts:
+
+    lower = int H_s.B_A - W(B_A)           (source work minus stored energy; int H_s.B_A = int J.A)
+          = U - int_air,exterior b^2 / (2 mu0) + int_iron [H_s.B_A - w(B_A) - mu0 H_s^2 / 2]
+    width = int w(B_A) + w*(H_Omega) - B_A.H_Omega,   in air and exterior int (b - mu0 h)^2 / (2 mu0)
+    upper = lower + width
+
+    The coil field cancels from both outside the iron, so only the iron needs it and U is one number per coil, shared by
+    every mesh. The width is never negative by construction. ``direct_upper`` integrates w*(H_Omega) with the coil field
+    everywhere; upper - direct_upper is the orthogonality defect int B_A.(H_s - H_Omega), which contains the source trace
+    projected on the iron faces, the seam of the curved Kelvin sphere and the quadrature error.
+
+    The Omega route must use the exact exterior source, so that phi in the exterior is the reaction potential.
+    Pass the object as ``energy_observer`` to solve_reduced_a, then solve_omega.
+    """
+
+    def __init__(self, mesh, law, order, *, kelvin_center, kelvin_radius, iron="iron", exterior="kelvin"):
+        import ngsolve as ng
+        from radia.kelvin_source import KelvinComputationalToPhysical
+        if set(mesh.GetMaterials()) != {iron, "air", exterior}:
+            raise ValueError("the bracket supports iron, air and one Kelvin exterior")
+        self.law, self.iron, self.exterior = law, iron, exterior
+        self.center, self.radius, self.regions = tuple(kelvin_center), float(kelvin_radius), {}
+        materials = np.array([e.mat for e in mesh.Elements(ng.VOL)])
+        rule = ng.IntegrationRule(ng.TET, order)
+        with ng.TaskManager():
+            for name in (iron, "air", exterior):
+                mapped = mesh.MapToAllElements({ng.TET: rule}, mesh.Materials(name))
+                x = np.array(ng.CF((ng.x, ng.y, ng.z))(mapped))
+                jacobian = np.asarray(ng.specialcf.JacobianMatrix(3)(mapped)).reshape(-1, 3, 3)
+                elements = np.flatnonzero(materials == name)
+                w = np.tile(np.asarray(rule.weights), len(elements)) * np.abs(np.linalg.det(jacobian))
+                if name == exterior:
+                    rho = np.linalg.norm(x - np.asarray(self.center), axis=1)
+                    x = KelvinComputationalToPhysical(x, self.center, (0., 0., 0.), self.radius)
+                    w = w * (self.radius / rho)**6
+                self.regions[name] = {"points": mapped, "x": x, "w": w, "elements": elements}
+        self.contract = {"schema": "radia.validation.coenergy-bracket.v1", "quadrature_order": order,
+                         "points": {k: len(r["w"]) for k, r in self.regions.items()},
+                         "kelvin_center_m": list(self.center), "kelvin_radius_m": self.radius}
+
+    def _values(self, field, name, form=None):
+        import ngsolve as ng
+        from radia.kelvin_source import KelvinSolutionToPhysical
+        region = self.regions[name]
+        with ng.TaskManager():
+            values = np.array(field(region["points"]))
+        return values if form is None else KelvinSolutionToPhysical(
+            values, region["x"], kelvin_center=self.center, physical_center=(0., 0., 0.), radius=self.radius, form=form)
+
+    def coil_b(self, coil, name):
+        import ngsolve as ng
+        import radia
+        region = self.regions[name]
+        if "coil_b" not in region:
+            with ng.TaskManager():
+                region["coil_b"] = np.asarray(radia.Field(coil, "b", region["x"])).reshape(-1, 3)
+        return region["coil_b"]
+
+    def source_energy(self, coil):
+        return float(sum(r["w"] @ (self.coil_b(coil, k)**2).sum(1) for k, r in self.regions.items()) / (2 * MU0))
+
+    def reduced_a(self, solver, coil):
+        import ngsolve as ng
+        curl_a = ng.curl(solver.GetVectorPotential())
+        self.b = {k: self._values(curl_a, k, "flux_density" if k == self.exterior else None) for k in self.regions}
+        b_iron = self.b[self.iron] + self.coil_b(coil, self.iron)
+        sample = slice(None, None, max(1, len(b_iron) // 200))
+        x = self.regions[self.iron]["x"][sample]
+        with ng.TaskManager():
+            direct = np.asarray(solver.GetFluxDensity()(solver.mesh(*x.T)))
+        error = np.abs(direct - b_iron[sample]).max() / np.abs(direct).max()
+        if not error <= 1e-8:
+            raise RuntimeError(f"coil plus reaction B differs from the solver B by {error:.3e}")
+        self.b[self.iron] = b_iron
+        h_s, w = self.coil_b(coil, self.iron) / MU0, self.regions[self.iron]["w"]
+        magnitude = np.linalg.norm(b_iron, axis=1)
+        stored = _table_energies(np.asarray(self.law, dtype=float), magnitude, np.zeros_like(magnitude))[0] \
+            if np.ndim(self.law) else magnitude**2 / (2 * MU0 * float(self.law))
+        reaction = {k: -float(self.regions[k]["w"] @ (self.b[k]**2).sum(1)) / (2 * MU0) for k in ("air", self.exterior)}
+        reaction[self.iron] = float(w @ ((h_s * b_iron).sum(1) - stored - MU0 * (h_s**2).sum(1) / 2))
+        return {"contract": self.contract, "lower_minus_source_J": sum(reaction.values()), "regions_J": reaction}
+
+    def omega(self, mesh, B, H, *, reduced):
+        material, coil, reaction_h = reduced
+        if material != "air":
+            raise ValueError("the reduced region must be the air")
+        # The stored exterior unknown is -Omega of the computational frame (twisted 0-form), so H is +grad phi there.
+        self.h = {"air": self._values(reaction_h, "air"), self.iron: self._values(H, self.iron),
+                  self.exterior: -self._values(reaction_h, self.exterior, "field_strength")}
+        gaps, self.element_gap = {}, np.zeros(sum(len(r["elements"]) for r in self.regions.values()))
+        for name, region in self.regions.items():
+            if name == self.iron:
+                labels = np.full(len(region["w"]), name)
+                density = integrate_energy_density(self.b[name], self.h[name], labels, {name: self.law})
+            else:
+                density = ((self.b[name] - MU0 * self.h[name])**2).sum(1) / (2 * MU0)
+            gaps[name] = float(region["w"] @ density)
+            self.element_gap[region["elements"]] = (region["w"] * density).reshape(len(region["elements"]), -1).sum(1)
+        return {"contract": self.contract, "width_J": sum(gaps.values()), "regions_J": gaps}
+
+    def direct_upper(self, coil):
+        """int w*(H_Omega) with the coil field at every point, independent of the A route and of U."""
+        total = 0.
+        for name, region in self.regions.items():
+            if name == self.iron:
+                size = np.linalg.norm(self.h[name], axis=1)
+                density = _table_energies(np.asarray(self.law, dtype=float), np.zeros_like(size), size)[1] \
+                    if np.ndim(self.law) else MU0 * float(self.law) * size**2 / 2
+            else:
+                density = MU0 * ((self.coil_b(coil, name) / MU0 + self.h[name])**2).sum(1) / 2
+            total += float(region["w"] @ density)
+        return total

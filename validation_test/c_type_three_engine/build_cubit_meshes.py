@@ -71,6 +71,7 @@ def _write_journal(
     kelvin_radius_m: float,
     kelvin_mesh_size_m: float,
     curve_order: int,
+    edge_size_m: float | None = None,
 ) -> dict[str, object]:
     """Write the meshing journal; return the export order and Kelvin pairs."""
     cad_lines = CAD_JOURNAL.read_text(encoding="utf-8").rstrip().splitlines()
@@ -93,7 +94,8 @@ def _write_journal(
         f"iron_size={float(iron_size_m):.17g}, "
         f"air_size={None if air_size_m is None else float(air_size_m)!r}, "
         f"gap_size={float(gap_size_m):.17g}, "
-        f"kelvin_radius={float(kelvin_radius_m):.17g})\n"
+        f"kelvin_radius={float(kelvin_radius_m):.17g}"
+        + ("" if edge_size_m is None or air_size_m is None else f", edge_size={float(edge_size_m):.17g}") + ")\n"
         "assert _physical is not None\n",
         encoding="utf-8",
     )
@@ -657,6 +659,7 @@ def build(options: argparse.Namespace) -> dict[str, object]:
         kelvin_radius_m=options.kelvin_radius,
         kelvin_mesh_size_m=options.kelvin_mesh_size,
         curve_order=options.curve_order,
+        edge_size_m=getattr(options, "edge_size", None),
     )
 
     runs = {}
@@ -762,6 +765,7 @@ def build(options: argparse.Namespace) -> dict[str, object]:
         "iron_size_m": float(options.iron_size),
         "air_size_m": float(options.air_size),
         "gap_size_m": float(options.gap_size),
+        "edge_size_m": getattr(options, "edge_size", None),
         "kelvin_mesh_size_m": float(options.kelvin_mesh_size),
         "curve_order": int(options.curve_order),
         "gap_inventory": gap_inventory,
@@ -802,6 +806,8 @@ def main() -> None:
                         help="pole-face SURFACE size; this refines the gap in "
                              "plane and does not by itself divide the gap "
                              "through its thickness")
+    parser.add_argument("--edge-size", type=float, default=None,
+                        help="size on the sharp iron edges of the Kelvin mesh; the iron-only mesh is unchanged")
     parser.add_argument("--gap-elements-across", type=int, default=2,
                         help="required elements a line must cross through the "
                              "FULL gap thickness, measured on the produced "
@@ -823,6 +829,8 @@ def main() -> None:
         options.kelvin_radius,
         options.kelvin_mesh_size,
     )):
+        raise ValueError("mesh sizes must be positive")
+    if options.edge_size is not None and options.edge_size <= 0.0:
         raise ValueError("mesh sizes must be positive")
     build(options)
 

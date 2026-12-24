@@ -195,6 +195,29 @@ def _add_sideset(cubit, sideset_id: int, name: str, surfaces: set[int]) -> None:
     cubit.cmd(f'sideset {sideset_id} name "{name}"')
 
 
+def _sharp_iron_curves(cubit, iron: int) -> list[int]:
+    """Curves of the positive-z iron where two faces meet at an angle, without those in the z=0 symmetry plane.
+
+    The reflected iron continues through z=0, so the curves there are not edges of the magnet.
+    """
+    curves = []
+    for curve in cubit.get_relatives("volume", iron, "curve"):
+        box = cubit.curve(curve).bounding_box()
+        if abs(box[2]) < 1.0e-9 and abs(box[5]) < 1.0e-9:
+            continue
+        point = cubit.get_center_point("curve", curve)
+        faces = [f for f in cubit.get_relatives("curve", curve, "surface")
+                 if iron in cubit.get_relatives("surface", f, "volume")]
+        if len(faces) != 2:
+            raise RuntimeError(f"iron curve {curve} has faces {faces}")
+        a, b = (cubit.surface(f).normal_at(point) for f in faces)
+        if abs(sum(p * q for p, q in zip(a, b))) < 0.999:
+            curves.append(int(curve))
+    if not curves:
+        raise RuntimeError("no sharp iron edge was found")
+    return sorted(curves)
+
+
 def build_reflection_invariant_physical_mesh(
     *,
     iron_size: float,
@@ -202,6 +225,7 @@ def build_reflection_invariant_physical_mesh(
     gap_size: float = 0.002,
     kelvin_radius: float = 0.22,
     gap_layers: int = 0,
+    edge_size: float | None = None,
 ) -> dict[str, object]:
     """Mesh positive-z physical volumes and copy their mesh through z=0.
 
@@ -209,6 +233,9 @@ def build_reflection_invariant_physical_mesh(
     into ``gap_layers // 2`` of them and the reflection supplies the rest, so
     it must be even.  Zero keeps the historical unlayered gap, built with the
     same commands as before (working scale 1).
+
+    ``edge_size`` sizes the sharp iron edges; the A/Omega energy difference
+    concentrates in the air around them.
     """
     import cubit
 
@@ -300,6 +327,10 @@ def build_reflection_invariant_physical_mesh(
         + " ".join(str(value) for value in sorted(gap_surfaces))
         + f" size {scale * gap_size:.17g}"
     )
+    if edge_size is not None:
+        edges = _sharp_iron_curves(cubit, iron_up)
+        cubit.cmd("curve " + " ".join(map(str, edges)) + f" size {scale * edge_size:.17g}")
+        print(f"iron edges {edges} sized {edge_size} m")
     cubit.cmd(f"mesh volume {positive}")
     _require_meshed(cubit, [iron_up, air_up, *layers_up])
 
