@@ -12,5 +12,3 @@ def _open_stage(path, *, anonymous=False):
     if not stage:
         raise ValueError("Could not open USD file")
     return stage
-
-
