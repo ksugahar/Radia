@@ -3,6 +3,8 @@ import sys
 
 import pytest
 
+pytest.importorskip("pxr")
+
 
 @pytest.mark.parametrize("early", [False, True])
 def test_schema_registration_in_fresh_process(early):
