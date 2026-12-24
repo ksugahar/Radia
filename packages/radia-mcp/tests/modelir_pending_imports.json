@@ -1,1 +1,7 @@
-[]
+[
+  {
+    "path": "radia_ngsolve/hdiv_gpu.py",
+    "callable": "hdiv_nonlinear_gpu_run",
+    "imports": ["radia.backends.LoadGPUBackend"]
+  }
+]
