@@ -25,7 +25,7 @@
 - Add depth-temperature ESIM for induction heating of solid round bars. The axisymmetric workflow accepts a temperature-dependent electromagnetic material and deposits the calculated loss in the workpiece volume.
 - ModelIR 1.1 readers reject unknown schema and property names and transforms they cannot apply. The default prim can declare prefixes for annotations.
 
-## Radia 5.8.0
+## 5.8.0
 
 - The Windows wheel bundles the CUDA modules. Install `radia[gpu]` for the pinned NVIDIA runtime. CPU use needs no NVIDIA packages, and the manylinux x86_64 wheel remains CPU-only.
 - The bundled modules include sm_75 native code and PTX. GPU agreement was tested on sm_75. Newer GPUs compile PTX on first use, which can take many minutes for HDiv-MMM.

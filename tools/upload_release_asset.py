@@ -8,8 +8,8 @@ discovery order as tools/gh_api.py: `GH_TOKEN`, `GITHUB_TOKEN`,
 `~/.radia/gh_token`, then `gh auth token` (GitHub CLI browser login).
 The workflow uses ${{ secrets.GITHUB_TOKEN }} as usual.
 
-If no token is set, this exits 0 with a warning (so it never blocks
-push) -- same graceful-fail semantics as the original bash hook.
+A missing token, release or file is an error. Creating a release needs its
+title and the CHANGELOG.md section that becomes its text.
 
 Usage:
     python tools/upload_release_asset.py \
@@ -18,12 +18,13 @@ Usage:
         src/radia/foo.pyd src/radia/bar.pyd
 
 Exit codes:
-    0  upload succeeded, OR no token found locally (graceful skip)
-    1  asset push failed after retries (rare; release missing etc.)
+    0  every file was uploaded
+    1  nothing or only part of the files was uploaded
 """
 from __future__ import annotations
 import argparse
 import json
+import re
 import sys
 import time
 import urllib.error
@@ -76,7 +77,7 @@ def _headers() -> dict[str, str]:
 
 
 def fetch_release(repo: str, tag: str) -> dict | None:
-    """Returns release dict or None on 404 / network error."""
+    """Return the release, or None when the tag has no release."""
     url = f"{API_BASE}/repos/{repo}/releases/tags/{tag}"
     try:
         req = urllib.request.Request(url, headers=_headers())
@@ -86,12 +87,19 @@ def fetch_release(repo: str, tag: str) -> dict | None:
         if e.code == 404:
             return None
         raise
-    except (urllib.error.URLError, TimeoutError):
-        return None
 
 
-def create_release(repo: str, tag: str, title: str = "Binary Files",
-                   notes: str = "Pre-built modules. Updated by CI.") -> dict:
+def changelog_section(text: str, version: str) -> str:
+    """Return the body of the "## <version>" section of the changelog."""
+    sections = re.split(r"(?m)^## +(.+?) *$", text)
+    bodies = [body.strip() for heading, body in zip(sections[1::2], sections[2::2])
+              if heading.split(" - ")[0] == version]
+    if len(bodies) != 1 or not bodies[0]:
+        raise ValueError(f"CHANGELOG.md needs one nonempty '## {version}' section, found {len(bodies)}")
+    return bodies[0]
+
+
+def create_release(repo: str, tag: str, title: str, notes: str) -> dict:
     """POST /repos/{repo}/releases -- gh-free `gh release create`."""
     url = f"{API_BASE}/repos/{repo}/releases"
     body = json.dumps({"tag_name": tag, "name": title, "body": notes,
@@ -159,45 +167,47 @@ def main() -> int:
     p.add_argument("--create-if-missing", action="store_true",
                     help="create the release (POST /releases) if the tag has "
                          "no release yet -- gh-free `gh release create`")
-    p.add_argument("files", nargs="+", help="one or more files to upload")
+    p.add_argument("--title", help="title of a release created here")
+    p.add_argument("--changelog-version", metavar="VERSION",
+                   help="CHANGELOG.md section used as the text of a release created here")
+    p.add_argument("files", nargs="+", type=Path, help="one or more files to upload")
     args = p.parse_args()
-
-    token = github_token()
-    if not token:
-        print("Warning: no GitHub token found "
-                "(GH_TOKEN/GITHUB_TOKEN, ~/.radia/gh_token, or gh auth). "
-                "Skipping binary upload (push will continue).")
-        return 0
+    if args.create_if_missing and not (args.title and args.changelog_version):
+        p.error("--create-if-missing needs --title and --changelog-version")
+    missing = [str(path) for path in args.files if not path.is_file()]
+    if missing:
+        print(f"::error::Missing files: {', '.join(missing)}")
+        return 1
+    notes = None
+    if args.create_if_missing:
+        changelog = Path(__file__).resolve().parents[1] / "CHANGELOG.md"
+        notes = changelog_section(changelog.read_text(encoding="utf-8"), args.changelog_version)
+    if not github_token():
+        print("::error::No GitHub token found (GH_TOKEN/GITHUB_TOKEN, ~/.radia/gh_token, or gh auth).")
+        return 1
 
     release = fetch_release(args.repo, args.tag)
     if release is None:
-        if args.create_if_missing:
-            print(f"Release '{args.tag}' not found -- creating it")
-            try:
-                release = create_release(args.repo, args.tag)
-            except urllib.error.HTTPError as e:
-                print(f"::error::failed to create release '{args.tag}': "
-                        f"{e.code} {e.reason}")
-                return 1
-        else:
-            print(f"::warning::Release '{args.tag}' on {args.repo} not found. "
-                    f"Re-run with --create-if-missing to create it.")
-            return 0  # graceful, don't block push
+        if not args.create_if_missing:
+            print(f"::error::Release '{args.tag}' on {args.repo} not found.")
+            return 1
+        print(f"Release '{args.tag}' not found -- creating it")
+        try:
+            release = create_release(args.repo, args.tag, args.title, notes)
+        except urllib.error.HTTPError as e:
+            print(f"::error::failed to create release '{args.tag}': {e.code} {e.reason}")
+            return 1
 
     failed = []
-    for f in args.files:
-        p = Path(f)
-        if not p.exists():
-            print(f"  Skip missing: {f}")
-            continue
+    for path in args.files:
         try:
-            upload_asset(release, p)
+            upload_asset(release, path)
         except urllib.error.HTTPError as e:
-            print(f"  HTTP {e.code} uploading {p.name}: {e.reason}")
-            failed.append(f)
+            print(f"  HTTP {e.code} uploading {path.name}: {e.reason}")
+            failed.append(path)
         except (urllib.error.URLError, TimeoutError) as e:
-            print(f"  Network error uploading {p.name}: {e}")
-            failed.append(f)
+            print(f"  Network error uploading {path.name}: {e}")
+            failed.append(path)
 
     if failed:
         print(f"::error::Failed to upload {len(failed)} asset(s).")

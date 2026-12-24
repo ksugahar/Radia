@@ -61,3 +61,36 @@ def test_urlopen_does_not_retry_nontransient_http_error(monkeypatch):
         upload_release_asset._urlopen_with_retry(object(), timeout=30)
     assert exc_info.value.code == 404
     assert calls == 1
+
+
+def test_changelog_section_must_exist_once_with_text():
+    """Guards: a release page with the wrong or no text. Assumes: "## <version>" headings."""
+    text = "# Changelog\n\n## 2.0.0 - 2026-01-02\n\n- New.\n\n### Fixes\n- A.\n\n## 1.0.0\n\n## 0.9.0\n- Old.\n"
+    section = upload_release_asset.changelog_section
+    assert section(text, "2.0.0") == "- New.\n\n### Fixes\n- A."
+    for version in ("1.0.0", "3.0.0", "0.9"):
+        with pytest.raises(ValueError, match="CHANGELOG"):
+            section(text, version)
+
+
+@pytest.mark.parametrize("missing", ("token", "release", "file"))
+def test_incomplete_upload_is_an_error(monkeypatch, tmp_path, missing):
+    """Guards: a publishing job that turns green without uploading. Assumes: no network."""
+    wheel = tmp_path / "a.whl"
+    if missing != "file":
+        wheel.write_bytes(b"x")
+    monkeypatch.setattr(upload_release_asset, "github_token", lambda: "" if missing == "token" else "t")
+    monkeypatch.setattr(upload_release_asset, "fetch_release",
+                        lambda *_: None if missing == "release" else {"assets": []})
+    monkeypatch.setattr(upload_release_asset, "upload_asset", lambda *_: None)
+    monkeypatch.setattr(sys, "argv", ["upload", "--repo", "o/r", "--tag", "v1", str(wheel)])
+    assert upload_release_asset.main() == 1
+
+
+def test_created_release_needs_title_and_text(monkeypatch, tmp_path):
+    """Guards: a release published with placeholder text. Assumes: argparse exits with 2."""
+    monkeypatch.setattr(sys, "argv", ["upload", "--repo", "o/r", "--tag", "v1", "--create-if-missing",
+                                      "--title", "Radia 1", str(tmp_path / "a.whl")])
+    with pytest.raises(SystemExit) as stopped:
+        upload_release_asset.main()
+    assert stopped.value.code == 2

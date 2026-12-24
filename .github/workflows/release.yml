@@ -210,8 +210,9 @@ jobs:
         run: |
           test -f dist/radia-*-win_amd64.whl
           python tools/upload_release_asset.py --repo "$GITHUB_REPOSITORY" \
-            --tag "$GITHUB_REF_NAME" --create-if-missing dist/*.whl
+            --tag "$GITHUB_REF_NAME" --create-if-missing \
+            --title "Radia ${GITHUB_REF_NAME#v}" --changelog-version "${GITHUB_REF_NAME#v}" dist/*.whl
           mapfile -d '' files < <(find candidate/pyd-files -type f \( -name '*.pyd' -o -name '*.dll' \) -print0)
           test "${#files[@]}" -gt 0
           python tools/upload_release_asset.py --repo "$GITHUB_REPOSITORY" \
-            --tag binaries --create-if-missing "${files[@]}"
+            --tag binaries "${files[@]}"
