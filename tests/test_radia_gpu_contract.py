@@ -126,6 +126,10 @@ def test_windows_release_requires_exact_architecture_list(tmp_path, monkeypatch)
     monkeypatch.setattr(builder, "capture", lambda _: "release 12.8, V12.8.61")
     monkeypatch.setattr(builder.subprocess, "run", lambda *args, **kwargs:
                         SimpleNamespace(stdout="MSVC 19.44.1", stderr=""))
+    # The hosted wheel build exports compiler flags that the builder refuses.
+    for key in ("NVCC_PREPEND_FLAGS", "NVCC_APPEND_FLAGS", "NVCC_CCBIN", "CL", "_CL_", "LINK", "_LINK_",
+                "CFLAGS", "CXXFLAGS", "CPPFLAGS", "CUDAFLAGS"):
+        monkeypatch.delenv(key, raising=False)
     host = tmp_path / "cl.exe"
     targets = ["75", "80", "86", "89", "90", "100", "120"]
     builder.check_toolchain(tmp_path, host, targets, True)
