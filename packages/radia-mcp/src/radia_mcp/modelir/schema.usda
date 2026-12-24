@@ -1079,6 +1079,11 @@ class "StudyAPI" (
         allowedTokens = ["zero_field", "stationary_solution"]
         doc = "Stationary start solves fields and circuit using source values at study start, zero voltage across inductances, and fixed capacitor initial voltages with current allowed."
     )
+    double study:stefanBoltzmannConstant (
+        customData = {
+            string unit = "W/(m^2 K^4)"
+        }
+    )
     bool study:inertiaRelief
     rel study:inertiaReliefBodies
     double study:defaultTemperature (

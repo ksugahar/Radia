@@ -24,12 +24,14 @@ def validate_surface_radiation_parameters(emissivity, ambient_temperature):
         raise ValueError("radiation_ambient_temperature must be finite and positive")
 
 
-def surface_radiation_flux(temperature, ambient_temperature, emissivity):
+def surface_radiation_flux(temperature, ambient_temperature, emissivity, stefan_boltzmann=STEFAN_BOLTZMANN):
     """Return outward radiative flux in W/m^2 to a black ambient."""
     validate_surface_radiation_parameters(emissivity, ambient_temperature)
     if not is_finite_real(temperature, nonnegative=True):
         raise ValueError("surface temperature must be finite and nonnegative")
-    return emissivity * STEFAN_BOLTZMANN * (temperature**4 - ambient_temperature**4)
+    if not is_finite_real(stefan_boltzmann, positive=True):
+        raise ValueError("Stefan-Boltzmann constant must be finite and positive")
+    return emissivity * stefan_boltzmann * (temperature**4 - ambient_temperature**4)
 
 
 def power_law_film_flux(temperature, ambient, coefficient, exponent):
@@ -159,6 +161,17 @@ def validate_thermal_laws(stage):
     if version is not None and version < (1, 1, 0):
         return
     studies = [prim for prim in stage.Traverse() if prim.HasAPI("StudyAPI")]
+    constant = "study:stefanBoltzmannConstant"
+    for study in studies:
+        if not study.GetAttribute(constant).HasAuthoredValueOpinion():
+            continue
+        value = _value(study, constant)
+        if not is_finite_real(value, positive=True):
+            _fail(study, constant, f"got {value!r}; expected a finite positive constant")
+        paths = _targets(study, "study:fields")
+        formulations = [_value(_prim(stage, path), "field:formulation") for path in paths]
+        if formulations and all(formulations) and not set(formulations).intersection(_THERMAL):
+            _fail(study, constant, f"got formulations {formulations!r}; expected a thermal field")
     for prim in stage.Traverse():
         validate_plate_convection(prim)
         _validate_power_law(stage, prim)

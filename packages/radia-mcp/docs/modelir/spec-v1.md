@@ -1387,7 +1387,11 @@ materials solve the harmonic problem again for each amplitude.
 
 A surface with emissivity epsilon and view factor one to a black ambient
 has outward heat flux q = epsilon sigma_SB (T^4 - Ta^4). Temperatures are
-absolute and sigma_SB = 5.670374419e-8 W/(m^2 K^4). This law applies to both
+absolute. The optional positive finite `study:stefanBoltzmannConstant`
+defines one constant per problem for all surface radiation in the study. The
+default is 5.670374419e-8 W/(m^2 K^4). The choice has no effect without
+surface radiation. A study with an explicit field list whose formulations are
+all known requires a thermal field to author the constant. This law applies to both
 the typed USD surface radiation and the Python surface_radiation record.
 The Python record requires surface_emissivity in [0, 1] and positive
 radiation_ambient_temperature in kelvin. Use one record per law. To apply
@@ -2476,6 +2480,7 @@ above and reads the typed OpenBoundaryAPI block.
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
 | `magnetic:initialState` | token | — | Optional | — | `zero_field`, `stationary_solution` | Stationary start solves fields and circuit using source values at study start, zero voltage across inductances, and fixed capacitor initial voltages with current allowed. |
+| `study:stefanBoltzmannConstant` | double | W/(m^2 K^4) | Optional | — | — | Stefan boltzmann constant |
 | `study:inertiaRelief` | bool | — | Optional | — | — | Inertia relief |
 | `study:inertiaReliefBodies` | relationship | — | Optional | — | — | USD target paths for inertia Relief Bodies |
 | `study:defaultTemperature` | double | K | Optional | — | — | Default temperature |

@@ -52,3 +52,20 @@ def test_radiation_rejections(tmp_path, changes, match):
     model = ModelIR("wall", boundary_conditions=[replace(RADIATION, **changes)])
     with pytest.raises(ValueError, match=match):
         write_model(tmp_path / "wall.usda", model)
+
+
+def test_solve_refuses_study_radiation_override(tmp_path):
+    from pxr import Usd
+    from radia_mcp.modelir.solve import SolveModelIR
+
+    path = tmp_path / "wall.usda"
+    write_model(path, ModelIR("wall", boundary_conditions=[RADIATION]))
+    stage = Usd.Stage.Open(str(path))
+    root = stage.GetDefaultPrim()
+    root.GetAttribute("model:irVersion").Set("1.2.0")
+    study = stage.DefinePrim(root.GetPath().AppendChild("RadiationStudy"))
+    study.ApplyAPI("StudyAPI")
+    study.GetAttribute("study:stefanBoltzmannConstant").Set(6e-8)
+    stage.GetRootLayer().Save()
+    with pytest.raises(ValueError, match="does not support ModelIR features: surface_radiation"):
+        SolveModelIR(path)

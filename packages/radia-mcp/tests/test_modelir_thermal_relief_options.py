@@ -8,6 +8,7 @@ from pxr import Sdf, Usd
 from radia_mcp.modelir.field_geometry import validate_field_geometry
 from radia_mcp.modelir.names import scan_names
 from radia_mcp.modelir.plate_convection import natural_plate_flux, nodal_plate_coefficients
+from radia_mcp.modelir.thermal_laws import surface_radiation_flux, validate_thermal_laws
 
 
 @pytest.fixture
@@ -66,3 +67,22 @@ def test_plate_shared_edge():
     shared, left, right = (natural_plate_flux(310, 300, *pair) for pair in coefficients.values())
     assert left == pytest.approx(2 * shared)
     assert right == pytest.approx(shared / 3)
+
+
+def test_study_radiation_constant(record):
+    stage, version, field, study = record
+    word = "study:stefanBoltzmannConstant"
+    constant = study.GetAttribute(word)
+    constant.Set(6e-8)
+    validate_thermal_laws(stage)
+    field.GetAttribute("field:formulation").Set("thermal")
+    validate_thermal_laws(stage)
+    check_version(stage, version, word)
+    field.GetAttribute("field:formulation").Set("elastic")
+    with pytest.raises(ValueError, match="elastic.*expected a thermal field"):
+        validate_thermal_laws(stage)
+    for value in (0, -1, float("inf"), float("nan")):
+        constant.Set(value)
+        with pytest.raises(ValueError, match="got .*expected a finite positive constant"):
+            validate_thermal_laws(stage)
+    assert surface_radiation_flux(400, 300, .5, 6e-8) == pytest.approx(525)

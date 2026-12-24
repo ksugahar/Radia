@@ -336,6 +336,7 @@ CouplingAPI.coupling:sourceField
 CouplingAPI.coupling:targetField
 CouplingAPI.coupling:supports
 StudyAPI.magnetic:initialState
+StudyAPI.study:stefanBoltzmannConstant
 StudyAPI.study:inertiaRelief
 StudyAPI.study:inertiaReliefBodies
 StudyAPI.study:defaultTemperature

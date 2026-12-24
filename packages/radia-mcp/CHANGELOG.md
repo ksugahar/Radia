@@ -8,6 +8,7 @@ crystallized as its own package.
 ## Unreleased
 
 - Define thermal boundary quadrature and optional nodal coefficient evaluation for natural plate convection.
+- Allow a study-wide Stefan-Boltzmann constant for surface radiation.
 
 - Run the ModelIR, CAD and Radia tests on Linux in the full audit, with their optional dependencies installed.
 
