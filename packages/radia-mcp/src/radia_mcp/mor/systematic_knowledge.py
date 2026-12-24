@@ -678,6 +678,8 @@ pod_basis, sigmas = pod(snapshots, atol=1e-6)
 LAB_RECOMMENDATION = """\
 ## Sugahara lab MOR recommendation
 
+For nonlinear HDiv magnetostatics, see `nonlinear_magnetostatics_pod`.
+
 ### Decision flowchart for a new MOR project
 
 ```
@@ -720,7 +722,11 @@ Worth considering for future investment:
   with FE-derived MOR for vendor-supplied components)
 """
 
+from .nonlinear_page import NONLINEAR_MAGNETOSTATICS_POD
+
+
 SECTIONS = {
+    "nonlinear_magnetostatics_pod": NONLINEAR_MAGNETOSTATICS_POD,
     "mor_taxonomy": MOR_TAXONOMY,
     "projection_pod_rb": PROJECTION_POD_RB,
     "projection_krylov": PROJECTION_KRYLOV,

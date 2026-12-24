@@ -5,6 +5,10 @@ shipped** + **why** in compact form. Older releases (≤ 0.4) are
 omitted; the 0.5 → 0.6 jump is when the standalone `radia-mcp` wheel
 crystallized as its own package.
 
+## Unreleased
+
+- Add an energy-based POD topic for nonlinear HDiv magnetostatics, with a tested residual-bound example.
+
 ## [3.1.0]
 
 ### Requirements

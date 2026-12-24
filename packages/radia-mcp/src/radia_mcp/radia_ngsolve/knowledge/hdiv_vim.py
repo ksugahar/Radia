@@ -806,6 +806,7 @@ Open work:
 """
 
 _ENERGY_POD = r"""
+See `mor_systematic("nonlinear_magnetostatics_pod")` for snapshot comparisons and residual bounds.
 ## Energy-POD reduced order (nonlinear HDiv-MMM, CPU)
 
 Split of ownership:
