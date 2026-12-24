@@ -580,3 +580,13 @@ def test_overwrite_refuses_nested_junction(saved):
         again()
     assert junction.is_dir()
     assert note.read_text(encoding="utf-8") == "keep"
+
+
+def test_overwrite_preserves_an_unrecognized_model_json(tmp_path):
+    folder = tmp_path / "x"
+    folder.mkdir()
+    payload = folder / "model.json"
+    payload.write_text('{"unrelated": true}', encoding="utf-8")
+    with pytest.raises(cm.ModelError, match="model.json.*not named"):
+        cm.save(folder, {}, overwrite=True)
+    assert payload.read_text(encoding="utf-8") == '{"unrelated": true}'

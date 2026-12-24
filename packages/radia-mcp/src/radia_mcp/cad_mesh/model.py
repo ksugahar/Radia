@@ -487,10 +487,12 @@ def _check_tree(path):
 
 
 def _owned_files(folder):
+    recognized = False
     try:
         with open(os.path.join(folder, "model.json"), encoding="utf-8") as f:
             old = json.load(f, object_pairs_hook=_once)
-        need(old["format"] == FORMAT, "unknown model format")
+        recognized = old["format"] == FORMAT
+        need(recognized, "unknown model format")
         rows = old["shapes"]
         need(isinstance(rows, list), "invalid shape rows")
         entries = {}
@@ -505,9 +507,9 @@ def _owned_files(folder):
             need(mesh["unit"] in UNITS and mesh["dimension"] in (1, 2, 3), "invalid mesh row")
             entries["mesh.npz"] = ("mesh.npz", mesh["sha256"])
         need(all(re.fullmatch(r"[0-9a-f]{64}", digest) for _, digest in entries.values()), "invalid hash")
-        return entries
+        return entries, recognized
     except (OSError, ValueError, KeyError, TypeError):
-        return None
+        return None, recognized
 
 
 def _bring_along(folder, draft):
@@ -515,14 +517,14 @@ def _bring_along(folder, draft):
     if not os.path.isdir(folder):
         return
     _check_tree(folder)
-    owned = _owned_files(folder)
+    owned, recognized = _owned_files(folder)
     entries = owned or {}
     written = {name.casefold() for name in os.listdir(draft)}
     clashes, rest = [], []
     for name in os.listdir(folder):
         key = name.casefold()
         a, b = os.path.join(folder, name), os.path.join(draft, name)
-        if key == "model.json" and os.path.isfile(a):
+        if key == "model.json" and recognized and os.path.isfile(a):
             continue
         if key in entries and name == entries[key][0] and os.path.isfile(a) and sha256(a) == entries[key][1]:
             continue
@@ -572,7 +574,7 @@ def _cut_off(folder):
                 manifest = os.path.join(path, "model.json")
                 if os.path.lexists(manifest):
                     info = os.lstat(manifest)
-                    if stat.S_ISREG(info.st_mode) and not _is_link(info) and _owned_files(path) is not None:
+                    if stat.S_ISREG(info.st_mode) and not _is_link(info) and _owned_files(path)[0] is not None:
                         candidates.append(name)
     return sorted(candidates)
 
