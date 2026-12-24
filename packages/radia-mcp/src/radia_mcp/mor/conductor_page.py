@@ -88,8 +88,8 @@ In a Cartesian evaluation of the axisymmetric ring with 10 x 10
 section cells and 156 sectors, the largest errors through ratio 5
 against the axisymmetric finite element reference were 0.98% in R,
 0.27% in reactance and 0.74% in loss with one current value per cell
-used consistently. A copper sphere gave -0.18% loss error at ratio 5
-against the analytic solution.
+used consistently. A copper sphere gave at most 0.7% loss error through
+ratio 5 against the analytic solution, with -0.18% at ratio 5.
 
 For a copper cube in a uniform field, a 2 x 2 x 2 hexahedral H(curl)
 volume space with zero tangential T was projected using finite element

@@ -72,8 +72,10 @@ The ratio of estimate to measured error ranged from 1.028 to 85.816.
 
 ### Positive element sampling
 
-Energy-conserving sampling and weighting (ECSW) fits projected
-element contributions with nonnegative weights. A conic representation
+Energy-conserving sampling and weighting (ECSW; Farhat, Chapman and
+Avery, Int. J. Numer. Methods Eng. 102, 1077-1110, 2015,
+doi:10.1002/nme.4820) fits projected element contributions with
+nonnegative weights. A conic representation
 of the fitted training vector exists with support at most the number
 of rows, rank times the number of training states. This bound concerns
 a sparse representation, since a dense minimizer could also fit.
