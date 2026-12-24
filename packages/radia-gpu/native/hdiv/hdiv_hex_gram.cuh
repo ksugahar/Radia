@@ -49,22 +49,20 @@ struct HexImage {double flip[3],c,s,ci,si,sign,rotated;};
 static_assert(sizeof(HexImage)==72,"hdiv_gpu._IMAGE_ROW_BYTES ledger contract");
 constexpr int hexMaxImages=63;  // CPU GetHexBlock refuses a larger image index.
 constexpr int hexFarLevels=3;
-enum HexClass:int {hexFarClass=0,hexDuffyClass=1,hexProductClass=2,hexAffineClass=3,hexCompositeClass=4,hexGradedClass=5,hexSubPairClass=6};
+enum HexClass:int {hexFarClass=0,hexDuffyClass=1,hexProductClass=2,hexGradedClass=3,hexSubPairClass=4};
 // Global host g: cells 0..cells-1, then boundary quads. Charges of one host
 // are contiguous (first[g], count[g]); exponents are reference xi powers.
 struct HexDevice {
     const double* cellNodes;const double* faceNodes;int cells,hosts;
     const int* first;const int* count;const int* chargeHost;const int* exponents;
     const double* center;const double* size;const unsigned char* affine;
-    // BDM2 affine hosts: physical polynomial coefficients of every reference
-    // monomial (cells 27 x 84, quads 9 x 35) about affineCenter.
-    const double* cellCoeff;const double* faceCoeff;const double* affineCenter;
+    const double* affineCenter;   // expansion centre of the affine hosts
     const double* farX;const double* farW;int farStride;
     const unsigned long long* keys;const std::size_t* offsets;const double* values;std::size_t pairs;
     // nearCell: plain outer rule of the cell targets of near pairs on a mixed mesh, empty when they take the graded nearOut.
     // innerSwitch: a near target point beyond (1 + innerSwitch) source radii reads the far rule; 0 keeps the near inner everywhere.
     // tangent: remainder rule of the tangent closed form of a warped source on a mixed mesh; empty keeps the radial and fan rules.
-    HexRule out,in,pair,pairAffine,nearOut,inSelf,nearCell,tangent;double nearGrade,farInner,innerSwitch,candidate;int order;
+    HexRule out,in,pair,pairAffine,nearOut,inSelf,nearCell,tangent;double nearGrade,innerSwitch,candidate;int order;
     // Far rule by separation on a mixed mesh: a pair at or beyond farRatio[k] of its summed radii takes farLevel[k].
     HexRule farLevel[hexFarLevels];double farRatio[hexFarLevels];const double* farLevelX[hexFarLevels];const double* farLevelW[hexFarLevels];
     // Host types of a mixed mesh (radia_hdiv_typed::HostType); null on a pure hex mesh.
@@ -175,9 +173,8 @@ __device__ inline int hexClassify(const HexDevice& d,int t,int s,HexAdjacency& a
         if(touching&&ok){adj=hexAdjacency(d,t,s,img);if(adj.entity_dim>=0)return hexDuffyClass;}
         if(ok&&!touching&&inNearBand)return hexProductClass;
     }
-    if(d.affine[t]&&d.affine[s]&&(d.order==2||!exactNear))return exactNear?hexAffineClass:hexFarClass;
+    if(d.affine[t]&&d.affine[s]&&!exactNear)return hexFarClass;
     if(!touching&&sep>hexDistortedFar*sz)return hexFarClass;
-    if(d.order==2)return hexCompositeClass;
     // The CPU sub-simplex pair rule lies between the near band and the distorted far switch; the staged bands leave it empty.
     return (img==0&&t==s)||inNearBand?hexGradedClass:hexSubPairClass;
 }
@@ -193,9 +190,8 @@ __device__ inline void hexFarInnerTable(const HexDevice& d,int s,const double* p
     radia_hdiv_typed::HexSourceRulePotential(p,X,W,np,nS,
         [&](int q,int local){return table[std::size_t(q)*nS+local];},inner);
 }
-// Exact potentials of an affine source from its outer faces (CPU PhiInnerHexAffine{Cell,Face}Vec). BDM2 reads the
-// host coefficient tables; a BDM1 graded pair passes the coefficients of its nS monomials in local.
-__device__ inline void hexAffineInner(const HexDevice& d,int s,const double* p,int nS,double* inner,const double* local=nullptr){
+// Closed-form potential of the charges of an affine source at p; local holds the physical polynomial of each of its nS monomials.
+__device__ inline void hexAffineInner(const HexDevice& d,int s,const double* p,int nS,double* inner,const double* local){
     const double* nd=hexNodes(d,s);const double* c=d.affineCenter+3*std::size_t(s);const double lp[3]={p[0]-c[0],p[1]-c[1],p[2]-c[2]};
     if(hexCell(d,s)){
         // The corners as Q2 lattice nodes, one face in order and then the opposite one.
@@ -204,30 +200,15 @@ __device__ inline void hexAffineInner(const HexDevice& d,int s,const double* p,i
         const int used=d.order==2?84:20;
         double C[8][3];for(int i=0;i<8;++i)for(int k=0;k<3;++k)C[i][k]=nd[3*corner[i]+k]-c[k];
         double moments[84];if(d.order==2)rad_hdiv_cuda::HexPotentialMomentsUpTo6(C,lp,moments);else rad_hdiv_cuda::HexPotentialMomentsUpTo3(C,lp,moments);
-        for(int l=0;l<nS;++l){const int* e=hexExponent(d,s,l);const double* coeff=local?local+std::size_t(l)*84:d.cellCoeff+(std::size_t(s)*27+e[0]+3*e[1]+9*e[2])*84;
+        for(int l=0;l<nS;++l){const double* coeff=local+std::size_t(l)*84;
             double v=0.0;for(int i=0;i<used;++i)v+=coeff[i]*moments[i];inner[l]+=v;}
         return;
     }
-    const int corner[4]={0,2,8,6};const int f=s-d.cells,used=d.order==2?35:10;
+    const int corner[4]={0,2,8,6};const int used=d.order==2?35:10;
     double V[4][3];for(int i=0;i<4;++i)for(int k=0;k<3;++k)V[i][k]=nd[3*corner[i]+k]-c[k];
     double moments[35];if(d.order==2)rad_hdiv_cuda::QuadPotentialMomentsUpTo4(V,lp,moments);else rad_hdiv_cuda::QuadPotentialMomentsUpTo2(V,lp,moments);
-    for(int l=0;l<nS;++l){const int* e=hexExponent(d,s,l);const double* coeff=local?local+std::size_t(l)*35:d.faceCoeff+(std::size_t(f)*9+e[0]+3*e[1])*35;
+    for(int l=0;l<nS;++l){const double* coeff=local+std::size_t(l)*35;
         double v=0.0;for(int i=0;i<used;++i)v+=coeff[i]*moments[i];inner[l]+=v;}
-}
-__device__ inline void hexRadialInner(const HexDevice& d,int s,const double* p,const double* ref,int nS,double* inner){
-    const HexRule& rule=d.in;
-    radia_hdiv_typed::HexRadialPotential(hexCell(d,s),hexNodes(d,s),p,ref,
-        rule.x,rule.w,rule.n,nS,inner,
-        [](const double* n,const double* u,double* x){hexMapX(n,u,x);},
-        [](const double* n,const double* u,double* x){quadMapX(n,u,x);},
-        [&](int local,const double* u){return hexMono(hexExponent(d,s,local),u);});
-}
-__device__ inline double hexClamp01(double v){return fmin(fmax(v,0.0),1.0);}
-__device__ inline bool hexQ2Inverse(const double* nodes, const double* target, double ref[3]){
-    const bool valid = rad_hdiv::HexInverse(nodes, target, ref,
-        [](const double* n, const double* u, double* x, double j[3][3]){hexMapJ(n, u, x, j);});
-    for (int k = 0; k < 3; ++k) ref[k] = rad_hdiv::ClampReference(ref[k]);
-    return valid;
 }
 __device__ inline bool quadClosest(const double* nodes, const double* target, double ref[2]){
     return rad_hdiv::QuadClosestReference(nodes, target, ref,
@@ -279,29 +260,8 @@ __device__ inline bool hexTypedInner(const HexDevice& d,bool onSource,int s,cons
     double anchor[3];if(onSource)collapse(type,xi,anchor);else pyramidAnchor(nd,p,anchor);
     pyramidRadial(nd,p,anchor,e,0,nS,R.x,R.w,R.n,inner);return true;
 }
-// CPU QuadBlockHexCompositeProduct inner: the exact self radial, the radial
-// rule anchored at the (clamped) source pre-image near the source, the outer
-// tensor rule beyond 1.5 far_inner host radii. A self pair stays on the unmapped point p, the others take pm.
-__device__ inline bool hexCompositeInner(const HexDevice& d,bool self,int s,const double* p,
-        const double* pm,const double* xi,int nS,const double* sourceDensities,double* inner){
-    if(self){hexRadialInner(d,s,p,xi,nS,inner);return true;}
-    const double* c=d.center+3*std::size_t(s);
-    if(radia_hdiv_typed::HexCompositeSourceIsSmooth(pm,c,d.size[s],d.farInner)){
-        hexFarInnerTable(d,s,pm,nS,sourceDensities,inner);return true;
-    }
-    double ref[3]={0.5,0.5,0.5};
-    if(!(hexCell(d,s)?hexQ2Inverse(hexNodes(d,s),pm,ref):quadClosest(hexNodes(d,s),pm,ref)))return false;
-    if(!hexCell(d,s)){
-        double closest[3];quadMapX(hexNodes(d,s),ref,closest);
-        if(radia_hdiv_typed::HexCompositeFaceUsesCone(pm,closest,d.size[s])){
-            hexConeFanInner(d,s,pm,ref,nS,inner);return true;
-        }
-    }
-    hexRadialInner(d,s,pm,ref,nS,inner);return true;
-}
 // Host-level geometry (CPU constructor): corner mean and corner radius, the
-// affine test of HexAffineInverseForms / QuadAffineInverseForms and, for
-// BDM2, the physical monomial polynomials about the reference-centre image.
+// affine test of HexAffineInverseForms / QuadAffineInverseForms.
 // Affine test and inverse linear forms of one host (CPU HexAffineInverseForms / QuadAffineInverseForms).
 __device__ inline bool hexAffineForms(const double* nodes, bool cell, double lin[3][4], double& scaleInverse){
     return cell ? radia_hdiv_typed::HexAffineInverseForms(nodes, lin, scaleInverse)
@@ -337,12 +297,7 @@ __device__ inline void hexTensorBlock(const HexDevice& d,int t,int s,int img,int
     const bool fp32=fp32Pairs&&hexTetNearProducts(d,t,s,img,cls);
     const int farLevel=cls==hexFarClass&&d.type?hexFarLevel(d,t,s,img):0;
     const HexRule& R=product?(d.affine[t]&&d.affine[s]?d.pairAffine:d.pair):graded?(cellT&&d.nearCell.n?d.nearCell:d.nearOut):hexFarRule(d,farLevel);
-    const bool composite=cls==hexCompositeClass;
-    const bool directComposite=composite&&img==0&&d.imageCount==0;
-    const bool near7=directComposite&&rad_hdiv::UseHexNearOuter(R.n, true, hexTouch(d,t,s,img),
-        radia_hdiv_typed::InHexNearBand(hexSep(d,t,s,img),d.nearGrade*(d.size[t]+d.size[s]),
-            nullptr,cellT?3:2,nullptr,cellS?3:2));
-    const int N=near7?rad_hdiv::HexNearOuterCount:R.n,nc=cellT?N:1,npT=N*N*nc;int npS=0;
+    const int N=R.n,nc=cellT?N:1,npT=N*N*nc;int npS=0;
     double* source=scratch;
     if(product){const int ncs=cellS?N:1;npS=N*N*ncs;
         for(int q=threadIdx.x;q<npS;q+=blockDim.x){const int a=q/(N*ncs),b=(q/ncs)%N,c=q%ncs;
@@ -364,40 +319,23 @@ __device__ inline void hexTensorBlock(const HexDevice& d,int t,int s,int img,int
         for(int l=threadIdx.x;l<nS;l+=blockDim.x)if(!hexMonomialCoeff(lin,scaleInv,cellS,hexExponent(d,s,l),scratch+std::size_t(l)*ncoeff))atomicExch(invalid,1);
         local=scratch;__syncthreads();}
     const bool switched=graded&&d.innerSwitch>0.0;const int nFar=hexFarRule(d,farLevel).n;
-    // The smooth inner part of a non-self composite block uses the same source
-    // rule at every target point. Keep its charge densities in the existing
-    // far-table workspace, alongside the target rows.
-    const bool cacheSource=cls==hexFarClass||switched||(composite&&!self);
+    const bool cacheSource=cls==hexFarClass||switched;
     const int farPoints=cacheSource?(cellS?nFar*nFar*nFar:nFar*nFar):0;
     const std::size_t gradedCoeff=graded?std::size_t(hexGradedCoeff(d.order)):std::size_t(0);
     double* farTable=scratch+gradedCoeff;if(farPoints)hexFarDensities(d,s,nS,farTable,farLevel);
     double* rows=scratch+std::size_t(npS)*(4+nS)+gradedCoeff+std::size_t(farPoints)*nS;const int width=nS+nT;
     for(int q=threadIdx.x;q<npT;q+=blockDim.x){double xi[3],wq;
         if(product){const int a=q/(N*nc),b=(q/nc)%N,c=q%nc;xi[0]=R.x[a];xi[1]=R.x[b];xi[2]=cellT?R.x[c]:0.0;wq=R.w[a]*R.w[b]*(cellT?R.w[c]:1.0);}
-        else if(near7){
-            double wx,wy,wz=1.0;
-            rad_hdiv::HexNearOuterNode(q%N,xi[0],wx);
-            rad_hdiv::HexNearOuterNode((q/N)%N,xi[1],wy);
-            xi[2]=0.0;
-            if(cellT)rad_hdiv::HexNearOuterNode(q/(N*N),xi[2],wz);
-            wq=wx*wy*wz;
-        }
         else{const int ix=q%N,iy=(q/N)%N,iz=q/(N*N);xi[0]=R.x[ix];xi[1]=R.x[iy];xi[2]=cellT?R.x[iz]:0.0;wq=R.w[ix]*R.w[iy]*(cellT?R.w[iz]:1.0);}
-        double X[3],Xm[3];
-        if(composite&&!near7){
-            const double* mapped=hexFarPoints(d,0,t)+3*std::size_t(q);
-            for(int axis=0;axis<3;++axis)X[axis]=mapped[axis];
-        }else hexPoint(d,t,xi,X);
+        double X[3],Xm[3];hexPoint(d,t,xi,X);
         hexImagePoint(d,img,X,Xm);double* row=rows+std::size_t(q)*width;for(int l=0;l<nS;++l)row[l]=0.0;
         if(product){for(int p=0;p<npS;++p){const double* sp=source+std::size_t(p)*(4+nS);
                 const double dx=Xm[0]-sp[0],dy=Xm[1]-sp[1],dz=Xm[2]-sp[2];const double r=sqrt(dx*dx+dy*dy+dz*dz);if(r<1e-300)continue;
                 const double w=sp[3]/r;for(int l=0;l<nS;++l)row[l]+=w*sp[4+l];}}
         else if(cls==hexFarClass||(switched&&hexBeyondSource(d,s,Xm)))hexFarInnerTable(d,s,Xm,nS,farTable,row,farLevel);
-        else if(cls==hexAffineClass)hexAffineInner(d,s,Xm,nS,row);
         else if(typedSource){const bool onSource=self&&fabs(X[0]-Xm[0])+fabs(X[1]-Xm[1])+fabs(X[2]-Xm[2])<=1e-12*d.size[s];
             if(!hexTypedInner(d,onSource,s,Xm,xi,analytic,typedCenter,local,nS,row))atomicExch(invalid,7);}
         else if(graded){if(!hexGradedInner(d,self,s,X,Xm,xi,nS,row,local))atomicExch(invalid,d.tangent.n?7:5);}
-        else if(!hexCompositeInner(d,self,s,X,Xm,xi,nS,farTable,row))atomicExch(invalid,4);
         for(int l=0;l<nT;++l)row[nS+l]=wq*hexDensity(d,t,hexExponent(d,t,l),xi);
     }
     __syncthreads();
@@ -568,7 +506,7 @@ __global__ void __launch_bounds__(hexThreads) hexBlocks(HexDevice d,const HexWor
         __syncthreads();
     }
 }
-__global__ void hexPrepareHosts(HexDevice d,double* center,double* size,unsigned char* affine,double* affineCenter,double* cellCoeff,double* faceCoeff,int* invalid){
+__global__ void hexPrepareHosts(HexDevice d,double* center,double* size,unsigned char* affine,double* affineCenter,int* invalid){
     const int g=int(blockIdx.x)*blockDim.x+threadIdx.x;if(g>=d.hosts)return;
     const bool cell=hexCell(d,g);const double* nd=hexNodes(d,g);
     const int corners[8]={0,2,6,8,18,20,24,26};const int nc=cell?8:4;
@@ -582,10 +520,6 @@ __global__ void hexPrepareHosts(HexDevice d,double* center,double* size,unsigned
     if(!ok)return;
     double ac[3];hexCenterForms(nd,cell,lin,ac);
     for(int k=0;k<3;++k)affineCenter[3*g+k]=ac[k];
-    if(d.order!=2||d.type)return;
-    for(int mono=0;mono<(cell?27:9);++mono){const int e[3]={mono%3,(mono/3)%3,cell?mono/9:0};
-        double* dst=cell?cellCoeff+(std::size_t(g)*27+mono)*84:faceCoeff+(std::size_t(g-d.cells)*9+mono)*35;
-        if(!hexMonomialCoeff(lin,scaleInv,cell,e,dst))atomicExch(invalid,1);}
 }
 // Outer tensor rule points of every host (CPU GetHexFarRule): x fastest.
 __global__ void hexFarRules(HexDevice d,HexRule R,double* X,double* W){
@@ -629,7 +563,7 @@ __global__ void hexWorkCost(HexDevice d,const HexWork* work,std::size_t items,un
     const HexWork w=work[i];if(w.t<0){cost[i]=0;return;}
     HexAdjacency a;const int cls=hexClassify(d,w.t,w.s,a,w.img);
     if(cls==hexFarClass){cost[i]=1;return;}
-    if(cls!=hexGradedClass){cost[i]=cls==hexAffineClass?2:3;return;}
+    if(cls!=hexGradedClass){cost[i]=3;return;}
     if(!d.type){cost[i]=4;return;}
     using namespace radia_hdiv_typed;
     if(d.type[w.s]==triHost||d.type[w.s]==tetHost){cost[i]=2;return;}
@@ -701,7 +635,7 @@ __device__ inline double hexEntry(const HexDevice& d,std::size_t a,std::size_t b
 // symmetrized blocks. Raw directed blocks, work items and scratch live only
 // inside prepare(); the counts that size the table are the only D2H values.
 struct HexPrepared {
-    Buffer<double> cells,faces,center,size,affineCenter,cellCoeff,faceCoeff,farX,farW,values,levelX[hexFarLevels],levelW[hexFarLevels];
+    Buffer<double> cells,faces,center,size,affineCenter,farX,farW,values,levelX[hexFarLevels],levelW[hexFarLevels];
     Buffer<int> first,count,chargeHost,exponents,invalid,types;Buffer<unsigned char> affine;Buffer<HexImage> images;
     Buffer<unsigned long long> keys;Buffer<std::size_t> offsets;
     HexDevice d{};int order=1;
@@ -754,7 +688,7 @@ struct HexPrepared {
         auto upload=[&](auto& buffer,const auto& values,const char* payload){
             buffer.upload(values);record(payload,"H2D",checkedProduct(values.size(),sizeof(values[0])));};
         d.cellNodes=cells.data;d.faceNodes=faces.data;d.cells=int(cellsN);d.hosts=int(hosts);d.first=first.data;d.count=count.data;
-        d.chargeHost=chargeHost.data;d.exponents=exponents.data;d.order=order;d.nearGrade=b.nearGrade;d.farInner=b.farInner;d.innerSwitch=b.innerSwitch;
+        d.chargeHost=chargeHost.data;d.exponents=exponents.data;d.order=order;d.nearGrade=b.nearGrade;d.innerSwitch=b.innerSwitch;
         d.out=rule(b.ruleOut,b.ruleOutW);d.in=rule(b.ruleIn,b.ruleInW);d.pair=rule(b.rulePair,b.rulePairW);d.pairAffine=rule(b.rulePairAffine,b.rulePairAffineW);
         d.nearOut=graded(rule(b.ruleNear,b.ruleNearW));d.inSelf=rule(b.ruleInSelf,b.ruleInSelfW);d.nearCell=rule(b.ruleNearCell,b.ruleNearCellW);d.tangent=rule(b.ruleTangent,b.ruleTangentW);
         for(int k=0;k<hexFarLevels;++k){d.farLevel[k]=rule(b.ruleFar[k],b.ruleFarW[k]);d.farRatio[k]=b.farRatio[k];}
@@ -762,11 +696,9 @@ struct HexPrepared {
         d.images=nullptr;d.imageCount=0;
         if(!b.images.empty()){upload(images,b.images,"image_transforms");d.images=images.data;d.imageCount=int(b.images.size());}
         center.allocate(3*hosts);size.allocate(hosts);affine.allocate(hosts);affineCenter.allocate(3*hosts);
-        cellCoeff.allocate(order==2&&!typed?std::max<std::size_t>(1,checkedProduct(cellsN,27*84)):1);
-        faceCoeff.allocate(order==2&&!typed?std::max<std::size_t>(1,checkedProduct(facesN,9*35)):1);
-        d.center=center.data;d.size=size.data;d.affine=affine.data;d.affineCenter=affineCenter.data;d.cellCoeff=cellCoeff.data;d.faceCoeff=faceCoeff.data;
+        d.center=center.data;d.size=size.data;d.affine=affine.data;d.affineCenter=affineCenter.data;
         const unsigned hostBlocks=unsigned((hosts+127)/128);
-        hexPrepareHosts<<<hostBlocks,128,0,stream>>>(d,center.data,size.data,affine.data,affineCenter.data,cellCoeff.data,faceCoeff.data,invalid.data);
+        hexPrepareHosts<<<hostBlocks,128,0,stream>>>(d,center.data,size.data,affine.data,affineCenter.data,invalid.data);
         check(cudaGetLastError());++launches;
         if((invalidCode=flag(stream,record,"prepare_flag"))!=0)throw std::invalid_argument("Nonfinite or degenerate HEX host geometry");
         d.farStride=d.out.n*d.out.n*d.out.n;
@@ -779,6 +711,7 @@ struct HexPrepared {
     }
     template<class Block,class Record>void prepareTable(const Block& b,bool dense,cudaStream_t stream,Record record,std::size_t& launches,int& invalidCode){
         const std::size_t hosts=b.cellCount()+b.faceCount();const bool typed=!b.hostTypes.empty();
+        if(order==2&&!typed)throw std::invalid_argument("A pure HEX mesh with BDM2 charges requires gram_compression 'aca' or 'dense'");
         // Dense keeps every host pair; ACA every pair inside the HexHostsTouch radius, which holds every non-far family.
         d.candidate=dense?1e300:1.05;
         // One table section per term: the direct pairs, then those of each image.
@@ -894,7 +827,6 @@ struct HexPrepared {
         if((invalidCode=flag(stream,record,"hex_block_flag"))!=0)
             throw std::runtime_error(invalidCode==3?"HEX host pair needs the sub-simplex pair rule between a near band below the distorted far switch, which has no device route"
                                     :invalidCode==1?"HEX graded near rule produced a nonfinite source polynomial"
-                                    :invalidCode==4?"HEX composite near rule could not invert the source host map"
                                     :invalidCode==5?"HEX graded near rule could not find the closest source point"
                                     :invalidCode==6?"Mixed charge Gram has a degenerate tet or triangle source"
                                     :invalidCode==7?"Mixed charge Gram has a degenerate tangent of a warped source"

@@ -71,12 +71,13 @@ def test_device_route_reports_charge_map_as_device_built():
 def test_flat_binding_takes_tables_not_charge_map_values():
     source = (HDIV / "hdiv_resident_python.cpp").read_text(encoding="utf-8")
     start = source.index('def_static("from_flat_charges"')
-    names = re.findall(r'py::arg\("([a-z_]+)"\)', source[start:source.index('.def("assembly"', start)])
+    names = re.findall(r'py::arg\("([a-z_0-9]+)"\)', source[start:source.index('.def("assembly"', start)])
     assert names[10:] == ["dofs", "cell_class", "cell_dofs", "cell_tables", "cell_exponents", "face_class",
                           "face_dofs", "face_tables", "face_exponents", "compression", "aca", "backend",
                           "family", "cell_numbers", "face_numbers", "curve_gl", "curve_gw", "cell_mass_rule",
                           "face_mass_rule", "hex_rules", "hex_bands", "host_types", "mixed_charges", "image_masks",
-                          "image_signs", "image_rotations", "periodic_trace", "point_fmm", "aca_partition", "lattice"], names
+                          "image_signs", "image_rotations", "periodic_trace", "point_fmm", "aca_partition", "lattice",
+                          "fp32_pairs", "patch_dofs"], names
     assert not {"offsets", "indices", "values"} & set(names), names
     flat = source[source.index("std::shared_ptr<DeviceOperator> constructFlat("):start]
     assert not re.search(r"\bMapInput\b", flat[:flat.index("PYBIND11_MODULE")]), "flat binding still builds a host CSR"

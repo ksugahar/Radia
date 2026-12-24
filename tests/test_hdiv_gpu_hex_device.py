@@ -5,12 +5,12 @@ Guards: on an affine 2x2x2 cube and a bilinearly sheared 2x2x1 lattice
 structures them (det J < 0), and the sheared lattice mirrored in z
 (det J > 0), BDM1 and BDM2, the staged
 device input reproduces the CPU hex charge order and Q2 lattices, and the
-device-built hex Gram entries (Duffy, product, far, affine analytic and
-composite near pairs), the energy operator B^T G B (device B from the
+device-built hex Gram entries (BDM1: Duffy, product, far; BDM2: the pair
+kernel shared with the CPU), the energy operator B^T G B (device B from the
 NGSolve moment tables), the reference mass and the linear material solve
 agree with the CPU route ``_build_charge_gram_hex`` (its default rules) and
 the NGSolve mass on the material rule. Dropping the symmetrized pair block,
-the pair-domain Duffy rule, the distorted composite near rule or the face
+the pair-domain Duffy rule, the BDM2 pair kernel or the face
 normal orientation, or the det J sign of the cell charge rows, moves these
 far beyond the detectors. Thin (aspect above 12) affine and trilinear lattices
 and a non-conforming box contact take the CPU graded near family at BDM1, whose
