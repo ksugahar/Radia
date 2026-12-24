@@ -1363,7 +1363,8 @@ def _prepare_device_components(path, order, native, *, aca, compression=_GRAM_CO
     import ngsolve as ng
     from radia.mesh_curve import LoadNetgenVolumeMesh
     from radia.vim._vim import (_prepare_gpu_charge_inputs, _require_curve_order, _prepare_gpu_curved_charge_inputs,
-                                _prepare_gpu_hex_charge_inputs, _prepare_gpu_mixed_charge_inputs)
+                                _prepare_gpu_hex_charge_inputs, _prepare_gpu_mixed_charge_inputs,
+                                _warn_narrow_bdm1_hex_gaps)
     aca = _checked_gram_compression(compression, aca)
     if compression == _GRAM_EXPANSION and images is not None and images.terms is not None:
         raise NotImplementedError("gram_compression='hca' has no image route: the kernel expansion reads the direct term only")
@@ -1400,6 +1401,9 @@ def _prepare_device_components(path, order, native, *, aca, compression=_GRAM_CO
         inputs = _prepare_gpu_mixed_charge_inputs(fes, backend="gpu")
     elif family == _HEX:
         inputs = _prepare_gpu_hex_charge_inputs(fes, backend="gpu", excluded_boundaries=periodic)
+        if order == 1:
+            terms = image_terms or {}
+            _warn_narrow_bdm1_hex_gaps(inputs["cell_nodes"], terms.get("image_masks"), terms.get("image_rotations"))
     elif curve_order == 2:
         inputs = _prepare_gpu_curved_charge_inputs(fes, backend="gpu")
     else:
