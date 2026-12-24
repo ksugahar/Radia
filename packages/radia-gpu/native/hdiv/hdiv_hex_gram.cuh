@@ -39,7 +39,7 @@ constexpr int hexRuleCap=16,hexThreads=128;
 __device__ __host__ inline int hexGradedCoeff(int order){return (order==2?27:8)*84;}
 constexpr double hexInvFourPi=0.07957747154594766788;
 // CPU HEX_EXPONENTIAL_RULE_MAX_ANISOTROPY_DEFAULT, HEX_AFFINE_EXACT_NEAR_FACTOR and HexDistortedFarFactor().
-constexpr double hexMaxAnisotropy=12.0,hexAffineExactNear=1.0,hexDistortedFar=1.0;
+constexpr double hexMaxAnisotropy=5.0,hexAffineExactNear=1.0,hexDistortedFar=1.0;
 // CPU HOST_CONE_SINH_MIN_WIDTH and HOST_CONE_SINH_MAX_WIDTH.
 struct HexRule {double x[hexRuleCap],w[hexRuleCap];int n;};
 // One image T = M R(angle): mirror flips, cos/sin of the forward and of the inverse rotation, the

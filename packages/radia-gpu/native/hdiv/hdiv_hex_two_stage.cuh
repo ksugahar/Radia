@@ -499,7 +499,7 @@ class HexTwoStageOracle {
                 store(a, pair.part[0]);
                 store(b, pair.part[1]);
                 put(separation, contact);
-            }))
+            }, rad_hdiv::HexSplitMaxDeviceParts))
             throw std::invalid_argument("The device HEX pair kernel cannot divide a pair of hosts that is too thin, too close or not conforming: refine the long directions of the elements there, line up the meshes on both sides, or solve on the CPU with radia.Solve, which warns about such pairs");
     }
     hex_two_stage::Device device() const
