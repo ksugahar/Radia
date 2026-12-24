@@ -103,14 +103,14 @@ def _read_model_with_stage(path):
         raise ValueError(f"{prim.GetPath()}: model:record:name must be a nonempty string")
     try:
         model = ModelIR.from_dict(record)
+        if modern:
+            model.validate_source_time_tables()
+            for boundary in model.boundary_conditions:
+                boundary.validate_surface_radiation()
+        model._validate_phasors(require_amplitude=modern)
+        model.open_boundary = _read_open_boundary(stage)
     except TypeError as exc:
         raise ValueError(f"{prim.GetPath()}: invalid model:record data ({exc})") from exc
-    if modern:
-        model.validate_source_time_tables()
-        for boundary in model.boundary_conditions:
-            boundary.validate_surface_radiation()
-    model._validate_phasors(require_amplitude=modern)
-    model.open_boundary = _read_open_boundary(stage)
     return model, stage
 
 

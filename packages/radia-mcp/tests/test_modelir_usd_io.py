@@ -71,3 +71,26 @@ def test_absent_optional_record_fields_round_trip(tmp_path, version):
     path.write_text(text.replace('model:irVersion = "1.1.0"', f'model:irVersion = "{version}"'),
                     encoding="utf8", newline="\n")
     assert read_model(path) == expected
+
+
+
+def test_nested_malformed_record_reports_value_error(tmp_path):
+    """Guards: A malformed source table cannot leak a TypeError from read_model."""
+    import json
+
+    from radia_mcp.modelir import ModelIR
+
+    path = tmp_path / "malformed.usda"
+    write_model(path, ModelIR(name="malformed"))
+    stage = Usd.Stage.Open(str(path))
+    prim = stage.GetDefaultPrim()
+    prim.GetAttribute("model:record:study").Set(json.dumps({"kind": "transient"}))
+    prim.GetAttribute("model:record:sources").Set(json.dumps([{
+        "name": "drive", "kind": "coil", "domain": "winding",
+        "time_multiplier": {
+            "independent_quantity": "time", "dependent_quantity": "multiplier", "samples": 1,
+        },
+    }]))
+    stage.GetRootLayer().Save()
+    with pytest.raises(ValueError, match="/Model: invalid model:record data"):
+        read_model(path)
