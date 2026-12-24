@@ -13,9 +13,9 @@ description: Build Radia Python or standalone MATLAB MEX artifacts from the sele
   small CPU/GPU result-agreement tests may run on that GPU in an isolated venv
   with the pinned pip NVIDIA CUDA 12.8 runtime. Workstation GPU-only tuning timings are permitted (variants of the same GPU route
   against each other, never against CPU; radia-gpu release notes may show them). No scale runs there.
-  Hosted CI builds and tests the Windows (`windows-2022`) and manylinux x86_64 CPU wheels. Since
-  2026-12-16 radia-gpu ships Windows x86_64 GPU wheels (sm_75-sm_120 + PTX) qualified by CPU/GPU
-  agreement on the build host's workstation GPU. After access approval, Wisteria-A runs can provide
+  Hosted CI builds and tests the Windows (`windows-2022`) and manylinux x86_64 CPU wheels. From
+  5.8.0 the Windows wheel bundles the CUDA parts (sm_75 + PTX); the exact wheel passes CPU/GPU
+  agreement on the build host's workstation GPU before release. After access approval, Wisteria-A runs can provide
   development and performance evidence. The CUDA MEX
   release build is paused; the build host builds the CUDA MEX for its
   workstation GPU only for small CPU/GPU agreement tests (never released). Transfer reviewed source to an isolated checkout; recover

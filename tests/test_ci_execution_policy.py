@@ -306,11 +306,11 @@ def test_policy_twins_define_the_same_ci_notebook_contract():
     assert ("a distribution is released when its exact Windows and manylinux x86_64 CPU wheels, "
             "built by hosted CI at the candidate SHA, pass their suites and every adopted validation case "
             "passes on them; release when changes accumulate") in normalized
-    assert ("`radia-gpu` is released after `radia` with passing CPU/GPU agreement on the build host's "
-            "workstation GPU at its SHA") in normalized
+    assert ("The exact Windows wheel also passes the small CPU/GPU agreement tests on the build host's "
+            "workstation GPU") in normalized
     assert "Wisteria-A results can provide additional evidence after access approval" in normalized
     assert "There is no Windows GPU distribution" not in normalized
-    assert "`radia-gpu` ships Windows x86_64 GPU wheels" in normalized
+    assert "The bundled CUDA parts are tested on sm_75 only; newer GPUs run from PTX" in normalized
     # Hosts appear by role only; the role-to-host map is private configuration.
     assert ("Deployment follows release: radia is never an editable install; the build host runs a "
             "non-editable wheel rebuilt automatically from `main`") in normalized
@@ -321,7 +321,7 @@ def test_policy_twins_define_the_same_ci_notebook_contract():
     assert ("runs CUDA compile checks (MATLAB-bundled nvcc 12.8: sm_80, sm_75 for its workstation GPU, "
             "and sm_100 compile-only)") in normalized
     assert "small CPU/GPU result-agreement tests on that GPU" in normalized
-    assert "no scale runs, never a release gate" in normalized
+    assert "no scale runs; a release gate only for the exact Windows wheel" in normalized
     assert "since 2026-12-13, GPU-only tuning timings there (variants of the same GPU route against each other, never against CPU" in normalized
     assert "it hosts one self-hosted runner, used only for the GPU agreement lane (user 2026-12-10)." in normalized
     assert "Flow2 Type I (PBS, outside CI)" in normalized
@@ -632,6 +632,6 @@ def test_worktree_eol_repair_refuses_to_discard_an_edit(tmp_path):
 def test_hdiv_pair_precision_policy_is_identical_in_both_root_files():
     for name in ("AGENTS.md", "CLAUDE.md"):
         policy = (ROOT / name).read_text(encoding="utf-8")
-        assert 'opt-in FP32 touching/near pair products with FP64 accumulation (`Precision="fp32"`)' in policy
-        assert "far ACA entries and near images stay FP64" in policy
+        assert 'FP64 default; `Precision="fp32"` opts the whole matrix into FP32' in policy
+        assert "sums and inner products stay FP64" in policy
         assert "linear M <= 1e-4, nonlinear M <= 1e-3, B <= 1e-5 relative" in policy
