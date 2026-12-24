@@ -1693,6 +1693,26 @@ replace jk by (1/c) d/dt. A reader refuses outgoing laws at r = 0 or
 n dot r_hat <= 0, and refuses order 2 on any surface other than the specified
 sphere.
 
+### Strain measure about a deformed state
+
+From ModelIR 1.1.0, a reader requires `study:linearizationStrainMeasure`
+when `study:linearizationState = deformed_state` for a non-hyperelastic field.
+The hyperelastic energy fixes its own measure, and authoring the word for
+such a field is rejected.
+
+- `green_lagrange` uses the second variation of the integral of
+  W(E) = E:C:E/2 over undeformed volume. E is Green-Lagrange strain and
+  S = C:E. The stress term is S:(grad u^T grad v). Piezoelectric coupling
+  and permittivity act on the undeformed shape with E and the undeformed
+  electric field.
+- `small_strain_deformed_geometry` uses the symmetric gradient in deformed
+  coordinates with C rotated with the material. Material stiffness, the
+  stress term with base-state Cauchy stress, piezoelectric coupling, and
+  permittivity are integrated on the deformed shape.
+
+Both measures conserve mass. Loss factors multiply only the material
+stiffness. The stationary base-state stress is real and contributes no loss.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -2148,6 +2168,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `study:stressFreeTemperature` | double | K | Optional | — | — | Stress free temperature |
 | `study:mechanicalConstantTemperature` | bool | — | Optional | — | — | Mechanical constant temperature |
 | `study:linearizationStudy` | relationship | — | Optional | — | — | USD target paths for linearization Study |
+| `study:linearizationStrainMeasure` | token | — | Optional | — | `green_lagrange`, `small_strain_deformed_geometry` | Linearization strain measure |
 | `study:linearizationState` | token | — | Optional | — | `deformed_state` | Linearization state |
 | `study:geometricNonlinearity` | bool | — | Optional | — | — | Geometric nonlinearity |
 | `study:loadSequence` | token | — | Optional | — | `temperature_stages` | Load sequence |

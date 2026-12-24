@@ -101,3 +101,56 @@ def test_piezoelectric_material_is_accepted_by_validator():
                 [("field:regions", ["/Model/Solid"])])
     eigen_study(stage).GetRelationship("study:fields").SetTargets([field.GetPath()])
     validate_laws(round_trip(stage))
+
+
+@pytest.mark.parametrize("measure", ["green_lagrange", "small_strain_deformed_geometry", "invalid"])
+def test_strain_measure_usd(measure):
+    """Guards: strain measure vocabulary, deformed state, and legacy acceptance.
+
+    Assumes: no hyperelastic material is used by these studies.
+    """
+    stage = record()
+    api(stage, "Static", "StudyAPI", [("study:kind", "stationary")])
+    study = eigen_study(stage)
+    word = "study:linearizationStrainMeasure"
+    assert study.GetAttribute(word).Set(measure)
+    if measure == "invalid":
+        with pytest.raises(ValueError, match=word):
+            validate_laws(round_trip(stage))
+    else:
+        validate_laws(round_trip(stage))
+    study.GetAttribute(STATE).Clear()
+    with pytest.raises(ValueError, match=STATE):
+        validate_laws(round_trip(stage))
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.0.0")
+    validate_laws(round_trip(stage))
+
+
+def test_hyperelastic_strain_measure_rejected():
+    """Guards: the hyperelastic energy is the source of the strain measure.
+
+    Assumes: the eigenstudy includes the hyperelastic field.
+    """
+    stage, _, _ = rubber_record()
+    study = eigen_study(stage)
+    study.GetAttribute("study:linearizationStrainMeasure").Set("green_lagrange")
+    with pytest.raises(ValueError, match="hyperelastic energy"):
+        validate_laws(round_trip(stage))
+
+
+def test_green_lagrange_bar_tangent():
+    """Guards: tangent integrated over the undeformed volume.
+
+    Assumes: a homogeneous bar with a prescribed stretch.
+    """
+    from radia_mcp.modelir.linearization import green_lagrange_bar_tangent
+
+    stretch, modulus, volume, step = 1.4, 3, 2, 1e-4
+
+    def energy(stretch):
+        return volume * modulus * (stretch**2 - 1)**2 / 8
+
+    difference = (energy(stretch + step) - 2 * energy(stretch) + energy(stretch - step)) / step**2
+    assert green_lagrange_bar_tangent(stretch, modulus, reference_volume=volume) == pytest.approx(
+        difference, rel=1e-7
+    )

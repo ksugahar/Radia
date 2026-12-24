@@ -326,6 +326,7 @@ StudyAPI.study:mechanicalTemperature
 StudyAPI.study:stressFreeTemperature
 StudyAPI.study:mechanicalConstantTemperature
 StudyAPI.study:linearizationStudy
+StudyAPI.study:linearizationStrainMeasure
 StudyAPI.study:linearizationState
 StudyAPI.study:geometricNonlinearity
 StudyAPI.study:loadSequence

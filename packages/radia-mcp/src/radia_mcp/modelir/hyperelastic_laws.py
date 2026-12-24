@@ -1,10 +1,10 @@
 """Isochoric neo-Hookean material descriptions and reference responses."""
 
-from .registration import require_schema_registration
-
 import numpy as np
 
 from .laws import _STRUCTURAL, _attribute_number, _fail, _targets, _token, _value
+
+from .registration import require_schema_registration
 
 _LAW = "hyperelastic:law"
 _VOLUME = "hyperelastic:volumetricLaw"
@@ -75,13 +75,7 @@ def validate_hyperelastic_laws(stage):
             if target.GetPrimPath() in materials and target.name in (*_COEFFICIENTS, *_LINEAR):
                 _fail(prim, "table:dependentProperty", "incompatible with a hyperelastic law")
 
-    regions = {prim.GetPath() for prim in prims if prim.HasAPI("RegionAPI")
-               and materials.intersection(_targets(prim, "region:material"))}
-    structural_fields = {
-        field.GetPath() for field in prims
-        if field.HasAPI("FieldAPI") and _value(field, "field:formulation") in _STRUCTURAL
-        and regions.intersection(_targets(field, "field:regions") or regions)
-    }
+    structural_fields = _fields_with_hyperelastic_material(prims, materials)
     for study in prims:
         if study.HasAPI("StudyAPI") and structural_fields.intersection(
                 _targets(study, "study:fields") or structural_fields):
@@ -89,6 +83,16 @@ def validate_hyperelastic_laws(stage):
             if _value(study, "study:kind") == "eigenfrequency" and base:
                 study = stage.GetPrimAtPath(base[0])
             _require_geometric_nonlinearity(study)
+
+
+def _fields_with_hyperelastic_material(prims, materials):
+    regions = {prim.GetPath() for prim in prims if prim.HasAPI("RegionAPI")
+               and materials.intersection(_targets(prim, "region:material"))}
+    return {
+        field.GetPath() for field in prims
+        if field.HasAPI("FieldAPI") and _value(field, "field:formulation") in _STRUCTURAL
+        and regions.intersection(_targets(field, "field:regions") or regions)
+    }
 
 
 def _require_geometric_nonlinearity(study):

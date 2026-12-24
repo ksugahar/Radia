@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Define strain measures for linearization about a deformed state.
+
 - Define plane, spherical and cylindrical acoustic absorbing boundaries.
 
 - Require ModelIR schema registration before validating USD records.
