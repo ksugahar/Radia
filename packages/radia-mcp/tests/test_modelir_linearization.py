@@ -119,6 +119,8 @@ def test_strain_measure_usd(measure):
             validate_laws(round_trip(stage))
     else:
         validate_laws(round_trip(stage))
+    if measure == "invalid":
+        study.GetAttribute(word).Set("green_lagrange")
     study.GetAttribute(STATE).Clear()
     with pytest.raises(ValueError, match=STATE):
         validate_laws(round_trip(stage))

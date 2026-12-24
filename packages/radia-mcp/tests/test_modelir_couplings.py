@@ -195,7 +195,7 @@ def test_source_study_amplitude(mode, selection, version, amplitude, error):
                 [("study:fields", study_fields[selection])])
     if amplitude is not None:
         study.GetAttribute("study:phasorAmplitude").Set(amplitude)
-    reopened = round_trip(stage)
+    reopened = round_trip(stage, check_names=not error)
     if error:
         with pytest.raises(ValueError, match=error):
             validate_laws(reopened)
@@ -232,7 +232,7 @@ def test_thermal_advection(selection, version, error):
     other = api(stage, "OtherFluid", "FieldAPI", [("field:formulation", "fluid")]).GetPath()
     targets = {"fluid": [fluid], "missing": [], "two": [fluid, other], "non-fluid": [thermal]}
     stage.GetPrimAtPath(thermal).GetRelationship("field:advectingField").SetTargets(targets[selection])
-    reopened = round_trip(stage)
+    reopened = round_trip(stage, check_names=not error)
     if error:
         with pytest.raises(ValueError, match=error):
             validate_laws(reopened)
@@ -283,7 +283,7 @@ def test_force_stress_usd(quantity, options, error):
     endpoints = fields(stage, "magnetostatic", "elastic")
     words = {"forceRepresentation": "nodal_force", "forceStress": "maxwell_hb"} | options
     coupling(stage, quantity, *endpoints, **{k: v for k, v in words.items() if v is not None})
-    stage = round_trip(stage)
+    stage = round_trip(stage, check_names=not error)
     if error:
         with pytest.raises(ValueError, match=error):
             validate_laws(stage)

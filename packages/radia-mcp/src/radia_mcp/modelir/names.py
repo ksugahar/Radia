@@ -92,11 +92,25 @@ def scan_names(stage, *, applies_transforms=False, require_version=False):
         builtin = _property_names(concrete, "", registry)
         builtin_kinds = {name: _property_kind(concrete, name) for name in builtin}
         model_properties = set()
+        token_options = {}
         for schema in applied | authored:
             identifier, instance = registry.GetTypeNameAndInstance(schema)
             if identifier in schemas:
                 if schema in applied:
-                    model_properties.update(_property_names(schemas[identifier], instance, registry))
+                    definition = schemas[identifier]
+                    model_properties.update(_property_names(definition, instance, registry))
+                    if strict:
+                        for original in definition.GetPropertyNames():
+                            spec = definition.GetSchemaPropertySpec(original)
+                            if isinstance(spec, Sdf.AttributeSpec) and spec.typeName in (
+                                Sdf.ValueTypeNames.Token, Sdf.ValueTypeNames.TokenArray
+                            ):
+                                options = spec.GetInfo("allowedTokens") if spec.HasInfo("allowedTokens") else ()
+                                if options:
+                                    name = (registry.MakeMultipleApplyNameInstance(original, instance)
+                                            if instance and registry.IsMultipleApplyNameTemplate(original)
+                                            else original)
+                                    token_options[name] = options
                 continue
             definition = registry.FindAppliedAPIPrimDefinition(identifier)
             if definition is None and not registry.GetAPITypeFromSchemaTypeName(identifier):
@@ -122,6 +136,19 @@ def scan_names(stage, *, applies_transforms=False, require_version=False):
                     problems.append((path, f"{name} (expected {kind})"))
                     invalid_order |= name == "xformOpOrder"
                     continue
+                options = token_options.get(name)
+                if options and isinstance(prop, Usd.Attribute) and prop.HasAuthoredValueOpinion():
+                    times = [Usd.TimeCode.Default(), *prop.GetTimeSamples()]
+                    for time in times:
+                        value = prop.Get(time)
+                        if value is None:
+                            continue
+                        words = (value,) if isinstance(value, str) else (
+                            value if prop.GetTypeName() == Sdf.ValueTypeNames.TokenArray else (value,)
+                        )
+                        for word in words:
+                            if word not in options:
+                                problems.append((path, f"{name} (unknown token {word!r})"))
             prefix = name.partition(":")[0]
             if name in builtin or name == "xformOpOrder" or name.startswith("xformOp:"):
                 continue

@@ -258,7 +258,8 @@ are omitted. Version 1.0.x records can leave the convention unstated.
 The corresponding typed fields are `coil:phase` and `study:phasorAmplitude`.
 Use `study:phasorTimeConvention` only when storing complex data. The peak phasor
 is `Ipeak exp(+j phase_rad)` under `exp(+jwt)` and its conjugate under
-`exp(-jwt)`. Published token fields remain open to legacy spellings.
+`exp(-jwt)`. Published token fields remain open to legacy spellings in 1.0.x records.
+From 1.1.0, authored tokens with schema allowedTokens must use a listed value.
 
 ## Imported study results
 

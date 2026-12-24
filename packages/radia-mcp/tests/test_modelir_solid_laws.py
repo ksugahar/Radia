@@ -134,7 +134,7 @@ def test_structural_study_options(kind, formulation, options, error):
     api(stage, "Study", "StudyAPI", [("study:kind", kind),
         *((f"study:{name}", value) for name, value in options.items())],
         [("study:fields", [field.GetPath()])])
-    stage = round_trip(stage)
+    stage = round_trip(stage, check_names=not error)
     if error:
         with pytest.raises(ValueError, match=error):
             validate_solid_laws(stage)

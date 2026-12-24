@@ -5,10 +5,11 @@ Assumes: OpenUSD supplies registered prim definitions and composed metadata.
 import pytest
 
 pytest.importorskip("pxr")
-from pxr import Sdf, Usd, UsdGeom
+from pxr import Plug, Sdf, Usd, UsdGeom
 
 from radia_mcp.modelir import ModelIR
 from radia_mcp.modelir.names import require_known_names, scan_names
+from radia_mcp.modelir.registration import require_schema_registration
 from radia_mcp.modelir.usd_io import read_model, read_observations, write_model
 
 
@@ -250,3 +251,41 @@ def test_modern_schema_rejects_attribute_in_place_of_relationship():
     author(prim, "magnetic:bhCurve")
     with pytest.raises(ValueError, match="/Model.*magnetic:bhCurve.*expected relationship"):
         require_known_names(stage)
+
+
+def _token_properties():
+    require_schema_registration()
+    registry = Usd.SchemaRegistry()
+    plugin = Plug.Registry().GetPluginWithName("modelirPhysics")
+    for info in plugin.metadata["Types"].values():
+        identifier = info["schemaIdentifier"]
+        definition = registry.FindAppliedAPIPrimDefinition(identifier)
+        for template in definition.GetPropertyNames():
+            spec = definition.GetSchemaPropertySpec(template)
+            if not isinstance(spec, Sdf.AttributeSpec) or not spec.HasInfo("allowedTokens"):
+                continue
+            if registry.IsMultipleApplyNameTemplate(template):
+                schema = f"{identifier}:example"
+                name = registry.MakeMultipleApplyNameInstance(template, "example")
+            else:
+                schema, name = identifier, template
+            yield schema, name, spec.typeName
+
+
+@pytest.mark.parametrize("schema,name,type_name", list(_token_properties()))
+def test_each_schema_token_is_checked(schema, name, type_name):
+    """Guards: All declared token lists are enforced from ModelIR 1.1.0."""
+    stage = Usd.Stage.CreateInMemory()
+    prim = stage.DefinePrim("/Model", "Scope")
+    stage.SetDefaultPrim(prim)
+    prim.AddAppliedSchema(schema)
+    version = prim.CreateAttribute("model:irVersion", Sdf.ValueTypeNames.String)
+    unknown = "unlisted_token"
+    prim.CreateAttribute(name, type_name).Set(
+        [unknown] if type_name == Sdf.ValueTypeNames.TokenArray else unknown
+    )
+    for legacy in ("0.8", "1.0.7"):
+        version.Set(legacy)
+        assert not scan_names(stage)["rejected"]
+    version.Set("1.1.0")
+    assert ("/Model", f"{name} (unknown token {unknown!r})") in scan_names(stage)["rejected"]

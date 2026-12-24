@@ -64,7 +64,7 @@ def test_curve_record(problem, error):
         target = {"missing table": "/Model/Missing", "same curve": "/Model/Main"}.get(problem, table.GetPath())
         targets.append(("magnetic:incrementalBHCurve", [target]))
     api(stage, "Material", "MagneticMaterialAPI", attrs, targets)
-    stage = round_trip(stage)
+    stage = round_trip(stage, check_names=not error)
     if error:
         with pytest.raises(ValueError, match=error):
             validate_incremental_magnetics(stage)
@@ -89,7 +89,7 @@ def test_coil_bias(kind, field_list, error):
     coil.AddAppliedSchema("SourceAPI")
     assert coil.GetRelationship("source:field").SetTargets(["/Model/Field"])
     api(stage, "Study", "StudyAPI", [("study:kind", kind)], [("study:fields", field_list)])
-    stage = round_trip(stage)
+    stage = round_trip(stage, check_names=not error)
     if error:
         with pytest.raises(ValueError, match=error):
             validate_incremental_magnetics(stage)
@@ -122,7 +122,7 @@ def test_closed_coil_current_usd(distribution, cut, surfaces, error):
     ) if value is not None]
     targets = [("coil:cutSurfaces", ["/Model/Cut"])] if surfaces else []
     api(stage, "Coil", "CoilAPI", values, targets)
-    stage = round_trip(stage)
+    stage = round_trip(stage, check_names=not error)
     if error:
         with pytest.raises(ValueError, match=error):
             validate_incremental_magnetics(stage)

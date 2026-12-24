@@ -57,7 +57,7 @@ def test_core_loss_record(word, value):
                    [("coreLoss:" + name, data) for name, data in values.items() if data is not None])
     if word != "MaterialAPI":
         material.AddAppliedSchema("MaterialAPI")
-    stage = round_trip(stage)
+    stage = round_trip(stage, check_names=word is None)
     if word is not None:
         with pytest.raises(ValueError, match=word):
             validate_laws(stage)

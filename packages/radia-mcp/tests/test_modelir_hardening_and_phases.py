@@ -125,13 +125,14 @@ def test_hardening_and_phase_records(error, single_row, law_case):
     layer = Sdf.Layer.CreateAnonymous(".usda")
     assert layer.ImportFromString(stage.GetRootLayer().ExportToString())
     reopened = Usd.Stage.Open(layer)
-    require_known_names(reopened)
     law_error = {"wrong_model": "kinematicModel", "foreign_model": "kinematicModel",
                  "too_few": "at least two tables", "no_grid": "hardeningTemperatures"}.get(law_case)
     if law_error:
         with pytest.raises(ValueError, match=law_error):
+            require_known_names(reopened)
             validate_laws(reopened)
     else:
+        require_known_names(reopened)
         validate_laws(reopened)
 
 

@@ -53,7 +53,7 @@ def test_record(overrides, error):
     for name, value in (defaults | overrides).items():
         if value is not None:
             assert material.GetAttribute(name).Set(value)
-    stage = round_trip(stage)
+    stage = round_trip(stage, check_names=not error)
     if error:
         with pytest.raises(ValueError, match=error):
             validate_prony_laws(stage)

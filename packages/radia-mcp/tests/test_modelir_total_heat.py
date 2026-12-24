@@ -95,7 +95,7 @@ def test_field_depth_and_surface_rule(heat, space, depth, rule, error):
     root.GetAttribute("space:kind").Set(space)
     assert field.GetAttribute("field:thickness").Set(depth)
     assert field.GetAttribute("field:surfaceQuadrature").Set(rule)
-    stage = round_trip(stage)
+    stage = round_trip(stage, check_names=not error)
     if error:
         with pytest.raises(ValueError, match=error):
             validate_laws(stage)

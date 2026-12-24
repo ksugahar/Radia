@@ -135,9 +135,10 @@ def test_internal_fan_usd(mode, error):
     layer = Sdf.Layer.CreateAnonymous(".usda")
     assert layer.ImportFromString(stage.GetRootLayer().ExportToString())
     reopened = Usd.Stage.Open(layer)
-    require_known_names(reopened)
     if error:
         with pytest.raises(ValueError, match=error):
+            require_known_names(reopened)
             validate_flow_laws(reopened)
     else:
+        require_known_names(reopened)
         validate_flow_laws(reopened)

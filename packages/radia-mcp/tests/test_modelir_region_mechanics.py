@@ -116,7 +116,7 @@ def test_nominal_initial_strain_usd(measure, scaling, nonlinear, rejected):
     for name, value in (("measure", measure), ("loadStepScaling", scaling)):
         if value is not None:
             assert region.GetAttribute(f"initialStrain:{name}").Set(value)
-    stage = round_trip(stage)
+    stage = round_trip(stage, check_names=not rejected)
     if rejected:
         with pytest.raises(ValueError, match="initialStrain"):
             validate_laws(stage)

@@ -122,7 +122,7 @@ def test_wall_blending_usd(case, error):
             thermal.GetAttribute("field:thermalWallBlending").Set(
                 "invalid" if case == "bad_thermal_blend" else "kader"
             )
-    reopened = round_trip(stage)
+    reopened = round_trip(stage, check_names=not error)
     if error:
         with pytest.raises(ValueError, match=error):
             validate_flow_laws(reopened)

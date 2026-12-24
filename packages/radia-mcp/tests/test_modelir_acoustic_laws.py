@@ -30,11 +30,12 @@ def api(stage, path, name, values=(), targets=()):
     return prim
 
 
-def round_trip(stage):
+def round_trip(stage, *, check_names=True):
     layer = Sdf.Layer.CreateAnonymous(".usda")
     assert layer.ImportFromString(stage.GetRootLayer().ExportToString())
     reopened = Usd.Stage.Open(layer)
-    require_known_names(reopened)
+    if check_names:
+        require_known_names(reopened)
     return reopened
 
 
