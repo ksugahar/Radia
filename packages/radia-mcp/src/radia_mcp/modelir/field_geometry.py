@@ -1,6 +1,7 @@
 """Field-scoped planar depth and surface integration options."""
 
-from .laws import _attribute_number, _fail, _model_space, _token, _value
+from .laws import _attribute_number, _fail, _model_space, _targets, _token, _value
+from .materials import FORMULATIONS_BY_PHYSICS
 from .registration import require_schema_registration
 
 
@@ -24,7 +25,10 @@ def validate_field_geometry(stage):
     version = _stage_version(stage, optional=True)
     if version is not None and version < (1, 1, 0):
         return
-    for field in stage.Traverse():
+    prims = list(stage.Traverse())
+    studies = [(_targets(prim, "study:fields"), _value(prim, "study:kind"))
+               for prim in prims if prim.HasAPI("StudyAPI")]
+    for field in prims:
         if not field.HasAPI("FieldAPI"):
             continue
         thickness = field.GetAttribute("field:thickness")
@@ -34,3 +38,44 @@ def validate_field_geometry(stage):
             _attribute_number(field, "field:thickness", positive=True)
         if field.GetAttribute("field:surfaceQuadrature").HasAuthoredValueOpinion():
             _token(field, "field:surfaceQuadrature", ("edge_midpoints",))
+
+        if version is None or version >= (1, 2, 0):
+            kinds = {kind for paths, kind in studies if not paths or field.GetPath() in paths}
+            _validate_quadrature(field, kinds)
+
+
+_STRUCTURAL = FORMULATIONS_BY_PHYSICS["elasticity"] + FORMULATIONS_BY_PHYSICS["piezoelectricity"]
+_STIFFNESS = _STRUCTURAL + FORMULATIONS_BY_PHYSICS["electrostatics"]
+_RULES = {
+    "field:stiffnessQuadrature": ("four_point",),
+    "field:massQuadrature": ("four_point", "eleven_point"),
+    "field:bodyForceQuadrature": ("four_point",),
+    "field:boundaryMatrixQuadrature": ("edge_midpoints",),
+    "field:magneticQuadrature": ("vertices_and_face_centers",),
+}
+
+
+def _validate_quadrature(field, study_kinds):
+    formulation = _value(field, "field:formulation")
+    for name, choices in _RULES.items():
+        if not field.GetAttribute(name).HasAuthoredValueOpinion():
+            continue
+        rule = _value(field, name)
+        if rule not in choices:
+            _fail(field, name, f"got {rule!r}; expected one of {', '.join(choices)}")
+        if name == "field:stiffnessQuadrature" and formulation not in _STIFFNESS:
+            _fail(field, name, f"got formulation {formulation!r}; expected one of {', '.join(_STIFFNESS)}")
+        if name == "field:massQuadrature":
+            if formulation not in _STRUCTURAL:
+                _fail(field, name, f"got formulation {formulation!r}; expected one of {', '.join(_STRUCTURAL)}")
+            if study_kinds and None not in study_kinds and not study_kinds & {"frequency", "eigenfrequency"}:
+                _fail(field, name, f"got study kinds {sorted(study_kinds)}; expected frequency or eigenfrequency")
+        if name == "field:magneticQuadrature":
+            if formulation not in ("magnetostatic", "magnetostatic_A"):
+                _fail(field, name, f"got formulation {formulation!r}; expected magnetostatic or magnetostatic_A")
+            space = _value(_model_space(field), "space:kind")
+            if space not in (None, "three_dimensional"):
+                _fail(field, name, f"got space {space!r}; expected three_dimensional")
+            unsupported = study_kinds - {None, "stationary"}
+            if unsupported:
+                _fail(field, name, f"got study kinds {sorted(unsupported)}; expected stationary")

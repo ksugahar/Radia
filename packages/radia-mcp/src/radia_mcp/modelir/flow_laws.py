@@ -679,7 +679,8 @@ def _reject_insulated_openings(field, boundary, boundaries, *, default):
         if supports - {support for condition in boundaries
                        if flow[0] in _targets(condition, "boundary:field")
                        for support in _targets(condition, "boundary:supports")}:
-            _fail_insulated_opening(boundary, field)
+            _fail(boundary, "boundary:kind", "insulation on a face without a flow condition; "
+                  "use no_diffusion or provide a flow condition on that face")
     heated = {}
     if default:
         solved = {study.GetPath() for study in stage.Traverse() if study.HasAPI("StudyAPI")

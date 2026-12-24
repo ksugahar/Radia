@@ -1789,10 +1789,78 @@ the reference triangle of area 1/2. On a flat affine face each weight is
 one third of the face area. A reader refuses other face shapes with this
 rule and selects its own rule when the word is absent.
 
+### Field integration rules
+
+From ModelIR 1.2.0, each optional field quadrature word sets the named
+integration rule. When absent, the reader selects and states its rule.
+Volume rules use ten-node tetrahedra. Multiply each weight fraction by
+the reference volume and by |det J| at its point. Evaluate curved geometry
+at the integration points where the rule permits it. A reader refuses
+other element shapes.
+
+The table lists one representative of each barycentric orbit. Include
+all distinct permutations, each with the stated weight fraction.
+
+| Rule | Barycentric point | Weight fraction |
+|---|---|---|
+| four_point | (a,b,b,b) | 1/4 |
+| eleven_point | (1/4,1/4,1/4,1/4) | -444/5625 |
+| eleven_point | (11/14,1/14,1/14,1/14) | 2058/45000 |
+| eleven_point | (c,c,d,d) | 336/2250 |
+| vertices_and_face_centers | (1,0,0,0) | 1/40 |
+| vertices_and_face_centers | (1/3,1/3,1/3,0) | 9/40 |
+| edge_midpoints | (1/2,1/2,0) | 1/3 |
+
+Here a = (5+3*sqrt(5))/20, b = (5-sqrt(5))/20,
+c = (1+sqrt(5/14))/4, d = 1/2-c.
+
+`field:stiffnessQuadrature = four_point` integrates terms with a gradient
+of both trial and test functions. It covers elastic strain-stress terms,
+electrostatic grad v · ε grad φ, and the elastic, coupling, and permittivity
+terms of piezoelectricity. In a coupled pair the elastic field's rule
+covers elasticity and coupling, and the electric field's rule covers
+permittivity. A single piezoelectric field's rule covers all three. A
+reader refuses different stated stiffness rules on the coupled pair.
+Valid formulations are elastic, electrostatic, and piezoelectric.
+
+`field:massQuadrature = four_point | eleven_point` integrates mass on
+structural and piezoelectric fields used by a frequency or eigenfrequency
+study. The eleven-point rule is exact through degree 4. Its centre weight
+is negative, so positive definiteness on strongly curved elements is not
+guaranteed. The four-point rule is reduced for quadratic shape functions.
+Element mass rank is at most 4 per displacement component with 10 shape
+functions.
+
+`field:bodyForceQuadrature = four_point` integrates body forces, including
+forces linear in position such as centrifugal load. The rule is exact
+through degree 2. On a straight element a uniform force gives a degree-2
+integrand and a linear force gives a degree-3 integrand, which the rule
+does not integrate exactly in general. The reader states its own rule
+for the rotational acceleration part of `study:inertiaRelief`.
+
+`field:boundaryMatrixQuadrature = edge_midpoints` integrates boundary terms
+containing both the unknown and test function, such as an asymptotic open
+boundary. Use six-node triangles and the reference edge midpoints with
+the weights of `field:surfaceQuadrature`. The fractions in the table
+multiply the reference triangle area and local surface Jacobian.
+
+`field:magneticQuadrature = vertices_and_face_centers` integrates
+H(B) · curl w in a stationary three-dimensional magnetostatic vector
+potential formulation on straight tetrahedra with second-order edge
+functions. The rule is exact through degree 3 and fails at degree 4.
+At each point evaluate B = curl A and read H at |B| using the material
+curve's stated interpolation. H is evaluated locally at every point.
+With only linear materials the word has no effect. Curved elements,
+two-dimensional space, and time-harmonic studies are undefined and a
+reader refuses them.
+
 ### Transient structures and free bodies
 
 From ModelIR 1.1.0, `study:massMatrix = consistent` uses the consistent
 mass matrix for a structural transient, frequency, or eigenfrequency study.
+It uses the same shape functions for trial and test. Integration points
+are a separate choice. Without `field:massQuadrature`, the reader selects
+and states the integration rule.
 
 For a transient structural field, `initial:accelerationLaw = equilibrium`
 solves M a = F - K u - C v at the start. For nonlinear response use the
@@ -2090,6 +2158,11 @@ above and reads the typed OpenBoundaryAPI block.
 | `field:wallLogConstant` | double | — | Optional | — | — | Wall log constant |
 | `field:wallKarmanConstant` | double | — | Optional | — | — | Wall karman constant |
 | `field:thickness` | double | m | Optional | — | — | Thickness |
+| `field:stiffnessQuadrature` | token | — | Optional | — | `four_point` | Stiffness quadrature |
+| `field:massQuadrature` | token | — | Optional | — | `four_point`, `eleven_point` | Mass quadrature |
+| `field:bodyForceQuadrature` | token | — | Optional | — | `four_point` | Body force quadrature |
+| `field:boundaryMatrixQuadrature` | token | — | Optional | — | `edge_midpoints` | Boundary matrix quadrature |
+| `field:magneticQuadrature` | token | — | Optional | — | `vertices_and_face_centers` | Magnetic quadrature |
 | `field:surfaceQuadrature` | token | — | Optional | — | `edge_midpoints` | Surface quadrature |
 | `field:formulation` | token | — | Optional | — | `magnetostatic`, `magnetostatic_A`, `magnetic_scalar`, `magnetodynamic`, `magnetodynamic_A`, `electrostatic`, `electric_currents`, `electromagnetic_waves`, `thermal`, `heat_transfer`, `elastic`, `piezoelectric`, `acoustic`, `fluid`, `potential_flow`, `passive_scalar` | Formulation |
 | `field:regions` | relationship | — | Optional | — | — | USD target paths for regions |
