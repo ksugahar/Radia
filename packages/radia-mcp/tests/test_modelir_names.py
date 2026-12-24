@@ -213,3 +213,40 @@ def test_validate_laws_requires_applied_api(version):
             validate_laws(stage)
     field.AddAppliedSchema("FieldAPI")
     validate_laws(stage)
+
+
+@pytest.mark.parametrize("property_name", ["model:name", "model:record:study"])
+def test_modern_record_rejects_relationship(property_name):
+    stage, prim = stage_with_version()
+    prim.RemoveProperty(property_name)
+    prim.CreateRelationship(property_name)
+    with pytest.raises(ValueError, match=f"/Model.*{property_name}.*expected attribute"):
+        require_known_names(stage)
+    prim.GetAttribute("model:irVersion").Set("1.0.0")
+    assert not require_known_names(stage)["rejected"]
+
+
+def test_modern_record_requires_name(tmp_path):
+    path = tmp_path / "missing-name.usda"
+    stage, prim = stage_with_version()
+    prim.RemoveProperty("model:name")
+    stage.GetRootLayer().Export(str(path))
+    with pytest.raises(ValueError, match="/Model.*model:name"):
+        read_model(path)
+
+
+@pytest.mark.parametrize("reader", [read_model, read_observations])
+def test_invalid_usd_refusal_is_path_free(tmp_path, reader):
+    path = tmp_path / "invalid.usda"
+    path.write_text("invalid USDA", encoding="utf-8")
+    with pytest.raises(ValueError, match="^Could not open USD file$") as exc:
+        reader(path)
+    assert exc.value.__cause__ is not None
+
+
+
+def test_modern_schema_rejects_attribute_in_place_of_relationship():
+    stage, prim = stage_with_version()
+    author(prim, "magnetic:bhCurve")
+    with pytest.raises(ValueError, match="/Model.*magnetic:bhCurve.*expected relationship"):
+        require_known_names(stage)

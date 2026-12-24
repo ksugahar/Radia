@@ -250,12 +250,14 @@ def check_usd(ir, path):
     within 2^-24 relative of them (E2), knots, orders and forms exact, mirror transforms exact."""
     from pxr import Usd, UsdGeom
 
+    from .._usd import _open_stage
     from .ir import expand_mirrors
 
     full = {o["id"]: o for o in expand_mirrors(ir)["objects"]}
     sem = semantics(ir)
     maps = {o["id"]: np.asarray(o["linear_map"], float) for o in ir["objects"] if "mirror_of" in o}
-    st = Usd.Stage.Open(str(path))
+
+    st = _open_stage(path)
     t = Usd.TimeCode.Default()
 
     def world(prim):

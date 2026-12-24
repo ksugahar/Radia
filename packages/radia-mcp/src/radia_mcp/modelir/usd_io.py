@@ -6,6 +6,8 @@ from pathlib import Path
 
 from pxr import Gf, Plug, Sdf, Usd, UsdGeom
 
+from .._usd import _open_stage
+
 Plug.Registry().RegisterPlugins(str(Path(__file__).with_name("plugInfo.json")))
 
 GROUPS = {"physics": "Fields", "study": "Study", "motor": "Motion", "material": "Materials",
@@ -73,19 +75,22 @@ def _read_model_with_stage(path):
     from . import ModelIR
     from .names import require_known_names
 
-    layer = Sdf.Layer.OpenAsAnonymous(str(path))
-    if layer is None:
-        raise ValueError("Could not open ModelIR layer")
-    stage = Usd.Stage.Open(layer)
+    stage = _open_stage(path, anonymous=True)
     prim = stage.GetDefaultPrim()
     require_known_names(stage, require_version=True)
-    record = {"name": prim.GetAttribute("model:name").Get()}
+    modern = _stage_version(stage) >= (1, 1, 0)
+    attribute = prim.GetAttribute("model:name")
+    name = attribute.Get() if attribute or not modern else None
+    if modern and (not isinstance(name, str) or not name.strip()):
+        raise ValueError(f"{prim.GetPath()}: model:name is required")
+    record = {"name": name}
     for field in fields(ModelIR):
         attribute = prim.GetAttribute(f"model:record:{field.name}")
         if attribute and attribute.HasAuthoredValueOpinion():
             record[field.name] = json.loads(attribute.Get())
+    if modern and (not isinstance(record["name"], str) or not record["name"].strip()):
+        raise ValueError(f"{prim.GetPath()}: model:record:name must be a nonempty string")
     model = ModelIR.from_dict(record)
-    modern = _stage_version(stage) >= (1, 1, 0)
     if modern:
         model.validate_source_time_tables()
         for boundary in model.boundary_conditions:
@@ -142,7 +147,7 @@ def write_observations(path, observations):
 def read_observations(path):
     from .names import require_known_names
 
-    stage = Usd.Stage.Open(str(path))
+    stage = _open_stage(path)
     report = require_known_names(stage)
     annotations = set(report["annotations"])
     if UsdGeom.GetStageMetersPerUnit(stage) != 1:

@@ -11,7 +11,13 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 
-def test_missing_case_is_stdio_error(tmp_path):
+@pytest.mark.parametrize("malformed", [False, True])
+def test_unreadable_case_is_stdio_error(tmp_path, malformed):
+    path = tmp_path / "case.usda"
+    if malformed:
+        pytest.importorskip("pxr")
+        path.write_text("invalid USDA", encoding="utf-8")
+
     async def call():
         server = StdioServerParameters(
             command=sys.executable, args=["-B", "-m", "radia_mcp.electromagnet.server"]
@@ -19,11 +25,40 @@ def test_missing_case_is_stdio_error(tmp_path):
         async with asyncio.timeout(25), stdio_client(server) as (read, write):
             async with ClientSession(read, write) as session:
                 await session.initialize()
-                return await session.call_tool("modelir_solve", {"path": str(tmp_path / "missing.usda")})
+                return await session.call_tool("modelir_solve", {"path": str(path)})
 
     result = asyncio.run(call())
     assert result.is_error
-    assert result.content[0].text.startswith("radia:input:bad_path ")
+    if malformed:
+        assert result.content[0].text.startswith("radia:input:invalid_argument ")
+        assert str(path) not in result.content[0].text
+    else:
+        assert result.content[0].text.startswith("radia:input:bad_path ")
+
+
+def test_invalid_usd_refusal_from_cli(tmp_path):
+    pytest.importorskip("pxr")
+    path = tmp_path / "invalid.usda"
+    path.write_text("invalid USDA", encoding="utf-8")
+    result = subprocess.run(
+        [sys.executable, "-B", "-m", "radia_mcp.maintenance", "modelir-solve", str(path),
+         "--out", str(tmp_path / "out.json")],
+        capture_output=True, text=True, timeout=25,
+    )
+    assert result.returncode == 2
+    assert result.stderr.strip().startswith("radia:input:invalid_argument ")
+    assert str(path) not in result.stderr
+
+
+def test_invalid_usd_refusal_from_geometry_validator(tmp_path):
+    pytest.importorskip("pxr")
+    from radia_mcp.geometry_ir.usd import check_usd
+
+    path = tmp_path / "invalid.usda"
+    path.write_text("invalid USDA", encoding="utf-8")
+    with pytest.raises(ValueError, match="^Could not open USD file$") as exc:
+        check_usd({"objects": []}, path)
+    assert exc.value.__cause__ is not None
 
 
 def test_cli_result_contract(tmp_path):

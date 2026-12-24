@@ -13,6 +13,17 @@ def _property_names(definition, instance, registry):
     }
 
 
+def _property_kind(definition, name):
+    if definition is None:
+        return None
+    spec = definition.GetSchemaPropertySpec(name)
+    if spec is not None:
+        from pxr import Sdf
+
+        return "relationship" if isinstance(spec, Sdf.RelationshipSpec) else "attribute"
+    return None
+
+
 def scan_names(stage, *, applies_transforms=False, require_version=False):
     """Return sorted (prim path, name) pairs grouped by finding.
 
@@ -43,10 +54,12 @@ def scan_names(stage, *, applies_transforms=False, require_version=False):
         for info in plugin.metadata["Types"].values()
     }
     known = {"model:irVersion", *(f"model:record:{field.name}" for field in fields(ModelIR))}
+    kinds = dict.fromkeys(known, "attribute")
     templates = set()
     defining_apis = {}
     for identifier, definition in schemas.items():
         for name in definition.GetPropertyNames():
+            kinds[name] = _property_kind(definition, name)
             defining_apis.setdefault(name, []).append(identifier)
             (templates if registry.IsMultipleApplyNameTemplate(name) else known).add(name)
     prefixes = {name.partition(":")[0] for name in known | templates}
@@ -77,6 +90,7 @@ def scan_names(stage, *, applies_transforms=False, require_version=False):
         if type_name and not registry.GetTypeFromSchemaTypeName(type_name):
             report["unknown_types"].append((path, type_name))
         builtin = _property_names(concrete, "", registry)
+        builtin_kinds = {name: _property_kind(concrete, name) for name in builtin}
         model_properties = set()
         for schema in applied | authored:
             identifier, instance = registry.GetTypeNameAndInstance(schema)
@@ -89,8 +103,25 @@ def scan_names(stage, *, applies_transforms=False, require_version=False):
                 problems.append((path, schema))
             elif schema in applied:
                 builtin.update(_property_names(definition, instance, registry))
+                if strict and definition is not None:
+                    for original in definition.GetPropertyNames():
+                        name = (registry.MakeMultipleApplyNameInstance(original, instance)
+                                if instance and registry.IsMultipleApplyNameTemplate(original) else original)
+                        builtin_kinds[name] = _property_kind(definition, original)
+        invalid_order = False
         for prop in prim.GetAuthoredProperties():
             name = prop.GetName()
+            if strict:
+                kind = builtin_kinds.get(name) or kinds.get(name)
+                if name == "xformOpOrder" or name.startswith("xformOp:"):
+                    kind = "attribute"
+                if kind is None:
+                    kind = next((kinds[t] for t in templates if _matches_template(name, (t,), registry)), None)
+                expected = Sdf.RelationshipSpec if kind == "relationship" else Sdf.AttributeSpec
+                if kind and any(not isinstance(spec, expected) for spec in prop.GetPropertyStack()):
+                    problems.append((path, f"{name} (expected {kind})"))
+                    invalid_order |= name == "xformOpOrder"
+                    continue
             prefix = name.partition(":")[0]
             if name in builtin or name == "xformOpOrder" or name.startswith("xformOp:"):
                 continue
@@ -110,6 +141,8 @@ def scan_names(stage, *, applies_transforms=False, require_version=False):
             else:
                 problems.append((path, name))
 
+        if invalid_order:
+            continue
         xform = UsdGeom.Xformable(prim)
         reasons = []
         if xform.GetResetXformStack() or xform.GetLocalTransformation() != Gf.Matrix4d(1):
