@@ -1,5 +1,6 @@
 """Agreement evidence must include an executed test and may never accept a skip."""
 import importlib.util
+import hashlib
 import json
 import sys
 from types import SimpleNamespace
@@ -32,6 +33,20 @@ def test_agreement_cannot_pass_without_execution(tmp_path, gate_module):
             gate.require_test_passes(report)
     report.write_text("<testsuite><testcase/></testsuite>", encoding="utf-8")
     assert gate.require_test_passes(report) == 1
+
+
+def test_agreement_requires_the_exact_planned_nodes(tmp_path, gate_module):
+    report = tmp_path / "report.xml"
+    planned = ["tests/test_gpu.py::test_solve[aca]", "tests/test_gpu.py::test_field"]
+    solve = '<testcase file="tests/test_gpu.py" name="test_solve[aca]"/>'
+    field = '<testcase file="tests/test_gpu.py" name="test_field"/>'
+    for cases in (solve, solve + solve, solve + field.replace("test_field", "test_other")):
+        report.write_text(f"<testsuite>{cases}</testsuite>", encoding="utf-8")
+        with pytest.raises(RuntimeError, match="Agreement nodes differ"):
+            gate_module.require_test_passes(report, planned)
+    report.write_text(f"<testsuite>{field}{solve}</testsuite>", encoding="utf-8")
+    assert gate_module.require_test_passes(report, planned) == 2
+
 
 def test_workflow_accepts_only_main_pushes_or_manual_dispatch():
     import yaml
@@ -100,9 +115,11 @@ def test_cpu_build_failure_skips_all_cuda_and_exports_diagnostic(tmp_path, monke
     monkeypatch.setattr(gate.metadata, "distributions", lambda: ())
     monkeypatch.setattr(sys, "platform", "win32")
     monkeypatch.setattr(sys, "base_prefix", "other")
+    admission = tmp_path / "admission.json"
+    admission.write_text("{}", encoding="utf-8")
     monkeypatch.setattr(sys, "argv", [
         "gate", "--matlab-root", str(tmp_path), "--host-compiler", str(tmp_path / "cl"),
-        "--admission", str(tmp_path / "admission.json"), "--admission-sha256", "digest",
+        "--admission", str(admission), "--admission-sha256", hashlib.sha256(admission.read_bytes()).hexdigest(),
         "--output", str(work), "--gpu-lock", str(tmp_path / "lock"),
         "--component", "_hdiv_cuda", "--cpu-test", "tests/test_gpu_sparse_entry.py",
     ])

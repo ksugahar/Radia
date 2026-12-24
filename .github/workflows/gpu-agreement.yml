@@ -37,6 +37,18 @@ on:
       - 'tools/python_gpu_payload.py'
       - 'packages/radia-gpu/**'
       - 'src/radia/backends.py'
+      - 'Build_Wheel.ps1'
+      - 'pyproject.toml'
+      - 'packages/radia-mcp/src/radia_mcp/radia_ngsolve/hdiv_gpu.py'
+      - 'src/radia/vim/**'
+      - 'src/radia/fin_volume.py'
+      - 'src/radia/mesh_curve.py'
+      - 'tests/conftest.py'
+      - 'tests/test_classic_field_gpu_device.py'
+      - 'tests/test_classic_field_source_snapshot.py'
+      - 'tests/test_hdiv_field_multipole.py'
+      - 'tools/assemble_radia_gpu_wheel.py'
+      - 'tools/verify_cpu_wheel.py'
       - '!**/*.md'
   workflow_dispatch:
 

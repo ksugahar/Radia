@@ -21,7 +21,8 @@ import tomllib
 import xml.etree.ElementTree as ET
 import zipfile
 
-from python_gpu_payload import MODULES, verify_payload
+from python_gpu_payload import MODULES
+from verify_cpu_wheel import verify
 
 ROOT = Path(__file__).resolve().parents[1]
 COMPILE_TARGETS = ("80", "100")
@@ -85,11 +86,15 @@ def gpu_slot(path, owner, deadline):
         path.unlink()
 
 
-def require_test_passes(path):
+def require_test_passes(path, planned=None):
     cases = ET.parse(path).findall(".//testcase")
     if not cases or any(case.find(tag) is not None for case in cases
                         for tag in ("skipped", "failure", "error")):
         raise RuntimeError("Selected tests must execute and pass without skips")
+    if planned is not None:
+        reported = sorted(f"{case.get('file')}::{case.get('name')}" for case in cases)
+        if reported != sorted(planned):
+            raise RuntimeError(f"Agreement nodes differ: planned {sorted(planned)}, reported {reported}")
     return len(cases)
 
 
@@ -200,9 +205,8 @@ def ci():
         venv = scratch / "venv"
         checked(sys.executable, "-m", "venv", str(venv))
         python = str(venv / "Scripts/python.exe")
-        project = tomllib.loads((ROOT / "packages/radia-gpu/pyproject.toml").read_text(encoding="utf-8"))["project"]
-        cuda_pins = [requirement for requirement in project["dependencies"] if requirement.startswith("nvidia-")]
         cpu_project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+        cuda_pins = cpu_project["optional-dependencies"]["gpu"]
         cad_requirements = cpu_project["optional-dependencies"]["build123d"]
         checked(python, "tools/ci_fork_wheels.py", "install")
         mkl = checked(python, "-I", "-c", "from importlib.metadata import version; print(version('mkl'))",
@@ -269,7 +273,8 @@ def export_ci_artifact(scratch, output, source):
         destination.write_text(content, encoding="utf-8", newline="\n")
 
     public = {key: result[key] for key in (
-        "source_sha", "passed", "architectures", "gpu", "runtime", "components", "python")
+        "source_sha", "passed", "architectures", "gpu", "runtime", "components", "python",
+        "gpu_wheel_source_sha", "gpu_wheel_sha256")
         if key in result}
     public["steps"] = {}
     for name, record in result["steps"].items():
@@ -280,7 +285,7 @@ def export_ci_artifact(scratch, output, source):
             diagnostic = diagnostic or details
         if isinstance(details, dict):
             diagnostic = diagnostic or details.get("output")
-            for key in ("count", "comparisons", "worst_relative_difference"):
+            for key in ("count", "planned", "executed", "passed", "comparisons", "worst_relative_difference"):
                 if key in details:
                     entry[key] = details[key]
             if "receipts" in details:
@@ -306,20 +311,28 @@ def main():
     if sys.argv[1:] == ["--ci"]:
         return ci()
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--matlab-root", type=Path, required=True)
-    parser.add_argument("--host-compiler", type=Path, required=True)
+    parser.add_argument("--matlab-root", type=Path)
+    parser.add_argument("--host-compiler", type=Path)
+    parser.add_argument("--exact-wheel", type=Path)
+    parser.add_argument("--wheel-source")
+    parser.add_argument("--wheel-sha256")
     parser.add_argument("--admission", type=Path, required=True)
     parser.add_argument("--admission-sha256", required=True)
     parser.add_argument("--output", type=Path, required=True, help="New directory outside the checkout")
     parser.add_argument("--component", action="append", choices=MODULES, required=True)
-    parser.add_argument("--cpu-test", action="append", required=True, help="Impact-selected pytest node")
+    parser.add_argument("--cpu-test", action="append", help="Impact-selected pytest node")
     parser.add_argument("--workstation-arch", default="75", help="Expected workstation compute capability")
     parser.add_argument("--gpu-lock", type=Path, required=True, help="Shared workstation GPU slot")
     parser.add_argument("--timeout", type=int, default=900, help="Deadline for each non-compile step in seconds")
     args = parser.parse_args()
     workstation_arch = args.workstation_arch
-    if not workstation_arch.isascii() or not workstation_arch.isdecimal() or not 75 <= int(workstation_arch) <= 999 or workstation_arch == "100":
-        parser.error("Select a supported workstation architecture; sm_100 is compile-only")
+    if workstation_arch != "75":
+        parser.error("The bundled Windows wheel uses workstation target sm_75")
+    if args.exact_wheel:
+        if not args.wheel_source or not args.wheel_sha256:
+            parser.error("Exact wheel mode requires the hosted source and wheel SHA-256")
+    elif not args.matlab_root or not args.host_compiler or not args.cpu_test:
+        parser.error("Checkout builds require MATLAB, a host compiler, and a CPU test")
     architectures = (workstation_arch, *(target for target in COMPILE_TARGETS if target != workstation_arch))
     work = args.output.resolve()
     if work.is_relative_to(ROOT) or args.timeout <= 0:
@@ -330,7 +343,8 @@ def main():
         env.pop(name, None)
     env.update(PYTHONDONTWRITEBYTECODE="1", PYTEST_DISABLE_PLUGIN_AUTOLOAD="1",
                OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", NGS_NUM_THREADS="1",
-               OPENBLAS_NUM_THREADS="1", CMAKE_BUILD_PARALLEL_LEVEL="4")
+               OPENBLAS_NUM_THREADS="1", RADIA_TEST_NGSOLVE_THREADS="1",
+               CMAKE_BUILD_PARALLEL_LEVEL="4")
     env["RADIA_TEST_INSTALLED_WHEEL"] = "1"
     env["PATH"] = str(Path(sys.executable).parent) + os.pathsep + env["PATH"]
     result = {"source_sha": None, "passed": False, "architectures": architectures,
@@ -368,34 +382,36 @@ def main():
     def tests(name, nodes):
         report = work / (name + ".xml")
         options = ("--radia-gpu-device",) if name == "gpu_agreement" else ()
-        log = run(sys.executable, "-m", "pytest", "-q", *options, "--junitxml", report, *nodes)
-        details = {"count": require_test_passes(report), "output": log}
+        log = run(sys.executable, "-m", "pytest", "-q", *options, "-o", "junit_family=xunit1", "--junitxml", report, *nodes)
+        details = {"count": require_test_passes(report, nodes if options else None), "output": log}
         if name == "gpu_agreement":
-            if details["count"] != len(nodes):
-                raise RuntimeError("Each selected GPU agreement node must execute exactly once")
+            details.update(planned=len(nodes), executed=details["count"], passed=details["count"])
             details.update(agreement_comparisons(report))
         return details
 
-    matlab = args.matlab_root.resolve()
-    cuda = matlab / "sys/cuda/win64/cuda"
-    compiler = args.host_compiler.resolve()
+    matlab = args.matlab_root.resolve() if args.matlab_root else None
+    cuda = matlab / "sys/cuda/win64/cuda" if matlab else None
+    compiler = args.host_compiler
     build = work / ("cuda-" + workstation_arch)
 
     def inputs():
         if sys.platform != "win32" or sys.prefix == sys.base_prefix:
             raise RuntimeError("Use an isolated Windows venv in an owned checkout")
-        result["resources"] = bound_windows_job()
+        result["resources"] = {} if args.exact_wheel else bound_windows_job()
         result["resources"]["thread_limits"] = {
             name: int(env[name]) for name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "NGS_NUM_THREADS",
                                               "OPENBLAS_NUM_THREADS", "CMAKE_BUILD_PARALLEL_LEVEL")
         }
         result["source_sha"] = run("git", "rev-parse", "HEAD")
+        if hashlib.sha256(args.admission.read_bytes()).hexdigest() != args.admission_sha256:
+            raise RuntimeError("GPU agreement admission SHA-256 mismatch")
         if run("git", "status", "--porcelain", "--untracked-files=all"):
             raise RuntimeError("The gate requires a clean source checkout")
         if len(set(args.component)) != len(args.component):
             raise RuntimeError("Select each component once")
-        result["toolchain"] = {"nvcc": run(cuda / "bin/nvcc.exe", "--version"),
-                               "msvc": run(compiler, ok=(0, 2))}
+        if not args.exact_wheel:
+            result["toolchain"] = {"nvcc": run(cuda / "bin/nvcc.exe", "--version"),
+                                   "msvc": run(compiler, ok=(0, 2))}
         query = run("nvidia-smi", "--query-gpu=name,driver_version,compute_cap", "--format=csv,noheader")
         gpu, driver, capability = next(csv.reader([query], skipinitialspace=True))
         if capability.replace(".", "") != workstation_arch:
@@ -406,10 +422,10 @@ def main():
         return run(sys.executable, "tools/ci_fork_wheels.py", "verify")
 
     def compile_cuda(target):
-        flags = [] if target == workstation_arch else ["--compile-only"]
+        flags = [] if target == workstation_arch else ["--workstation-validation", "--compile-only"]
         output = run(sys.executable, "packages/radia-gpu/build_python_gpu.py", "--matlab-root", matlab,
                    "--cuda-root", cuda, "--host-compiler", compiler,
-                   "--workstation-validation", *flags, "--architectures", target,
+                   *flags, "--architectures", target,
                    "--admission", args.admission.resolve(),
                    "--admission-sha256", args.admission_sha256, "--windows-dev-fork",
                    "--components", *MODULES, "--output", work / ("cuda-" + target), timeout=2700)
@@ -430,13 +446,6 @@ def main():
             raise RuntimeError(f"No registered small workstation agreement test for {sorted(unknown)}")
         selections = []
         switches = set()
-        files = []
-        for component in args.component:
-            binary = build / (component + sysconfig.get_config_var("EXT_SUFFIX"))
-            receipt = binary.with_name(binary.name + ".build.json")
-            verify_payload(binary.name, binary.read_bytes(), json.loads(receipt.read_text(encoding="utf-8")),
-                           result["source_sha"], architectures=(workstation_arch,), ptx_architectures=())
-            files.extend((binary, receipt))
         for route in routes:
             if route["module"] not in args.component:
                 continue
@@ -445,25 +454,23 @@ def main():
         selections = list(dict.fromkeys(selections))
         with gpu_slot(args.gpu_lock.resolve(), json.loads(args.admission.read_text(encoding="utf-8-sig"))["owner"],
                       time.monotonic() + args.timeout):
-            project = work / "gpu-wheel-project"
-            original = ROOT / "packages/radia-gpu"
-            project.mkdir()
-            project_metadata = tomllib.loads((original / "pyproject.toml").read_text(encoding="utf-8"))
-            license_files = project_metadata["project"]["license-files"]
-            for name in ("pyproject.toml", "setup.py", "README.md", *license_files):
-                destination = project / name
-                destination.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(original / name, destination)
-            package = project / "src/radia_gpu"
-            shutil.copytree(original / "src/radia_gpu", package, ignore=shutil.ignore_patterns("__pycache__"))
-            for source in files:
-                shutil.copy2(source, package / source.name)
-            dist = work / "gpu-wheel"
-            run(sys.executable, "-m", "build", "--wheel", "--no-isolation", "--outdir", dist, project)
-            wheel, = dist.glob("*.whl")
+            if args.exact_wheel:
+                wheel = args.exact_wheel.resolve()
+                source = args.wheel_source
+                if hashlib.sha256(wheel.read_bytes()).hexdigest() != args.wheel_sha256:
+                    raise RuntimeError("Exact hosted wheel SHA-256 mismatch")
+            else:
+                cpu_wheel, = (ROOT / "dist").glob("radia-*.whl")
+                wheel = work / cpu_wheel.name
+                shutil.copyfile(cpu_wheel, wheel)
+                source = result["source_sha"]
+                run(sys.executable, "tools/assemble_radia_gpu_wheel.py", wheel, build, source)
+            verify(wheel, bundled_gpu=True, source_sha=source)
+            result["gpu_wheel_source_sha"] = source
             installed = install_verified_wheel(
-                run, wheel, "radia-gpu", "radia_gpu", args.component, result, "gpu"
-            )
+                run, wheel, "radia", "radia", ("_radia_pybind", *("_gpu/" + module for module in MODULES)),
+                result, "gpu"
+            ) / "_gpu"
             for switch in switches:
                 env[switch] = str(installed) if switch.endswith("_DIR") else "1"
             run(sys.executable, "-m", "pip", "check")
@@ -484,7 +491,12 @@ def main():
                 shutil.copyfile(build_log, work / "cpu_build-full.log")
 
     try:
+        if args.exact_wheel and set(args.component) != {route["module"] for route in agreement_routes()}:
+            parser.error("Exact wheel agreement must select every registered module")
         if step("inputs", inputs):
+            if args.exact_wheel:
+                result["passed"] = step("gpu_agreement", agree)
+                return 0 if result["passed"] else 1
             cpu_build = step("cpu_build", build_cpu)
             if not cpu_build:
                 for name in ("cpu_tests", *("cuda_" + target for target in architectures), "gpu_agreement"):

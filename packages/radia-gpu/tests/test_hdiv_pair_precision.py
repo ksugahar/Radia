@@ -11,8 +11,8 @@ def test_pair_precision_counts_describe_materialized_tet_products(tmp_path):
 
     import ngsolve as ng
     from netgen.csg import unit_cube
-    from radia_gpu.gpu import _native
-    from radia_gpu.hdiv_gpu import _prepare_device_components
+    from radia._gpu.gpu import _native
+    from radia._gpu.hdiv_gpu import _prepare_device_components
 
     cuda = _native("_hdiv_cuda")
     mesh = tmp_path / "cube.vol"
