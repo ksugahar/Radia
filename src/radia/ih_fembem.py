@@ -337,6 +337,8 @@ class _RevolvedBoundary:
         trace.eliminate_zeros()
         self.trace = trace
         self.volume_orbits = _rotation_orbits(volume, ng.VOL, periods)
+        if not np.array_equal(np.sort(self.volume_orbits.ravel()), np.arange(volume.ndof)):
+            raise ValueError("Volume rotation orbits must cover every workpiece DOF")
         self.trace_blocks = _rotation_blocks(trace, flux_orbits, self.volume_orbits, "Normal curl trace")
 
         def surface_curl(field):
