@@ -740,7 +740,10 @@ describe a distinct condition. The distributed source uses the scalar
 unit per second. The existing passive scalar flux is outward positive,
 and `no_diffusion` sets the normal diffusive flux to zero.
 
-For thermal fields, `insulation` describes an impermeable surface with zero normal heat flux. For thermal and passive-scalar fields, `no_diffusion` sets the normal diffusive flux to zero (including turbulent conduction for heat) and leaves advective transport unrestricted. As a default boundary condition, `no_diffusion` can cover both flow openings and solid walls, where it gives an adiabatic thermal wall. The reader resolves flow openings when their supports cannot be compared from the record.
+For thermal fields, `insulation` describes an impermeable surface with zero normal heat flux. For thermal and passive-scalar fields, `no_diffusion` sets the normal diffusive flux to zero (including turbulent conduction for heat) and leaves advective transport unrestricted. As a default boundary condition, `no_diffusion` can cover both flow openings and solid walls, where it gives an adiabatic thermal wall. Describe each face by one support prim and
+refer to that same prim from the flow and the heat condition; supports are compared by prim.
+A record is refused when `insulation` falls on a flow opening, named or left to the default
+condition of the flow field, unless a heat condition covers that opening. The reader resolves flow openings when their supports cannot be compared from the record.
 
 At each point of an `inflow_scalar` opening, let v.n be the velocity of the
 advecting field dotted with the outward normal and D_eff = D + nu_t/Sc_t.

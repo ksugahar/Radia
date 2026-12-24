@@ -556,3 +556,34 @@ def test_heat_flux_at_flow_openings(record, kind, default, formulation, opening_
             flow_laws.validate_scalar_laws(stage)
     else:
         flow_laws.validate_scalar_laws(stage)
+
+
+@pytest.mark.parametrize("heat_support, heat_default, rejected", [
+    (None, "insulation", True), ("wall", "insulation", True), ("other", "insulation", False),
+    (None, "no_diffusion", False),
+])
+def test_default_flow_opening_needs_a_heat_condition(record, heat_support, heat_default, rejected):
+    """Guards: insulation left on faces whose flow condition is a default opening."""
+    stage, make = record
+    stage.GetDefaultPrim().CreateAttribute("model:irVersion", Sdf.ValueTypeNames.String).Set("1.1.0")
+    flow = make("Flow", "Field", field_formulation="fluid")
+    heat = make("Heat", "Field", field_formulation="thermal")
+    heat.GetRelationship("field:advectingField").SetTargets([flow.GetPath()])
+    supports = {name: make(name, "SupportDescriptor", support_kind="face") for name in ("wall", "other")}
+    make("WallFlow", "BoundaryCondition", boundary_kind="solid_wall",
+         boundary_field=flow, boundary_supports=supports["wall"])
+    opening = make("Opening", "BoundaryCondition", boundary_kind="inlet_outlet", boundary_field=flow)
+    flow.GetRelationship("field:defaultBoundaryCondition").SetTargets([opening.GetPath()])
+    if heat_support:
+        make("HeatWall", "BoundaryCondition", boundary_kind="prescribed_temperature",
+             boundary_field=heat, boundary_supports=supports[heat_support])
+    if heat_default == "insulation":
+        heat.GetAttribute("field:defaultBoundary").Set(heat_default)
+    else:
+        condition = make("HeatRest", "BoundaryCondition", boundary_kind=heat_default, boundary_field=heat)
+        heat.GetRelationship("field:defaultBoundaryCondition").SetTargets([condition.GetPath()])
+    if rejected:
+        with pytest.raises(ValueError, match="same support prim"):
+            flow_laws.validate_scalar_laws(stage)
+    else:
+        flow_laws.validate_scalar_laws(stage)

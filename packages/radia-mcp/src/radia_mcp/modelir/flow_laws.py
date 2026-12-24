@@ -643,6 +643,12 @@ def _validate_thermal_boundary(stage, boundary, boundaries, defaults):
             _reject_insulated_openings(field, boundary, boundaries, default=bool(owners))
 
 
+def _fail_insulated_opening(boundary, field):
+    name = "field:defaultBoundary" if boundary == field else "boundary:kind"
+    _fail(boundary, name, "insulation on a flow opening requires no_diffusion instead; "
+          "a heat condition for that opening must use the same support prim as the flow condition")
+
+
 def _reject_insulated_openings(field, boundary, boundaries, *, default):
     flow = _targets(field, "field:advectingField")
     if not flow:
@@ -665,6 +671,17 @@ def _reject_insulated_openings(field, boundary, boundaries, *, default):
             if (field.GetPath() in _targets(condition, "boundary:field")
                     and not _targets(condition, "boundary:studies")):
                 claimed.update(_targets(condition, "boundary:supports"))
+        for path in _targets(flow_field, "field:defaultBoundaryCondition"):
+            if _value(_prim(stage, path), "boundary:kind") not in _FLOW_OPENINGS:
+                continue
+            flow_claimed, heat_claimed = (
+                {support for condition in boundaries if owner in _targets(condition, "boundary:field")
+                 for support in _targets(condition, "boundary:supports")}
+                for owner in (flow[0], field.GetPath()))
+            # Every face with a heat condition also has a flow condition, so
+            # the faces left to the default opening have no heat condition.
+            if heat_claimed <= flow_claimed:
+                _fail_insulated_opening(boundary, field)
     for opening in boundaries:
         if (flow[0] not in _targets(opening, "boundary:field")
                 or _value(opening, "boundary:kind") not in _FLOW_OPENINGS):
@@ -676,8 +693,7 @@ def _reject_insulated_openings(field, boundary, boundaries, *, default):
                             if stage.GetPrimAtPath(path)}
         overlap = opening_supports - claimed if default else opening_supports & supports
         if overlap:
-            name = "field:defaultBoundary" if boundary == field else "boundary:kind"
-            _fail(boundary, name, "insulation on a flow opening requires no_diffusion instead")
+            _fail_insulated_opening(boundary, field)
 
 
 def validate_scalar_laws(stage):
