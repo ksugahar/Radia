@@ -547,6 +547,13 @@ not part of the public docs surface.
 
 QuadBlockHex/QuadBlockWedge remain production routes for general cells. Box closed forms are axis-aligned local oracles, not replacements for warped/curved/swept cells; removable singularities require real limits and quadrants. Average directed AB/BA FAR quadrature for HEX, WEDGE and high-order TET: upper-triangle mirroring alone does not ensure reflection invariance. One-sided switches are diagnostic only.
 
+Narrow gaps between HEX elements whose meshes do not line up: the BDM2 integrals are resolved down to a gap of about 5 %
+of the element size. Below that, `radia.Solve` on the CPU warns; the pair of flat elements then keeps a rule with about 1 %
+error. For two unit cubes (one element each, relative permeability 1000, meshes shifted by 0.247) the magnetization is low
+by 1.1 % at a gap of 2 % and by 1.6 % at 1 %, compared with the resolved integrals on the same mesh. BDM1 keeps errors of
+about 1 % in the integral of the facing surfaces below a gap of 3 % and does not warn. Refine the elements at the gap, or
+line up the meshes on both sides.
+
 ## Topology optimization solver contract
 
 Use native Jacobi-PCG with checked true residuals. Do not restore the slower Python MultiVector path. Keep raw Schur responses and geometry regularization in the discrete master; graph cuts require a submodular backend, without a BESO substitute.
