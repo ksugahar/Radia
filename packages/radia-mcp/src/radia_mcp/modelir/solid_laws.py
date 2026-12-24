@@ -1,11 +1,10 @@
 """Joint loads and isotropic thermoelastic coupling in ModelIR."""
 
-from .registration import require_schema_registration
-
 from math import hypot, isfinite
 
-from .laws import _attribute_number, _fail, _prim, _require_fields, _targets, _value, _vector
+from .laws import _STRUCTURAL, _attribute_number, _fail, _prim, _require_fields, _targets, _token, _value, _vector
 from .materials import FORMULATIONS_BY_PHYSICS
+from .registration import require_schema_registration
 
 
 def joint_load_forces(primary, secondary, force):
@@ -70,6 +69,76 @@ def _thermoelastic(stage, coupling, studies, regions):
                 _fail(coupling, "coupling:quantity", "requires isotropic thermoelastic material")
 
 
+_MASS = "study:massMatrix"
+_BALANCE = "study:freeMotionBalance"
+_SPRINGS = "study:weakSpringStabilization"
+_SPRING_LAW = "study:weakSpringLaw"
+_SPRING_STIFFNESS = "study:weakSpringRelativeStiffness"
+_ACCELERATION = "initial:accelerationLaw"
+_SUPPRESS = "study:suppressRigidBodyMotion"
+_RESTRAINTS = "study:rigidModeRestraints"
+_RELIEF = "study:inertiaRelief"
+
+
+def _study_fields(stage, study, fields):
+    paths = _targets(study, "study:fields")
+    if paths:
+        return [_prim(stage, path) for path in paths]
+    return fields
+
+
+def _structural_study_options(stage, study, fields):
+    words = {prop.GetName() for prop in study.GetAuthoredProperties()}
+    restraints = _value(study, _RESTRAINTS)
+    if restraints is not None and "nodal_mean_zero" in restraints and _value(study, _SUPPRESS) is not True:
+        _fail(study, _RESTRAINTS, "nodal_mean_zero requires suppressRigidBodyMotion")
+    options = words.intersection((_MASS, _BALANCE, _SPRINGS, _SPRING_LAW, _SPRING_STIFFNESS))
+    if not options:
+        return
+    kind = _value(study, "study:kind")
+    formulations = {_value(field, "field:formulation") for field in _study_fields(stage, study, fields)}
+    if _MASS in options:
+        _token(study, _MASS, ("consistent",))
+        if kind not in ("transient", "frequency", "eigenfrequency") or not formulations.intersection(_STRUCTURAL):
+            _fail(study, _MASS, "requires a transient, frequency or eigenfrequency structural study")
+    stationary = options - {_MASS}
+    if not stationary:
+        return
+    if kind != "stationary" or not formulations.intersection(FORMULATIONS_BY_PHYSICS["elasticity"]):
+        _fail(study, sorted(stationary)[0], "requires a stationary elastic study")
+    if _BALANCE in options:
+        _token(study, _BALANCE, ("equal_nodal_force",))
+        if _value(study, _RELIEF) is True:
+            _fail(study, _BALANCE, "incompatible with inertiaRelief")
+    enabled = _value(study, _SPRINGS) is True
+    if _SPRINGS in options and type(_value(study, _SPRINGS)) is not bool:
+        _fail(study, _SPRINGS, "requires a boolean")
+    if _SPRING_LAW in options:
+        _token(study, _SPRING_LAW, ("equal_nodal_stiffness",))
+        if not enabled:
+            _fail(study, _SPRING_LAW, "requires weakSpringStabilization")
+        _attribute_number(study, _SPRING_STIFFNESS, positive=True)
+    elif _SPRING_STIFFNESS in options:
+        _fail(study, _SPRING_STIFFNESS, "requires weakSpringLaw")
+    if enabled and (_value(study, _SUPPRESS) is True or _value(study, _RELIEF) is True or _BALANCE in options):
+        _fail(study, _SPRINGS, "incompatible with rigid motion suppression, inertia relief or free motion balance")
+
+
+def _initial_acceleration(stage, prim, studies):
+    attribute = prim.GetAttribute(_ACCELERATION)
+    if not attribute or not attribute.HasAuthoredValueOpinion():
+        return
+    if not prim.HasAPI("InitialConditionAPI"):
+        _fail(prim, _ACCELERATION, "requires InitialConditionAPI")
+    _token(prim, _ACCELERATION, ("zero", "equilibrium"))
+    fields = _require_fields(stage, prim, "initial:field", _STRUCTURAL)
+    for field in fields:
+        if not any(_value(study, "study:kind") == "transient" and
+                   (not _targets(study, "study:fields") or field.GetPath() in _targets(study, "study:fields"))
+                   for study in studies):
+            _fail(prim, _ACCELERATION, "requires a transient study of the structural field")
+
+
 def validate_solid_laws(stage):
     """Check version 1.1 structural joint loads and thermoelastic damping."""
     require_schema_registration()
@@ -81,7 +150,11 @@ def validate_solid_laws(stage):
     prims = list(stage.Traverse())
     studies = [p for p in prims if p.HasAPI("StudyAPI")]
     regions = [p for p in prims if p.HasAPI("RegionAPI")]
+    fields = [p for p in prims if p.HasAPI("FieldAPI")]
+    for study in studies:
+        _structural_study_options(stage, study, fields)
     for prim in prims:
+        _initial_acceleration(stage, prim, studies)
         if _value(prim, "boundary:kind") == "joint_load":
             _joint_load(stage, prim)
         else:

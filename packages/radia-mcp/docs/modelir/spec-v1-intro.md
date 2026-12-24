@@ -1771,3 +1771,41 @@ Use a weight of 1/6 times the local surface Jacobian at each point on
 the reference triangle of area 1/2. On a flat affine face each weight is
 one third of the face area. A reader refuses other face shapes with this
 rule and selects its own rule when the word is absent.
+
+### Transient structures and free bodies
+
+From ModelIR 1.1.0, `study:massMatrix = consistent` uses the consistent
+mass matrix for a structural transient, frequency, or eigenfrequency study.
+
+For a transient structural field, `initial:accelerationLaw = equilibrium`
+solves M a = F - K u - C v at the start. For nonlinear response use the
+internal force in place of K u. `zero` sets a to zero. With an unbalanced
+starting load this excites oscillations, which average-acceleration Newmark
+does not damp. An absent choice causes reader refusal only if the scheme
+uses initial acceleration and the start is unbalanced.
+
+In a stationary elastic study, `study:freeMotionBalance = equal_nodal_force`
+balances the resultant on free translations by applying the same force
+vector to each solved node. This choice depends on the mesh. It cannot
+balance a moment, and the reader refuses a residual moment about the node
+centroid. The choice is incompatible with enabled inertia relief. If there
+is a net load on a free direction and this choice is absent, a reader
+refuses unless the record specifies another applicable balance method.
+
+`study:suppressRigidBodyMotion = true` removes free rigid motion.
+`study:rigidModeRestraints` describes how. The token `nodal_mean_zero`
+requires suppression and sets the plain nodal mean of u and of
+(x - node centroid) cross u to zero in the free modes. The constraint is
+mesh dependent. Stress and strain are independent of the choice of rigid
+motion. Compare displacements after removing the best-fit rigid motion.
+
+In a stationary elastic study, `study:weakSpringStabilization = true`
+enables a mesh-dependent numerical aid. A reader refuses if its law
+is absent. `study:weakSpringLaw = equal_nodal_stiffness` attaches each
+displacement component of each free node to ground with stiffness k.
+Set k to `study:weakSpringRelativeStiffness` times the mean diagonal of
+the assembled stiffness over the free unknowns, before adding springs.
+The factor is positive and requires the law. These springs are numerical
+aids and do not represent a physical support. Enabling springs is
+incompatible with rigid motion suppression, inertia relief, or free
+motion balance in the same study.

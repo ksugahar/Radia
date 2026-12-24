@@ -97,3 +97,72 @@ def test_reject_ignored_solid_words(name, attr, value, kind):
         validate_solid_laws(stage)
     stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.0.0")
     validate_solid_laws(stage)
+
+
+@pytest.mark.parametrize("kind, formulation, options, error", [
+    ("transient", "elastic", {"massMatrix": "consistent"}, None),
+    ("frequency", "piezoelectric", {"massMatrix": "consistent"}, None),
+    ("eigenfrequency", "elastic", {"massMatrix": "consistent"}, None),
+    ("stationary", "elastic", {"massMatrix": "consistent"}, "massMatrix"),
+    ("transient", "acoustic", {"massMatrix": "consistent"}, "massMatrix"),
+    ("transient", "elastic", {"massMatrix": "bad"}, "massMatrix"),
+    ("stationary", "elastic", {"freeMotionBalance": "equal_nodal_force"}, None),
+    ("stationary", "elastic", {"freeMotionBalance": "equal_nodal_force", "inertiaRelief": True}, "inertiaRelief"),
+    ("frequency", "elastic", {"freeMotionBalance": "equal_nodal_force"}, "stationary elastic"),
+    ("stationary", "acoustic", {"freeMotionBalance": "equal_nodal_force"}, "stationary elastic"),
+    ("stationary", "elastic", {"rigidModeRestraints": ["old"]}, None),
+    ("stationary", "elastic", {"rigidModeRestraints": ["nodal_mean_zero"]}, "suppressRigidBodyMotion"),
+    ("stationary", "elastic", {"rigidModeRestraints": ["nodal_mean_zero"], "suppressRigidBodyMotion": True}, None),
+    ("stationary", "elastic", {"weakSpringStabilization": True}, None),
+    ("stationary", "elastic", {"weakSpringLaw": "equal_nodal_stiffness"}, "weakSpringStabilization"),
+    ("stationary", "elastic", {"weakSpringRelativeStiffness": .01}, "requires weakSpringLaw"),
+    ("stationary", "elastic", {"weakSpringStabilization": True, "weakSpringLaw": "equal_nodal_stiffness"}, "weakSpringRelativeStiffness"),
+    ("stationary", "elastic", {"weakSpringStabilization": True, "weakSpringLaw": "equal_nodal_stiffness", "weakSpringRelativeStiffness": 0}, "weakSpringRelativeStiffness"),
+    ("stationary", "elastic", {"weakSpringStabilization": True, "weakSpringLaw": "equal_nodal_stiffness", "weakSpringRelativeStiffness": .01}, None),
+    ("stationary", "elastic", {"weakSpringStabilization": True, "suppressRigidBodyMotion": True}, "incompatible"),
+    ("stationary", "elastic", {"weakSpringStabilization": True, "inertiaRelief": True}, "incompatible"),
+    ("stationary", "elastic", {"weakSpringStabilization": True, "freeMotionBalance": "equal_nodal_force"}, "incompatible"),
+    ("transient", "elastic", {"weakSpringStabilization": False}, "stationary elastic"),
+])
+def test_structural_study_options(kind, formulation, options, error):
+    """Guards: structural study vocabulary, compatibility, and legacy acceptance.
+
+    Assumes: each study has a single explicit field target.
+    """
+    stage = record()
+    field = api(stage, "Field", "FieldAPI", [("field:formulation", formulation)])
+    api(stage, "Study", "StudyAPI", [("study:kind", kind),
+        *((f"study:{name}", value) for name, value in options.items())],
+        [("study:fields", [field.GetPath()])])
+    stage = round_trip(stage)
+    if error:
+        with pytest.raises(ValueError, match=error):
+            validate_solid_laws(stage)
+    else:
+        validate_solid_laws(stage)
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.0.0")
+    validate_solid_laws(stage)
+
+
+@pytest.mark.parametrize("kind, formulation, law, error", [
+    ("transient", "elastic", "zero", None),
+    ("transient", "piezoelectric", "equilibrium", None),
+    ("frequency", "elastic", "equilibrium", "transient study"),
+    ("transient", "acoustic", "equilibrium", "initial:field"),
+    ("transient", "elastic", "bad", "initial:accelerationLaw"),
+])
+def test_initial_acceleration_law(kind, formulation, law, error):
+    """Guards: the initial acceleration law applies to transient structural fields.
+
+    Assumes: the condition targets the one field of the study.
+    """
+    stage = record()
+    field = api(stage, "Field", "FieldAPI", [("field:formulation", formulation)])
+    api(stage, "Study", "StudyAPI", [("study:kind", kind)], [("study:fields", [field.GetPath()])])
+    api(stage, "Initial", "InitialConditionAPI", [("initial:accelerationLaw", law)],
+        [("initial:field", [field.GetPath()])])
+    if error:
+        with pytest.raises(ValueError, match=error):
+            validate_solid_laws(round_trip(stage))
+    else:
+        validate_solid_laws(round_trip(stage))

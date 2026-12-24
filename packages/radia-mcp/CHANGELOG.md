@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Define structural mass, initial acceleration and static free-motion choices.
+
 - Define planar field thickness and triangular surface quadrature.
 
 - Define magnetic nodal stress, integration regions and tetrahedral quadrature.

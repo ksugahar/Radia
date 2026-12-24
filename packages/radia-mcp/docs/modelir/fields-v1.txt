@@ -372,6 +372,11 @@ StudyAPI.study:continueOnNonconvergence
 StudyAPI.study:automaticStepAdjustment
 StudyAPI.study:stepRetryLimit
 StudyAPI.study:stepReductionFactor
+StudyAPI.study:massMatrix
+StudyAPI.study:freeMotionBalance
+StudyAPI.study:weakSpringStabilization
+StudyAPI.study:weakSpringLaw
+StudyAPI.study:weakSpringRelativeStiffness
 StudyAPI.study:suppressRigidBodyMotion
 StudyAPI.study:rigidModeRestraints
 StudyAPI.study:rigidModeTranslations
@@ -431,6 +436,7 @@ InitialConditionAPI.initial:velocityLaw
 InitialConditionAPI.initial:velocityPoints
 InitialConditionAPI.initial:velocityValues
 InitialConditionAPI.initial:velocityInterpolation
+InitialConditionAPI.initial:accelerationLaw
 InitialConditionAPI.initial:velocity
 InitialConditionAPI.initial:electricPotential
 TimeFunctionAPI.function:abscissa

@@ -1772,6 +1772,44 @@ the reference triangle of area 1/2. On a flat affine face each weight is
 one third of the face area. A reader refuses other face shapes with this
 rule and selects its own rule when the word is absent.
 
+### Transient structures and free bodies
+
+From ModelIR 1.1.0, `study:massMatrix = consistent` uses the consistent
+mass matrix for a structural transient, frequency, or eigenfrequency study.
+
+For a transient structural field, `initial:accelerationLaw = equilibrium`
+solves M a = F - K u - C v at the start. For nonlinear response use the
+internal force in place of K u. `zero` sets a to zero. With an unbalanced
+starting load this excites oscillations, which average-acceleration Newmark
+does not damp. An absent choice causes reader refusal only if the scheme
+uses initial acceleration and the start is unbalanced.
+
+In a stationary elastic study, `study:freeMotionBalance = equal_nodal_force`
+balances the resultant on free translations by applying the same force
+vector to each solved node. This choice depends on the mesh. It cannot
+balance a moment, and the reader refuses a residual moment about the node
+centroid. The choice is incompatible with enabled inertia relief. If there
+is a net load on a free direction and this choice is absent, a reader
+refuses unless the record specifies another applicable balance method.
+
+`study:suppressRigidBodyMotion = true` removes free rigid motion.
+`study:rigidModeRestraints` describes how. The token `nodal_mean_zero`
+requires suppression and sets the plain nodal mean of u and of
+(x - node centroid) cross u to zero in the free modes. The constraint is
+mesh dependent. Stress and strain are independent of the choice of rigid
+motion. Compare displacements after removing the best-fit rigid motion.
+
+In a stationary elastic study, `study:weakSpringStabilization = true`
+enables a mesh-dependent numerical aid. A reader refuses if its law
+is absent. `study:weakSpringLaw = equal_nodal_stiffness` attaches each
+displacement component of each free node to ground with stiffness k.
+Set k to `study:weakSpringRelativeStiffness` times the mean diagonal of
+the assembled stiffness over the free unknowns, before adding springs.
+The factor is positive and requires the law. These springs are numerical
+aids and do not represent a physical support. Enabling springs is
+incompatible with rigid motion suppression, inertia relief, or free
+motion balance in the same study.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -2273,6 +2311,11 @@ above and reads the typed OpenBoundaryAPI block.
 | `study:automaticStepAdjustment` | bool | — | Optional | — | — | Automatic step adjustment |
 | `study:stepRetryLimit` | int | — | Optional | — | — | Step retry limit |
 | `study:stepReductionFactor` | double | — | Optional | — | — | Step reduction factor |
+| `study:massMatrix` | token | — | Optional | — | `consistent` | Mass matrix |
+| `study:freeMotionBalance` | token | — | Optional | — | `equal_nodal_force` | Free motion balance |
+| `study:weakSpringStabilization` | bool | — | Optional | — | — | Weak spring stabilization |
+| `study:weakSpringLaw` | token | — | Optional | — | `equal_nodal_stiffness` | Weak spring law |
+| `study:weakSpringRelativeStiffness` | double | 1 | Optional | — | — | Weak spring relative stiffness |
 | `study:suppressRigidBodyMotion` | bool | — | Optional | — | — | Suppress rigid body motion |
 | `study:rigidModeRestraints` | token[] | — | Optional | — | — | Rigid mode restraints |
 | `study:rigidModeTranslations` | double3[] | — | Optional | — | — | Rigid mode translations |
@@ -2352,6 +2395,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `initial:velocityPoints` | double3[] | m | Optional | — | — | Velocity points |
 | `initial:velocityValues` | double3[] | m/s | Optional | — | — | Velocity values |
 | `initial:velocityInterpolation` | token | — | Optional | — | `nearest`, `linear_along_line` | Velocity interpolation |
+| `initial:accelerationLaw` | token | — | Optional | — | `zero`, `equilibrium` | Acceleration law |
 | `initial:velocity` | double3 | m/s | Optional | — | — | Velocity |
 | `initial:electricPotential` | double | V | Optional | — | — | Electric potential |
 

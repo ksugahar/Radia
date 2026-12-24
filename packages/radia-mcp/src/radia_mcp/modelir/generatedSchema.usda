@@ -999,6 +999,11 @@ class "StudyAPI"
     bool study:automaticStepAdjustment
     int study:stepRetryLimit
     double study:stepReductionFactor
+    token study:massMatrix (allowedTokens = ["consistent"])
+    token study:freeMotionBalance (allowedTokens = ["equal_nodal_force"])
+    bool study:weakSpringStabilization
+    token study:weakSpringLaw (allowedTokens = ["equal_nodal_stiffness"])
+    double study:weakSpringRelativeStiffness (customData = { string unit = "1" })
     bool study:suppressRigidBodyMotion
     token[] study:rigidModeRestraints
     double3[] study:rigidModeTranslations
@@ -1152,6 +1157,7 @@ class "InitialConditionAPI"
     double3[] initial:velocityPoints (customData = { string unit = "m" })
     double3[] initial:velocityValues (customData = { string unit = "m/s" })
     token initial:velocityInterpolation (allowedTokens = ["nearest", "linear_along_line"])
+    token initial:accelerationLaw (allowedTokens = ["zero", "equilibrium"])
     double3 initial:velocity (
         customData = {
             string unit = "m/s"
