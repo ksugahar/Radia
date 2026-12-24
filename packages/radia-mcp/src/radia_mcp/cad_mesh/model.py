@@ -427,13 +427,18 @@ def save(folder, model, mesh=None, shapes=(), overwrite=False):
     folder that is in use, leaves the old one as it was.  Files that are not part of the old model move along; one that has the name
     of a file to be written stops the saving.  If an earlier saving was cut off, overwrite=True first takes the old folder back."""
     folder = os.path.abspath(folder)
+    if os.path.lexists(folder):
+        _check_tree(folder)
+        need(os.path.isdir(folder), f"{folder} is not a model folder")
     need(mesh is not None or not model.get("mesh"), "this model has a mesh: pass it too, or set its mesh to None")
     need(overwrite or not os.path.exists(os.path.join(folder, "model.json")), f"{folder} already holds a model")
     spare = _cut_off(folder)
     if spare:
         need(overwrite and len(spare) == 1, f"saving {folder} was cut off, and the old model is in {spare}; rename the right one to {os.path.basename(folder)}" +
              (", or save with overwrite=True" if len(spare) == 1 else ""))
-        _rename(os.path.join(os.path.dirname(folder), spare[0]), folder)
+        recovery = os.path.join(os.path.dirname(folder), spare[0])
+        _check_tree(recovery)
+        _rename(recovery, folder)
     os.makedirs(os.path.dirname(folder), exist_ok=True)
     draft = f"{folder}.new-{uuid.uuid4().hex[:12]}"
     os.mkdir(draft)  # not tempfile: its folders are private, and the files would keep that
@@ -467,36 +472,87 @@ def save(folder, model, mesh=None, shapes=(), overwrite=False):
         _remove(draft)
 
 
-def _bring_along(folder, draft):
-    """copy what lies in the old folder and is not part of its model"""
-    if not os.path.isdir(folder):
-        return
-    part, why = {"model.json"}, "is not part of the model there"
+def _is_link(info):
+    return stat.S_ISLNK(info.st_mode) or bool(
+        getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    )
+
+
+def _check_tree(path):
+    info = os.lstat(path)
+    need(not _is_link(info), f"{path} is a symbolic link or reparse point; move it away before saving")
+    if stat.S_ISDIR(info.st_mode):
+        for name in os.listdir(path):
+            _check_tree(os.path.join(path, name))
+
+
+def _owned_files(folder):
     try:
         with open(os.path.join(folder, "model.json"), encoding="utf-8") as f:
-            old = json.load(f)
-        part |= {s["file"].casefold() for s in old["shapes"]} | ({"mesh.npz"} if old["mesh"] else set())
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        if os.path.isfile(os.path.join(folder, "model.json")):  # nobody knows what its other files are
-            why = "may be the user's, as the model.json there is damaged"
-    rest = [name for name in os.listdir(folder) if name.casefold() not in part]
-    clash = [name for name in rest if os.path.lexists(os.path.join(draft, name))]
-    need(not clash, f"{clash} in {folder} {why}, and would be lost: move it away, or use another name")
-    for name in rest:
+            old = json.load(f, object_pairs_hook=_once)
+        need(old["format"] == FORMAT, "unknown model format")
+        rows = old["shapes"]
+        need(isinstance(rows, list), "invalid shape rows")
+        entries = {}
+        for row in rows:
+            name = row["file"]
+            file_name(name)
+            need(name.casefold() not in entries, "duplicate shape name")
+            need(row["unit"] in UNITS and row["kind"] == name.rsplit(".", 1)[-1].lower(), "invalid shape row")
+            entries[name.casefold()] = (name, row["sha256"])
+        mesh = old["mesh"]
+        if mesh is not None:
+            need(mesh["unit"] in UNITS and mesh["dimension"] in (1, 2, 3), "invalid mesh row")
+            entries["mesh.npz"] = ("mesh.npz", mesh["sha256"])
+        need(all(re.fullmatch(r"[0-9a-f]{64}", digest) for _, digest in entries.values()), "invalid hash")
+        return entries
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def _bring_along(folder, draft):
+    """Copy files that the old manifest and hashes do not establish as owned."""
+    if not os.path.isdir(folder):
+        return
+    _check_tree(folder)
+    owned = _owned_files(folder)
+    entries = owned or {}
+    written = {name.casefold() for name in os.listdir(draft)}
+    clashes, rest = [], []
+    for name in os.listdir(folder):
+        key = name.casefold()
         a, b = os.path.join(folder, name), os.path.join(draft, name)
+        if key == "model.json" and os.path.isfile(a):
+            continue
+        if key in entries and name == entries[key][0] and os.path.isfile(a) and sha256(a) == entries[key][1]:
+            continue
+        why = "changed since it was saved" if key in entries else "is not part of the model there (not named in a valid old manifest)"
+        if owned is None and os.path.isfile(os.path.join(folder, "model.json")):
+            why += " (model.json is damaged)"
+        if key in written:
+            clashes.append(f"{name} {why}")
+        else:
+            rest.append((a, b))
+    need(not clashes, f"{', '.join(clashes)} in {folder} would be lost: move it away, or use another name")
+    for a, b in rest:
         shutil.copytree(a, b) if os.path.isdir(a) else shutil.copy2(a, b)
 
 
 def _remove(folder):
     """a whole folder of ours, read-only files too"""
-    shutil.rmtree(folder, ignore_errors=True)
-    if os.path.isdir(folder):
-        for at, folders, files in os.walk(folder):
-            for name in (*folders, *files):
-                if not os.path.islink(os.path.join(at, name)):
-                    os.chmod(os.path.join(at, name), stat.S_IRWXU)
-        shutil.rmtree(folder, ignore_errors=True)
-    if os.path.isdir(folder):
+    def retry(func, path, error):
+        info = os.lstat(path)
+        if (isinstance(error[1], PermissionError) and func in (os.unlink, os.rmdir)
+                and not _is_link(info) and (stat.S_ISDIR(info.st_mode) or info.st_nlink == 1)):
+            os.chmod(path, stat.S_IRWXU)
+            func(path)
+        else:
+            raise error[1]
+
+    try:
+        if os.path.lexists(folder):
+            shutil.rmtree(folder, onerror=retry)
+    except OSError:
         warnings.warn(f"{folder} is an old copy that could not be deleted", stacklevel=3)
 
 
@@ -507,22 +563,36 @@ def _cut_off(folder):
     if os.path.exists(folder) or not os.path.isdir(beside):
         return []
     ours = re.compile(re.escape(os.path.basename(folder)) + r"\.old-[0-9a-f]{12}")  # as _exchange names them; anything else is the user's
-    return sorted(n for n in os.listdir(beside) if ours.fullmatch(n) and os.path.isfile(os.path.join(beside, n, "model.json")))
+    candidates = []
+    for name in os.listdir(beside):
+        if ours.fullmatch(name):
+            path = os.path.join(beside, name)
+            info = os.lstat(path)
+            if stat.S_ISDIR(info.st_mode) and not _is_link(info):
+                manifest = os.path.join(path, "model.json")
+                if os.path.lexists(manifest):
+                    info = os.lstat(manifest)
+                    if stat.S_ISREG(info.st_mode) and not _is_link(info) and _owned_files(path) is not None:
+                        candidates.append(name)
+    return sorted(candidates)
 
 
 def _exchange(draft, folder):
     old = f"{folder}.old-{uuid.uuid4().hex[:12]}"
+    moved = False
+    need(not os.path.lexists(old), f"{old} already exists")
     try:
         if os.path.isdir(folder):
             _rename(folder, old)
+            moved = True
         _rename(draft, folder)
     except BaseException as e:
-        if os.path.isdir(old) and not os.path.exists(folder):
+        if moved and not os.path.lexists(folder):
             os.replace(old, folder)
         if isinstance(e, OSError):
             raise ModelError(f"{folder} is in use, perhaps open in another program; nothing was changed ({e})") from e
         raise
-    if os.path.isdir(old):
+    if moved:
         _remove(old)
 
 

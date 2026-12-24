@@ -509,3 +509,74 @@ def test_empty_gmsh_model_is_refused():
     gmsh = N(model=N(getEntities=lambda d: [], mesh=N(getNodes=lambda: (nothing.astype(np.uint64), nothing, nothing))))
     with pytest.raises(cm.ModelError, match="empty"):
         cm.from_gmsh(gmsh)
+
+
+@pytest.mark.parametrize("damage", ["edited", "incomplete", "other_row"])
+def test_overwrite_preserves_unverified_shape(saved, damage):
+    folder, again = saved
+    shape = folder / "x" / "s.txt"
+    manifest = folder / "x" / "model.json"
+    if damage == "edited":
+        shape.write_text("edited by user", encoding="utf-8")
+    else:
+        record = json.loads(manifest.read_text(encoding="utf-8"))
+        if damage == "incomplete":
+            del record["shapes"][0]["unit"]
+        else:
+            record["shapes"].append({"file": "other.step"})
+        manifest.write_text(json.dumps(record), encoding="utf-8")
+    before = shape.read_bytes()
+    with pytest.raises(cm.ModelError, match="s.txt.*(changed|not named)"):
+        again()
+    assert shape.read_bytes() == before
+
+
+
+def test_overwrite_refuses_case_only_collision_with_unowned_file(saved):
+    folder, _ = saved
+    old = folder / "x"
+    (old / "unowned.txt").write_text("keep", encoding="utf-8")
+    mesh, record = model()
+    with pytest.raises(cm.ModelError, match="unowned.txt.*not named"):
+        cm.save(old, record, mesh, [(folder / "s.txt", "UNOWNED.TXT", "mm")], overwrite=True)
+    assert (old / "unowned.txt").read_text(encoding="utf-8") == "keep"
+
+
+def test_overwrite_keeps_folder_named_like_model_file(saved):
+    folder, again = saved
+    shape = folder / "x" / "s.txt"
+    shape.unlink()
+    shape.mkdir()
+    note = shape / "note.txt"
+    note.write_text("keep", encoding="utf-8")
+    with pytest.raises(cm.ModelError, match="s.txt"):
+        again()
+    assert note.read_text(encoding="utf-8") == "keep"
+
+
+def test_overwrite_does_not_recover_unrelated_lookalike(tmp_path):
+    backup = tmp_path / "x.old-123456abcdef"
+    backup.mkdir()
+    payload = backup / "model.json"
+    payload.write_text('{"unrelated": true}', encoding="utf-8")
+    cm.save(tmp_path / "x", {}, overwrite=True)
+    assert payload.read_text(encoding="utf-8") == '{"unrelated": true}'
+    assert cm.load(tmp_path / "x")[0]["shapes"] == []
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows junction coverage")
+def test_overwrite_refuses_nested_junction(saved):
+    import _winapi
+
+    folder, again = saved
+    outside = folder / "outside"
+    outside.mkdir()
+    note = outside / "notes.txt"
+    note.write_text("keep", encoding="utf-8")
+    junction = folder / "x" / "nested" / "junction"
+    junction.parent.mkdir()
+    _winapi.CreateJunction(str(outside), str(junction))
+    with pytest.raises(cm.ModelError, match="junction.*reparse point"):
+        again()
+    assert junction.is_dir()
+    assert note.read_text(encoding="utf-8") == "keep"
