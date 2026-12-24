@@ -465,8 +465,8 @@ def save(folder, model, mesh=None, shapes=(), overwrite=False):
                 raise ModelError(f"the model cannot be written: {e}") from e
             f.write(text + "\n")
         done = load(draft)
-        _bring_along(folder, draft)
-        _exchange(draft, folder)
+        snapshot = _bring_along(folder, draft)
+        _exchange(draft, folder, snapshot)
         return done
     finally:
         _remove(draft)
@@ -512,11 +512,28 @@ def _owned_files(folder):
         return None, recognized
 
 
+def _snapshot(folder):
+    files = {}
+
+    def visit(path, relative):
+        info = os.lstat(path)
+        need(not _is_link(info), f"{path} is a symbolic link or reparse point; move it away before saving")
+        if stat.S_ISDIR(info.st_mode):
+            files[relative] = None
+            for name in os.listdir(path):
+                visit(os.path.join(path, name), os.path.join(relative, name))
+        else:
+            files[relative] = sha256(path)
+
+    visit(folder, "")
+    return files
+
+
 def _bring_along(folder, draft):
     """Copy files that the old manifest and hashes do not establish as owned."""
     if not os.path.isdir(folder):
-        return
-    _check_tree(folder)
+        return {}
+    snapshot = _snapshot(folder)
     owned, recognized = _owned_files(folder)
     entries = owned or {}
     written = {name.casefold() for name in os.listdir(draft)}
@@ -526,7 +543,7 @@ def _bring_along(folder, draft):
         a, b = os.path.join(folder, name), os.path.join(draft, name)
         if key == "model.json" and recognized and os.path.isfile(a):
             continue
-        if key in entries and name == entries[key][0] and os.path.isfile(a) and sha256(a) == entries[key][1]:
+        if key in entries and name == entries[key][0] and os.path.isfile(a) and snapshot.get(name) == entries[key][1]:
             continue
         why = "changed since it was saved" if key in entries else "is not part of the model there (not named in a valid old manifest)"
         if owned is None and os.path.isfile(os.path.join(folder, "model.json")):
@@ -538,6 +555,13 @@ def _bring_along(folder, draft):
     need(not clashes, f"{', '.join(clashes)} in {folder} would be lost: move it away, or use another name")
     for a, b in rest:
         shutil.copytree(a, b) if os.path.isdir(a) else shutil.copy2(a, b)
+        name = os.path.basename(a)
+        for relative, digest in snapshot.items():
+            if relative == name or relative.startswith(name + os.sep):
+                copied = os.path.join(draft, relative)
+                same = os.path.isdir(copied) if digest is None else os.path.isfile(copied) and sha256(copied) == digest
+                need(same, f"{relative} changed during save")
+    return snapshot
 
 
 def _remove(folder):
@@ -587,6 +611,10 @@ def _exchange(draft, folder):
         if os.path.isdir(folder):
             _rename(folder, old)
             moved = True
+            current = _snapshot(old)
+            for name in sorted(snapshot.keys() | current.keys()):
+                need(name in snapshot and name in current and snapshot[name] == current[name],
+                     f"{name or folder} changed during save")
         _rename(draft, folder)
     except BaseException as e:
         if moved and not os.path.lexists(folder):

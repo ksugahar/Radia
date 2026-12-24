@@ -322,3 +322,27 @@ def test_step_rejects_colliding_reader_names(tmp_path):
     with pytest.raises(cm.ModelError, match="collide"):
         cm.write_step(None, {"a/b": 0, "a_b": 1}, tmp_path / "out.step")
     assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("existing", [True, False])
+def test_save_restores_old_folder_when_a_file_changes(tmp_path, monkeypatch, existing):
+    """Guards: Save detects late additions and edits before replacing a model."""
+    from importlib import import_module
+    model_module = import_module("radia_mcp.cad_mesh.model")
+    folder = tmp_path / "model"
+    cm.save(folder, {})
+    note = folder / "notes.txt"
+    if existing:
+        note.write_bytes(b"old")
+    rename = model_module._rename
+
+    def add_note(source, destination):
+        if os.fspath(source) == str(folder):
+            note.write_bytes(b"new")
+        return rename(source, destination)
+
+    monkeypatch.setattr(model_module, "_rename", add_note)
+    with pytest.raises(cm.ModelError, match="notes.txt"):
+        cm.save(folder, {}, overwrite=True)
+    assert note.read_bytes() == b"new"
+    assert list(tmp_path.iterdir()) == [folder]
