@@ -1373,6 +1373,23 @@ until the next period starts. Load-stage tables use linear interpolation.
 Outside a nonperiodic table, constant extrapolation holds the nearest end
 value. A reader refuses extrapolation when no rule is given.
 
+From ModelIR 1.2.0, `study:sourceTimeEvaluation` selects one source load
+value per step in a transient scheme for fields first order in time.
+A reader refuses schemes that evaluate loads several times per step.
+`step_end` uses the value at the step end with the left limit at a switch.
+With `step_mean`, a step may contain a switch. The load value is the exact
+integral of the stated time law over the step divided by the step length,
+including kinks, periodic repetitions and extrapolation. Values at isolated
+switches do not affect the mean. The spatial distribution is unchanged.
+For a load quadratic in current, average the square of the current.
+When the token is absent the reader states its choice.
+
+The rule covers `source:timeFunction`. Python `time_multiplier` maps to
+this source relationship. Python records have no study option for selecting
+the rule. Boundary time functions, prescribed values and loads coupled
+from another study are outside its scope. A reader refuses the rule for
+sources depending on the unknown.
+
 In a transient study, Source.time_multiplier scales instantaneous current
 and excludes phase_rad. Both Python tables apply to coil and current_density
 sources. In a frequency study, Source.amplitude_envelope
@@ -2490,6 +2507,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `study:inertiaRelief` | bool | — | Optional | — | — | Inertia relief |
 | `study:inertiaReliefBodies` | relationship | — | Optional | — | — | USD target paths for inertia Relief Bodies |
 | `study:defaultTemperature` | double | K | Optional | — | — | Default temperature |
+| `study:sourceTimeEvaluation` | token | — | Optional | — | `step_mean`, `step_end` | Source time evaluation |
 | `study:kind` | token | — | Optional | — | `stationary`, `transient`, `frequency`, `eigenfrequency`, `linearized_buckling` | Kind |
 | `study:mechanicalTemperature` | double | K | Optional | — | — | Mechanical temperature |
 | `study:stressFreeTemperature` | double | K | Optional | — | — | Stress free temperature |

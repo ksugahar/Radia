@@ -149,3 +149,77 @@ def test_time_laws_scale_currents_only(field, kind):
     setattr(source, field, table())
     with pytest.raises(ValueError, match="coil or current_density"):
         ModelIR("heater", sources=[source], study=Study(kind)).validate_source_time_tables()
+
+
+def test_step_mean_of_source_table():
+    from fractions import Fraction
+
+    from radia_mcp.modelir.time_tables import mean_time_function
+
+    linear = dict(times=(0, Fraction(1, 8), 1), multipliers=(1, 0, 0))
+    assert mean_time_function(0, 1, **linear) == pytest.approx(1 / 16)
+    previous = dict(times=(0, Fraction(1, 4), 1), multipliers=(0, 2, 0),
+                    interpolation="previous")
+    assert mean_time_function(0, 1, **previous) == pytest.approx(3 / 2)
+    assert mean_time_function(Fraction(3, 4), Fraction(5, 4), period=1,
+                              **previous) == pytest.approx(1)
+    for cuts in ((0, Fraction(1, 4), 1), (0, Fraction(1, 16), Fraction(1, 2), 1)):
+        assert sum((b - a) * mean_time_function(a, b, **linear)
+                   for a, b in zip(cuts, cuts[1:])) == pytest.approx(1 / 16)
+    with pytest.raises(ValueError, match="constant extrapolation"):
+        mean_time_function(-1, 1, **linear)
+    assert mean_time_function(-1, 1, **linear, extrapolation="constant") == pytest.approx(17 / 32)
+
+
+@pytest.mark.parametrize("mode", ["step_end", "step_mean"])
+def test_source_time_evaluation_conformance(mode):
+    pytest.importorskip("pxr")
+    import radia_mcp.modelir.usd_io
+    from pxr import Sdf, Usd
+    from radia_mcp.modelir.field_geometry import validate_field_geometry
+    from radia_mcp.modelir.names import scan_names
+
+    stage = Usd.Stage.CreateInMemory()
+    model = stage.DefinePrim("/Model")
+    stage.SetDefaultPrim(model)
+    version = model.CreateAttribute("model:irVersion", Sdf.ValueTypeNames.String)
+    version.Set("1.2.0")
+    study = stage.DefinePrim("/Model/Study")
+    study.ApplyAPI("StudyAPI")
+    assert study.GetAttribute("study:sourceTimeEvaluation").Set(mode)
+    kind = study.GetAttribute("study:kind")
+    validate_field_geometry(stage)
+    kind.Set("stationary")
+    with pytest.raises(ValueError, match="stationary.*expected transient"):
+        validate_field_geometry(stage)
+    kind.Set("transient")
+    field = stage.DefinePrim("/Model/Field")
+    field.ApplyAPI("FieldAPI")
+    study.GetRelationship("study:fields").SetTargets([field.GetPath()])
+    field.GetAttribute("field:formulation").Set("elastic")
+    with pytest.raises(ValueError, match="elastic.*expected first-order"):
+        validate_field_geometry(stage)
+    field.GetAttribute("field:formulation").Set("thermal")
+    validate_field_geometry(stage)
+    assert not scan_names(stage)["rejected"]
+    version.Set("1.1.0")
+    assert any("study:sourceTimeEvaluation" in name and "requires ModelIR 1.2.0" in name
+               for _, name in scan_names(stage)["rejected"])
+
+
+@pytest.mark.parametrize("mode", ["step_end", "step_mean"])
+def test_solve_refuses_source_time_evaluation_before_route(tmp_path, mode):
+    from radia_mcp.modelir.solve import SolveModelIR, SolveModelIRNative
+
+    path = tmp_path / "transient.usda"
+    write_model(path, ModelIR("transient", study=Study("transient")))
+    stage = Usd.Stage.Open(str(path))
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.2.0")
+    study = stage.DefinePrim("/Model/TransientStudy")
+    study.ApplyAPI("StudyAPI")
+    study.GetAttribute("study:kind").Set("transient")
+    assert study.GetAttribute("study:sourceTimeEvaluation").Set(mode)
+    stage.GetRootLayer().Save()
+    for solve in (SolveModelIR, SolveModelIRNative):
+        with pytest.raises(ValueError, match=f"study:sourceTimeEvaluation={mode}"):
+            solve(path)

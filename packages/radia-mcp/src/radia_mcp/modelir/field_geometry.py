@@ -28,6 +28,10 @@ def validate_field_geometry(stage):
     prims = list(stage.Traverse())
     studies = [(_targets(prim, "study:fields"), _value(prim, "study:kind"))
                for prim in prims if prim.HasAPI("StudyAPI")]
+    if version is None or version >= (1, 2, 0):
+        for study in prims:
+            if study.HasAPI("StudyAPI"):
+                _validate_source_time_evaluation(study)
     for field in prims:
         if not field.HasAPI("FieldAPI"):
             continue
@@ -47,6 +51,28 @@ def validate_field_geometry(stage):
 _STRUCTURAL = FORMULATIONS_BY_PHYSICS["elasticity"] + FORMULATIONS_BY_PHYSICS["piezoelectricity"]
 _THERMAL = FORMULATIONS_BY_PHYSICS["heat transfer"]
 _STIFFNESS = _STRUCTURAL + FORMULATIONS_BY_PHYSICS["electrostatics"] + _THERMAL
+_STUDY_KINDS = {"stationary", "transient", "frequency", "eigenfrequency", "linearized_buckling"}
+
+
+def _validate_source_time_evaluation(study):
+    name = "study:sourceTimeEvaluation"
+    if not study.GetAttribute(name).HasAuthoredValueOpinion():
+        return
+    mode = _value(study, name)
+    if mode not in ("step_mean", "step_end"):
+        _fail(study, name, f"got {mode!r}; expected step_mean or step_end")
+    kind = _value(study, "study:kind")
+    if kind in _STUDY_KINDS and kind != "transient":
+        _fail(study, name, f"got study kind {kind!r}; expected transient")
+    stage = study.GetStage()
+    targets = _targets(study, "study:fields")
+    fields = ([stage.GetPrimAtPath(path) for path in targets] if targets
+              else [prim for prim in stage.Traverse() if prim.HasAPI("FieldAPI")])
+    formulations = [_value(field, "field:formulation") for field in fields]
+    if formulations and all(formulation in _STRUCTURAL for formulation in formulations):
+        _fail(study, name, f"got formulations {formulations!r}; expected first-order time fields")
+
+
 _RULES = {
     "field:stiffnessQuadrature": ("four_point",),
     "field:massQuadrature": ("four_point", "eleven_point"),

@@ -966,6 +966,7 @@ class "StudyAPI"
             string unit = "K"
         }
     )
+    token study:sourceTimeEvaluation (allowedTokens = ["step_mean", "step_end"])
     token study:kind (
         allowedTokens = ["stationary", "transient", "frequency", "eigenfrequency", "linearized_buckling"]
     )

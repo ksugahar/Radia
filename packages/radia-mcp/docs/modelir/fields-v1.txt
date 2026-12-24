@@ -341,6 +341,7 @@ StudyAPI.study:inertiaReliefAccelerations
 StudyAPI.study:inertiaRelief
 StudyAPI.study:inertiaReliefBodies
 StudyAPI.study:defaultTemperature
+StudyAPI.study:sourceTimeEvaluation
 StudyAPI.study:kind
 StudyAPI.study:mechanicalTemperature
 StudyAPI.study:stressFreeTemperature

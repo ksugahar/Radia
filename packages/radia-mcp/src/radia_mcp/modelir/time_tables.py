@@ -1,7 +1,8 @@
 """Source time-table validation and reference evaluation."""
 
 from bisect import bisect_left, bisect_right
-from math import cos, pi, sin
+from itertools import pairwise
+from math import cos, fsum, isfinite, pi, sin
 
 from .._shared.numbers import is_finite_real
 
@@ -65,3 +66,45 @@ def evaluate_time_function(t, *, kind="table", times=None, multipliers=None,
         end, value = times[0] + period, multipliers[0]
     start, initial = times[index - 1], multipliers[index - 1]
     return initial + (value - initial) * (t - start) / (end - start)
+
+
+def mean_time_function(a, b, *, times, multipliers, period=None,
+                       interpolation="linear", extrapolation=None):
+    """Integrate a validated linear or previous table and divide by step length."""
+    if not all(map(isfinite, (a, b))) or b <= a:
+        raise ValueError("Expected finite step endpoints with a < b")
+    if interpolation not in (None, "linear", "previous"):
+        raise ValueError(f"Got {interpolation!r}; expected linear or previous interpolation")
+
+    def value(t, side):
+        return evaluate_time_function(t, times=times, multipliers=multipliers,
+                                      period=period, interpolation=interpolation,
+                                      extrapolation=extrapolation, side=side)
+
+    def integral(start, end):
+        cuts = [start, *(t for t in times if start < t < end), end]
+        return fsum(
+            (right - left) * (
+                value(left, "right") if interpolation == "previous"
+                else (value(left, "right") + value(right, "left")) / 2
+            )
+            for left, right in pairwise(cuts)
+        )
+
+    duration = b - a
+    lower = times[0]
+    if period is None:
+        if extrapolation != "constant" and (a < lower or b > times[-1]):
+            raise ValueError("Time outside the table requires constant extrapolation")
+        return integral(a, b) / duration
+
+    upper = lower + period
+    start = (a - lower) % period + lower
+    first = min(duration, upper - start)
+    cycles, tail = divmod(duration - first, period)
+    total = integral(start, min(start + first, upper)) if first else 0
+    if cycles:
+        total += cycles * integral(lower, upper)
+    if tail:
+        total += integral(lower, lower + tail)
+    return total / duration

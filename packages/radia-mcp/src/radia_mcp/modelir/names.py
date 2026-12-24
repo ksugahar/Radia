@@ -4,6 +4,7 @@ from .registration import require_schema_registration
 
 
 _INTRODUCED_IN = {
+    "study:sourceTimeEvaluation": (1, 2, 0),
     "field:plateCoefficientEvaluation": (1, 2, 0),
     "study:stefanBoltzmannConstant": (1, 2, 0),
     "study:inertiaReliefAccelerations": (1, 2, 0),
