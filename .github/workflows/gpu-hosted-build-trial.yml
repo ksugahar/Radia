@@ -57,7 +57,8 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "Download failed: $part" }
             if ((Get-FileHash $zip).Hash -ne $entry['sha256']) { throw "Hash mismatch: $part" }
             # Runtime DLLs of the libraries are not needed for linking.
-            $skip = if ($part -like 'lib*') { @('--exclude=*.dll') } else { @() }
+            # The outer @() keeps a one-element array from unrolling to a string.
+            $skip = @(if ($part -like 'lib*') { '--exclude=*.dll' })
             & "$env:SystemRoot/System32/tar.exe" -xf $zip -C $sdk --strip-components=1 @skip
             if ($LASTEXITCODE -ne 0) { throw "Extraction failed: $part" }
             Remove-Item -LiteralPath $zip
@@ -84,12 +85,21 @@ jobs:
             if ($_ -match '^([^=]+)=(.*)$') { [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2]) }
           }
           $compiler = (Get-Command cl.exe).Source
+          # The planned Windows wheel carries native code and PTX for target 75 only. The tagged
+          # builder accepts only its release target list, so change it in this checkout.
+          $payload = 'tools/python_gpu_payload.py'
+          $text = Get-Content -Raw $payload
+          $changed = $text -replace '(?m)^WINDOWS_ARCHITECTURES = .*$', 'WINDOWS_ARCHITECTURES = ("75",)'
+          if ($changed -ceq $text) { throw 'Target list not found' }
+          [IO.File]::WriteAllText("$PWD/$payload", $changed)
+          git -c user.name=trial -c user.email=trial@localhost commit -qam 'Trial targets'
+          if ($LASTEXITCODE -ne 0) { throw 'Local trial commit failed' }
           $admission = "$env:RUNNER_TEMP/admission.json"
           @{ source_sha = "$(git rev-parse HEAD)"; owner = 'hosted build trial'; gpu_build_approved = $true } | ConvertTo-Json | Set-Content $admission
           $digest = (Get-FileHash $admission).Hash.ToLowerInvariant()
           $out = "$env:RUNNER_TEMP/native"
           $clock = [Diagnostics.Stopwatch]::StartNew()
-          python -B packages/radia-gpu/build_python_gpu.py --published-cpu-sdk --matlab-root "$env:RUNNER_TEMP/toolkit" --cuda-root "$env:RUNNER_TEMP/toolkit/sys/cuda/win64/cuda" --host-compiler $compiler --architectures 75 80 86 89 90 100 120 --admission $admission --admission-sha256 $digest --output $out --components @($env:COMPONENTS -split ' ')
+          python -B packages/radia-gpu/build_python_gpu.py --published-cpu-sdk --matlab-root "$env:RUNNER_TEMP/toolkit" --cuda-root "$env:RUNNER_TEMP/toolkit/sys/cuda/win64/cuda" --host-compiler $compiler --architectures 75 --admission $admission --admission-sha256 $digest --output $out --components @($env:COMPONENTS -split ' ')
           $code = $LASTEXITCODE
           Write-Host ("build exit {0}, {1:N1} min, {2} logical CPUs" -f $code, $clock.Elapsed.TotalMinutes, $env:NUMBER_OF_PROCESSORS)
           if ($code) {
