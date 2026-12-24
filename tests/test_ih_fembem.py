@@ -385,3 +385,27 @@ def test_reaction_multipoles_match_direct_kernel():
         potential, field = _ReactionExpansion(locations, currents, moments).Evaluate(points)
     for actual, expected in [(potential, direct_a), (field, direct_h)]:
         assert np.linalg.norm(actual - expected) <= 1e-6 * np.linalg.norm(expected)
+
+
+def test_general_source_updates_conductivity_with_temperature():
+    from netgen.occ import OCCGeometry, Pnt, Sphere
+
+    class LinearMaterial:
+        def Conductivity(self, temperature):
+            return 1e3 * temperature
+
+        def Reluctivity(self, temperature, amplitude):
+            value = np.full_like(amplitude, 1 / (4e-7 * np.pi))
+            return value, value
+
+    ng.SetNumThreads(2)
+    with ng.TaskManager():
+        mesh = ng.Mesh(OCCGeometry(Sphere(Pnt(0, 0, 0), .02)).GenerateMesh(maxh=.025))
+        h = ng.CF((0., 0., 100.))
+        a = 2e-7 * np.pi * 100 * ng.CF((-ng.y, ng.x, 0.))
+        source = VolumeFEMBEMSource(mesh, LinearMaterial(), 1., h, a, order=1)
+        source.Update(300.)
+        first = source.power
+        source.Update(600.)
+    assert first > 0
+    assert source.power / first == pytest.approx(2., rel=1e-3)

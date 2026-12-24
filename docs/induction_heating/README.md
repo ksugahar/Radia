@@ -68,3 +68,37 @@ replacing the checked evidence or the IH MCP operating manual.
 ## Native Simulink boundary
 
 IH Level-2 wrappers own checked native handles. LUTs, lumped plants and Python trajectory playback do not establish solver parity. Advance thermal state only in Update. Nonlinear parity requires constitutive iterations and conservative transfer between noncoincident meshes; linear wiring fixtures do not certify it.
+
+## Experimental 3D volume FEM-BEM workpiece
+
+Use `VolumeFEMBEMSource` from `radia.ih_fembem` for a conducting workpiece
+with a closed surface and a prescribed incident field. The solver couples
+an edge-element volume discretization to a dense exterior boundary operator.
+The revolved path exploits periodic geometry while allowing a
+non-axisymmetric incident field and temperature.
+
+Pass frequency in hertz, incident H in A/m and incident vector potential A
+in T m. Both fields must be evaluable anywhere on the workpiece boundary. Supply a real auxiliary H/A pair for each handle. For a revolved mesh
+built with `RevolveLayeredMesh`, supply the plane count and its single
+auxiliary pair. For a general mesh, use `planes=None` and supply the pairs with `loops`. Run
+`Update(temperature)` inside the caller's NGSolve task manager.
+`power` gives the integrated time-average Joule loss in watts, and
+`heat_load(test)` builds the matching thermal source integrand.
+
+`Reaction(points)` returns the workpiece contribution to A and H at an array
+of exterior Cartesian points in metres. It uses Laplace multipoles for A
+and a distance-scaled fourth-order finite difference for its curl. It
+returns only the reaction contribution. In the order-three sphere checks,
+the exterior H error at 3 mm was 0.044% for a conducting sphere and 0.121%
+for a magnetization-dominated sphere. At 0.02 mm the errors were 11% and
+239%. Small coil gaps need near-element quadrature and a convergence study
+before two-way coupling can be qualified.
+
+The exact finite-tube order-three examples met a 0.1% loss tolerance in
+both tested angular modes. The order-three sphere had 0.0255% loss error and
+relative exterior field errors of 0.0173% for A and 0.0151% for H in the
+tested configuration. Against meshed-air FEM, total losses differed by
+1.21% for the two-hole example and 0.70% for the two-body example. These
+results apply to the documented cases and meshes. The general boundary
+operator has quadratic storage in its surface degrees of freedom and
+rejects allocations above its configured dense memory estimate.
