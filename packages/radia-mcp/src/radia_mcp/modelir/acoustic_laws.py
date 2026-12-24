@@ -56,6 +56,8 @@ def absorbing_coefficients(law, order, wavenumber, *, radius=None, normal_projec
         raise ValueError("requires positive radius and radial normal projection")
     radial = jk + (1 / radius if law == "outgoing_spherical" else 1 / (2 * radius))
     if order == 2:
+        if not abs(normal_projection - 1) <= 1e-3:
+            raise ValueError("order two requires a radial outward normal within 1e-3 in projection")
         return -radial, 1 / (2 * radial)
     return -radial * normal_projection, 0
 

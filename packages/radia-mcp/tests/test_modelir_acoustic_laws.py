@@ -6,7 +6,7 @@ import pytest
 from pxr import Sdf, Usd
 
 from radia_mcp.modelir.acoustic_laws import (
-    acoustic_wavenumber, incident_plane_pressure, validate_acoustic_laws,
+    absorbing_coefficients, acoustic_wavenumber, incident_plane_pressure, validate_acoustic_laws,
 )
 from radia_mcp.modelir.materials import material_completeness
 from radia_mcp.modelir.names import require_known_names
@@ -169,3 +169,10 @@ def test_solid_acoustic_impedance(formulation, version):
     ], [("boundary:field", [field.GetPath()])])
     validate_laws(round_trip(stage))
     assert acoustic_impedance_response(1.5e6, 2e5, .01) == (15000 + 2000j, 75)
+
+
+def test_order_two_spherical_helper_checks_radial_projection():
+    """Guards: Order two coefficients require an outward radial normal."""
+    with pytest.raises(ValueError, match="radial"):
+        absorbing_coefficients("outgoing_spherical", 2, 2, radius=4, normal_projection=0.5)
+    assert absorbing_coefficients("outgoing_spherical", 2, 2, radius=4, normal_projection=0.9995)

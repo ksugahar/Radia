@@ -1707,7 +1707,9 @@ of p_s divided by 2 (jk + 1/R). The weak form uses the product of tangential
 gradients. Conjugate the coefficients for exp(-jwt). In transient order 1,
 replace jk by (1/c) d/dt. A reader refuses outgoing laws at r = 0 or
 n dot r_hat <= 0, and refuses order 2 on any surface other than the specified
-sphere.
+sphere. The helper requires |n dot r_hat - 1| <= 1e-3, using the same
+numerical tolerance as the relative geometry check for the second-order
+asymptotic boundary.
 
 ### Strain measure about a deformed state
 
