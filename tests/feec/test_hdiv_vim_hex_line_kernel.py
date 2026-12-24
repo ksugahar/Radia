@@ -68,6 +68,42 @@ def test_every_separation_class_matches_the_box_interaction():
     assert max(error.values()) < 1e-7, error
 
 
+def _facing_cubes(gap, shift):
+    from netgen.meshing import Element2D, Element3D, FaceDescriptor, Mesh, MeshPoint, Pnt
+    mesh = Mesh(dim=3)
+    mesh.SetMaterial(1, "iron")
+    outer = mesh.Add(FaceDescriptor(surfnr=1, domin=1, domout=0, bc=1))
+    for height, offset in ((0.0, 0.0), (1.0 + gap, shift)):
+        v = [mesh.Add(MeshPoint(Pnt(x + offset, y + offset, z + height)))
+             for z in (0, 1) for x, y in ((0, 0), (1, 0), (1, 1), (0, 1))]
+        mesh.Add(Element3D(1, v))
+        for quad in ((3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)):
+            mesh.Add(Element2D(outer, [v[k] for k in quad]))
+    return ng.Mesh(mesh)
+
+
+@pytest.mark.parametrize("order,limit", [(1, 0.02), (2, 1e-6)])
+def test_facing_hosts_across_a_narrow_gap_with_shifted_nodes(order, limit):
+    """Guards: the gap of a host pair is bounded by the hosts, not by their lattice nodes, which are ten times farther
+    apart here. Assumes: two unit cubes, gap 0.03, shift 0.247; the reference integrates the overlap function."""
+    from scipy.integrate import dblquad
+    gap, shift = 0.03, 0.247
+    with ng.TaskManager():
+        fes = ng.HDiv(_facing_cubes(gap, shift), order=order)
+        gram = V._build_charge_gram_hex(fes, eps=1e-10, build_hmatrix=False)[1]
+        basis = V._charge_basis_hex(fes, cob_quad=3, materialize_mass=False)
+    constant = np.asarray(basis["expo"], int).reshape(-1, 3).sum(axis=1) == 0
+    faces = np.flatnonzero((np.asarray(basis["kind"], int) == 1) & constant)
+    height = np.asarray(basis["face_nodes"], float).reshape(-1, 9, 3)[np.asarray(basis["host"])[faces], 4, 2]
+    lower, upper = (int(faces[np.argmin(np.abs(height - z))]) for z in (1.0, 1.0 + gap))
+    cuts = [shift - 1.0, 0.0, shift, shift + 1.0]
+    reference = sum(dblquad(lambda v, u: (1 - abs(u - shift)) * (1 - abs(v - shift)) / np.sqrt(u*u + v*v + gap*gap),
+                            a, b, c, d, epsabs=1e-9, epsrel=1e-9)[0]
+                    for a, b in zip(cuts, cuts[1:]) for c, d in zip(cuts, cuts[1:]))
+    value = gram.entry(lower, upper) * FOUR_PI
+    assert abs(value / reference - 1.0) < limit, (value, reference)
+
+
 def test_flat_affine_pairs_keep_the_closed_form():
     """Guards: the shape limit of the kernel. Assumes: one box flattened below and above it."""
     declined = {}

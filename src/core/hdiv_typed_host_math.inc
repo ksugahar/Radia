@@ -172,9 +172,57 @@ RADIA_TYPED_SHARED inline void HexAxisLengths(const double* nodes, int dimension
     }
 }
 
+// Bernstein control points of a Q2 host: the host lies in their convex hull, which is the host itself when it is straight.
+RADIA_TYPED_SHARED inline void HexControlPoints(const double* nodes, int dimension, double* control)
+{
+    const int count = dimension == 3 ? 27 : 9;
+    for (int i = 0; i < 3*count; ++i) control[i] = nodes[i];
+    for (int axis = 0, stride = 1; axis < dimension; ++axis, stride *= 3)
+        for (int i = 0; i < count; ++i)
+            if ((i/stride)%3 == 1)
+                for (int c = 0; c < 3; ++c)
+                    control[3*i+c] = 2.*control[3*i+c] - .5*(control[3*(i-stride)+c] + control[3*(i+stride)+c]);
+}
+
+// True only when a separating plane proves that the hulls are at least `need` apart. distance: the closest pair of hull
+// points found. Lattice nodes alone overestimate the gap of facing hosts whose nodes do not line up.
+RADIA_TYPED_SHARED inline bool HexHullsApart(
+    const double* target, int nt, const double* source, int ns, double need, double& distance)
+{
+    double v[3] = {0.,0.,0.};
+    for (int c = 0; c < 3; ++c) {
+        for (int i = 0; i < nt; ++i) v[c] += target[3*i+c]/nt;
+        for (int j = 0; j < ns; ++j) v[c] -= source[3*j+c]/ns;
+    }
+    for (int step = 0; step < 128; ++step) {
+        const double vv = v[0]*v[0] + v[1]*v[1] + v[2]*v[2];
+        distance = std::sqrt(vv);
+        if (!(distance >= need)) return false;
+        int a = 0, b = 0;
+        double low = 1e300, high = -1e300;
+        for (int i = 0; i < nt; ++i) {
+            const double d = v[0]*target[3*i] + v[1]*target[3*i+1] + v[2]*target[3*i+2];
+            if (d < low) { low = d; a = i; }
+        }
+        for (int j = 0; j < ns; ++j) {
+            const double d = v[0]*source[3*j] + v[1]*source[3*j+1] + v[2]*source[3*j+2];
+            if (d > high) { high = d; b = j; }
+        }
+        if (low - high >= need*distance) return true;
+        double e[3], ee = 0.;
+        for (int c = 0; c < 3; ++c) { e[c] = v[c] - (target[3*a+c] - source[3*b+c]); ee += e[c]*e[c]; }
+        if (!(ee > 0.)) return false;
+        const double along = (v[0]*e[0] + v[1]*e[1] + v[2]*e[2])/ee, t = along < 1. ? along : 1.;
+        for (int c = 0; c < 3; ++c) v[c] -= t*e[c];
+    }
+    return false;
+}
+
+// Ratio of the length scales of a host pair: the axes of each host and, for hosts apart, the extent over the gap.
+// A result within `limit` is certain; a gap that is not proven gives a ratio above it.
 template<class Map>
 RADIA_TYPED_SHARED inline double HexPairAnisotropy(
-    const double* target, int targetDim, const double* source, int sourceDim, bool touching, Map image)
+    const double* target, int targetDim, const double* source, int sourceDim, bool touching, double limit, Map image)
 {
     double loT, hiT, loS, hiS;
     HexAxisLengths(target,targetDim,loT,hiT);
@@ -182,9 +230,9 @@ RADIA_TYPED_SHARED inline double HexPairAnisotropy(
     double ratio = (loT > 0. && loS > 0.) ? rad_hdiv::ReferenceMax(hiT/loT,hiS/loS) : 1e300;
     if (touching) return ratio;
     const int nt = targetDim == 3 ? 27 : 9, ns = sourceDim == 3 ? 27 : 9;
-    double gap2 = 1e300;
+    double gap2 = 1e300, moved[81];
     for (int j = 0; j < ns; ++j) {
-        double mapped[3];
+        double* mapped = moved + 3*j;
         image(source+3*j,mapped);
         for (int i = 0; i < nt; ++i) {
             const double dx=target[3*i]-mapped[0], dy=target[3*i+1]-mapped[1], dz=target[3*i+2]-mapped[2];
@@ -193,7 +241,13 @@ RADIA_TYPED_SHARED inline double HexPairAnisotropy(
         }
     }
     const double gap=std::sqrt(gap2), extent=rad_hdiv::ReferenceMax(hiT,hiS);
-    return rad_hdiv::ReferenceMax(ratio,gap>0.?extent/gap:1e300);
+    ratio = rad_hdiv::ReferenceMax(ratio,gap>0.?extent/gap:1e300);
+    if (!(ratio <= limit)) return ratio;
+    double hullT[81], hullS[81], distance = 0.;
+    HexControlPoints(target,targetDim,hullT);
+    HexControlPoints(moved,sourceDim,hullS);
+    if (HexHullsApart(hullT,nt,hullS,ns,extent/limit,distance)) return ratio;
+    return rad_hdiv::ReferenceMax(limit*(1.+1e-9),distance>0.?extent/distance:1e300);
 }
 template<class HexPoint,class QuadPoint,class HexTangent,class QuadTangent,class Monomial>
 RADIA_TYPED_KERNEL inline void HexConeFanPotential(

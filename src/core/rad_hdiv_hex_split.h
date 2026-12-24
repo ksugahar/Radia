@@ -60,6 +60,14 @@ struct HexPart {
     }
 };
 
+// Whether the axes of one host differ by more than the pair kernel resolves.
+inline bool HexElongated(const HexPart& part)
+{
+    double shortest, longest;
+    radia_hdiv_typed::HexAxisLengths(part.nodes, part.dim, shortest, longest);
+    return longest > HexPairMaxAnisotropy*shortest;
+}
+
 // Greatest number of parts of one host pair; a pair that needs more (a very thin curved plate) is not resolved.
 constexpr int HexSplitMaxParts = 2048;
 
@@ -84,14 +92,9 @@ template<class Emit> class HexPairDivider {
         const Action larger = lengthS > lengthT*(1.0 + 1e-6) ? divideSource : lengthT > lengthS*(1.0 + 1e-6) ? divideTarget : divideBoth;
         if (contact.entity_dim < -1) return larger;
         if (contact.entity_dim >= 0) separation = 0;
-        if (radia_hdiv_typed::HexPairAnisotropy(t.nodes, t.dim, s.nodes, s.dim, contact.entity_dim >= 0, same) <= HexPairMaxAnisotropy)
+        if (radia_hdiv_typed::HexPairAnisotropy(t.nodes, t.dim, s.nodes, s.dim, contact.entity_dim >= 0, HexPairMaxAnisotropy, same) <= HexPairMaxAnisotropy)
             return ready;
-        const auto elongated = [](const HexPart& part) {
-            double shortest, longest;
-            radia_hdiv_typed::HexAxisLengths(part.nodes, part.dim, shortest, longest);
-            return longest > HexPairMaxAnisotropy*shortest;
-        };
-        const bool longT = elongated(t), longS = elongated(s);
+        const bool longT = HexElongated(t), longS = HexElongated(s);
         return longT && longS ? divideBoth : longT ? divideTarget : longS ? divideSource : larger;
     }
     bool visit(const HexPart& t, const HexPart& s)

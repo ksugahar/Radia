@@ -5414,7 +5414,7 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHexDirectionalDerivative(
     if (mapped_bdm2_target || mapped_bdm2_source)
         throw std::logic_error(
             "mapped HEX BDM2 shape derivatives are not implemented for the "
-            "cancellation-preserving composite quadrature");
+            "shared pair kernel");
     const auto& tg=kindT==0?m_cellCharges[hT]:m_faceCharges[hT];const auto& sg=kindS==0?m_cellCharges[hS]:m_faceCharges[hS];const int nt=(int)tg.size(),ns=(int)sg.size();std::vector<double> out((size_t)nt*ns,0),inn(ns);
     if(m_hexAffineOrder==1&&HexPairDuffyEnabled()){
         // Same routing as the primal: a pair the Gram integrated on the graded near tensor rule has no
@@ -5876,6 +5876,9 @@ RadHACApKChargeGram::HexLineUse RadHACApKChargeGram::HexLineRoute(
     static const HexLineRules rules;
     if (block) block->assign(targetCharges.size()*sourceCharges.size(), 0.0);
     int parts = 0;
+    // Straight hosts keep the closed-form potential when a host is thin, and are divided when only their gap is small.
+    const int limit = affine && (rad_hdiv::HexElongated(target) || rad_hdiv::HexElongated(source) || HexHostsTouch(kindT, hT, kindS, hS, img))
+        ? 1 : rad_hdiv::HexSplitMaxParts;
     const bool resolved = rad_hdiv::HexDividePair(target, source,
         [&](const rad_hdiv::HexPart& t, const rad_hdiv::HexPart& s, int separation, const radia_hdiv_typed::HexAdjacency& contact) {
             ++parts;
@@ -5891,7 +5894,7 @@ RadHACApKChargeGram::HexLineUse RadHACApKChargeGram::HexLineRoute(
 #undef RAD_HEX_LINE
             default: throw std::logic_error("HEX line kernel: unsupported host contact");
             }
-        }, affine ? 1 : rad_hdiv::HexSplitMaxParts);
+        }, limit);
     if (resolved) return parts == 1 ? HexLineUse::whole : HexLineUse::divided;
     if (affine) return HexLineUse::none;
     throw std::runtime_error("HEX charge Gram: a curved order 2 host pair (kind " + std::to_string(kindT) + " host " + std::to_string(hT)
@@ -6484,7 +6487,7 @@ std::vector<double> RadHACApKChargeGram::HexVolumeSelfBlockDirectionalDerivative
     if (m_hexAffineOrder == 2 && !m_hexAffineCell[host])
         throw std::logic_error(
             "mapped HEX BDM2 shape derivatives are not implemented for the "
-            "cancellation-preserving composite quadrature");
+            "shared pair kernel");
     const std::vector<int>& g=m_cellCharges[host]; const int n=(int)g.size();
     std::vector<double> out((size_t)n*n,0.0), dinn(n), owt(n);
     if(n==0)return out;
@@ -6652,7 +6655,7 @@ std::vector<double> RadHACApKChargeGram::HexFaceSelfBlockDirectionalDerivative(
     if (m_hexAffineOrder == 2 && !m_quadAffineFace[host])
         throw std::logic_error(
             "mapped HEX BDM2 shape derivatives are not implemented for the "
-            "cancellation-preserving composite quadrature");
+            "shared pair kernel");
     const std::vector<int>& g=m_faceCharges[host]; const int n=(int)g.size();
     std::vector<double> out((size_t)n*n,0.0),dinn(n); if(n==0)return out;
     const double* nd=&m_quadNodes[(size_t)host*27];
@@ -7184,7 +7187,7 @@ bool RadHACApKChargeGram::HexPairExponentialRulesResolve(int kindT, int hT, int 
     const double* target = kindT == 0 ? &m_hexNodes[(size_t)hT*81] : &m_quadNodes[(size_t)hT*27];
     const double* source = kindS == 0 ? &m_hexNodes[(size_t)hS*81] : &m_quadNodes[(size_t)hS*27];
     const double ratio = radia_hdiv_typed::HexPairAnisotropy(
-        target,kindT==0?3:2,source,kindS==0?3:2,touching,
+        target,kindT==0?3:2,source,kindS==0?3:2,touching,HexExponentialRuleMaxAnisotropy(),
         [&](const double* in,double* out){ImageApplyVector(img,in,out);});
     if (ratio_out) *ratio_out = ratio;
     return ratio <= HexExponentialRuleMaxAnisotropy();
