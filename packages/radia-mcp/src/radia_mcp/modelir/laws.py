@@ -368,6 +368,37 @@ _RIGID_RESTRAINTS = {
 }
 
 
+_RELIEF_ACCELERATIONS = "study:inertiaReliefAccelerations"
+_RIGID_ACCELERATIONS = tuple(f"{kind}_{axis}" for kind in ("translation", "rotation") for axis in "xyz")
+
+
+def _validate_relief_accelerations(study, accelerations, fields):
+    if (not accelerations or len(set(accelerations)) != len(accelerations)
+            or not set(accelerations).issubset(_RIGID_ACCELERATIONS)):
+        _fail(study, _RELIEF_ACCELERATIONS,
+              f"got {accelerations!r}; expected a nonempty unique selection from {_RIGID_ACCELERATIONS}")
+    for field in fields:
+        space = _model_space(field)
+        if not _value(space, "space:kind"):
+            space = _model_space(study)
+        kind = _value(space, "space:kind")
+        if kind == "planar":
+            normal = _plane_unit_normal(space)
+            allowed = {f"translation_{axis}" for axis, value in zip("xyz", normal) if value == 0}
+            allowed.update(f"rotation_{axis}" for axis, value in zip("xyz", normal) if abs(value) == 1)
+        elif kind == "axisymmetric":
+            direction = _value(space, "space:axisDirection")
+            if direction is None:
+                continue
+            allowed = {f"translation_{axis}" for index, axis in enumerate("xyz")
+                       if direction[index] != 0 and all(direction[j] == 0 for j in range(3) if j != index)}
+        else:
+            continue
+        if not set(accelerations).issubset(allowed):
+            _fail(study, _RELIEF_ACCELERATIONS,
+                  f"got {accelerations!r} in {kind} space; expected a selection from {sorted(allowed)!r}")
+
+
 def validate_structural(stage):
     """Validate plasticity and stationary inertia relief."""
     require_schema_registration()
@@ -402,7 +433,11 @@ def validate_structural(stage):
                 if path.GetPrimPath() == prim.GetPath():
                     _fail(prim, path.name, "temperature dependence is incompatible with bilinear_isotropic")
         bodies = _targets(prim, "study:inertiaReliefBodies")
+        acceleration_attr = prim.GetAttribute(_RELIEF_ACCELERATIONS)
+        partial = bool(acceleration_attr and acceleration_attr.HasAuthoredValueOpinion())
         if not _value(prim, "study:inertiaRelief"):
+            if partial:
+                _fail(prim, _RELIEF_ACCELERATIONS, "got inertiaRelief disabled or absent; expected true")
             if bodies:
                 _fail(prim, "study:inertiaReliefBodies", "requires enabled inertia relief")
             continue
@@ -413,8 +448,14 @@ def validate_structural(stage):
                   and (not all_fields or field.GetPath() in all_fields)]
         if not fields:
             _fail(prim, "study:inertiaRelief", "requires an elastic field")
+        if partial:
+            _validate_relief_accelerations(prim, _value(prim, _RELIEF_ACCELERATIONS), fields)
+        nodal_restraint = (partial and _value(prim, "study:suppressRigidBodyMotion") is True
+                           and "nodal_mean_zero" in (_value(prim, "study:rigidModeRestraints") or ()))
         for name in ("study:suppressRigidBodyMotion", "study:rigidModeRestraints"):
-            if _value(prim, name):
+            if _value(prim, name) and not nodal_restraint:
+                if partial:
+                    _fail(prim, name, f"got {_value(prim, name)!r}; expected suppression with nodal_mean_zero")
                 _fail(prim, name, "incompatible with inertia relief")
         field_paths = {field.GetPath() for field in fields}
         defaults = {path for field in fields for path in _targets(field, "field:defaultBoundaryCondition")}

@@ -2481,6 +2481,7 @@ above and reads the typed OpenBoundaryAPI block.
 |---|---|---|---|---|---|---|
 | `magnetic:initialState` | token | — | Optional | — | `zero_field`, `stationary_solution` | Stationary start solves fields and circuit using source values at study start, zero voltage across inductances, and fixed capacitor initial voltages with current allowed. |
 | `study:stefanBoltzmannConstant` | double | W/(m^2 K^4) | Optional | — | — | Stefan boltzmann constant |
+| `study:inertiaReliefAccelerations` | token[] | — | Optional | — | `translation_x`, `translation_y`, `translation_z`, `rotation_x`, `rotation_y`, `rotation_z` | Inertia relief accelerations |
 | `study:inertiaRelief` | bool | — | Optional | — | — | Inertia relief |
 | `study:inertiaReliefBodies` | relationship | — | Optional | — | — | USD target paths for inertia Relief Bodies |
 | `study:defaultTemperature` | double | K | Optional | — | — | Default temperature |

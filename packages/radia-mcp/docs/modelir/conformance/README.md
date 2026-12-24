@@ -45,3 +45,11 @@ current error of 0.00615997945736 against its existing 0.01 conformance limit.
 The synthetic USD records in `tests/test_modelir_integration_rules.py` exercise
 an accepted and a refused record for each 1.2.0 word. They also exercise the
 legacy finding and version refusal for those same authored words.
+
+## Optional thermal and inertia-relief choices
+
+The synthetic [conformance tests](../../../tests/test_modelir_thermal_relief_options.py)
+exercise thermal boundary quadrature, nodal plate coefficient evaluation,
+the study radiation constant, and selected rigid accelerations. They also
+check that the new words require ModelIR 1.2.0 and verify the plate flux and
+structural resultants from small reference inputs.

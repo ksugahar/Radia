@@ -1084,6 +1084,7 @@ class "StudyAPI" (
             string unit = "W/(m^2 K^4)"
         }
     )
+    token[] study:inertiaReliefAccelerations (allowedTokens = ["translation_x", "translation_y", "translation_z", "rotation_x", "rotation_y", "rotation_z"])
     bool study:inertiaRelief
     rel study:inertiaReliefBodies
     double study:defaultTemperature (
