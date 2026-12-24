@@ -433,7 +433,7 @@ jobs:
           }
           Copy-Item "$sdk/nvvm/libdevice/libdevice.10.bc" $device
           & "$sdk/bin/nvcc.exe" --version
-      - name: Build and bundle CUDA against the exact CPU wheel
+      - name: Build CUDA against the exact CPU wheel
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -456,14 +456,20 @@ jobs:
           $out = "$env:RUNNER_TEMP/candidate-cuda-native"
           & $python -B packages/radia-gpu/build_python_gpu.py --matlab-root "$env:RUNNER_TEMP/toolkit" --cuda-root "$env:RUNNER_TEMP/toolkit/sys/cuda/win64/cuda" --host-compiler $compiler --architectures 75 --admission $admission --admission-sha256 $digest --output $out
           if ($LASTEXITCODE -ne 0) {
-            $code = $LASTEXITCODE
             Get-ChildItem $out -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object {
               Write-Host $_.Name
               Get-Content $_.FullName -Tail 40
             }
-            exit $code
+            exit $LASTEXITCODE
           }
-          & $python -B tools/assemble_radia_gpu_wheel.py $wheels[0].FullName $out $env:GITHUB_SHA
+      - name: Bundle CUDA into the exact CPU wheel
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $wheels = @(Get-ChildItem dist -Filter radia-*.whl)
+          if ($wheels.Count -ne 1) { throw 'Expected one CPU wheel' }
+          $python = Join-Path $env:RADIA_CI_VENV "Scripts/python.exe"
+          & $python -B tools/assemble_radia_gpu_wheel.py $wheels[0].FullName "$env:RUNNER_TEMP/candidate-cuda-native" $env:GITHUB_SHA
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Verify exact wheel through clean public pip resolution
