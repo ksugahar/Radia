@@ -29,6 +29,8 @@ RegionAPI.porous:solidMaterial
 RegionAPI.magnetic:solveInducedCurrent
 RegionAPI.region:laminationFactor
 RegionAPI.region:laminationNormal
+RegionAPI.initialStrain:measure
+RegionAPI.initialStrain:loadStepScaling
 RegionAPI.initialStrain:value
 RegionAPI.initialStrain:tensor
 RegionAPI.region:thickness

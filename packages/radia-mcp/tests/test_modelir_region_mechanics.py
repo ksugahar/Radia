@@ -92,3 +92,48 @@ def test_sheet_record(case, error):
             validate_laws(stage)
         stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.0.0")
     validate_laws(stage)
+
+
+@pytest.mark.parametrize("measure, scaling, nonlinear, rejected", [
+    ("nominal", "proportional", True, False),
+    ("nominal", None, True, True),
+    (None, "proportional", True, True),
+    ("other", "proportional", True, True),
+    ("nominal", "other", True, True),
+    ("nominal", None, False, True),
+    (None, "proportional", False, True),
+])
+def test_nominal_initial_strain_usd(measure, scaling, nonlinear, rejected):
+    """Guards: nominal measure and proportional scaling are a paired choice.
+
+    Assumes: the study uses the elastic field and its initial strain.
+    """
+    stage = record()
+    region = api(stage, "Region", "RegionAPI", [("initialStrain:value", -.1)])
+    api(stage, "Field", "FieldAPI", [("field:formulation", "elastic")],
+        [("field:regions", [region.GetPath()])])
+    api(stage, "Study", "StudyAPI", [("study:geometricNonlinearity", nonlinear)])
+    for name, value in (("measure", measure), ("loadStepScaling", scaling)):
+        if value is not None:
+            assert region.GetAttribute(f"initialStrain:{name}").Set(value)
+    stage = round_trip(stage)
+    if rejected:
+        with pytest.raises(ValueError, match="initialStrain"):
+            validate_laws(stage)
+    else:
+        validate_laws(stage)
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.0.0")
+    validate_laws(stage)
+
+
+def test_free_ring_stretch():
+    """Guards: radial and hoop stress-free stretches at two load fractions.
+
+    Assumes: axisymmetric orthonormal radial, hoop, and axial axes.
+    """
+    from radia_mcp.modelir.region_mechanics import stress_free_stretch
+
+    strain = ((-1/11, 0, 0), (0, -1/11, 0), (0, 0, 0))
+    for fraction, factor in ((1, 10/11), (.5, 1 - 1/22)):
+        stretch = stress_free_stretch(strain, fraction)
+        assert [stretch[i][i] for i in range(3)] == pytest.approx([factor, factor, 1])

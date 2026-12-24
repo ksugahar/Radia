@@ -54,6 +54,8 @@ class "RegionAPI"
     bool magnetic:solveInducedCurrent
     double region:laminationFactor
     double3 region:laminationNormal
+    token initialStrain:measure (allowedTokens = ["nominal"])
+    token initialStrain:loadStepScaling (allowedTokens = ["proportional"])
     double initialStrain:value (
         doc = "Isotropic stress-free small strain in the region."
     )

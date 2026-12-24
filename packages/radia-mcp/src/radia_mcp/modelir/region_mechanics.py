@@ -1,11 +1,21 @@
 """Small-strain references and structural region validation."""
 
-from .registration import require_schema_registration
-
 from math import cos, hypot, isfinite, sin
 
 from .._shared.numbers import is_finite_real
 from .laws import _STRUCTURAL, _cross, _fail, _model_space, _targets, _token, _value, _vector
+
+
+from .registration import require_schema_registration
+
+
+def stress_free_stretch(strain, fraction):
+    """Return I plus the nominal strain scaled by the load-stage fraction."""
+    if not is_finite_real(fraction) or not 0 <= fraction <= 1:
+        raise ValueError("requires a fraction in [0, 1]")
+    tensor = _strain_tensor(strain)
+    return tuple(tuple((i == j) + fraction * component for j, component in enumerate(row))
+                 for i, row in enumerate(tensor))
 
 
 def _strain_tensor(value):
@@ -44,7 +54,10 @@ def validate_initial_strain(stage):
     for prim in prims:
         authored = {prop.GetName() for prop in prim.GetAuthoredProperties()}
         words = authored.intersection(("initialStrain:value", "initialStrain:tensor"))
-        if not words:
+        measure = "initialStrain:measure"
+        scaling = "initialStrain:loadStepScaling"
+        options = authored.intersection((measure, scaling))
+        if not words and not options:
             continue
         matching = {field.GetPath() for field in fields
                     if not _targets(field, "field:regions")
@@ -61,10 +74,16 @@ def validate_initial_strain(stage):
             _strain_tensor(value)
         except ValueError as exc:
             _fail(prim, name, str(exc))
-        for study in prims:
-            if (study.HasAPI("StudyAPI") and _value(study, "study:geometricNonlinearity") is True
-                    and matching.intersection(_targets(study, "study:fields") or matching)):
-                _fail(prim, name, "incompatible with study:geometricNonlinearity")
+        nonlinear = any(
+            study.HasAPI("StudyAPI") and _value(study, "study:geometricNonlinearity") is True
+            and matching.intersection(_targets(study, "study:fields") or matching)
+            for study in prims
+        )
+        if nonlinear:
+            _token(prim, measure, ("nominal",))
+            _token(prim, scaling, ("proportional",))
+        elif options:
+            _fail(prim, "initialStrain", "measure and scaling require a geometrically nonlinear study")
 
 
 def shell_director(rotation, director, load_factor):

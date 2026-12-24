@@ -1543,8 +1543,19 @@ engineering shear strains. Use the authored region coordinate system or the
 global axes when absent. The initial strain is the strain of the unconstrained,
 stress-free body. A positive scalar describes swelling. It adds to thermal
 strain and enters the small-strain law σ = C : (ε − ε₀), where ε₀ includes both
-stress-free contributions. Studies of the field with geometric nonlinearity
-enabled reject initial strain.
+stress-free contributions. A geometrically nonlinear study of the field requires both
+`initialStrain:measure = nominal` and `initialStrain:loadStepScaling = proportional`.
+These words require a geometrically nonlinear study of the field.
+At stage fraction t in [0, 1], the stress-free stretch on the drawn shape
+is F0 = I + t eps. The deformation gradient factors as F = Fe F0.
+The material law acts on Fe, and its energy is per unit volume of the
+stress-free body, whose volume is the reference volume times det F0.
+With stress present, adding the strains instead differs at second order.
+A reader refuses if I + eps is not positive definite, which also ensures
+positive definiteness at intermediate fractions.
+
+In axisymmetry the global model axes for this tensor are, in order, the
+local radial direction, the hoop direction and space:axisDirection.
 
 
 ### Structural sheets in three dimensions
