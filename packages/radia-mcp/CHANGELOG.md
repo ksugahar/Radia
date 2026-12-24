@@ -75,31 +75,35 @@ crystallized as its own package.
 - Describe structural region activity and inactive-region treatment by load stage.
 - Describe prescribed translation and whole-machine rotational dynamics in ModelIR 1.1.
 
-### ModelIR 1.1.0 — fluids, thermal and acoustics
+### ModelIR 1.1.0 — fluids and acoustics
 
 - Define plane, spherical and cylindrical acoustic absorbing boundaries.
-- Define per-face inclination and geometric length for natural plate convection.
 - Define steady and nested rotating frames for fluid fields in ModelIR.
 - Define paired internal fans for incompressible flow in ModelIR.
 - Define power-mean velocity wall blending and thermal wall functions with optional Kader blending.
 - Define potential-flow initial velocity for incompressible single-phase flow.
 - Describe two-phase flow, additional turbulence models, flow boundary conditions, buoyancy and transported scalars.
-- Define temperature-stage ramps and temperature-dependent film coefficients.
-- Use edge supports for planar and axisymmetric flow wall motion, velocity potential, scalar boundary values, and floating temperature.
+- Use edge supports for planar and axisymmetric flow wall motion, velocity potential, and scalar boundary values.
 - Define frozen stationary velocity imports and turbulent thermal diffusivity.
 - Define an inflow scalar value per opening through the total entering flux.
 - Define acoustic impedance on elastic and piezoelectric surfaces.
 - Define prescribed fluid outlet speed, volume flow rate, and fan outlet.
 - Define an optional inlet-outlet loss based on boundary mean speed.
 - Define the two-layer wall treatment and its wall constants.
-- Describe scalar surface radiation in Python ModelIR records.
-- Describe signed power-law convection, emissivity tables, discontinuities and transient thermostats with optional timing.
 - Describe position-dependent initial velocity with nearest-point or piecewise-linear interpolation along a line.
 - Describe porous momentum resistance and steady age-of-air transport.
 - Describe acoustic incident plane waves and dispersive fluid properties.
 - Describe inlet-outlet pressure and optional inflow temperature and turbulence state.
+
+### ModelIR 1.1.0 — thermal
+
+- Define per-face inclination and geometric length for natural plate convection.
+- Define temperature-stage ramps and temperature-dependent film coefficients.
+- Describe scalar surface radiation in Python ModelIR records.
+- Describe signed power-law convection, emissivity tables, discontinuities and transient thermostats with optional timing.
 - Describe floating thermal boundaries with a prescribed total outward heat flow.
 - Define a thermal source by its total power.
+- Use edge supports for planar and axisymmetric floating temperature.
 
 ### CAD mesh format
 
