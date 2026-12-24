@@ -63,17 +63,17 @@ def _validate_quadrature(field, study_kinds):
         rule = _value(field, name)
         if rule not in choices:
             _fail(field, name, f"got {rule!r}; expected one of {', '.join(choices)}")
-        if name == "field:stiffnessQuadrature" and formulation not in _STIFFNESS:
+        if name == "field:stiffnessQuadrature" and formulation not in (None, *_STIFFNESS):
             _fail(field, name, f"got formulation {formulation!r}; expected one of {', '.join(_STIFFNESS)}")
         if name == "field:massQuadrature":
-            if formulation not in _STRUCTURAL:
+            if formulation not in (None, *_STRUCTURAL):
                 _fail(field, name, f"got formulation {formulation!r}; expected one of {', '.join(_STRUCTURAL)}")
             if (study_kinds is not None and None not in study_kinds
                     and not study_kinds & {"frequency", "eigenfrequency"}):
                 actual = sorted(study_kinds) if study_kinds else "no study using this field"
                 _fail(field, name, f"got {actual}; expected a frequency or eigenfrequency study using this field")
         if name == "field:magneticQuadrature":
-            if formulation not in ("magnetostatic", "magnetostatic_A"):
+            if formulation not in (None, "magnetostatic", "magnetostatic_A"):
                 _fail(field, name, f"got formulation {formulation!r}; expected magnetostatic or magnetostatic_A")
             space = _value(_model_space(field), "space:kind")
             if space not in (None, "three_dimensional"):

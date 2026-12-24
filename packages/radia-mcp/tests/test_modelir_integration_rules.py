@@ -66,6 +66,10 @@ def test_integration_conformance(word, token, context, invalid, diagnostic):
     stage, version, validator = record(context, token)
     assert not scan_names(stage)["rejected"]
     validator(stage)
+    if word.startswith("field:"):
+        subject = stage.GetPrimAtPath("/Model/Subject")
+        subject.GetAttribute("field:formulation").Clear()
+        validator(stage)  # A missing formulation is unknown and stays readable.
     version.Set("1.1.0")
     assert any(word in name and "requires ModelIR 1.2.0" in name
                for _, name in scan_names(stage)["rejected"])
