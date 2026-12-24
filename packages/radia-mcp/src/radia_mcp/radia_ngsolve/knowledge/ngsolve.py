@@ -3294,8 +3294,9 @@ solver = ESIMFiniteSlabSolver(
 )
 result = solver.Solve(H0=1000)
 Zs = result['Z']        # includes coth(gamma*t) correction
-rac_rdc = result['R_ac_over_R_dc']
-H_profile = result['H_profile']  # H(z) depth distribution
+rac_rdc = result['R_ratio']
+H_profile = result['H_solution']  # H(z) depth distribution
+depth = result['mesh_points']
 ```
 
 ### Complex Permeability

@@ -151,7 +151,7 @@ esim = ESIMFiniteSlabSolver(
 sol = esim.Solve(H_t_rms)
 Z_s = sol['Z']              # complex surface impedance [Ohm]
 P_prime = sol['P_prime']    # surface power density [W/m^2]
-H_profile = sol['H_z']      # H(z) profile inside the cell (debug)
+H_profile = sol['H_solution']  # H(z) at sol['mesh_points']
 ```
 
 ## Coupling pattern (v4.46+ production scripts use this)

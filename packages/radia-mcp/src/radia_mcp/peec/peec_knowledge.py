@@ -332,6 +332,8 @@ PEEC_FASTHENRY = """
 
 ## Parsing FastHenry Input Files
 
+The parser reads `sigma` in S/m and `rho` in ohm m regardless of `.Units`, while the original format takes `sigma` per length unit, so convert it when reusing an existing `.inp` file.
+
 ```python
 from radia.fasthenry_parser import FastHenryParser
 

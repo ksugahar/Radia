@@ -948,6 +948,8 @@ FastHenry .inp file  -->  FastHenryParser  -->  PEECBuilder (C++)  -->  PEECCirc
 
 ## Quick Start: FastHenry Input
 
+The parser reads `sigma` in S/m and `rho` in ohm m regardless of `.Units`, while the original format takes `sigma` per length unit, so convert it when reusing an existing `.inp` file.
+
 ```python
 from radia.fasthenry_parser import FastHenryParser
 
@@ -2539,8 +2541,8 @@ solver = ESIMFiniteSlabSolver(
 )
 result = solver.Solve(H0=1000)
 # result['Z']: surface impedance with coth(gamma*t) correction
-# result['R_ac_over_R_dc']: AC/DC resistance ratio
-# result['H_profile']: H(z) depth profile
+# result['R_ratio']: AC/DC resistance ratio
+# result['H_solution']: H(z) profile at result['mesh_points']
 ```
 
 ## Complex Permeability
