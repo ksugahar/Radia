@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (5.8.1)
+
+- Fix singular preconditioner assembly at orders 2 and 3 for general closed 3D FEM-BEM workpieces.
+
 ## 5.8.0
 
 - The Windows wheel bundles the CUDA modules. Install `radia[gpu]` for the pinned NVIDIA runtime. CPU use needs no NVIDIA packages, and the manylinux x86_64 wheel remains CPU-only.

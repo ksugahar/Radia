@@ -63,9 +63,8 @@ The case specifies:
   outside the package and checkout. The default is the Radia user cache.
   Pass `false` to disable disk reuse. The coil cache follows STEP content
   and PEEC settings. An excitation hit also requires the same meridian.
-- `esim_table` as the complex `.npz` impedance table from
-  `calc_em_table.py`, at the same frequency. Python callers can supply
-  a `cell_factory(temperature_C, frequency_Hz)`.
+- `esim_material` for the temperature-dependent electromagnetic material.
+  Python callers can pass a `CurieScaledBH` instance as `material`.
 - `esim` containing `esim_tolerance`, `power_tolerance` and
   `max_esim_iterations`. `thermal` supplies the heat-flux labels,
   timing and thermal boundary conditions used by `calc_heat_axisym.py`.
@@ -157,23 +156,18 @@ and [nonlinear B-H impedance study](https://zaguan.unizar.es/record/147674?ln=en
 Validate local ESIM against a skin-resolved volumetric model over the intended
 field range before claiming a magnetic-material power error.
 
-## Temperature-dependent impedance cache
+## Temperature-dependent material
 
-The meridian case can supply an `esim_cells` object in place of the precomputed
-`esim_table` path. Give it `temperature_knots` in °C, `field_knots` in A/m,
-`frequency` in Hz, and `cells` with one `ESIMCellProblemSolver` configuration
-per temperature knot. Each configuration includes `sigma` and its magnetic
-law (`bh_curve` or `complex_mu`) and may include depth and solver controls.
-Provide a grid that resolves the material law over the operating range.
-
-The lookup computes the vertices required by each bilinear interpolation in
-temperature and log field. It rejects temperatures above or below the grid
-and fields above it. The smallest field knot provides the small-signal value.
-Identical cases reuse solved vertices from the Radia user cache. A change in
-any grid, cell, frequency or solver identity selects a separate cache.
-Use `cache_dir` to place files in a directory outside the source checkout,
-or `cache_dir: false` to disable disk reuse. Set `workers` within the job's
-CPU allocation to solve independent missing vertices in parallel.
+Set `esim_material.reference` to the reference `EMMaterial` configuration.
+Supply `name`, `sigma` in S/m and either `mu_r` for a linear material or
+`bh_curve` with [H, B] pairs in A/m and T for a nonlinear material.
+Set `esim_material.conductivity` and `esim_material.magnetic_factor` to
+tables of [temperature, value] pairs in degrees Celsius. Conductivity
+values are in S/m and magnetic factors are dimensionless. Above the
+last magnetic-factor knot the material uses vacuum permeability.
+The optional `esim_material.temperature_range` limits evaluation to
+the specified Celsius interval. The JSON meridian route rejects
+`esim_table` and `esim_cells`.
 
 The thermal solver keeps a constant matrix and its factorization for
 consecutive equal time steps. Temperature-dependent thermal coefficients,

@@ -344,6 +344,39 @@ def test_general_closed_source_rotates_with_complex_drive():
     assert np.linalg.norm(difference) <= 1e-6 * np.linalg.norm(field)
 
 
+def test_general_closed_order_two_sphere_loss():
+    """Guards: order-two boundary preconditioner assembly and Joule loss."""
+    from netgen.occ import OCCGeometry, Pnt, Sphere
+
+    mu0 = 4e-7 * np.pi
+    radius = .01
+    frequency = 50.
+    sigma = 5e6
+    field = 200.
+
+    class LinearMaterial:
+        def Conductivity(self, temperature):
+            return sigma
+
+        def Reluctivity(self, temperature, amplitude):
+            value = np.full_like(amplitude, 1 / mu0)
+            return value, value
+
+    LimitThreads(2)
+    with ng.TaskManager():
+        geometry = OCCGeometry(Sphere(Pnt(0, 0, 0), radius))
+        mesh = ng.Mesh(geometry.GenerateMesh(maxh=.012)).Curve(3)
+        h = ng.CF((0, 0, field))
+        a = mu0 * field / 2 * ng.CF((-ng.y, ng.x, 0))
+        source = VolumeFEMBEMSource(mesh, LinearMaterial(), frequency, h, a, order=2)
+        source.Update(20.)
+
+    # Analytic loss from integrating sigma * omega**2 * abs(A_phi)**2 / 2.
+    # A_phi = (3 mu0 H R / (2 x j0(x))) j1(x r / R) sin(theta),
+    # with x = R sqrt(-i omega mu0 sigma) and j0, j1 spherical Bessel functions.
+    assert source.power == pytest.approx(6.525998326263649e-7, rel=.01, abs=0)
+
+
 def test_two_handles_can_be_driven_independently():
     class LinearMaterial:
         def Conductivity(self, temperature):

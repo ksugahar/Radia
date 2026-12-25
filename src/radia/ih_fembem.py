@@ -1253,14 +1253,10 @@ class _ClosedVolumeInverse:
             integrator.SetIntegrationRule(kind, quadrature)
         form += integrator
         normal = ng.specialcf.normal(3)
-        if volume.globalorder == 1:
-            # Evaluate the same boundary integral using volume-side facet
-            # shapes. The facet rule needs two fewer bonus orders here.
-            form += (surface_coefficient * (ng.curl(u) * normal)
-                     * (ng.curl(v) * normal)) * ng.ds(skeleton=True, bonus_intorder=2)
-        else:
-            form += (surface_coefficient * (ng.curl(u).Trace() * normal)
-                     * (ng.curl(v).Trace() * normal)) * ng.ds(bonus_intorder=4)
+        # Assemble the boundary contribution on volume elements so BDDC
+        # factors it together with the volume terms.
+        form += (surface_coefficient * (ng.curl(u) * normal)
+                 * (ng.curl(v) * normal)) * ng.ds(skeleton=True, bonus_intorder=4)
         self.preconditioner = ng.Preconditioner(form, "bddc", inverse="sparsecholesky")
         self.form = form.Assemble()
         self.factor = self.preconditioner.mat
