@@ -1712,6 +1712,11 @@ Usage (same as NGSolve CGSolver):
   inv = COCRSolver(mat, pre, maxiter=500, tol=1e-8)
   gfu.vec.data = inv * rhs.vec
 
+Raises when the tolerance is not reached within maxiter or the recurrence
+breaks down. The result does not depend on the scale of the right-hand side.
+Pass freedofs for a space with constrained DOFs: the residual on constrained
+rows cannot be reduced.
+
 For COCG, use CGSolver(mat, pre, conjugate=False) instead.
 
 Parameters:

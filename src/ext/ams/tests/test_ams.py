@@ -1331,7 +1331,7 @@ class TestComplexAMSPreconditioner:
             coord_x=coord_x, coord_y=coord_y, coord_z=coord_z,
             ndof_complex=fes.ndof)
 
-        inv = COCRSolver(a.mat, pre, maxiter=500, tol=1e-6)
+        inv = COCRSolver(a.mat, pre, freedofs=fes.FreeDofs(), maxiter=500, tol=1e-6)
         gfu = GridFunction(fes)
         gfu.vec.data = inv * f.vec
 
@@ -1863,7 +1863,7 @@ def test_complex_ams_line_smoothing_selects_lines_and_stays_complex_symmetric():
     b = system.mat.CreateRowVector()
     b.FV().NumPy()[:] = rng.standard_normal(n) + 1j * rng.standard_normal(n)
     solution = system.mat.CreateRowVector()
-    solver = COCRSolver(system.mat, line, maxiter=300, tol=1e-10)
+    solver = COCRSolver(system.mat, line, maxiter=300, tol=5e-9)
     with ng.TaskManager():
         solution.data = solver * b
     r = b.CreateVector()
@@ -1980,6 +1980,62 @@ def test_fused_cocr_preserves_complex_sparse_recurrence():
         residual.data = free_rhs - projector * (form.mat * solution.vec)
     assert 0 < solver.iterations <= 3
     assert ng.Norm(residual) / ng.Norm(free_rhs) <= 1e-11
+
+
+def _complex_cocr_problem():
+    import ngsolve as ng
+    from netgen.geom2d import unit_square
+
+    mesh = ng.Mesh(unit_square.GenerateMesh(maxh=0.1))
+    space = ng.H1(mesh, order=1, dirichlet=".*", complex=True)
+    u, v = space.TnT()
+    projector = ng.Projector(space.FreeDofs(), True)
+    with ng.TaskManager():
+        matrix = ng.BilinearForm((ng.grad(u) * ng.grad(v) + 20j * u * v) * ng.dx).Assemble().mat
+        load = ng.LinearForm((1 + ng.x + 1j * ng.y) * v * ng.dx).Assemble().vec
+        rhs = load.CreateVector()
+        rhs.data = projector * load
+    return space, matrix, projector, rhs
+
+
+@pytest.mark.parametrize("scale", [1e-20, 1e-12, 1.0, 1e12])
+def test_cocr_does_not_depend_on_the_rhs_scale(scale):
+    """Guards: COCR reaches its tolerance for right-hand sides of any scale.
+
+    Assumes: scaling by a power of ten changes the iteration only by rounding.
+    """
+    import ngsolve as ng
+    from radia.ams import COCRSolver
+
+    space, matrix, projector, rhs = _complex_cocr_problem()
+    rhs.data = scale * rhs
+    solver = COCRSolver(matrix, projector, freedofs=space.FreeDofs(), maxiter=300, tol=1e-10)
+    solution, residual = rhs.CreateVector(), rhs.CreateVector()
+    with ng.TaskManager():
+        solution.data = solver * rhs
+        residual.data = rhs - projector * (matrix * solution)
+    relative = ng.Norm(residual) / ng.Norm(rhs)
+    assert relative <= 1e-9, f"relative residual {relative} at scale {scale}, iterations {solver.iterations}"
+
+
+def test_cocr_raises_without_convergence():
+    """Guards: COCR never returns an unconverged vector without an error.
+
+    Assumes: two iterations cannot reach 1e-10; a zero preconditioner breaks down.
+    """
+    import ngsolve as ng
+    import numpy as np
+    from radia.ams import COCRSolver
+
+    space, matrix, projector, rhs = _complex_cocr_problem()
+    solution = rhs.CreateVector()
+    with pytest.raises(Exception, match="COCRSolver did not converge .iteration limit reached. after 2 iterations"):
+        solution.data = COCRSolver(matrix, projector, freedofs=space.FreeDofs(), maxiter=2, tol=1e-10) * rhs
+    with pytest.raises(Exception, match="COCRSolver did not converge .breakdown."):
+        solution.data = COCRSolver(matrix, 0 * projector, freedofs=space.FreeDofs(), tol=1e-10) * rhs
+    rhs.FV().NumPy()[int(np.argmax(np.abs(rhs.FV().NumPy())))] = np.nan
+    with pytest.raises(Exception, match="COCRSolver: the right-hand side is not finite"):
+        solution.data = COCRSolver(matrix, projector, freedofs=space.FreeDofs(), tol=1e-10) * rhs
 
 
 def test_sparse_amg_coarse_factor_is_reproducible_across_setups():

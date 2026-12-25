@@ -24,6 +24,8 @@ Release 5.7.0 gave no error or warning in these cases. Recalculate results that 
 
 ### Changes
 
+- Fix `radia.ams.COCRSolver` for right-hand sides with small values. An absolute breakdown threshold ended the iteration before convergence without an error; in one eddy-current case the relative residual was 6e-4 for a requested 1e-9. The solver now depends only on relative values, and raises when it does not converge. Pass `freedofs` for a space with constrained degrees of freedom; without it such a solve now raises.
+
 - Fix a crash in the vector-potential Newton solver when assembling the iron tangent with cached source values on pyramids.
 
 - Fix the edge orientation of the AMS coarse solver (`radia_ams`) on periodic and Kelvin meshes. Edges whose vertex order reverses under the periodic identification had the wrong sign in the discrete gradient, so CG needed far too many iterations and could stop above the residual limit. On a C-type Kelvin mesh of 91,794 tetrahedra one linear step now takes 59 iterations instead of 1,999. The converged solution of that case is unchanged.

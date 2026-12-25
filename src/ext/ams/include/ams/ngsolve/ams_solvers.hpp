@@ -12,6 +12,8 @@
 #ifndef NGSOLVE_RADIA_AMS_SOLVERS_HPP
 #define NGSOLVE_RADIA_AMS_SOLVERS_HPP
 
+#include <cstdint>
+#include <cstring>
 #include "ams_precond.hpp"  // for GetVectorData, BuildSparseMatrixView
 
 namespace ngla {
@@ -286,7 +288,10 @@ public:
 
         // Compute true RHS norm for relative residual
         double rhs_norm = std::sqrt(std::abs(InnerProduct<SCAL>(*r, *r, true)));
-        if (rhs_norm < 1e-30) { iterations_ = 0; return; }
+        iterations_ = 0;
+        if (!finite(rhs_norm))
+            throw Exception("COCRSolver: the right-hand side is not finite");
+        if (rhs_norm == 0.0) return;
 
         // rt = M^{-1} * r
         *rt = *pre_ * *r;
@@ -337,15 +342,18 @@ public:
         if (printrates_)
             std::cout << "COCR iter 0: res = 1" << std::endl;
 
-        int j = 0;
-        for (j = 0; j < maxiter_; ++j) {
+        // Breakdown is tested without an absolute threshold: rho and mu scale
+        // with the square of the right-hand side.
+        double relative = 1.0;
+        const char* reason = "iteration limit reached";
+        for (int j = 0; j < maxiter_; ++j) {
             // qt = M^{-1} * q  (preconditioner apply - dominant cost)
             *qt = *pre_ * *q;
 
             // mu = qt^T * q (unconjugated)
             SCAL mu = InnerProduct<SCAL>(*qt, *q, false);
 
-            if (std::abs(mu) < 1e-30) break;
+            if (!usable(mu) || !usable(rho)) { reason = "breakdown"; break; }
 
             SCAL alpha = rho / mu;
 
@@ -371,16 +379,14 @@ public:
                 std::cout << "COCR iter " << (j+1) << ": res = "
                           << res / rhs_norm << std::endl;
 
-            if (res / rhs_norm <= tol_) {
-                iterations_ = j + 1;
-                return;
-            }
+            relative = res / rhs_norm;
+            iterations_ = j + 1;
+            if (!finite(relative)) { reason = "residual is not finite"; break; }
+            if (relative <= tol_) return;
 
             // t = A * rt; rho_new = rt^T * t (unconjugated).
             // beta depends on the completed reduction before updating p and q.
             SCAL rho_new = multiply_and_dot(*rt, rt_d, *t, t_d);
-
-            if (std::abs(rho) < 1e-30) break;
 
             SCAL beta = rho_new / rho;
             rho = rho_new;
@@ -392,7 +398,10 @@ public:
                 q_d[i] = t_d[i]  + beta * q_d[i];
             });
         }
-        iterations_ = j;
+        throw Exception(std::string("COCRSolver did not converge (") + reason + ") after "
+                        + std::to_string(iterations_) + " iterations: relative residual "
+                        + ToString(relative) + ", requested " + ToString(tol_)
+                        + (freedofs_ ? "" : "; pass freedofs when the space has constrained degrees of freedom"));
     }
 
     int VHeight() const override { return mat_->VHeight(); }
@@ -406,6 +415,18 @@ public:
     int GetIterations() const { return iterations_; }
 
 private:
+    static bool usable(SCAL value) {
+        const double size = std::abs(value);
+        return finite(size) && size > 0.0;
+    }
+
+    /// Exponent test on the bits: /fp:fast may remove std::isfinite.
+    static bool finite(double value) {
+        std::uint64_t bits;
+        std::memcpy(&bits, &value, sizeof bits);
+        return (bits & 0x7ff0000000000000ull) != 0x7ff0000000000000ull;
+    }
+
     /// Zero constrained DOFs (parallel)
     void project(SCAL* data, size_t n) const {
         if (!freedofs_) return;
