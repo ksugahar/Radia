@@ -3247,8 +3247,10 @@ surface impedance as a Robin BC.
 
 The cell problem solves H penetration into a semi-infinite conductor:
 
+With time factor exp(+j omega t):
+
 ```
-rho * d^2H/dz^2 + j*omega*mu(|H|)*H = 0    z in [0, inf)
+rho * d^2H/dz^2 - j*omega*mu(|H|)*H = 0    z in [0, inf)
 H(0) = H0    (surface tangential field)
 H(inf) = 0   (decay into bulk)
 ```

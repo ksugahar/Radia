@@ -100,10 +100,11 @@ MFIE-RWG gives systematically wrong currents on coarse meshes.
 [LOCAL] 04_efie_mfie_cfie/mfie/MFIE_at_Very_Low_Freq.pdf
 [LOCAL] 05_low_freq_stabilization/Overcoming_LowFreq_Breakdown_MFIE.pdf
 
-Vico-Greengard-Gimbutas-Cools (2013, IEEE TAP 61:1285) showed MFIE
-breakdown at low-freq stems from the static MFIE kernel being
-non-invertible on simply connected regions.  Fix: add Calderón-style
-identity correction.
+Vico, Gimbutas, Greengard and Ferrando-Bataller (IEEE TAP 61(3),
+1285-1290, 2013, doi:10.1109/TAP.2012.2230232) show that MFIE stays
+well conditioned on simply connected domains at low frequency. Recovering
+E from the computed current suffers cancellation. An auxiliary scalar
+integral equation for the charge gives accurate E recovery.
 """
 
 

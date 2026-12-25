@@ -249,7 +249,7 @@ dimension N, N-s, N-2s, ...  At each shrink, project onto a
 - **Short recurrence** (memory ~ s+5 vectors, typically s=4 → ~9 vectors).
 - Often **faster than BiCGSTAB** on hard non-symmetric problems.
 - Has the **finite termination** property: at most N matvecs (vs GMRES
-  which also terminates but at exponential memory cost).
+  which also terminates but stores a basis that grows linearly with the iteration count).
 
 ## When IDR(s) wins
 

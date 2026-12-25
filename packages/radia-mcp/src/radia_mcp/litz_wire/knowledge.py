@@ -81,10 +81,10 @@ surface value, for a half-space conductor.
 | 13.56 MHz      | RFID, WPT         | 0.018              |
 | 100 MHz        | RF                | 0.0066             |
 
-For *magnetic* conductors (mu_r > 1) skin depth contracts by
-`sqrt(mu_r)` -- e.g. for sigma_steel ~ 4e6 S/m and mu_r ~ 100, the
-delta at 50 Hz collapses from ~12 mm (in non-magnetic Cu-equivalent)
-to ~0.6 mm.  This is the central reason why iron / steel workpieces
+For *magnetic* conductors (mu_r > 1) skin depth is reduced by a factor sqrt(mu_r).
+The skin depth at 50 Hz for sigma = 4e6 S/m is about 36 mm for mu_r = 1
+and about 3.6 mm for mu_r = 100 (0.25 mm at 10 kHz for mu_r = 100).
+This is the central reason why iron / steel workpieces
 have such high AC loss in the kHz IH band.
 
 ## When to pick which mitigation

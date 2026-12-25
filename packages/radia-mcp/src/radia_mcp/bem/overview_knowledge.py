@@ -123,7 +123,7 @@ DECISION_TREE = r"""
 | Pitfall | Symptom | Fix |
 |---------|---------|-----|
 | Using EFIE at low freq | nan, ill-conditioned | Switch to Loop-Star or Weggler ST |
-| MFIE with RWG below 1 MHz | wrong solution | Use Vico-Greengard MFIE-LF stabilization |
+| MFIE at low frequency | E recovery loses digits even when MFIE is well conditioned on simply connected domains | Solve an auxiliary scalar integral equation for charge |
 | Non-uniform M expected | wrong low-order approximation | Use higher-order HDiv / curved elements |
 | Treating HACApK as `rad.Solve(method=2)` | unsupported legacy selector | Use the owning HDiv/PEEC/BEM named API |
 | Galerkin BEM on nonlinear iron | awkward nonlinear coupling | Use HDiv-VIM / reduced FEM |
@@ -154,7 +154,7 @@ HISTORY = r"""
 2008  Hsiao-Wendland Boundary Integral Equations textbook
 2011  Sauter-Schwab Boundary Element Methods textbook
 2012  Vico et al. MFIE at very low freq (Vico-Greengard family)
-2013  Vico-Greengard-Gimbutas-Cools MFIE-LF (IEEE TAP 61:1285)
+2013  Vico, Gimbutas, Greengard, Ferrando-Bataller MFIE-LF (IEEE TAP 61:1285)
 2013  Weggler single-trace formulation low-freq
 2021  Ostrowski-Hiptmair Two-Step Maxwell freq-stable (SIAM SISC 43)
 2007-25 HACApK library (CREST Post-Peta) — distributed H-matrix

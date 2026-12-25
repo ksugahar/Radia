@@ -1,30 +1,36 @@
-"""JIS silicon steel grade database + handling notes.
+"""Silicon steel grade database + handling notes.
 
 Source: public-safe curated corpus (94 MB,
 the canonical JFE/Nippon Steel handling handbook).
 """
 
 JIS_GRADES = r"""
-# JIS 電磁鋼板 grade naming convention
+# Electrical steel grade naming
 
-## JIS standard format: AABBYYC
-- AA: nominal thickness in 0.01 mm (e.g., 35 = 0.35 mm, 50 = 0.50 mm)
-- BB: grade letters
-  - JN = Japanese Non-oriented (NO)
-  - JZ = Japanese Grain-oriented Zero (GO, conventional)
-  - JL = Japanese Laser-scribed (high-permeability GO)
-  - JF = Japanese High-magnetic-flux (HiB)
-- YY: nominal max iron loss at 1.5T, 50Hz in 0.1 W/kg
-- C: optional surface treatment code
+## JIS C 2552 and manufacturer grades
 
-Examples:
-- **35JN230** = 0.35 mm NO, max 2.30 W/kg at 1.5T 50Hz
-- **35JN300** = 0.35 mm NO, max 3.00 W/kg at 1.5T 50Hz (cheaper, lossier)
-- **50JN400** = 0.50 mm NO, max 4.00 W/kg
-- **50JN800** = 0.50 mm NO, max 8.00 W/kg (cheapest NO)
-- **23ZH90** = 0.23 mm GO conventional, max 0.90 W/kg
-- **27ZH95** = 0.27 mm GO, max 0.95 W/kg
-- **35JF180** = 0.35 mm HiB, max 1.80 W/kg
+JIS C 2552 covers non-oriented steel. Grade 35A300 is 0.35 mm thick
+and has maximum loss 3.00 W/kg at 1.5 T and 50 Hz (W15/50).
+For the grade examples below, leading digits give thickness in 0.01 mm
+and digits after the letters give maximum loss in 0.01 W/kg.
+
+- JFE non-oriented grades include JN, JNE and JNA (W15/50).
+- JFE grain-oriented grades include JG (standard), JGH (high induction),
+  JGS, JGSD (domains refined by grooves) and JGSE (domain refinement
+  sensitive to heat treatment).
+- Nippon Steel Z is conventional grain-oriented and ZH is high permeability.
+  The grain-oriented grades use loss at 1.7 T and 50 Hz (W17/50).
+
+| Grade | Thickness (mm) | Maximum loss (W/kg) | Rating |
+|-------|----------------|---------------------|--------|
+| 35JN230 | 0.35 | 2.30 | W15/50 |
+| 35JN270 | 0.35 | 2.70 | W15/50 |
+| 35JN300 | 0.35 | 3.00 | W15/50 |
+| 50JN400 | 0.50 | 4.00 | W15/50 |
+| 50JN800 | 0.50 | 8.00 | W15/50 |
+| 50JN1300 | 0.50 | 13.00 | W15/50 |
+| 23ZH90 | 0.23 | 0.90 | W17/50 |
+| 27ZH95 | 0.27 | 0.95 | W17/50 |
 
 ## Typical motor / transformer applications
 
@@ -33,11 +39,11 @@ Examples:
 | Mass-market induction motor (400 V) | 50JN800, 50JN1300 | Cheap, low-thickness OK |
 | Premium / high-efficiency motor | 35JN230, 35JN270 | Lower iron loss |
 | Servo / spindle (high-freq PWM) | 35JN230 + amorphous | Multi-material |
-| Distribution transformer (50 Hz) | 27ZH95, 35ZH95 (GO) | GO direction-fixed |
-| High-frequency reactor (>1 kHz) | 10JNHF / amorphous / ferrite | Thin lam or amorphous |
+| Distribution transformer (50 Hz) | 27ZH95, 30ZH95 (GO) | GO direction-fixed |
+| High-frequency reactor (>1 kHz) | 10JNHF600 / amorphous / ferrite | Thin lam or amorphous |
 | Switching power supply (>50 kHz) | Ferrite (3F3, N87), nanocrystalline | Iron unsuitable |
 
-## Material constants (approximate, sinusoidal at 1.5 T, 50 Hz)
+## Approximate material constants and loss fit coefficients
 
 | Grade | k_h | n | k_c | k_a | mu_r_max | B_sat |
 |-------|-----|---|-----|-----|----------|-------|
@@ -117,9 +123,9 @@ GO usually only in transformer or 1D-flux applications.
 Skin depth in iron at 50 Hz, μ_r=5000, σ=4e6:
 δ = sqrt(2/(ωμσ)) ≈ 0.5 mm
 
-So 0.35 mm and 0.50 mm laminations are BELOW skin depth at 50 Hz — full
-flux penetration.  At 500 Hz (10× freq), δ ≈ 0.16 mm: 0.35 mm lam is
-2× skin depth → significant eddy effect.
+At 50 Hz the skin depth is comparable to the 0.35 mm and 0.50 mm
+lamination thicknesses. At 500 Hz it is about 0.16 mm, so a 0.35 mm
+lamination is about twice the skin depth and eddy effects are significant.
 
 This is why high-frequency motors use thin laminations (0.20 mm or
 amorphous foil 25 μm).
@@ -138,7 +144,7 @@ def get_silicon_steel_knowledge(topic: str = "grades") -> str:
     """Dispatch by topic.
 
     Topics:
-        grades         - JIS grade naming + material constants
+        grades         - JIS and manufacturer grades + material constants
         handling       - Processing effects on iron loss + Building Factor
         all            - Both
     """

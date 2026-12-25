@@ -102,7 +102,7 @@ Phase 3: Transient Thermal Analysis
 | Cu conductivity | sigma_Cu | 57e6 | S/m |
 | Work conductivity | sigma_Fe | 10e6 | S/m |
 | Work relative permeability | mu_r | 1,000 | - |
-| Skin depth (work) | delta | 0.18-0.56 | mm |
+| Skin depth (work) | delta | 0.056 | mm |
 | Work density | rho | 7,800 | kg/m^3 |
 | Work specific heat | c | 467 | J/(kg*K) |
 | Work thermal conductivity | kappa | 46.6 | W/(m*K) |
@@ -120,7 +120,7 @@ mu_r = 1000       # relative permeability
 omega = 2 * np.pi * f
 
 delta = np.sqrt(2 / (omega * mu0 * mu_r * sigma))
-# delta ~ 0.18 mm for iron at 8 kHz
+# delta ~ 0.056 mm for iron at 8 kHz
 ```
 
 The mesh boundary layer near the work surface must resolve the skin depth
@@ -350,7 +350,7 @@ Cubit/Gmsh boundary layers provide graded elements near the surface.
 
 ```python
 # Skin depth parameters
-delta = 0.18e-3  # m (skin depth at 8 kHz for iron, mu_r=1000)
+delta = 0.056e-3  # m (skin depth at 8 kHz, mu_r=1000, sigma=10e6 S/m)
 
 # Boundary layer mesh parameters
 n_layers = 6           # Number of layers
@@ -1656,7 +1656,7 @@ Q = 0.5 * sigma * InnerProduct(E, Conj(E)).real                 # Joule heat [W/
 | `Sair` | Air | Near-field air |
 | `air` | Air | Far-field air |
 
-Boundary layer mesh (`work_skin`) resolves skin depth delta ~ 0.18 mm at 8 kHz.
+Boundary layer mesh (`work_skin`) resolves skin depth delta ~ 0.056 mm at 8 kHz.
 
 ### Thermal Coupling
 
@@ -1780,12 +1780,12 @@ for Karl iteration).
 
 ### ESIM Geometry: Slab vs Cylinder
 
-The ESIM cell problem ODE depends on geometry:
+With time factor exp(+j omega t), the ESIM cell problem ODE depends on geometry:
 
 | Geometry | ODE | Analytical (linear) | Use |
 |----------|-----|---------------------|-----|
-| `slab` | rho*d^2H/dz^2 + jw*mu*H = 0 | cosh(gamma*(a-z))/cosh(gamma*a) | Flat plates |
-| `cylinder` | (rho/r)*d/dr(r*dH/dr) + jw*mu*H = 0 | I0(gamma*r)/I0(gamma*R) | Cylindrical workpieces |
+| `slab` | rho*d^2H/dz^2 - j*omega*mu*H = 0 | cosh(gamma*(a-z))/cosh(gamma*a) | Flat plates |
+| `cylinder` | (rho/r)*d/dr(r*dH/dr) - j*omega*mu*H = 0 | I0(gamma*r)/I0(gamma*R) | Cylindrical workpieces |
 
 Impact on Z_s (mu_r=100, sigma=2e6, R=10mm):
 

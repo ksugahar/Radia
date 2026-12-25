@@ -7,6 +7,7 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Correct knowledge guidance on surface impedance, skin depth, low-frequency MFIE, electrical steel grades, and GMRES storage.
 - ModelIR 1.2.0 adds optional field integration rules and discrete coil load projection.
 - ModelIR 1.2.0 adds four-point thermal conduction quadrature, transient source load evaluation, and centroid and spline options for incremental permeability.
 - Define thermal boundary quadrature and optional nodal coefficient evaluation for natural plate convection.

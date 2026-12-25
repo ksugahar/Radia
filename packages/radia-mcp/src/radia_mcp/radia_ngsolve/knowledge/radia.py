@@ -2490,8 +2490,10 @@ for nonlinear magnetic conductors by solving a 1D cell problem.
 Standard SIBC uses constant Zs = (1+j)/(sigma*delta) (linear mu).
 ESIM solves the 1D penetration problem with nonlinear mu(H):
 
+With time factor exp(+j omega t):
+
 ```
-rho * d^2H/dz^2 + j*omega*mu(|H|)*H = 0
+rho * d^2H/dz^2 - j*omega*mu(|H|)*H = 0
 H(0) = H0 (surface), H(inf) = 0 (bulk)
 ```
 

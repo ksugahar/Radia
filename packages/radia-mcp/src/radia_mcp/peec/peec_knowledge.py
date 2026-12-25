@@ -284,7 +284,7 @@ mu0 = 4e-7 * np.pi
 delta = np.sqrt(2 / (2 * np.pi * freq * mu0 * mu_r * sigma))
 # Copper at 1 MHz: delta ~ 66 um
 # Copper at 100 kHz: delta ~ 209 um
-# Steel at 8 kHz: delta ~ 0.18 mm (mu_r=1000, sigma=10e6)
+# Steel at 8 kHz: delta ~ 0.18 mm (mu_r=100, sigma=10e6)
 ```
 
 ## Which physical direction does nwinc split?  PROBE, don't guess
@@ -494,8 +494,10 @@ Z_s = result["Z"]  # Complex surface impedance [Ohm]
 ```
 
 ESIM solves the 1D cell problem:
+With time factor exp(+j omega t):
+
 ```
-rho * d^2H/ds^2 + j*omega*mu(|H|)*H = 0   for s in [0, inf)
+rho * d^2H/ds^2 - j*omega*mu(|H|)*H = 0   for s in [0, inf)
 ```
 
 Supports complex permeability: mu = mu' - j*mu" (grain eddy current losses).

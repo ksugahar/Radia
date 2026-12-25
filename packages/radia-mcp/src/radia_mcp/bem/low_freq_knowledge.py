@@ -9,7 +9,7 @@ becomes ill-conditioned:
 | Issue | Mechanism |
 |-------|-----------|
 | EFIE breakdown | A-term scales O(ω), φ-term scales O(1/ω) — scale mismatch |
-| MFIE breakdown | Static MFIE kernel non-invertible on simply-connected regions |
+| MFIE at low frequency | Static MFIE has a null space of dimension g on surfaces of genus g >= 1. On simply connected domains MFIE stays well conditioned, but recovering E from its current loses digits through cancellation. |
 | PMCHWT breakdown | J → 0 but M → O(1) — scale mismatch |
 
 Why this matters for validation runtime:
@@ -17,7 +17,7 @@ Why this matters for validation runtime:
 - PEEC coupling at kHz frequencies needs LF-stable formulations
 - ngsolve.bem at DC needs LF stabilization
 
-## Two main fix strategies
+## Fix strategies
 
 1. **Loop-Star basis decomposition** (Vecchi, Wilton-Cwik)
    — split current J into divergence-free (Loop) and curl-free (Star)

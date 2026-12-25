@@ -48,8 +48,10 @@ CELL_PROBLEM = """
 Solves a 1D BVP through the conductor depth (z = 0 surface, z = d center
 for symmetric slab; z = R for cylinder centerline):
 
+With time factor exp(+j omega t):
+
 ```
-rho * d^2 H / dz^2 + j * omega * mu(|H|) * H = 0
+rho * d^2 H / dz^2 - j * omega * mu(|H|) * H = 0
 ```
 
 ## Boundary conditions

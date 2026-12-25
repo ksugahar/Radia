@@ -204,7 +204,7 @@ def magnetic_materials_iron_loss(topic: str = "decision") -> str:
     Args:
         topic: One of:
             "steinmetz_family" - Steinmetz + MSE + iGSE for non-sinusoid
-            "bertotti"         - 3-term decomp + JIS steel constants
+            "bertotti"         - 3-term decomp + electrical steel fit coefficients
             "carstensen"       - AC copper + per-layer iron loss
             "waveform"         - PWM / DC bias corrections + decision tree
             "minor_loops_dc"   - Taitoda 2015 DC-biased k_h(B_m, B_max)
@@ -236,14 +236,14 @@ def periodic_hysteresis_loss_energy_gate(summary_json: str) -> str:
 @mcp.tool()
 def magnetic_materials_silicon_steel(topic: str = "grades") -> str:
     """
-    JIS silicon steel grade database + processing/handling notes.
+    Electrical steel grades (e.g. JIS 35A300 or maker's 35JN230) + processing/handling notes.
 
     Source: public-safe curated corpus
     (94 MB, JFE Steel handbook).
 
     Args:
         topic: One of:
-            "grades"   - JIS naming + material constants table
+            "grades"   - JIS and manufacturer grades + material constants table
             "handling" - Processing effects on iron loss + Building Factor
             "all"      - Both
     """
@@ -309,7 +309,7 @@ def new_magnetic_material_simulation(material_type: str) -> str:
     guidance = {
         "soft_iron": (
             "Soft iron (silicon steel) simulation:\n"
-            "1. Identify JIS grade (e.g., 35JN230)\n"
+            "1. Identify grade (e.g. JIS 35A300 or maker's 35JN230)\n"
             "   → magnetic_materials_silicon_steel('grades')\n"
             "2. DC or AC? Linear or nonlinear?\n"
             "   → magnetic_materials_radia_status('how_to_choose')\n"

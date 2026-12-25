@@ -647,8 +647,8 @@ the wavelength / penetration depth** — the so-called asymptotic limit.
 For laminated iron cores at high frequency this assumption FAILS:
 
 - Lamination period: ~0.4 mm (iron + insulation)
-- Penetration depth δ at 1 kHz in iron (μ_r=5000, σ=4e6 S/m): ~0.5 mm
-- Period / δ ≈ 0.8, NOT << 1
+- Penetration depth δ at 1 kHz in iron (μ_r=5000, σ=4e6 S/m): ~0.11 mm
+- Period / δ ≈ 3.6, well outside the thin-period limit
 
 So classical homogenization gives **wrong effective permeability** in
 this regime.  Schöbinger-Hollaus-Tsukerman 2020 provides a
