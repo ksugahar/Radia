@@ -2,6 +2,21 @@
 
 ## Unreleased (5.8.1)
 
+### Results to check from 5.4.3 to 5.8.0
+
+- **Field of meshes that mix HEX, pyramid and TET cells:** the magnetic field of the solution was wrong without an error or a warning. The charges of pyramids, TETs and their triangular faces were read as those of a HEX. In the cases compared with a direct integral of the charges, the error was 19 % to 7 times the field, at BDM1 and BDM2, near and far from the iron and inside it.
+  - Affected: `radia.Field` and `radia.FieldCoefficient` for H, and B where it is computed from H, on `radia.Solve` results and `radia.MagnetizationSource` with such a mesh, meshes of pyramids only, and what is computed from them. In coupled solves of several bodies the magnetization is affected too, because each body sees the field of the others.
+  - Not affected: the magnetization of a single body, the vector potential, and meshes of HEX or TET cells only.
+  - Recalculate the field. The solution of a single body can be used again.
+
+### Known limits
+
+- **Field near and inside prism meshes:** meshes of prisms only use a fixed quadrature for H. It returns inaccurate values without an error nearer than about half an element and inside the iron. In one compared case the error was 0.6 to 3 % at 0.2 element lengths, 9 to 25 % at 0.1, and 9 to 33 % inside. Use HEX or TET cells there.
+
+### Changes
+
+- Fix the field of mixed meshes, outside and inside the iron.
+- The shape derivatives of single charge blocks and the lattice kernels raise for mixed meshes.
 - Fix singular preconditioner assembly at orders 2 and 3 for general closed 3D FEM-BEM workpieces.
 
 ## 5.8.0

@@ -6475,6 +6475,8 @@ std::vector<double> RadHACApKChargeGram::HexVolumeSelfBlockDirectionalDerivative
 {
     if (!m_hexmode || m_wedgemode) throw std::logic_error(
         "HexVolumeSelfBlockDirectionalDerivative requires a 3D HEX charge Gram");
+    if (!m_hostType.empty()) throw std::invalid_argument(
+        "HexVolumeSelfBlockDirectionalDerivative does not support tet or pyramid hosts of a mixed mesh");
     if (host < 0 || host >= (int)m_cellCharges.size()) throw std::out_of_range("HEX host out of range");
     if (node_velocity.size() != 81) throw std::invalid_argument("node_velocity must have shape (27,3)");
     if (m_hexAffineOrder == 1 && HexPairDuffyEnabled()) {
@@ -6643,6 +6645,8 @@ std::vector<double> RadHACApKChargeGram::HexFaceSelfBlockDirectionalDerivative(
 {
     if (!m_hexmode || m_wedgemode) throw std::logic_error(
         "HexFaceSelfBlockDirectionalDerivative requires a 3D HEX charge Gram");
+    if (!m_hostType.empty()) throw std::invalid_argument(
+        "HexFaceSelfBlockDirectionalDerivative does not support tet or pyramid hosts of a mixed mesh");
     if(host<0||host>=(int)m_faceCharges.size())throw std::out_of_range("HEX face host out of range");
     if(node_velocity.size()!=27)throw std::invalid_argument("node_velocity must have shape (9,3)");
     if (m_hexAffineOrder == 1 && HexPairDuffyEnabled()) {
@@ -9602,7 +9606,7 @@ void RadHACApKChargeGram::FillLatticeKernels(int width, double* kernels) const
 {
     constexpr int channels = 20;
     constexpr int families[] = {0, 8, 12, 16, channels};
-    if (!m_hexmode || m_fillNormalized || !m_image_masks.empty() ||
+    if (!m_hexmode || !m_hostType.empty() || m_fillNormalized || !m_image_masks.empty() ||
         width <= 0 || m_n / channels != width || m_n % channels != 0)
         throw std::invalid_argument("Invalid canonical lattice charge Gram");
 
@@ -9645,7 +9649,7 @@ void RadHACApKChargeGram::FillSymmetricLatticeKernels(
     const std::array<int, 3>& shape, int width, double* kernels) const
 {
     using namespace radia_lattice;
-    if (!m_hexmode || m_fillNormalized || !m_image_masks.empty() ||
+    if (!m_hexmode || !m_hostType.empty() || m_fillNormalized || !m_image_masks.empty() ||
         width <= 0 || m_n / 20 != width || m_n % 20 != 0 ||
         shape[0] <= 0 || shape[1] <= 0 || shape[2] <= 0 ||
         width % shape[2] != 0 || (width / shape[2]) % shape[1] != 0 ||
@@ -14601,7 +14605,7 @@ RadHACApKChargeGram::CreateConfiguredFieldEvaluator(
             return result;
         }();
         std::vector<Host> hosts;
-        auto append = [&](const double* nodes, int dimension, const std::vector<int>& group) {
+        auto append = [&](const double* nodes, int dimension, int type, const std::vector<int>& group) {
             std::vector<Mode> modes;
             for (int id : group) {
                 const double coefficient = charge[static_cast<size_t>(id)];
@@ -14612,7 +14616,10 @@ RadHACApKChargeGram::CreateConfiguredFieldEvaluator(
             if (modes.empty()) return;
             const int node_count = dimension == 3 ? 27 : 9;
             const auto geometry = std::vector<double>(nodes, nodes+3*node_count);
-            auto integrate = [geometry, modes = std::move(modes), dimension](
+            // A TET, TRI or pyramid is the cube collapsed by x = u(1-v)(1-w), y = v(1-w), z = w (TRI: w = 0; pyramid: x = u(1-w)).
+            const bool simplex = type == radia_hdiv_typed::tetHost || type == radia_hdiv_typed::triHost;
+            const bool apex = type == radia_hdiv_typed::tetHost || type == radia_hdiv_typed::pyramidHost;
+            auto integrate = [geometry, modes = std::move(modes), dimension, simplex, apex](
                 const Rule& rule, const rad_hdiv::MappedBox& box, const double* anchor, auto&& sample) {
                 auto evaluate = [&](const double xi[3], double weight) {
                     double x[3];
@@ -14624,6 +14631,12 @@ RadHACApKChargeGram::CreateConfiguredFieldEvaluator(
                         for (int axis = 0; axis < dimension; ++axis)
                             for (int power = 0; power < mode.exponent[axis]; ++power)
                                 value *= xi[axis];
+                        // The collapsed coordinates of the monomial and the measure of the map. A z exponent of -1 is the
+                        // pyramid charge xy/(1-z).
+                        const int side = simplex ? 1 + mode.exponent[0] : 0;
+                        const int top = apex ? 2 + mode.exponent[0] + mode.exponent[1] - (mode.exponent[2] < 0 ? 1 : 0) : 0;
+                        for (int power = 0; power < side; ++power) value *= 1.0 - xi[1];
+                        for (int power = 0; power < top; ++power) value *= 1.0 - xi[2];
                         density += value;
                     }
                     sample(x, density * weight);
@@ -14646,8 +14659,9 @@ RadHACApKChargeGram::CreateConfiguredFieldEvaluator(
                 });
             const std::array<double, 3> low = {host.support[0][0], host.support[0][1], host.support[0][2]};
             const std::array<double, 3> high = {host.support[1][0], host.support[1][1], host.support[1][2]};
+            const size_t more = simplex || apex ? 1 : 0;   // the measure of the collapse raises the degree
             host.field = [integrate = std::move(integrate), cached = std::move(cached),
-                          geometry, dimension, low, high](const double* target,
+                          geometry, dimension, low, high, more](const double* target,
                               const double* direction, double* out) {
                 double reference[3];
                 const double* anchor = dimension == 3 && rad_hdiv::MappedHostAnchor(
@@ -14666,17 +14680,18 @@ RadHACApKChargeGram::CreateConfiguredFieldEvaluator(
                         else QuadQ2MapX(geometry.data(), xi, x);
                     },
                     [&](int level, const rad_hdiv::MappedBox& box, const double* local, auto&& accumulate) {
-                        integrate(rules[static_cast<size_t>(level)], box, local, accumulate);
+                        integrate(rules[static_cast<size_t>(level)+more], box, local, accumulate);
                     });
                 if (!converged)
                     throw std::runtime_error("Mapped HEX field quadrature failed to converge: the target lies on the surface of a HEX host, or too near to it");
             };
             hosts.push_back(std::move(host));
         };
+        const auto type = [&](int host, int other) { return m_hostType.empty() ? other : m_hostType[static_cast<size_t>(host)]; };
         for (int i = 0; i < m_n_el; ++i)
-            append(&m_hexNodes[static_cast<size_t>(i)*81], 3, m_cellCharges[i]);
+            append(&m_hexNodes[static_cast<size_t>(i)*81], 3, type(i, radia_hdiv_typed::hexHost), m_cellCharges[i]);
         for (int i = 0; i < m_hex_n_bf; ++i)
-            append(&m_quadNodes[static_cast<size_t>(i)*27], 2, m_faceCharges[i]);
+            append(&m_quadNodes[static_cast<size_t>(i)*27], 2, type(m_n_el+i, radia_hdiv_typed::quadHost), m_faceCharges[i]);
         auto evaluator = hosts.empty()
             ? rad_hdiv::HDivFieldEvaluator::FromCloud({0,0,0}, {0}, m_image_masks, m_image_signs, options)
             : rad_hdiv::HDivFieldEvaluator::FromMappedTensor(std::move(hosts), m_image_masks,
