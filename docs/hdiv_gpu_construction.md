@@ -62,8 +62,8 @@ first creating CPU coefficient arrays.
 
 Compile Radia-owned CUDA with nvcc and package the same compiled objects in a
 CMake STATIC numerical archive. Python/pybind11 is the first development and
-qualification gateway. A thin plain MEX gateway can link the same archive;
-mexcuda is not a fallback. NG staging remains host C++, outside the CUDA unit.
+qualification gateway. The present MEX gateway links the same archive. The next
+one is built with `mexcuda` from the same source and can take `gpuArray`. NG staging remains host C++, outside the CUDA unit.
 
 Keep creation/destruction and diagnostics inside each linked gateway module;
 do not exchange native handles between gateways. Static linking shares the

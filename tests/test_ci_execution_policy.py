@@ -425,8 +425,8 @@ def test_agent_policies_stay_compact_and_share_one_policy_body():
     assert "docs/operations/ngsolve-fork-lanes.md" in simulink_policy
     lanes = (ROOT / "docs" / "operations" / "ngsolve-fork-lanes.md").read_text(encoding="utf-8")
     assert "Radia-owned MEX kernels never include, link or use TaskManager" in lanes
-    assert "mexcuda is retired; no fallback" in simulink_policy
-    assert "link the same objects/library from plain mex/matlab_add_mex" in simulink_policy
+    assert "The CUDA MEX is built with mexcuda from the same .cu source" in simulink_policy
+    assert "The CPU MEX is a plain mex/matlab_add_mex build" in simulink_policy
     assert all("mexcuda" not in line.lower() or "retired" in line.lower() for line in agents)
     assert "NGSolve-inherited DLLs" in simulink_policy
     assert "CPU numerical default: 1 thread for independent optimization runs" in policy

@@ -2,14 +2,14 @@
 
 Develop the reusable CPU and shared C++/CUDA kernels in `radia`, first exposed
 through Python/pybind11. `radia-simulink` exposes them through thin MATLAB
-plain-MEX gateways (mex/matlab_add_mex) and Simulink blocks. Follow the repository's current compiler,
+gateways (plain MEX for CPU, mexcuda for CUDA) and Simulink blocks. Follow the repository's current compiler,
 runtime, explicit-backend, TaskManager and package-ownership policies.
 
 ## Shared numerical source
 
 Actively share reusable C++/CUDA numerical kernels, domain data structures,
 validation/error logic, lifecycle and host-control code between Python/pybind11
-and MATLAB/plain MEX. Do not maintain a second implementation of the same
+and MATLAB/MEX. Do not maintain a second implementation of the same
 numerical algorithm merely for another binding. Shared electromagnetic domain source belongs
 to `radia`; `radia-simulink` depends on it one-way. Independently released
 packages retain ownership of their own kernels. `radia` must not require
@@ -23,11 +23,14 @@ mean common host scheduling: MATLAB scheduling/S-Function lifecycle, compiler/
 ABI build settings and package integration remain package-owned. Never bring
 NGSolve TaskManager into MEX paths through a shared source dependency.
 
-Build Radia-owned `.cu` kernels and host wrappers once as a shared CMake/nvcc
-CUDA library. Develop first through pybind11; plain `mex` or `matlab_add_mex`
-links the same compiled objects/library. mexcuda is retired; no fallback.
-Record the common library hash and both bindings' link receipts: common source
-alone does not prove common compiled code. Owner-scoped implementation migration
+Radia-owned `.cu` kernels have one source. Python builds them with CMake/nvcc,
+and development starts there through pybind11. The CUDA MEX builds the same
+source with `mexcuda`, so that a gateway can take and return `gpuArray`; the
+CPU MEX stays a plain `mex` or `matlab_add_mex` build. Record the source hash,
+compiler, flags and device target of both builds. The two builds are different
+compiled code: the CUDA MEX passes when it agrees with the Python CPU route
+within the approved tolerance, not bit for bit. A gateway that still links the
+nvcc library keeps that build until it is moved. Owner-scoped implementation migration
 is separate from this policy; no existing route is certified by declaring it.
 
 On Windows use MATLAB-bundled nvcc/CUDA 12.8 and MSVC 14.44; CPU/NGSolve C++
