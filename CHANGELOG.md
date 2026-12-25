@@ -3,15 +3,17 @@
 ## 5.8.0
 
 - The Windows wheel bundles the CUDA modules. Install `radia[gpu]` for the pinned NVIDIA runtime. CPU use needs no NVIDIA packages, and the manylinux x86_64 wheel remains CPU-only.
-- The bundled modules include sm_75 native code and PTX. GPU agreement was tested on sm_75. Newer GPUs compile PTX on first use, which can take many minutes for HDiv-MMM.
+- The bundled modules include sm_75 native code and PTX. Only sm_75 is run in the GPU agreement tests. Newer GPUs compile PTX on first use, which can take many minutes for HDiv-MMM.
 
 ### Results to check from 5.7.0
 
-- **BDM1 HEX across a narrow gap:** the magnetization could be wrong by up to 56 %. BDM2 stayed within 0.8 %.
-- **BDM1 HEX plates:** the magnetization was wrong by about 0.5 %, 14 % and 130 % at element length ratios of 6, 10 and 11.9. Release 5.8.0 leaves the affected pair rule at a ratio of 5.
-- **Curved TET exterior field:** the field differed by 0.01 to 0.4 % on the coarse meshes that were checked.
+The figures are the largest errors in the cases that were compared, not general bounds.
 
-Recalculate 5.7.0 results that depend on these cases. No error or warning was raised.
+- **BDM1 HEX across a narrow gap:** the magnetization was wrong by up to 56 %. BDM2 stayed within 0.8 % in the same cases.
+- **BDM1 HEX plates:** the magnetization was wrong by about 0.5 %, 14 % and 130 % at element length ratios of 6, 10 and 11.9. Release 5.8.0 uses the affected pair rule only up to a length ratio of 5.
+- **Curved TET exterior field:** the field changes by 0.01 to 0.4 % on the coarse meshes that were compared.
+
+Release 5.7.0 gave no error or warning in these cases. Recalculate results that depend on them.
 
 ### Known limits
 
@@ -23,7 +25,7 @@ Recalculate 5.7.0 results that depend on these cases. No error or warning was ra
 
 - Fix a crash in the vector-potential Newton solver when assembling the iron tangent with cached source values on pyramids.
 
-- Fix the edge orientation of the AMS coarse solver (`radia_ams`) on periodic and Kelvin meshes. Edges whose vertex order reverses under the periodic identification had the wrong sign in the discrete gradient, so CG needed far too many iterations and could stop above the residual limit. On a C-type Kelvin mesh of 91,794 tetrahedra one linear step now takes 59 iterations instead of 1,999. Converged solutions are unchanged.
+- Fix the edge orientation of the AMS coarse solver (`radia_ams`) on periodic and Kelvin meshes. Edges whose vertex order reverses under the periodic identification had the wrong sign in the discrete gradient, so CG needed far too many iterations and could stop above the residual limit. On a C-type Kelvin mesh of 91,794 tetrahedra one linear step now takes 59 iterations instead of 1,999. The converged solution of that case is unchanged.
 
 - Fix `radia.SolveHysteresis` at `order=2` with `state_quadrature_order` of 5 or higher. Quadrature states were paired with the wrong points, so earlier results with these settings are invalid; no error was raised. The default order 3 is unaffected.
 - Fix the coil position of ESRF example 7. Both coil layers were centred at the pole base, 178 mm from the beam axis, and 36 % of the coil volume lay inside the iron. They are now centred at 134 mm and 139 mm as in the original notebook. Earlier example 7 fields, exports and meshes are not valid for the original magnet.
@@ -52,7 +54,7 @@ Recalculate 5.7.0 results that depend on these cases. No error or warning was ra
 - ModelIR 1.1 readers reject unknown schema and property names and transforms they cannot apply. The default prim can declare prefixes for annotations.
 - Cyclic sectors of tetrahedra choose the quadrature rule of each rotated pair from its own distance, on the CPU and the GPU, so a sector gives the charge Gram of the full ring. The two differed by up to 7e-5 in single entries.
 - The Gmsh export and the near-field source command reject a `.sol` file whose size does not fit the declared space. NGSolve loads such a file without an error, which gave a wrong field.
-- 3D FEM-BEM linear solves stop at the accuracy that the remaining Newton steps need. Fine meshes no longer spend most iterations on the last steps.
+- 3D FEM-BEM linear solves stop at the accuracy that the remaining Newton steps need. The Newton criterion is unchanged. On one 290,406-DOF nonlinear case the total fell from 1,382 to 800 iterations.
 
 ## radia-gpu 5.7.0
 
