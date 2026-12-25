@@ -53,6 +53,10 @@ public metadata.
 
 Released and development builds need the same qualification.
 
+Gmsh is imported lazily on native post-processing paths. Missing-runtime
+errors name the declared extra. MCP tools never install packages or select
+an alternative runtime automatically.
+
 Each native result/session response includes the exact distribution/native
 version, wheel SHA256 and verified runtime payload hashes. The version range
 does not automatically approve a newly downloaded nightly: before adoption,

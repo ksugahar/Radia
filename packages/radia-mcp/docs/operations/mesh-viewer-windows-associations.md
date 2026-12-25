@@ -22,7 +22,8 @@ do not independently install Gmsh or use `--no-deps`. Record the exact wheels,
 versions, hashes and provenance. The canonical runtime recipe is the
 [Gmsh runtime installation guide](gmsh-development-runtime.md).
 
-A prefix-specific deployment plan must bind the qualified Gmsh
+That guide describes an approved environment, not authorization to change
+system Python. A prefix-specific deployment plan must bind the qualified Gmsh
 wheel and the reviewed `radia-mcp[gmsh]` dependency closure without changing the
 shared release runtime. This document does not yet prescribe that installation.
 
