@@ -1,0 +1,855 @@
+{
+  "space": "Three-dimensional Cartesian models only.",
+  "interfaces": "The strong form holds inside each region. At a material interface without a source on it and without given values the weak form gives continuity of flux . n of the volume terms together: normal flux (scalar), traction (elastic), tangential field strength (magnetic).",
+  "forms": {
+    "heat": {
+      "unknown": "T",
+      "test": "v",
+      "rank": 0,
+      "coefficients": {
+        "c": {
+          "rank": 0,
+          "unit": "J/(m^3 K)",
+          "meaning": "Heat capacity per unit volume.",
+          "attributes": [
+            "material:density",
+            "material:heatCapacity"
+          ],
+          "relation": "density*heatCapacity"
+        },
+        "k": {
+          "rank": 2,
+          "unit": "W/(m K)",
+          "meaning": "thermal conductivity",
+          "attributes": [
+            "material:thermalConductivity",
+            "material:thermalConductivityTensor"
+          ],
+          "relation": "k_tensor if supplied else k_scalar*identity(3)"
+        },
+        "Q": {
+          "rank": 0,
+          "unit": "W/m^3",
+          "meaning": "heat per volume",
+          "attributes": [
+            "distributedSource:volumetricHeating"
+          ]
+        },
+        "q": {
+          "rank": 0,
+          "unit": "W/m^2",
+          "meaning": "Outward heat flux. Positive values remove heat.",
+          "attributes": [
+            "boundary:heatFlux"
+          ]
+        },
+        "h": {
+          "rank": 0,
+          "unit": "W/(m^2 K)",
+          "meaning": "film coefficient",
+          "attributes": [
+            "boundary:heatTransferCoefficient"
+          ]
+        },
+        "Ta": {
+          "rank": 0,
+          "unit": "K",
+          "meaning": "ambient temperature",
+          "attributes": [
+            "boundary:ambientTemperature"
+          ]
+        },
+        "sigma": {
+          "rank": 2,
+          "unit": "S/m",
+          "meaning": "electric conductivity",
+          "attributes": [
+            "material:electricConductivity",
+            "material:electricConductivityTensor"
+          ],
+          "relation": "sigma_tensor if supplied else sigma_scalar*identity(3)"
+        },
+        "V": {
+          "rank": 0,
+          "unit": "V",
+          "meaning": "electric potential of a steady current. No ModelIR attribute directly supplies this coefficient.",
+          "attributes": []
+        },
+        "Vr": {
+          "rank": 0,
+          "unit": "V",
+          "meaning": "real part of the peak phasor of the potential. No ModelIR attribute directly supplies this coefficient.",
+          "attributes": []
+        },
+        "Vi": {
+          "rank": 0,
+          "unit": "V",
+          "meaning": "imaginary part. No ModelIR attribute directly supplies this coefficient.",
+          "attributes": []
+        }
+      },
+      "terms": [
+        {
+          "name": "heat_capacity",
+          "domain": "volume",
+          "strong": "c*dt(T)",
+          "weak": "c*dt(T)*v",
+          "flux": null,
+          "conormal": null,
+          "closes": [],
+          "words": {
+            "study:kind": [
+              "transient"
+            ]
+          }
+        },
+        {
+          "name": "conduction",
+          "domain": "volume",
+          "strong": "-div(matmul(k,grad(T)))",
+          "weak": "dot(matmul(k,grad(T)),grad(v))",
+          "flux": "matmul(k,grad(T))*v",
+          "conormal": "dot(matmul(k,grad(T)),n)",
+          "closes": [],
+          "words": {}
+        },
+        {
+          "name": "volume_heat",
+          "domain": "volume",
+          "strong": "-Q",
+          "weak": "-Q*v",
+          "flux": null,
+          "conormal": null,
+          "closes": [],
+          "words": {
+            "source:kind": [
+              "heat_source"
+            ]
+          }
+        },
+        {
+          "name": "joule_heat_steady",
+          "domain": "volume",
+          "strong": "-dot(matmul(sigma,grad(V)),grad(V))",
+          "weak": "-dot(matmul(sigma,grad(V)),grad(V))*v",
+          "flux": null,
+          "conormal": null,
+          "closes": [],
+          "words": {
+            "coupling:quantity": [
+              "joule_heating"
+            ],
+            "coupling:temporalMode": [
+              "stationary"
+            ]
+          }
+        },
+        {
+          "name": "joule_heat_peak_phasor",
+          "domain": "volume",
+          "strong": "-(dot(matmul(sigma,grad(Vr)),grad(Vr)) + dot(matmul(sigma,grad(Vi)),grad(Vi)))/2",
+          "weak": "-(dot(matmul(sigma,grad(Vr)),grad(Vr)) + dot(matmul(sigma,grad(Vi)),grad(Vi)))/2*v",
+          "flux": null,
+          "conormal": null,
+          "closes": [],
+          "words": {
+            "coupling:quantity": [
+              "joule_heating"
+            ],
+            "coupling:temporalMode": [
+              "period_average"
+            ]
+          }
+        },
+        {
+          "name": "convection",
+          "domain": "surface",
+          "closes": [
+            "conduction"
+          ],
+          "strong": "h*(T-Ta)",
+          "weak": "h*(T-Ta)*v",
+          "flux": null,
+          "conormal": null,
+          "words": {
+            "boundary:kind": [
+              "convection"
+            ]
+          }
+        },
+        {
+          "name": "heat_flux",
+          "domain": "surface",
+          "closes": [
+            "conduction"
+          ],
+          "strong": "q",
+          "weak": "q*v",
+          "flux": null,
+          "conormal": null,
+          "words": {
+            "boundary:kind": [
+              "prescribed_flux"
+            ]
+          }
+        }
+      ],
+      "notes": [
+        "The two Joule terms exclude each other. The phasor term is the time average over one period and takes the electric field as -grad(V) only: no induced part.",
+        "V, Vr and Vi are solution fields. Convert RMS phasors to peak before using the phasor term.",
+        "Q denotes local volumetric heating; a uniform total heat input gives Q equal to power divided by support volume."
+      ],
+      "formulations": [
+        "thermal",
+        "heat_transfer"
+      ],
+      "study_kinds": [
+        "stationary",
+        "transient"
+      ],
+      "definitions": []
+    },
+    "electrostatic": {
+      "unknown": "phi",
+      "test": "v",
+      "rank": 0,
+      "coefficients": {
+        "eps": {
+          "rank": 2,
+          "unit": "F/m",
+          "meaning": "permittivity",
+          "attributes": [
+            "material:relativePermittivity",
+            "material:relativePermittivityTensor"
+          ],
+          "relation": "eps0*(relative_tensor if supplied else relative_scalar*identity(3))"
+        },
+        "rho": {
+          "rank": 0,
+          "unit": "C/m^3",
+          "meaning": "charge per volume",
+          "attributes": [
+            "distributedSource:volumeChargeDensity"
+          ]
+        },
+        "s": {
+          "rank": 0,
+          "unit": "C/m^2",
+          "meaning": "charge per area on the face",
+          "attributes": [
+            "boundary:surfaceChargeDensity"
+          ]
+        },
+        "e": {
+          "rank": 0,
+          "unit": "F/m",
+          "meaning": "permittivity of the homogeneous medium at the open boundary",
+          "attributes": [
+            "material:relativePermittivity"
+          ],
+          "relation": "eps0*relativePermittivity"
+        },
+        "o": {
+          "rank": 1,
+          "unit": "m",
+          "meaning": "centre of the open boundary",
+          "attributes": [
+            "boundary:asymptoticOrigin"
+          ]
+        }
+      },
+      "terms": [
+        {
+          "name": "permittivity",
+          "domain": "volume",
+          "strong": "-div(matmul(eps,grad(phi)))",
+          "weak": "dot(matmul(eps,grad(phi)),grad(v))",
+          "flux": "matmul(eps,grad(phi))*v",
+          "conormal": "dot(matmul(eps,grad(phi)),n)",
+          "closes": [],
+          "words": {}
+        },
+        {
+          "name": "volume_charge",
+          "domain": "volume",
+          "strong": "-rho",
+          "weak": "-rho*v",
+          "flux": null,
+          "conormal": null,
+          "closes": [],
+          "words": {}
+        },
+        {
+          "name": "surface_charge",
+          "domain": "surface",
+          "closes": [
+            "permittivity"
+          ],
+          "strong": "-s",
+          "weak": "-s*v",
+          "flux": null,
+          "conormal": null,
+          "words": {}
+        },
+        {
+          "name": "asymptotic_open_1",
+          "domain": "surface",
+          "closes": [
+            "permittivity"
+          ],
+          "strong": "e*dot(n,x-o)/dot(x-o,x-o)*phi",
+          "weak": "e*dot(n,x-o)/dot(x-o,x-o)*phi*v",
+          "flux": null,
+          "conormal": null,
+          "words": {
+            "boundary:kind": [
+              "asymptotic_open"
+            ]
+          }
+        }
+      ],
+      "notes": [
+        "asymptotic_open_1 is exact for a point charge at o; eps at the face is e times the identity.",
+        "The surface charge term uses the outward electric displacement on the modeled side with zero exterior field.",
+        "Volume charge and surface charge are selected by their density attributes."
+      ],
+      "formulations": [
+        "electrostatic"
+      ],
+      "study_kinds": [
+        "stationary"
+      ],
+      "definitions": []
+    },
+    "steady_current": {
+      "unknown": "V",
+      "test": "v",
+      "rank": 0,
+      "coefficients": {
+        "sigma": {
+          "rank": 2,
+          "unit": "S/m",
+          "meaning": "electric conductivity",
+          "attributes": [
+            "material:electricConductivity",
+            "material:electricConductivityTensor"
+          ],
+          "relation": "sigma_tensor if supplied else sigma_scalar*identity(3)"
+        },
+        "j": {
+          "rank": 0,
+          "unit": "A/m^2",
+          "meaning": "current density into the body. No ModelIR attribute directly supplies this coefficient.",
+          "attributes": []
+        }
+      },
+      "terms": [
+        {
+          "name": "conduction",
+          "domain": "volume",
+          "strong": "-div(matmul(sigma,grad(V)))",
+          "weak": "dot(matmul(sigma,grad(V)),grad(v))",
+          "flux": "matmul(sigma,grad(V))*v",
+          "conormal": "dot(matmul(sigma,grad(V)),n)",
+          "closes": [],
+          "words": {}
+        },
+        {
+          "name": "current_in",
+          "domain": "surface",
+          "closes": [
+            "conduction"
+          ],
+          "strong": "-j",
+          "weak": "-j*v",
+          "flux": null,
+          "conormal": null,
+          "words": {
+            "boundary:kind": [
+              "prescribed_current"
+            ]
+          }
+        }
+      ],
+      "notes": [
+        "No net current may enter a body whose potential is nowhere given.",
+        "For prescribed_current the support is equipotential and its integrated inward current is prescribed. The local j is determined by the solution."
+      ],
+      "formulations": [
+        "electric_currents"
+      ],
+      "study_kinds": [
+        "stationary"
+      ],
+      "definitions": []
+    },
+    "acoustic_frequency": {
+      "unknown": "p",
+      "test": "v",
+      "rank": 0,
+      "coefficients": {
+        "rho": {
+          "rank": 0,
+          "unit": "kg/m^3",
+          "meaning": "density",
+          "attributes": [
+            "material:density"
+          ]
+        },
+        "K": {
+          "rank": 0,
+          "unit": "Pa",
+          "meaning": "bulk modulus",
+          "attributes": [
+            "material:density",
+            "material:soundSpeed"
+          ],
+          "relation": "density*soundSpeed**2"
+        },
+        "w": {
+          "rank": 0,
+          "unit": "rad/s",
+          "meaning": "angular frequency",
+          "attributes": [
+            "study:frequencies"
+          ],
+          "relation": "2*pi*frequency"
+        },
+        "a": {
+          "rank": 0,
+          "unit": "m/s^2",
+          "meaning": "normal acceleration into the fluid",
+          "attributes": [
+            "boundary:normalParticleVelocity",
+            "study:phasorTimeConvention"
+          ],
+          "relation": "-dt(normalParticleVelocity)"
+        }
+      },
+      "terms": [
+        {
+          "name": "stiffness",
+          "domain": "volume",
+          "strong": "-div(grad(p)/rho)",
+          "weak": "dot(grad(p),grad(v))/rho",
+          "flux": "grad(p)/rho*v",
+          "conormal": "dot(grad(p),n)/rho",
+          "closes": [],
+          "words": {}
+        },
+        {
+          "name": "mass",
+          "domain": "volume",
+          "strong": "-w**2/K*p",
+          "weak": "-w**2/K*p*v",
+          "flux": null,
+          "conormal": null,
+          "closes": [],
+          "words": {
+            "study:kind": [
+              "transient",
+              "frequency",
+              "eigenfrequency"
+            ]
+          }
+        },
+        {
+          "name": "normal_acceleration",
+          "domain": "surface",
+          "closes": [
+            "stiffness"
+          ],
+          "strong": "-a",
+          "weak": "-a*v",
+          "flux": null,
+          "conormal": null,
+          "words": {
+            "boundary:kind": [
+              "normal_particle_velocity"
+            ]
+          }
+        }
+      ],
+      "notes": [
+        "a is inward acceleration. For outward velocity phasor U, a = -i*w*U under exp(+jwt) and a = +i*w*U under exp(-jwt). Use the same peak or RMS convention for pressure and velocity."
+      ],
+      "formulations": [
+        "acoustic"
+      ],
+      "study_kinds": [
+        "frequency"
+      ],
+      "definitions": []
+    },
+    "elastic_small": {
+      "unknown": "u",
+      "test": "v",
+      "rank": 1,
+      "coefficients": {
+        "la": {
+          "rank": 0,
+          "unit": "Pa",
+          "meaning": "first Lame constant",
+          "attributes": [
+            "elastic:youngModulus",
+            "elastic:poissonRatio"
+          ],
+          "relation": "youngModulus*poissonRatio/((1+poissonRatio)*(1-2*poissonRatio))"
+        },
+        "mu": {
+          "rank": 0,
+          "unit": "Pa",
+          "meaning": "shear modulus",
+          "attributes": [
+            "elastic:youngModulus",
+            "elastic:poissonRatio"
+          ],
+          "relation": "youngModulus/(2*(1+poissonRatio))"
+        },
+        "rho": {
+          "rank": 0,
+          "unit": "kg/m^3",
+          "meaning": "density",
+          "attributes": [
+            "material:density"
+          ]
+        },
+        "f": {
+          "rank": 1,
+          "unit": "N/m^3",
+          "meaning": "force per volume",
+          "attributes": [
+            "distributedSource:bodyForceDensity"
+          ]
+        },
+        "t": {
+          "rank": 1,
+          "unit": "N/m^2",
+          "meaning": "force per area",
+          "attributes": [
+            "boundary:traction"
+          ]
+        }
+      },
+      "terms": [
+        {
+          "name": "mass",
+          "domain": "volume",
+          "strong": "rho*dt(dt(u))",
+          "weak": "rho*dot(dt(dt(u)),v)",
+          "flux": null,
+          "conormal": null,
+          "closes": [],
+          "words": {
+            "study:kind": [
+              "transient",
+              "frequency",
+              "eigenfrequency"
+            ]
+          }
+        },
+        {
+          "name": "stiffness",
+          "domain": "volume",
+          "strong": "-div(la*div(u)*identity(3) + 2*mu*sym(grad(u)))",
+          "weak": "inner(la*div(u)*identity(3) + 2*mu*sym(grad(u)),sym(grad(v)))",
+          "flux": "matmul(la*div(u)*identity(3) + 2*mu*sym(grad(u)),v)",
+          "conormal": "matmul(la*div(u)*identity(3) + 2*mu*sym(grad(u)),n)",
+          "closes": [],
+          "words": {}
+        },
+        {
+          "name": "body_force",
+          "domain": "volume",
+          "strong": "-f",
+          "weak": "-dot(f,v)",
+          "flux": null,
+          "conormal": null,
+          "closes": [],
+          "words": {
+            "source:kind": [
+              "body_force"
+            ]
+          }
+        },
+        {
+          "name": "traction",
+          "domain": "surface",
+          "closes": [
+            "stiffness"
+          ],
+          "strong": "-t",
+          "weak": "-dot(t,v)",
+          "flux": null,
+          "conormal": null,
+          "words": {
+            "boundary:kind": [
+              "mechanical_surface_load"
+            ]
+          }
+        }
+      ],
+      "notes": [
+        "Isotropic.",
+        "Anisotropic stiffness is outside this isotropic law."
+      ],
+      "formulations": [
+        "elastic"
+      ],
+      "study_kinds": [
+        "stationary",
+        "transient",
+        "frequency",
+        "eigenfrequency"
+      ],
+      "definitions": []
+    },
+    "elastic_green_lagrange_linear": {
+      "unknown": "u",
+      "test": "v",
+      "rank": 1,
+      "coefficients": {
+        "la": {
+          "rank": 0,
+          "unit": "Pa",
+          "meaning": "first Lame constant",
+          "attributes": [
+            "elastic:youngModulus",
+            "elastic:poissonRatio"
+          ],
+          "relation": "youngModulus*poissonRatio/((1+poissonRatio)*(1-2*poissonRatio))"
+        },
+        "mu": {
+          "rank": 0,
+          "unit": "Pa",
+          "meaning": "shear modulus",
+          "attributes": [
+            "elastic:youngModulus",
+            "elastic:poissonRatio"
+          ],
+          "relation": "youngModulus/(2*(1+poissonRatio))"
+        },
+        "f": {
+          "rank": 1,
+          "unit": "N/m^3",
+          "meaning": "force per undeformed volume",
+          "attributes": [
+            "distributedSource:bodyForceDensity"
+          ]
+        },
+        "t": {
+          "rank": 1,
+          "unit": "N/m^2",
+          "meaning": "force per undeformed area",
+          "attributes": [
+            "boundary:traction"
+          ]
+        },
+        "rho": {
+          "rank": 0,
+          "unit": "kg/m^3",
+          "meaning": "Density per undeformed volume.",
+          "attributes": [
+            "material:density"
+          ]
+        }
+      },
+      "definitions": [
+        [
+          "F",
+          "identity(3) + grad(u)"
+        ],
+        [
+          "E",
+          "(matmul(transpose(F),F) - identity(3))/2"
+        ],
+        [
+          "S",
+          "la*trace(E)*identity(3) + 2*mu*E"
+        ],
+        [
+          "P",
+          "matmul(F,S)"
+        ]
+      ],
+      "terms": [
+        {
+          "name": "mass",
+          "domain": "volume",
+          "strong": "rho*dt(dt(u))",
+          "weak": "rho*dot(dt(dt(u)),v)",
+          "flux": null,
+          "conormal": null,
+          "closes": [],
+          "words": {
+            "study:kind": [
+              "transient"
+            ]
+          }
+        },
+        {
+          "name": "stiffness",
+          "domain": "volume",
+          "strong": "-div(P)",
+          "weak": "inner(P,grad(v))",
+          "flux": "matmul(transpose(P),v)",
+          "conormal": "matmul(P,n)",
+          "closes": [],
+          "words": {}
+        },
+        {
+          "name": "body_force",
+          "domain": "volume",
+          "strong": "-f",
+          "weak": "-dot(f,v)",
+          "flux": null,
+          "conormal": null,
+          "closes": [],
+          "words": {
+            "source:kind": [
+              "body_force"
+            ]
+          }
+        },
+        {
+          "name": "traction",
+          "domain": "surface",
+          "closes": [
+            "stiffness"
+          ],
+          "strong": "-t",
+          "weak": "-dot(t,v)",
+          "flux": null,
+          "conormal": null,
+          "words": {
+            "boundary:kind": [
+              "mechanical_surface_load"
+            ]
+          }
+        }
+      ],
+      "notes": [
+        "All integrals, x and n belong to the undeformed body. Isotropic. The stress is linear in the strain E, the equation is nonlinear in u: this is the residual, not a linearised operator.",
+        "Anisotropic stiffness is outside this isotropic law.",
+        "Eigenfrequencies about a deformed state use the tangent of this residual."
+      ],
+      "formulations": [
+        "elastic"
+      ],
+      "study_kinds": [
+        "stationary",
+        "transient"
+      ],
+      "selectors": {
+        "field:finiteStrainLaw": [
+          "green_lagrange_linear"
+        ]
+      }
+    },
+    "magnetostatic_A": {
+      "unknown": "A",
+      "test": "v",
+      "rank": 1,
+      "coefficients": {
+        "nu": {
+          "rank": 2,
+          "unit": "m/H",
+          "meaning": "reluctivity",
+          "attributes": [
+            "material:relativePermeability",
+            "material:relativePermeabilityTensor"
+          ],
+          "relation": "inv(mu0*(relative_tensor if supplied else relative_scalar*identity(3)))"
+        },
+        "Br": {
+          "rank": 1,
+          "unit": "T",
+          "meaning": "remanence",
+          "attributes": [
+            "magnet:remanentFluxDensityNorm",
+            "magnet:directionLaw",
+            "magnet:directionCoefficients"
+          ],
+          "relation": "remanentFluxDensityNorm*resolved_unit_direction"
+        },
+        "J": {
+          "rank": 1,
+          "unit": "A/m^2",
+          "meaning": "current density",
+          "attributes": [
+            "distributedSource:currentDensity"
+          ]
+        },
+        "K": {
+          "rank": 1,
+          "unit": "A/m",
+          "meaning": "surface current density. No ModelIR attribute directly supplies this coefficient.",
+          "attributes": []
+        }
+      },
+      "terms": [
+        {
+          "name": "curl_curl",
+          "domain": "volume",
+          "strong": "curl(matmul(nu,curl(A)))",
+          "weak": "dot(matmul(nu,curl(A)),curl(v))",
+          "flux": "cross(v,matmul(nu,curl(A)))",
+          "conormal": "cross(matmul(nu,curl(A)),n)",
+          "closes": [],
+          "words": {}
+        },
+        {
+          "name": "remanence",
+          "domain": "volume",
+          "strong": "-curl(matmul(nu,Br))",
+          "weak": "-dot(matmul(nu,Br),curl(v))",
+          "flux": "-cross(v,matmul(nu,Br))",
+          "conormal": "-cross(matmul(nu,Br),n)",
+          "closes": [],
+          "words": {}
+        },
+        {
+          "name": "source_current",
+          "domain": "volume",
+          "strong": "-J",
+          "weak": "-dot(J,v)",
+          "flux": null,
+          "conormal": null,
+          "closes": [],
+          "words": {
+            "source:kind": [
+              "current_density"
+            ]
+          }
+        },
+        {
+          "name": "surface_current",
+          "domain": "surface",
+          "closes": [
+            "curl_curl",
+            "remanence"
+          ],
+          "strong": "-K",
+          "weak": "-dot(K,v)",
+          "flux": null,
+          "conormal": null,
+          "words": {}
+        }
+      ],
+      "notes": [
+        "Solvable only if div J = 0 in every region, J . n is continuous across interfaces, and on natural faces J . n equals the surface divergence of K.",
+        "A is fixed only up to a gradient. The gauge is not part of this record; the reader states it. Flux density and field strength do not depend on it.",
+        "K flows on the outer face, n points outward and the field strength outside is zero: n x (0 - H) = K, so H x n = K.",
+        "The order-2 asymptotic open boundary has a surface curl operator and uses its separate specification."
+      ],
+      "formulations": [
+        "magnetostatic",
+        "magnetostatic_A"
+      ],
+      "study_kinds": [
+        "stationary"
+      ],
+      "definitions": []
+    }
+  }
+}

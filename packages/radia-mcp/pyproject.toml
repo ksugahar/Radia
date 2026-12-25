@@ -109,7 +109,7 @@ radia-acoustic-fembem-mcp-config = "radia_mcp.acoustic_fembem.integration:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-"radia_mcp.modelir" = ["schema.usda", "generatedSchema.usda", "plugInfo.json"]
+"radia_mcp.modelir" = ["schema.usda", "generatedSchema.usda", "plugInfo.json", "standard_forms.json"]
 "radia_mcp.blender" = ["colormaps.json"]
 "radia_mcp.induction_heating" = ["prompts/*.md"]
 "radia_mcp.peec" = ["prompts/*.md"]

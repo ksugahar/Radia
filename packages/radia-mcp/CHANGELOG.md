@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Publish the standard three-dimensional ModelIR laws as paired strong and weak forms.
+
 - Define previous-step surface traction integration for prescribed transient steps in ModelIR 1.2.
 
 - Define the Green–Lagrange linear elastic law and its deformed-state eigenfrequency contract in ModelIR 1.2.

@@ -2207,3 +2207,12 @@ energy. `small_strain_deformed_geometry` is incompatible.
 A reader requires \(\det F>0\) at its evaluation points. The law softens
 in compression. Under uniaxial strain the force has zero slope at stretch
 \(1/\sqrt{3}\), a property of the law.
+
+## Strong and weak forms of the standard laws
+
+Each volume residual holds inside its material region. The sum of the
+listed weak integrals is zero for every admissible test function. On a
+natural face the listed volume conormals and the face residual sum to
+zero. Tests are used without complex conjugation. Given values constrain
+the trial and test spaces. The following catalogue covers the listed
+Cartesian laws with their stated assumptions and loads.

@@ -2208,6 +2208,201 @@ A reader requires \(\det F>0\) at its evaluation points. The law softens
 in compression. Under uniaxial strain the force has zero slope at stretch
 \(1/\sqrt{3}\), a property of the law.
 
+## Strong and weak forms of the standard laws
+
+Each volume residual holds inside its material region. The sum of the
+listed weak integrals is zero for every admissible test function. On a
+natural face the listed volume conormals and the face residual sum to
+zero. Tests are used without complex conjugation. Given values constrain
+the trial and test spaces. The following catalogue covers the listed
+Cartesian laws with their stated assumptions and loads.
+
+Three-dimensional Cartesian models only.
+
+The strong form holds inside each region. At a material interface without a source on it and without given values the weak form gives continuity of flux . n of the volume terms together: normal flux (scalar), traction (elastic), tangential field strength (magnetic).
+
+Here n is the outward unit normal and x is the position in metres.
+For a vector u, grad(u)[i,j] is the derivative of u[i] in direction j.
+Divergence contracts the last index. The product * requires a scalar operand.
+
+### heat
+
+Formulations `thermal`, `heat_transfer`. Studies `stationary`, `transient`.
+Unknown `T` and test `v` have rank 0.
+
+| Coefficient | Rank | Unit | Meaning | Attributes | Relation |
+|---|---|---|---|---|---|
+| `c` | 0 | J/(m^3 K) | Heat capacity per unit volume. | `material:density`, `material:heatCapacity` | `density*heatCapacity` |
+| `k` | 2 | W/(m K) | thermal conductivity | `material:thermalConductivity`, `material:thermalConductivityTensor` | `k_tensor if supplied else k_scalar*identity(3)` |
+| `Q` | 0 | W/m^3 | heat per volume | `distributedSource:volumetricHeating` | — |
+| `q` | 0 | W/m^2 | Outward heat flux. Positive values remove heat. | `boundary:heatFlux` | — |
+| `h` | 0 | W/(m^2 K) | film coefficient | `boundary:heatTransferCoefficient` | — |
+| `Ta` | 0 | K | ambient temperature | `boundary:ambientTemperature` | — |
+| `sigma` | 2 | S/m | electric conductivity | `material:electricConductivity`, `material:electricConductivityTensor` | `sigma_tensor if supplied else sigma_scalar*identity(3)` |
+| `V` | 0 | V | electric potential of a steady current. No ModelIR attribute directly supplies this coefficient. | — | — |
+| `Vr` | 0 | V | real part of the peak phasor of the potential. No ModelIR attribute directly supplies this coefficient. | — | — |
+| `Vi` | 0 | V | imaginary part. No ModelIR attribute directly supplies this coefficient. | — | — |
+
+
+| Term | Domain | Strong | Weak | Flux | Conormal | Closes | Selection |
+|---|---|---|---|---|---|---|---|
+| `heat_capacity` | volume | `c*dt(T)` | `c*dt(T)*v` | — | — | — | `study:kind = transient` |
+| `conduction` | volume | `-div(matmul(k,grad(T)))` | `dot(matmul(k,grad(T)),grad(v))` | `matmul(k,grad(T))*v` | `dot(matmul(k,grad(T)),n)` | — | — |
+| `volume_heat` | volume | `-Q` | `-Q*v` | — | — | — | `source:kind = heat_source` |
+| `joule_heat_steady` | volume | `-dot(matmul(sigma,grad(V)),grad(V))` | `-dot(matmul(sigma,grad(V)),grad(V))*v` | — | — | — | `coupling:quantity = joule_heating`, `coupling:temporalMode = stationary` |
+| `joule_heat_peak_phasor` | volume | `-(dot(matmul(sigma,grad(Vr)),grad(Vr)) + dot(matmul(sigma,grad(Vi)),grad(Vi)))/2` | `-(dot(matmul(sigma,grad(Vr)),grad(Vr)) + dot(matmul(sigma,grad(Vi)),grad(Vi)))/2*v` | — | — | — | `coupling:quantity = joule_heating`, `coupling:temporalMode = period_average` |
+| `convection` | surface | `h*(T-Ta)` | `h*(T-Ta)*v` | — | — | `conduction` | `boundary:kind = convection` |
+| `heat_flux` | surface | `q` | `q*v` | — | — | `conduction` | `boundary:kind = prescribed_flux` |
+
+- The two Joule terms exclude each other. The phasor term is the time average over one period and takes the electric field as -grad(V) only: no induced part.
+- V, Vr and Vi are solution fields. Convert RMS phasors to peak before using the phasor term.
+- Q denotes local volumetric heating; a uniform total heat input gives Q equal to power divided by support volume.
+
+### electrostatic
+
+Formulations `electrostatic`. Studies `stationary`.
+Unknown `phi` and test `v` have rank 0.
+
+| Coefficient | Rank | Unit | Meaning | Attributes | Relation |
+|---|---|---|---|---|---|
+| `eps` | 2 | F/m | permittivity | `material:relativePermittivity`, `material:relativePermittivityTensor` | `eps0*(relative_tensor if supplied else relative_scalar*identity(3))` |
+| `rho` | 0 | C/m^3 | charge per volume | `distributedSource:volumeChargeDensity` | — |
+| `s` | 0 | C/m^2 | charge per area on the face | `boundary:surfaceChargeDensity` | — |
+| `e` | 0 | F/m | permittivity of the homogeneous medium at the open boundary | `material:relativePermittivity` | `eps0*relativePermittivity` |
+| `o` | 1 | m | centre of the open boundary | `boundary:asymptoticOrigin` | — |
+
+
+| Term | Domain | Strong | Weak | Flux | Conormal | Closes | Selection |
+|---|---|---|---|---|---|---|---|
+| `permittivity` | volume | `-div(matmul(eps,grad(phi)))` | `dot(matmul(eps,grad(phi)),grad(v))` | `matmul(eps,grad(phi))*v` | `dot(matmul(eps,grad(phi)),n)` | — | — |
+| `volume_charge` | volume | `-rho` | `-rho*v` | — | — | — | — |
+| `surface_charge` | surface | `-s` | `-s*v` | — | — | `permittivity` | — |
+| `asymptotic_open_1` | surface | `e*dot(n,x-o)/dot(x-o,x-o)*phi` | `e*dot(n,x-o)/dot(x-o,x-o)*phi*v` | — | — | `permittivity` | `boundary:kind = asymptotic_open` |
+
+- asymptotic_open_1 is exact for a point charge at o; eps at the face is e times the identity.
+- The surface charge term uses the outward electric displacement on the modeled side with zero exterior field.
+- Volume charge and surface charge are selected by their density attributes.
+
+### steady_current
+
+Formulations `electric_currents`. Studies `stationary`.
+Unknown `V` and test `v` have rank 0.
+
+| Coefficient | Rank | Unit | Meaning | Attributes | Relation |
+|---|---|---|---|---|---|
+| `sigma` | 2 | S/m | electric conductivity | `material:electricConductivity`, `material:electricConductivityTensor` | `sigma_tensor if supplied else sigma_scalar*identity(3)` |
+| `j` | 0 | A/m^2 | current density into the body. No ModelIR attribute directly supplies this coefficient. | — | — |
+
+
+| Term | Domain | Strong | Weak | Flux | Conormal | Closes | Selection |
+|---|---|---|---|---|---|---|---|
+| `conduction` | volume | `-div(matmul(sigma,grad(V)))` | `dot(matmul(sigma,grad(V)),grad(v))` | `matmul(sigma,grad(V))*v` | `dot(matmul(sigma,grad(V)),n)` | — | — |
+| `current_in` | surface | `-j` | `-j*v` | — | — | `conduction` | `boundary:kind = prescribed_current` |
+
+- No net current may enter a body whose potential is nowhere given.
+- For prescribed_current the support is equipotential and its integrated inward current is prescribed. The local j is determined by the solution.
+
+### acoustic_frequency
+
+Formulations `acoustic`. Studies `frequency`.
+Unknown `p` and test `v` have rank 0.
+
+| Coefficient | Rank | Unit | Meaning | Attributes | Relation |
+|---|---|---|---|---|---|
+| `rho` | 0 | kg/m^3 | density | `material:density` | — |
+| `K` | 0 | Pa | bulk modulus | `material:density`, `material:soundSpeed` | `density*soundSpeed**2` |
+| `w` | 0 | rad/s | angular frequency | `study:frequencies` | `2*pi*frequency` |
+| `a` | 0 | m/s^2 | normal acceleration into the fluid | `boundary:normalParticleVelocity`, `study:phasorTimeConvention` | `-dt(normalParticleVelocity)` |
+
+
+| Term | Domain | Strong | Weak | Flux | Conormal | Closes | Selection |
+|---|---|---|---|---|---|---|---|
+| `stiffness` | volume | `-div(grad(p)/rho)` | `dot(grad(p),grad(v))/rho` | `grad(p)/rho*v` | `dot(grad(p),n)/rho` | — | — |
+| `mass` | volume | `-w**2/K*p` | `-w**2/K*p*v` | — | — | — | `study:kind = transient`, `study:kind = frequency`, `study:kind = eigenfrequency` |
+| `normal_acceleration` | surface | `-a` | `-a*v` | — | — | `stiffness` | `boundary:kind = normal_particle_velocity` |
+
+- a is inward acceleration. For outward velocity phasor U, a = -i*w*U under exp(+jwt) and a = +i*w*U under exp(-jwt). Use the same peak or RMS convention for pressure and velocity.
+
+### elastic_small
+
+Formulations `elastic`. Studies `stationary`, `transient`, `frequency`, `eigenfrequency`.
+Unknown `u` and test `v` have rank 1.
+
+| Coefficient | Rank | Unit | Meaning | Attributes | Relation |
+|---|---|---|---|---|---|
+| `la` | 0 | Pa | first Lame constant | `elastic:youngModulus`, `elastic:poissonRatio` | `youngModulus*poissonRatio/((1+poissonRatio)*(1-2*poissonRatio))` |
+| `mu` | 0 | Pa | shear modulus | `elastic:youngModulus`, `elastic:poissonRatio` | `youngModulus/(2*(1+poissonRatio))` |
+| `rho` | 0 | kg/m^3 | density | `material:density` | — |
+| `f` | 1 | N/m^3 | force per volume | `distributedSource:bodyForceDensity` | — |
+| `t` | 1 | N/m^2 | force per area | `boundary:traction` | — |
+
+
+| Term | Domain | Strong | Weak | Flux | Conormal | Closes | Selection |
+|---|---|---|---|---|---|---|---|
+| `mass` | volume | `rho*dt(dt(u))` | `rho*dot(dt(dt(u)),v)` | — | — | — | `study:kind = transient`, `study:kind = frequency`, `study:kind = eigenfrequency` |
+| `stiffness` | volume | `-div(la*div(u)*identity(3) + 2*mu*sym(grad(u)))` | `inner(la*div(u)*identity(3) + 2*mu*sym(grad(u)),sym(grad(v)))` | `matmul(la*div(u)*identity(3) + 2*mu*sym(grad(u)),v)` | `matmul(la*div(u)*identity(3) + 2*mu*sym(grad(u)),n)` | — | — |
+| `body_force` | volume | `-f` | `-dot(f,v)` | — | — | — | `source:kind = body_force` |
+| `traction` | surface | `-t` | `-dot(t,v)` | — | — | `stiffness` | `boundary:kind = mechanical_surface_load` |
+
+- Isotropic.
+- Anisotropic stiffness is outside this isotropic law.
+
+### elastic_green_lagrange_linear
+
+Formulations `elastic`. Studies `stationary`, `transient`.
+Unknown `u` and test `v` have rank 1.
+Selection requires `field:finiteStrainLaw = green_lagrange_linear`.
+
+| Coefficient | Rank | Unit | Meaning | Attributes | Relation |
+|---|---|---|---|---|---|
+| `la` | 0 | Pa | first Lame constant | `elastic:youngModulus`, `elastic:poissonRatio` | `youngModulus*poissonRatio/((1+poissonRatio)*(1-2*poissonRatio))` |
+| `mu` | 0 | Pa | shear modulus | `elastic:youngModulus`, `elastic:poissonRatio` | `youngModulus/(2*(1+poissonRatio))` |
+| `f` | 1 | N/m^3 | force per undeformed volume | `distributedSource:bodyForceDensity` | — |
+| `t` | 1 | N/m^2 | force per undeformed area | `boundary:traction` | — |
+| `rho` | 0 | kg/m^3 | Density per undeformed volume. | `material:density` | — |
+
+- `F = identity(3) + grad(u)`
+- `E = (matmul(transpose(F),F) - identity(3))/2`
+- `S = la*trace(E)*identity(3) + 2*mu*E`
+- `P = matmul(F,S)`
+
+| Term | Domain | Strong | Weak | Flux | Conormal | Closes | Selection |
+|---|---|---|---|---|---|---|---|
+| `mass` | volume | `rho*dt(dt(u))` | `rho*dot(dt(dt(u)),v)` | — | — | — | `study:kind = transient` |
+| `stiffness` | volume | `-div(P)` | `inner(P,grad(v))` | `matmul(transpose(P),v)` | `matmul(P,n)` | — | — |
+| `body_force` | volume | `-f` | `-dot(f,v)` | — | — | — | `source:kind = body_force` |
+| `traction` | surface | `-t` | `-dot(t,v)` | — | — | `stiffness` | `boundary:kind = mechanical_surface_load` |
+
+- All integrals, x and n belong to the undeformed body. Isotropic. The stress is linear in the strain E, the equation is nonlinear in u: this is the residual, not a linearised operator.
+- Anisotropic stiffness is outside this isotropic law.
+- Eigenfrequencies about a deformed state use the tangent of this residual.
+
+### magnetostatic_A
+
+Formulations `magnetostatic`, `magnetostatic_A`. Studies `stationary`.
+Unknown `A` and test `v` have rank 1.
+
+| Coefficient | Rank | Unit | Meaning | Attributes | Relation |
+|---|---|---|---|---|---|
+| `nu` | 2 | m/H | reluctivity | `material:relativePermeability`, `material:relativePermeabilityTensor` | `inv(mu0*(relative_tensor if supplied else relative_scalar*identity(3)))` |
+| `Br` | 1 | T | remanence | `magnet:remanentFluxDensityNorm`, `magnet:directionLaw`, `magnet:directionCoefficients` | `remanentFluxDensityNorm*resolved_unit_direction` |
+| `J` | 1 | A/m^2 | current density | `distributedSource:currentDensity` | — |
+| `K` | 1 | A/m | surface current density. No ModelIR attribute directly supplies this coefficient. | — | — |
+
+
+| Term | Domain | Strong | Weak | Flux | Conormal | Closes | Selection |
+|---|---|---|---|---|---|---|---|
+| `curl_curl` | volume | `curl(matmul(nu,curl(A)))` | `dot(matmul(nu,curl(A)),curl(v))` | `cross(v,matmul(nu,curl(A)))` | `cross(matmul(nu,curl(A)),n)` | — | — |
+| `remanence` | volume | `-curl(matmul(nu,Br))` | `-dot(matmul(nu,Br),curl(v))` | `-cross(v,matmul(nu,Br))` | `-cross(matmul(nu,Br),n)` | — | — |
+| `source_current` | volume | `-J` | `-dot(J,v)` | — | — | — | `source:kind = current_density` |
+| `surface_current` | surface | `-K` | `-dot(K,v)` | — | — | `curl_curl`, `remanence` | — |
+
+- Solvable only if div J = 0 in every region, J . n is continuous across interfaces, and on natural faces J . n equals the surface divergence of K.
+- A is fixed only up to a gradient. The gauge is not part of this record; the reader states it. Flux density and field strength do not depend on it.
+- K flows on the outer face, n points outward and the field strength outside is zero: n x (0 - H) = K, so H x n = K.
+- The order-2 asymptotic open boundary has a surface curl operator and uses its separate specification.
+
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.

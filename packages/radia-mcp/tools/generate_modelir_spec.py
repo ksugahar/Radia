@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 import re
 from runpy import run_path
@@ -168,9 +169,50 @@ def schema_fields(prims):
     return "".join(f"{prim.name}.{prop.name}\n" for prim in prims for prop in prim.properties)
 
 
+def standard_forms_chapter():
+    """Render the catalogue verbatim where it gives mathematical expressions."""
+    catalogue = json.loads(SCHEMA.with_name("standard_forms.json").read_text(encoding="utf-8"))
+    lines = ["", catalogue["space"], "", catalogue["interfaces"], "",
+             "Here n is the outward unit normal and x is the position in metres.",
+             "For a vector u, grad(u)[i,j] is the derivative of u[i] in direction j.",
+             "Divergence contracts the last index. The product * requires a scalar operand.", ""]
+    for name, form in catalogue["forms"].items():
+        formulations = ", ".join(f"`{item}`" for item in form["formulations"])
+        studies = ", ".join(f"`{item}`" for item in form["study_kinds"])
+        lines.extend([f"### {name}", "", f"Formulations {formulations}. Studies {studies}.",
+                      f"Unknown `{form['unknown']}` and test `{form['test']}` have rank {form['rank']}."])
+        for attribute, tokens in form.get("selectors", {}).items():
+            lines.append(f"Selection requires `{attribute} = {', '.join(tokens)}`.")
+        lines.extend(["", "| Coefficient | Rank | Unit | Meaning | Attributes | Relation |",
+                      "|---|---|---|---|---|---|"])
+        for symbol, coefficient in form["coefficients"].items():
+            attrs = ", ".join(f"`{attr}`" for attr in coefficient["attributes"]) or "—"
+            relation = f"`{coefficient['relation']}`" if "relation" in coefficient else "—"
+            lines.append(
+                f"| `{symbol}` | {coefficient['rank']} | {coefficient['unit']} | "
+                f"{coefficient['meaning']} | {attrs} | {relation} |"
+            )
+        lines.append("")
+        for symbol, expression in form["definitions"]:
+            lines.append(f"- `{symbol} = {expression}`")
+        lines.extend(["", "| Term | Domain | Strong | Weak | Flux | Conormal | Closes | Selection |",
+                      "|---|---|---|---|---|---|---|---|"])
+        for term in form["terms"]:
+            expressions = [f"`{term[key]}`" if term[key] else "—"
+                           for key in ("strong", "weak", "flux", "conormal")]
+            closes = ", ".join(f"`{item}`" for item in term["closes"]) or "—"
+            words = ", ".join(f"`{key} = {token}`" for key, tokens in term["words"].items()
+                              for token in tokens) or "—"
+            cells = [f"`{term['name']}`", term["domain"], *expressions, closes, words]
+            lines.append("| " + " | ".join(cells) + " |")
+        lines.extend(["", *(f"- {note}" for note in form["notes"]), ""])
+    return lines
+
+
 def render():
     _layer, prims = schema_prims()
     lines = [(DOCS / "spec-v1-intro.md").read_text(encoding="utf-8").rstrip()]
+    lines.extend(standard_forms_chapter())
     lines.extend(["", "## Typed USD schema", "",
                   "Generated from `schema.usda`. Required fields are conditional on the solve profile.",
                   "A dash in the unit column indicates a nonphysical property or a unit",
@@ -226,4 +268,7 @@ def render():
 if __name__ == "__main__":
     (DOCS / "spec-v1.md").write_text(render(), encoding="utf-8", newline="\n")
     _, prims = schema_prims()
-    (DOCS / "fields-v1.txt").write_text(schema_fields(prims), encoding="utf-8", newline="\n")
+    fields = DOCS / "fields-v1.txt"
+    field_text = schema_fields(prims)
+    if fields.read_text(encoding="utf-8") != field_text:
+        fields.write_text(field_text, encoding="utf-8", newline="\n")
