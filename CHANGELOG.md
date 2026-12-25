@@ -1,6 +1,25 @@
 # Changelog
 
-## Unreleased
+## 5.8.0
+
+- The Windows wheel bundles the CUDA modules. Install `radia[gpu]` for the pinned NVIDIA runtime. CPU use needs no NVIDIA packages, and the manylinux x86_64 wheel remains CPU-only.
+- The bundled modules include sm_75 native code and PTX. GPU agreement was tested on sm_75. Newer GPUs compile PTX on first use, which can take many minutes for HDiv-MMM.
+
+### Results to check from 5.7.0
+
+- **BDM1 HEX across a narrow gap:** the magnetization could be wrong by up to 56 %. BDM2 stayed within 0.8 %.
+- **BDM1 HEX plates:** the magnetization was wrong by about 0.5 %, 14 % and 130 % at element length ratios of 6, 10 and 11.9. Release 5.8.0 leaves the affected pair rule at a ratio of 5.
+- **Curved TET exterior field:** the field differed by 0.01 to 0.4 % on the coarse meshes that were checked.
+
+Recalculate 5.7.0 results that depend on these cases. No error or warning was raised.
+
+### Known limits
+
+- Two-way coupling between the coil and the workpiece is not included in 3D FEM-BEM.
+- BDM1 HEX shape derivatives raise for elements more elongated than 5.
+- Small HEX problems can take longer on the CPU than in 5.7.0.
+
+### Changes
 
 - Fix a crash in the vector-potential Newton solver when assembling the iron tangent with cached source values on pyramids.
 
@@ -31,11 +50,7 @@
   reached 14 % at 10. They have no shape derivative: it raises beyond a length ratio of 5.
 - Add depth-temperature ESIM for induction heating of solid round bars. The axisymmetric workflow accepts a temperature-dependent electromagnetic material and deposits the calculated loss in the workpiece volume.
 - ModelIR 1.1 readers reject unknown schema and property names and transforms they cannot apply. The default prim can declare prefixes for annotations.
-
-## 5.8.0
-
-- The Windows wheel bundles the CUDA modules. Install `radia[gpu]` for the pinned NVIDIA runtime. CPU use needs no NVIDIA packages, and the manylinux x86_64 wheel remains CPU-only.
-- The bundled modules include sm_75 native code and PTX. GPU agreement was tested on sm_75. Newer GPUs compile PTX on first use, which can take many minutes for HDiv-MMM.
+- 3D FEM-BEM linear solves stop at the accuracy that the remaining Newton steps need. Fine meshes no longer spend most iterations on the last steps.
 
 ## radia-gpu 5.7.0
 
