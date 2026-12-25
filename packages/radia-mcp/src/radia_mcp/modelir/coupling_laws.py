@@ -137,6 +137,34 @@ def _validate_heat_quadrature(stage, coupling, quantity, source):
             _fail(coupling, name, f"got volume support {path}, expected a face")
 
 
+def _validate_temperature_evaluation(stage, coupling, quantity, source, target):
+    name = "coupling:temperatureEvaluation"
+    if _value(coupling, name) is None:
+        return
+    _token(coupling, name, ("first_vertex_point",))
+    if quantity != "temperature":
+        _fail(coupling, name, f"got {quantity}, expected temperature")
+    formulation = _value(_prim(stage, target), "field:formulation")
+    if formulation not in _MAGNETIC:
+        _fail(coupling, name, f"got {formulation}, expected a magnetic field")
+    paths = _targets(coupling, "coupling:supports")
+    if not paths:
+        paths = [path for endpoint in (source, target)
+                 for path in _targets(_prim(stage, endpoint), "field:regions")]
+    bindings = {}
+    for path in paths:
+        prim = _prim(stage, path)
+        for binding in (prim, *(_prim(stage, child) for child in _targets(prim, "region:supports"))):
+            if binding and binding.HasAPI("GeometryBindingAPI"):
+                bindings[binding.GetPath()] = binding
+    digest = "geometry:meshSha256"
+    if not bindings:
+        _fail(coupling, name, f"got no geometry binding, expected one with {digest}")
+    for path, binding in bindings.items():
+        if not _value(binding, digest):
+            _fail(coupling, name, f"binding {path} has no {digest}, expected a mesh digest")
+
+
 def validate_coupling_laws(stage):
     """Check the field coupling vocabulary for ModelIR 1.1 and later."""
     require_schema_registration()
@@ -165,6 +193,7 @@ def validate_coupling_laws(stage):
             _fail(prim, "coupling:targetField", "requires a field different from the source")
         _validate_options(prim, quantity, source, frequency_studies)
         _validate_force_stress(stage, prims, prim, quantity, source)
+        _validate_temperature_evaluation(stage, prim, quantity, source, target)
         _validate_heat_quadrature(stage, prim, quantity, source)
         if _value(prim, name) is not None:
             if quantity == "thermoelastic_damping":

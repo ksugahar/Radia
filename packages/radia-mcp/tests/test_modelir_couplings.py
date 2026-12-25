@@ -380,3 +380,107 @@ def test_edge_midpoint_quadratic_rule():
         assert actual == expected, (i, j, actual, expected)
     for x, y in points:
         assert tuple(v * (2 * v - 1) for v in (x, y, 1 - x - y)) == (0, 0, 0)
+
+
+@pytest.mark.parametrize("target,binding,digest,error", [
+    ("magnetostatic", "direct", True, None),
+    ("magnetodynamic", "region_support", True, None),
+    ("electric_currents", "direct", True, "electric_currents.*expected a magnetic field"),
+    ("magnetostatic", "direct", False, "has no geometry:meshSha256"),
+    ("magnetostatic", None, False, "got no geometry binding"),
+])
+def test_temperature_evaluation_conformance(target, binding, digest, error):
+    from pxr import Sdf
+
+    stage = record()
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.2.0")
+    source, target_path = fields(stage, "thermal", target)
+    transfer = coupling(stage, "temperature", source, target_path,
+                        temperatureEvaluation="first_vertex_point")
+    if binding:
+        values = [("geometry:meshAsset", Sdf.AssetPath("mesh.vol")),
+                  ("geometry:meshSha256", "a" * 64)] if digest else []
+        mesh = api(stage, "Binding", "GeometryBindingAPI", values)
+        if binding == "direct":
+            transfer.GetRelationship("coupling:supports").SetTargets([mesh.GetPath()])
+        else:
+            region = api(stage, "Region", "RegionAPI", [],
+                         [("region:supports", [mesh.GetPath()])])
+            stage.GetPrimAtPath(source).GetRelationship("field:regions").SetTargets([region.GetPath()])
+    stage = round_trip(stage)
+    if error:
+        with pytest.raises(ValueError, match=error):
+            validate_laws(stage)
+    else:
+        validate_laws(stage)
+
+
+def test_first_vertex_point_depends_on_file_order():
+    from fractions import Fraction
+
+    # Express a and b as (rational part, coefficient of sqrt(5)).
+    a = (Fraction(1, 4), Fraction(3, 20))
+    b = (Fraction(1, 4), Fraction(-1, 20))
+    assert tuple(x + 3 * y for x, y in zip(a, b)) == (1, 0)
+    # In a unit tetrahedron the x coordinate is the weight on (1, 0, 0).
+    vertices = ((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1))
+    weights = (a, b, b, b)
+    original_x = tuple(sum(vertex[0] * weight[i] for vertex, weight in zip(vertices, weights))
+                       for i in range(2))
+    swapped = (vertices[1], vertices[0], *vertices[2:])
+    swapped_x = tuple(sum(vertex[0] * weight[i] for vertex, weight in zip(swapped, weights))
+                      for i in range(2))
+    assert (original_x, swapped_x) == (b, a)
+
+
+@pytest.mark.parametrize("word,token", [
+    ("heatQuadrature", "four_point"),
+    ("temperatureEvaluation", "first_vertex_point"),
+])
+def test_coupling_discretization_words_require_1_2(word, token):
+    stage = record()
+    coupling(stage, "electromagnetic_loss", *fields(stage, "magnetostatic", "thermal"),
+             **{word: token})
+    with pytest.raises(ValueError, match=rf"{word}.*1\.2\.0"):
+        round_trip(stage)
+
+
+@pytest.mark.parametrize("word,token,quantity,source,target", [
+    ("heatQuadrature", "four_point", "electromagnetic_loss", "magnetostatic", "thermal"),
+    ("temperatureEvaluation", "first_vertex_point", "temperature", "thermal", "magnetostatic"),
+])
+def test_coupling_discretization_solve_refusal(tmp_path, capsys, word, token, quantity, source, target):
+    from radia_mcp.modelir import ModelIR
+    from radia_mcp.modelir.entry import modelir_solve, solve_cli
+    from radia_mcp.modelir.solve import SolveModelIR, SolveModelIRNative
+    from pxr import Sdf, Usd
+
+    path = tmp_path / "coupling.usda"
+    usd_io.write_model(path, ModelIR("coupling"))
+    stage = Usd.Stage.Open(str(path))
+    transfer = coupling(stage, quantity, *fields(stage, source, target), **{word: token})
+    if word == "temperatureEvaluation":
+        binding = api(stage, "Binding", "GeometryBindingAPI", [
+            ("geometry:meshAsset", Sdf.AssetPath("mesh.vol")), ("geometry:meshSha256", "a" * 64),
+        ])
+        transfer.GetRelationship("coupling:supports").SetTargets([binding.GetPath()])
+    stage.GetRootLayer().Save()
+    expected = f"coupling:{word}={token}"
+    for solve in (SolveModelIR, SolveModelIRNative):
+        with pytest.raises(ValueError, match=expected):
+            solve(path)
+    assert solve_cli(path, None) == 2
+    assert "radia:input:invalid_argument" in capsys.readouterr().err
+    result = modelir_solve(str(path))
+    assert result.is_error and "radia:input:invalid_argument" in result.content[0].text
+
+
+def test_edge_midpoints_refuses_explicit_volume_support():
+    stage = record()
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.2.0")
+    support = api(stage, "Volume", "GeometryBindingAPI", [("geometry:elementKind", "tet4")])
+    transfer = coupling(stage, "joule_heating", *fields(stage, "electric_currents", "thermal"),
+                        heatQuadrature="edge_midpoints")
+    transfer.GetRelationship("coupling:supports").SetTargets([support.GetPath()])
+    with pytest.raises(ValueError, match="volume support /Model/Volume, expected a face"):
+        validate_laws(round_trip(stage))

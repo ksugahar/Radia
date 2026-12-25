@@ -939,6 +939,7 @@ class "CouplingAPI"
     token coupling:forceStress (allowedTokens = ["maxwell_hb"])
     token coupling:forceStressRegions (allowedTokens = ["all", "nonmagnetic"])
     token coupling:forceQuadrature (allowedTokens = ["four_point"])
+    token coupling:temperatureEvaluation (allowedTokens = ["first_vertex_point"])
     token coupling:heatQuadrature (allowedTokens = ["four_point", "edge_midpoints"])
     token coupling:forceRepresentation (
         allowedTokens = ["body_force_density", "surface_traction", "nodal_force"]

@@ -182,7 +182,8 @@ def _solve_modelir(path, out_path, handles):
     if any(boundary.kind == "surface_radiation" for boundary in model.boundary_conditions):
         unsupported.add("surface_radiation")
     for prim in stage.Traverse():
-        for name in ("study:sourceTimeEvaluation", "coupling:heatQuadrature"):
+        for name in ("study:sourceTimeEvaluation", "coupling:heatQuadrature",
+                     "coupling:temperatureEvaluation"):
             option = prim.GetAttribute(name)
             if option and option.HasAuthoredValueOpinion():
                 unsupported.add(f"{name}={option.Get()}")

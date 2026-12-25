@@ -1899,14 +1899,35 @@ integration rule. When the word is absent, the reader states its rule.
 The reader refuses other element shapes, curved elements or different
 meshes for either rule.
 
-Coupled heat uses only `coupling:heatQuadrature` to state its quadrature.
-
 With `field:surfaceQuadrature = edge_midpoints`, integrate boundary loads
 and sources on triangular faces at the three reference edge midpoints.
 Use a weight of 1/6 times the local surface Jacobian at each point on
 the reference triangle of area 1/2. On a flat affine face each weight is
 one third of the face area. A reader refuses other face shapes with this
 rule and selects its own rule when the word is absent.
+Coupled heat uses only `coupling:heatQuadrature` to state its quadrature.
+
+### Coupled temperature evaluation
+
+From ModelIR 1.2.0, `coupling:temperatureEvaluation = first_vertex_point`
+requires a `temperature` coupling targeting a magnetostatic or
+magnetodynamic field. On straight tetrahedra shared by both fields,
+evaluate the thermal field with its full shape functions once per element.
+Use barycentric weight a on the first vertex listed in the mesh file
+identified by `geometry:meshSha256` and b on the other three vertices,
+using the values of a and b from `coupling:forceQuadrature`. The validator
+requires at least one geometry binding and a digest on every resolved
+binding. Resolve bindings on the coupling supports and their region
+supports. In the absence of coupling supports, use both fields' regions
+and their region supports. The reader refuses if it cannot recover the
+first vertex as listed in the mesh file.
+
+Use that temperature for temperature-dependent permeability, B-H tables,
+and electric conductivity or resistivity. Evaluate tables using their own
+interpolation words. The reader states its rule for other material values.
+This is a discretization convention. Material laws remain defined by the
+material record. A mesh file listing vertices in another order defines a
+different record.
 
 ### Field integration rules
 
@@ -2546,6 +2567,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `coupling:forceStress` | token | — | Optional | — | `maxwell_hb` | Force stress |
 | `coupling:forceStressRegions` | token | — | Optional | — | `all`, `nonmagnetic` | Force stress regions |
 | `coupling:forceQuadrature` | token | — | Optional | — | `four_point` | Force quadrature |
+| `coupling:temperatureEvaluation` | token | — | Optional | — | `first_vertex_point` | Temperature evaluation |
 | `coupling:heatQuadrature` | token | — | Optional | — | `four_point`, `edge_midpoints` | Heat quadrature |
 | `coupling:forceRepresentation` | token | — | Optional | — | `body_force_density`, `surface_traction`, `nodal_force` | Spatial representation of the transferred force, when stated. |
 | `coupling:sourceField` | relationship | — | Required with CouplingAPI from 1.1.0 | — | — | USD target paths for source Field |

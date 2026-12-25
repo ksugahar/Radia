@@ -7,8 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Add ModelIR 1.2.0 `coupling:temperatureEvaluation` validation and solve refusal.
 - Add ModelIR 1.2.0 `coupling:heatQuadrature` validation and solve refusal.
-
 - Correct knowledge guidance on surface impedance, skin depth, low-frequency MFIE, electrical steel grades, and GMRES storage.
 - ModelIR 1.2.0 adds optional field integration rules and discrete coil load projection.
 - ModelIR 1.2.0 adds four-point thermal conduction quadrature, transient source load evaluation, and centroid and spline options for incremental permeability.

@@ -4,6 +4,7 @@ from .registration import require_schema_registration
 
 
 _INTRODUCED_IN = {
+    "coupling:temperatureEvaluation": (1, 2, 0),
     "coupling:heatQuadrature": (1, 2, 0),
     "field:incrementalPermeabilityEvaluation": (1, 2, 0),
     "study:sourceTimeEvaluation": (1, 2, 0),
