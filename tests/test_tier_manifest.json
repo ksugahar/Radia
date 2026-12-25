@@ -1211,6 +1211,7 @@
         "tests/test_cpu_optuna_dependency_boundary.py",
         "tests/test_ci_execution_policy.py",
         "tests/test_ci_monitor.py",
+        "tests/test_simd_portability_contract.py",
         "tests/test_test_tier_policy.py",
         "tests/test_run_test_tier.py",
         "tests/test_docs_notebook_contract.py",
