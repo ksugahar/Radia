@@ -735,6 +735,8 @@
         "tests/feec/test_hdiv_vim_charge_sigma.py",
         "tests/test_accelerator_section_optics.py",
         "tests/test_fin_sweep.py",
+        "tests/feec/test_hdiv_vim_hex_line_kernel.py",
+        "tests/feec/test_hdiv_vim_hex_near_field.py",
         "tests/feec/test_hdiv_vim_hex_near_family.py",
         "tests/test_beam_gridfunction_native.py",
         "tests/feec/test_hdiv_vim_hex_congruent_cache.py",
