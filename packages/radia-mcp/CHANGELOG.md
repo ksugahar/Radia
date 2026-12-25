@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Specify incident and prescribed acoustic excitation and fixed-radius finite rotation in ModelIR 1.2.
+
 - Define a shared ModelIR 1.2 quadrature rule for acoustic–structural interface transfers.
 
 - Define acoustic volume quadrature and transient structural mass quadrature in ModelIR 1.2.

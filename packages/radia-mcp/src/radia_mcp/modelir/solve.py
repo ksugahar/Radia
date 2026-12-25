@@ -183,7 +183,8 @@ def _solve_modelir(path, out_path, handles):
     unsupported.update(boundary.kind for boundary in model.boundary_conditions
                        if boundary.kind in unsupported_boundary_kinds)
     usd_boundary_kinds = {"surface_radiation"}
-    if _stage_version(stage) >= (1, 2, 0):
+    current_rules = _stage_version(stage) >= (1, 2, 0)
+    if current_rules:
         usd_boundary_kinds.update(("floating_conductor", "prescribed_current"))
     for prim in stage.Traverse():
         for name in ("study:sourceTimeEvaluation", "coupling:heatQuadrature",
@@ -197,6 +198,16 @@ def _solve_modelir(path, out_path, handles):
             if relationship and relationship.HasAuthoredTargets():
                 unsupported.add(feature)
         kind = prim.GetAttribute("boundary:kind")
+        if current_rules and kind:
+            if (kind.Get() == "normal_particle_velocity"
+                    and prim.GetAttribute("boundary:excitationForm").Get() == "incident_wave"):
+                unsupported.add("boundary:excitationForm=incident_wave")
+            if (kind.Get() == "prescribed_rotation"
+                    and prim.GetAttribute("boundary:rotationRadiusFixed").Get() is not None):
+                radius_fixed = prim.GetAttribute("boundary:rotationRadiusFixed").Get()
+                if not radius_fixed:
+                    raise ValueError("boundary:rotationRadiusFixed=false has no defined meaning")
+                unsupported.add("boundary:rotationRadiusFixed=true")
         if kind and kind.Get() in usd_boundary_kinds:
             unsupported.add(kind.Get())
     if unsupported:

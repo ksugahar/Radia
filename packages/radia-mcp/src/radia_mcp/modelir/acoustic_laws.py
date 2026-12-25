@@ -100,6 +100,23 @@ def _absorbing_boundary(stage, boundary, studies):
                     _fail(boundary, _ABSORBING_ORIGIN, "origin must lie on the model axis")
 
 
+def _boundary_excitation(stage, boundary, studies):
+    name = "boundary:excitationForm"
+    if not boundary.HasAPI("BoundaryConditionAPI") or _value(boundary, name) is None:
+        return
+    mode = _token(boundary, name, ("incident_wave", "prescribed_motion"))
+    if _value(boundary, "boundary:kind") != "normal_particle_velocity":
+        _fail(boundary, name, "requires normal_particle_velocity")
+    if mode == "incident_wave":
+        fields = _require_fields(stage, boundary, "boundary:field", ("acoustic",))
+        paths = {field.GetPath() for field in fields}
+        applicable = [study for study in studies if not _targets(study, "study:fields")
+                      or paths.intersection(_targets(study, "study:fields"))]
+        if not applicable or any(_value(study, "study:kind") != "frequency" for study in applicable):
+            _fail(boundary, name, "incident_wave requires frequency studies")
+        _attribute_number(boundary, "boundary:normalParticleVelocity")
+
+
 def _incident_wave(stage, wave, studies):
     field_name = "incidentWave:field"
     fields = _require_fields(stage, wave, field_name, ("acoustic",))
@@ -177,6 +194,8 @@ def validate_acoustic_laws(stage):
     acoustic = {prim.GetPath() for prim in prims if _value(prim, "field:formulation") == "acoustic"}
     for prim in prims:
         _absorbing_boundary(stage, prim, studies)
+        if version is None or version >= (1, 2, 0):
+            _boundary_excitation(stage, prim, studies)
         if prim.HasAPI("IncidentWaveAPI"):
             _incident_wave(stage, prim, studies)
         if prim.HasAPI("MaterialAPI"):

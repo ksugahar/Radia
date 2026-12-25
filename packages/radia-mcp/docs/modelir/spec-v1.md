@@ -1127,8 +1127,26 @@ With `exp(+jwt)`, incident pressure is
 `P exp(j (phase - k d · (x - x0)))`, where `k = 2 pi f / c`.
 With `exp(-jwt)`, use the conjugate with the same physical wave parameters.
 Total pressure is incident plus scattered. Wall laws use total pressure and
-the open boundary uses scattered pressure. `boundary:excitationForm`
-`incident_wave` describes a surface excitation.
+the open boundary uses scattered pressure.
+
+From ModelIR 1.2.0, `boundary:excitationForm = incident_wave` on a
+`normal_particle_velocity` boundary of a frequency study describes a normal
+plane wave entering the field. Use the adjoining region's density rho and
+sound speed c, with k = w/c and w the angular frequency. The outward normal
+is n. The signed `boundary:normalParticleVelocity` is vn of the incident wave
+alone, so an entering wave has negative vn. The pressure p is total pressure.
+Superposing p = pi + pr with pi = -rho c vn gives the incident boundary law.
+
+| Excitation form | Time convention | dp/dn |
+|---|---|---|
+| incident_wave | exp(+jwt) | `-2*j*w*rho*vn - j*k*p` |
+| incident_wave | exp(-jwt) | `+2*j*w*rho*vn + j*k*p` |
+| prescribed_motion | exp(+jwt) | `-j*w*rho*vn` |
+| prescribed_motion | exp(-jwt) | `+j*w*rho*vn` |
+
+For prescribed_motion, vn is the prescribed outward velocity.
+`boundary:normalParticleVelocityMagnitude` supplies no direction. A reader
+needs `boundary:normalParticleVelocity` to apply the formula.
 
 A complex density or sound speed uses the matching RealTable and ImaginaryTable
 relationships on the material. Both target property tables on the same
@@ -1679,7 +1697,12 @@ may exceed 2π. With load factor s the director is d = exp(s [θ]×) d₀, with
 [θ]× the matrix that takes the cross product with θ. A reader refuses partial
 activation with geometric nonlinearity enabled. A reader also refuses a shell
 edge where a displacement condition leaves its rotation unstated. The
-`prescribed_rotation` condition describes positional motion.
+`prescribed_rotation` condition describes positional motion. In ModelIR
+1.2.0, with `boundary:rotationRadiusFixed = true`, each point turns about the
+axis by the stated angle at its own radius. Apply the exact finite rotation
+to the components perpendicular to the axis. The displacement along the
+axis is free. The value false has no defined meaning and a reader refuses
+it. Validation continues to accept existing files.
 
 On `edge_load`, `boundary:edgeMomentResultant` is a finite right-handed
 moment in N·m in global axes, total over the record's edges and distributed
@@ -2401,6 +2424,7 @@ Unknown `p` and test `v` have rank 0.
 | `mass` | `field:massQuadrature` | `-w**2/K*p*v` |
 | `normal_acceleration` | `field:surfaceQuadrature` | `-a*v` |
 
+- For boundary:excitationForm = incident_wave, use total pressure p and signed outward incident velocity vn from boundary:normalParticleVelocity. With adjoining material rho and c, k = w/c, the derivative dp/dn is -2*i*w*rho*vn - i*k*p under exp(+jwt) and +2*i*w*rho*vn + i*k*p under exp(-jwt). boundary:normalParticleVelocityMagnitude gives no direction.
 - a is inward acceleration. For outward velocity phasor U, a = -i*w*U under exp(+jwt) and a = +i*w*U under exp(-jwt). Use the same peak or RMS convention for pressure and velocity.
 - Sound speed is real. Losses and moving media are outside this record.
 - boundary:normalParticleVelocityMagnitude states no direction along the normal, so it does not determine a. Use boundary:normalParticleVelocity.
