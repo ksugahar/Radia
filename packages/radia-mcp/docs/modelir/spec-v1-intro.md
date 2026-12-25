@@ -1424,9 +1424,12 @@ temperature Ta at t_n:
 - `boundary:convectionModel = power_law_film`: F = c |T_n - Ta|^n (T_n - Ta).
 - `boundary:convectionModel = natural_plate`: the flux law of that model at
   T_n. Its plate factor and characteristic length do not depend on temperature
-  and follow `field:plateCoefficientEvaluation`.
-- Surface radiation with constant emissivity:
-  F = epsilon sigma_SB (T_n^4 - Ta^4).
+  and follow `field:plateCoefficientEvaluation`. The law is not defined below
+  the ambient temperature. The reader refuses the solve if the converged T_n is
+  below Ta at an integration point of the boundary.
+- Surface radiation to the ambient, `boundary:radiationTarget = ambient`, with
+  constant emissivity: F = epsilon sigma_SB (T_n^4 - Ta^4). Radiation between
+  surfaces, `surface_to_surface`, remains refused.
 
 The one choice applies to every such law in the study. The equation is
 C (T_n - T_(n-1)) / dt_n + K T_n + F(T_n) = f_n, where F sums these laws and K
