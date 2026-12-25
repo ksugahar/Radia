@@ -10,6 +10,7 @@ crystallized as its own package.
 - Add a `skin_layers` meshing topic: skin-depth hexahedra on nested CAD shells, with a tested Cubit example.
 
 - Add an energy-based POD topic and Newton example for coupled eddy currents and saturating iron.
+  The example rejects nonfinite input and no longer reports a zero solution as converged for extreme loads.
 
 - Define floating conductor and prescribed current electrode laws. ModelIR
   1.2 validates floating conductors in USD, and Python boundary records validate

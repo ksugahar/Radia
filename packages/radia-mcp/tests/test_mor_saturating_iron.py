@@ -21,13 +21,14 @@ def test_material_tangent():
 METHODS = ("plain", "common", "separate")
 
 
-@pytest.mark.parametrize("amplitude", [0.2, 3.0, 30.0, 100.0])
-def test_against_scalar_bisection(amplitude):
+@pytest.mark.parametrize("amplitude, ms", [
+    (0.2, 1.0), (3.0, 1.0), (30.0, 1.0), (100.0, 1.0), (3.0, 1.7), (30.0, 0.4)])
+def test_against_scalar_bisection(amplitude, ms):
     # For parallel loading the transverse equations vanish by symmetry.
-    lower, upper = 0.0, 1.0
+    lower, upper = 0.0, ms
     for _ in range(50):
         midpoint = (lower + upper) / 2
-        if 0.7 * midpoint + 0.8 * midpoint / (2 * (1 - midpoint)) < amplitude:
+        if 0.7 * midpoint + 0.8 * midpoint / (2 * (1 - midpoint / ms)) < amplitude:
             lower = midpoint
         else:
             upper = midpoint
@@ -35,11 +36,11 @@ def test_against_scalar_bisection(amplitude):
     solutions = []
     for method in METHODS:
         state, _, converged = solve(0.7 * np.eye(3), np.array([0.8]), np.eye(3)[None],
-                                     np.array([amplitude, 0, 0]), method=method)
+                                     np.array([amplitude, 0, 0]), method=method, ms=ms)
         assert converged
         radius = np.linalg.norm(state)
-        assert radius < 1
-        assert abs(0.7 * radius + 0.8 * radius / (2 * (1 - radius)) - amplitude) <= (
+        assert radius < ms
+        assert abs(0.7 * radius + 0.8 * radius / (2 * (1 - radius / ms)) - amplitude) <= (
             1e-10 * max(1, amplitude)
         )
         np.testing.assert_allclose(state, expected, atol=1e-11, rtol=0)
@@ -75,6 +76,43 @@ def test_coupled_reduced_problems(seed):
         states.append(state)
     for state in states[1:]:
         np.testing.assert_allclose(state, states[0], atol=2e-10, rtol=0)
+
+
+def test_step_fractions_are_distinct():
+    positions = np.linspace(-1.0, 1.0, 200)
+    basis = np.einsum("pk,ij->pikj", np.polynomial.legendre.legvander(positions, 4),
+                      np.eye(3)).reshape(200, 3, 15)
+    load = 10 * np.random.default_rng(119).normal(size=15) / np.repeat(np.arange(1, 6), 3)**2
+    steps = {}
+    for method in METHODS:
+        _, steps[method], converged = solve(0.02 * np.eye(15), np.full(200, 1 / 200), basis,
+                                            load, method=method)
+        assert converged, method
+    assert steps["separate"] < steps["common"] < steps["plain"], steps
+
+
+@pytest.mark.parametrize("method", METHODS)
+def test_extreme_loads_never_report_a_zero_solution(method):
+    def run(amplitude):
+        return solve(np.eye(3), np.ones(1), np.eye(3)[None], np.array([amplitude, 0, 0]),
+                     method=method)
+
+    # Far below saturation H = M / chi, so (1 + 1/2) M equals the load.
+    state, _, converged = run(1e-170)
+    assert converged
+    np.testing.assert_allclose(state, [1e-170 / 1.5, 0, 0], rtol=1e-10)
+    for amplitude in (np.inf, np.nan):
+        with pytest.raises(ValueError, match="load must be finite"):
+            run(amplitude)
+    for amplitude in (1e155, 1e300):
+        _, _, converged = run(amplitude)
+        assert not converged, amplitude
+
+
+@pytest.mark.parametrize("ms", [-1.0, 0.0, np.nan])
+def test_material_rejects_an_invalid_saturation(ms):
+    with pytest.raises(ValueError, match="positive and finite"):
+        material([0, 0, 0], ms=ms)
 
 
 def test_mor_topic():

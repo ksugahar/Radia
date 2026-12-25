@@ -11,6 +11,26 @@ def _require_numpy():
         raise ImportError("The saturating iron example requires NumPy.")
 
 
+def _check(chi, ms, **arrays):
+    if not (0 < chi < np.inf and 0 < ms < np.inf):
+        raise ValueError("chi and ms must be positive and finite.")
+    for name, values in arrays.items():
+        if not np.all(np.isfinite(values)):
+            raise ValueError(f"{name} must be finite.")
+
+
+def _norm(vector):
+    """Euclidean norm whose squares neither overflow nor underflow."""
+    largest = np.max(np.abs(vector))
+    return largest * np.linalg.norm(vector / largest) if largest > 0 else 0.0
+
+
+def _inside(points, ms):
+    """Test |M| < ms; large components are refused before they are squared."""
+    return bool(np.all(np.abs(points) < ms)
+                and np.all(np.linalg.norm(points, axis=-1) < ms))
+
+
 def _material(points, chi, ms):
     radii = np.linalg.norm(points, axis=-1)
     gap = 1 - radii / ms
@@ -22,8 +42,10 @@ def _material(points, chi, ms):
 
 
 def material(state, chi=2.0, ms=1.0):
-    """Return the field, exact tangent and secant reluctivity at one point."""
+    """Return the field, tangent and secant inverse susceptibility at one point."""
     _require_numpy()
+    state = np.asarray(state, dtype=float)
+    _check(chi, ms, state=state)
     radius, gap, unit, nu = _material(state, chi, ms)
     return nu * state, nu * (np.eye(3) + radius / (ms * gap) * np.outer(unit, unit)), nu
 
@@ -38,7 +60,10 @@ def solve(coupling, weights, basis, load, *, method="plain", start=None,
     _require_numpy()
     if method not in ("plain", "common", "separate"):
         raise ValueError(f"Unknown iteration method {method!r}.")
-    state = np.zeros_like(load, dtype=float) if start is None else np.array(start, dtype=float)
+    coupling, weights, basis, load = (
+        np.asarray(values, dtype=float) for values in (coupling, weights, basis, load))
+    state = np.zeros_like(load) if start is None else np.array(start, dtype=float)
+    _check(chi, ms, coupling=coupling, weights=weights, basis=basis, load=load, start=state)
     flat_basis = basis.reshape(-1, len(load))
 
     def evaluate(coordinates):
@@ -50,18 +75,18 @@ def solve(coupling, weights, basis, load, *, method="plain", start=None,
         x = radius / ms
         # Use the first terms of -log(1-x)-x when subtraction loses precision.
         density = np.where(x < 1e-4, x**2 * (0.5 + x * (1/3 + x/4)),
-                           -np.log(gap) - x)
+                           -np.log1p(-x) - x)
         energy = coordinates @ (0.5 * linear - load) + ms**2 / chi * (weights @ density)
-        scale = max(np.linalg.norm(load), np.linalg.norm(linear) + np.linalg.norm(magnetic))
+        scale = max(_norm(load), _norm(linear) + _norm(magnetic))
         return residual, energy, scale, radius, gap, unit, nu
 
-    if not np.all(np.linalg.norm(basis @ state, axis=1) < ms):
+    if not _inside(basis @ state, ms):
         raise ValueError("Initial magnetization must satisfy |M| < Ms.")
     current = evaluate(state)
     secants = current[-1].copy()
     for step in range(max_steps + 1):
         residual, energy, scale, radius, gap, unit, nu = current
-        norm = np.linalg.norm(residual)
+        norm = _norm(residual)
         if norm <= tolerance * scale:
             return state, step, True
         if step == max_steps:
@@ -83,9 +108,9 @@ def solve(coupling, weights, basis, load, *, method="plain", start=None,
         fraction = dual_limit if method == "common" else 1.0
         for _ in range(60):
             trial = state + fraction * direction
-            if np.all(np.linalg.norm(basis @ trial, axis=1) < ms):
+            if _inside(basis @ trial, ms):
                 candidate = evaluate(trial)
-                if candidate[1] < energy or np.linalg.norm(candidate[0]) < norm:
+                if candidate[1] < energy or _norm(candidate[0]) < norm:
                     state, current = trial, candidate
                     dual_fraction = fraction if method == "common" else dual_limit
                     secants += dual_fraction * dual_step

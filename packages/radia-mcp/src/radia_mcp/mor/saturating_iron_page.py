@@ -25,9 +25,12 @@ a ramp and a prescribed net current. Full and reduced models use a
 static initial state, a backward Euler startup step and then BDF2.
 
 The table gives maximum absolute errors over the 15 cases with eight
-current modes. Each entry gives time-integrated copper loss, relative
-time L2 error of net ring current and relative time L2 error of the
-full magnetization state in the energy metric, in percent.
+current modes, solved with the primal-dual iteration below. Each entry
+gives, in percent, the error of time-integrated copper loss, the relative
+time L2 error of net ring current and the relative time L2 error of the
+full magnetization state in the energy metric. The loss error is the
+difference from the full model divided by the full-model loss. Periodic
+cases are scored over the final cycle and the ramp over its whole record.
 
 | Magnetization modes | DC states up to 1.2 T, all test cases held out | Includes the shared static start of all three 1.5 T cases, only their oscillation held out |
 | ---: | ---: | ---: |
@@ -49,14 +52,19 @@ stalled at 16 and 32 modes, while the scaled projected start worked
 at all three sizes.
 
 The safeguarded iteration based on the primal-dual Newton direction
-treats secant reluctivity s as an unknown with sχ(1 − |M|/Ms) = 1.
+treats the secant inverse susceptibility s = H/M as an unknown with sχ(1 − |M|/Ms) = 1.
 It retains a line search, keeps magnetization strictly below saturation
 and checks the original residual with the same scaled tolerance of
-10⁻¹⁰. It completed all 90 runs of this reduced model. The 77 runs
-completed by both solvers agree in the recorded errors to four decimal
-places in percent.
+10⁻¹⁰. With a separate step fraction for s, a further limit that keeps
+0.5% of the distance to Ms and a start from zero, it completed all 90
+runs of this reduced model. Plain Newton completed 77 of them from at
+least one of its two starts: 36 on the first basis and 41 on the second.
+Its 13 failures were not confined to 1.5 T. With 16 modes, the three
+1.0 T cases failed on both bases and the large swing on the second. The
+77 runs agree in the recorded errors to four decimal places in percent.
 
-In a separate one-step static check from zero at 1.5 T, an independent
+In a separate one-step static check from zero at 1.5 T, with at most
+150 iterations and without the 0.5% limit, an independent
 step fraction for the secant unknown solved 6 of 6 basis configurations.
 Plain Newton and the common-fraction iteration each solved 0 of 6.
 One possible explanation is that a few points near Ms limit the common
@@ -89,9 +97,11 @@ On the 111-tetrahedron model, with 8 current and 48 magnetization modes,
 the worst absolute loss errors are 0.128% for energy SVD and 0.121% for
 greedy selection. With 8 current and 16 magnetization modes, they are
 0.638% for energy SVD, 0.748% for sequential upward, 0.766% for greedy
-and 2.279% for sequential downward. All arrangement runs used plain Newton. The downward result covers
-12 of 15 cases. Its three 1.5 T cases did not converge with plain Newton,
-and the primal-dual method was not tried there.
+and 2.279% for sequential downward. Sequential training takes the DC
+states first, then rising (upward) or falling (downward) skin ratio and
+bias. All arrangement runs used plain Newton. The downward result covers
+12 of 15 cases. Its three 1.5 T cases did not converge with plain
+Newton, and the primal-dual method was not tried there.
 
 The 540-tetrahedron full model was compared with an axisymmetric finite
 element reference for one waveform, a 0.05 T swing about 1.2 T at
@@ -106,12 +116,13 @@ The results cover one geometry, one single-valued law without hysteresis
 and azimuthally uniform ring current. Material evaluation uses all
 12,960 points. The resistance, reactance and loss results use the ring
 operators at the stated mesh, a 48 × 4 × 4 quadratic hexahedral grid.
-These comparisons do not test the quadrature of the curved hexahedral ring operators.
-Outside the test range, the static 2.0 T solve converged for one of
-six basis configurations. The relative discrete energy-balance defect
-was at most 1.3 × 10⁻¹¹ where loss exceeds 10⁻⁸ of its peak. In the
-ramp tail, loss falls below 10⁻²⁵ of its peak and the relative defect
-is ill-scaled. The measurements support no speed claim.
+These comparisons do not test the quadrature of the curved hexahedral
+ring operators. At 2.0 T, outside the test range, convergence was
+unreliable: one or two of six configurations met the tolerance depending
+on the run, and some stopped just above it. The relative discrete
+energy-balance defect was at most 1.3 × 10⁻¹¹ where loss exceeds 10⁻⁸ of
+its peak. In the ramp tail, loss falls below 10⁻²⁵ of its peak and the
+relative defect is ill-scaled. The measurements support no speed claim.
 
 The NumPy example is in `radia_mcp.mor.saturating_iron`.
 """
