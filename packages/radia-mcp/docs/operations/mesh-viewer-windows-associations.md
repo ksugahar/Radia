@@ -20,15 +20,9 @@ dependency visible to a later pip command.
 Resolve and review the complete declared dependency closure before applying;
 do not independently install Gmsh or use `--no-deps`. Record the exact wheels,
 versions, hashes and provenance. The canonical runtime recipe is the
-[two-step Gmsh installation](gmsh-development-runtime.md):
+[Gmsh runtime installation guide](gmsh-development-runtime.md).
 
-```text
-pip install --pre --upgrade -i https://gmsh.info/python-packages-dev gmsh
-pip install "radia-mcp[gmsh]"
-```
-
-These commands describe an approved environment, not authorization to change
-system Python. A prefix-specific deployment plan must bind the qualified Gmsh
+A prefix-specific deployment plan must bind the qualified Gmsh
 wheel and the reviewed `radia-mcp[gmsh]` dependency closure without changing the
 shared release runtime. This document does not yet prescribe that installation.
 

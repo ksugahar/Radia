@@ -97,8 +97,7 @@ def test_missing_gmsh_names_declared_extra(monkeypatch):
     monkeypatch.setattr(runtime.importlib.metadata, 'version', absent)
     with pytest.raises(RuntimeError, match=r'radia-mcp\[gmsh\]') as error:
         runtime.verify_runtime_identity()
-    assert 'pip install --pre --upgrade -i https://gmsh.info/python-packages-dev gmsh' in str(error.value)
-    assert 'then pip install "radia-mcp[gmsh]"' in str(error.value)
+    assert 'docs/operations/gmsh-development-runtime.md' in str(error.value)
 
 
 @pytest.fixture

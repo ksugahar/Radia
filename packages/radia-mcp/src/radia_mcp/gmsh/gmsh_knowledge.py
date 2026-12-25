@@ -1939,7 +1939,7 @@ GMSH_UPDATE_QUALIFICATION = """
 
 Canonical sources (checkout resources, not installed-wheel files):
 - `packages/radia-mcp/docs/operations/gmsh-development-runtime.md` owns the
-  installation recipe, the official development index, how the exact wheel
+  PyPI installation recipe, the optional development index, how the exact wheel
   URL and SHA256 are taken from pip's `--report`, and payload provenance.
 - `.agents/skills/gmsh-verify/SKILL.md` owns the structural pre-open check of
   `.geo`/`.msh` launch artifacts.
@@ -1957,8 +1957,9 @@ Two separate claims, never merged:
    means the qualified Gmsh 5 runtime opened the file and returned the fields.
 
 Update sequence (no tool installs packages or picks another runtime):
-1. Install Gmsh alone from the official development index with `--report`,
-   exactly as the canonical guide states; then `radia-mcp[gmsh]` from PyPI.
+1. Follow the canonical guide to install `radia-mcp[gmsh]` from PyPI and
+   identify the Gmsh wheel in the pip report. The guide also covers the
+   optional development index for newer builds.
 2. Retain the selected wheel; verify its SHA256 against the report; record
    provenance with `radia_mcp.gmsh.runtime --wheel ... --record ...`.
 3. Identify the target MCP runtime before claiming anything, from the call

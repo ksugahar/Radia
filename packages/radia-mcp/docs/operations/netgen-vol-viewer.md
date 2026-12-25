@@ -33,12 +33,7 @@ Gmsh/MSH support and all-user associations are separate follow-up work.
 
 The viewer feature uses the existing `radia-mcp[gmsh]` extra; no separate viewer
 extra or ad-hoc Gmsh installation is introduced. Install through the declared
-requirement and official development index:
-
-```text
-pip install --pre --upgrade -i https://gmsh.info/python-packages-dev gmsh
-pip install "radia-mcp[gmsh]"
-```
+requirement using the [Gmsh runtime installation guide](gmsh-development-runtime.md).
 
 Netgen comes from the Radia/NGSolve dependency and must match the sole exact
 `netgen-mesher` pin in the installed Radia package metadata. The `.vol`

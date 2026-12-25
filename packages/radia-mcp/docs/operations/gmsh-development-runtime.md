@@ -8,24 +8,29 @@ their discretization; their display artifacts use strict MSH 4.2. The
 non-point rows in `$Entities` include the embedded-entity count after the
 bounding entities. A final zero represents an empty list.
 
-The Gmsh dependency requirements live only in the package pyproject extras.
-Install Gmsh from its dedicated official development index first, then install
-`radia-mcp[gmsh]` from PyPI. Restrict the development index and pre-release
-selection to Gmsh; other package dependencies use the normal PyPI index.
-README, MCP knowledge and viewer deployment plans link to this canonical recipe:
+The Gmsh dependency requirements live in the package extras. Install the
+released runtime from PyPI through the declared extra:
 
 ```text
-pip install --pre --upgrade -i https://gmsh.info/python-packages-dev gmsh
 pip install "radia-mcp[gmsh]"
 ```
 
-Gmsh is imported lazily on native post-processing paths. Missing-runtime
-errors name the declared extra. MCP tools never install packages or select
-an alternative runtime automatically.
+For reproducible operations, start in a fresh environment and add
+`--report gmsh-install.json` to that command. In the report's `install` array,
+select the entry whose `metadata.name` is `gmsh` (case-insensitive). Read the
+wheel URL from `download_info.url` and the SHA-256 from
+`download_info.archive_info.hashes.sha256`.
 
-For reproducible operations, capture pip's JSON installation report using
-`--report` on the first, Gmsh-only command above. Use the exact wheel URL
-and SHA256 from that report to retain the selected Gmsh artifact. Download that artifact
+To qualify a newer development build, use the official Gmsh development
+index for Gmsh alone. This keeps pre-release selection scoped to Gmsh:
+
+```text
+pip install --pre --upgrade --index-url https://gmsh.info/python-packages-dev --report gmsh-install.json gmsh
+pip install "radia-mcp[gmsh]"
+```
+
+The official wheel can come from PyPI or gmsh.info. Use the URL and SHA-256
+from the report to retain the selected Gmsh artifact. Download that artifact
 without resolving another version, verify its SHA256 against the report,
 and bind it to the actually installed runtime:
 
@@ -46,10 +51,7 @@ its resolved version and hash from that artifact rather than adding another
 policy pin to a script or document. No private wheelhouse path belongs in
 public metadata.
 
-When adopting the released Gmsh on PyPI, update the extra requirement and
-this canonical install recipe together. Runtime guards check the minimum Gmsh version,
-provenance and real MSH 4.2 I/O; they do not impose a second development-only
-version policy. Released and development builds need the same qualification.
+Released and development builds need the same qualification.
 
 Each native result/session response includes the exact distribution/native
 version, wheel SHA256 and verified runtime payload hashes. The version range

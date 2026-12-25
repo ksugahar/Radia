@@ -17,9 +17,7 @@ import zipfile
 from radia_mcp._shared.values import file_sha256 as _sha
 
 _INSTALL_GUIDANCE = (
-    'Install Gmsh first: pip install --pre --upgrade -i '
-    'https://gmsh.info/python-packages-dev gmsh; '
-    'then pip install "radia-mcp[gmsh]". '
+    'Install Gmsh from PyPI with pip install "radia-mcp[gmsh]". '
     'See docs/operations/gmsh-development-runtime.md.'
 )
 

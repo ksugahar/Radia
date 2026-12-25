@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Document PyPI as the default installation route for the Gmsh 5 extra.
+
 - Add ModelIR 1.2.0 `coupling:temperatureEvaluation` validation and solve refusal.
 - Add ModelIR 1.2.0 `coupling:heatQuadrature` validation and solve refusal.
 - Correct knowledge guidance on surface impedance, skin depth, low-frequency MFIE, electrical steel grades, and GMRES storage.

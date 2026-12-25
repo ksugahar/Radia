@@ -12,12 +12,7 @@ loaded node, element and physical-group counts. The tool still returns launch
 acceptance, not proof of a rendered image.
 
 Use the declared extra and the canonical
-[two-step runtime installation](gmsh-development-runtime.md):
-
-```text
-pip install --pre --upgrade -i https://gmsh.info/python-packages-dev gmsh
-pip install "radia-mcp[gmsh]"
-```
+[Gmsh runtime installation guide](gmsh-development-runtime.md).
 
 ## Explicit VOL post-processing view
 
