@@ -347,26 +347,25 @@ __device__ inline double curvedDirectedImage(const FlatDevice& d,std::size_t tar
         d.outerCount[target],d.outerCount[source],
         [&](std::size_t i,double* p){hexImagePoint(m,P+3*i,p);});
 }
-// Use the low rule only when both directions of the folded pair are far.
-// A mixed near/far rotation uses the high rule in both directions.
+// One direction of one image term under the rule already chosen for its own distance.
+__device__ inline double flatDirectedTerm(const FlatDevice& d, std::size_t target, std::size_t source, const HexImage& image,
+                                          bool useLow, bool touch){
+    if (useLow) return flatQuadDotFarImage(d, target, source, image);
+    return d.curved ? curvedDirectedImage(d, target, source, image, touch) : flatDirectedImage(d, target, source, image);
+}
+// Each direction of a rotated pair is one pair of the full ring and takes the rule of its own distance, as on the CPU:
+// across the seam one direction can be far while the other is near. A mirror has equal distances.
 __device__ inline double flatImageTerm(const FlatDevice& d, std::size_t a, std::size_t b, const HexImage& image){
     const auto& target = d.charges[a];
     const auto& source = d.charges[b];
     const bool mirror = image.rotated == 0.0;
-    if (flatImageFar(d, target, source, image) &&
-        (a == b || mirror || flatImageFar(d, source, target, image))) {
-        const double ab = flatQuadDotFarImage(d, a, b, image);
-        return a == b ? ab : 0.5 * (ab + flatQuadDotFarImage(d, b, a, image));
-    }
-    if (d.curved) {
-        const bool touch = curvedImageTouch(target, source, image);
-        const double ab = curvedDirectedImage(d, a, b, image, touch);
-        if (a == b || (mirror && !touch)) return ab;
-        return 0.5 * (ab + curvedDirectedImage(d, b, a, image,
-                                               curvedImageTouch(source, target, image)));
-    }
-    const double ab = flatDirectedImage(d, a, b, image);
-    return a == b ? ab : 0.5 * (ab + flatDirectedImage(d, b, a, image));
+    const bool farAb = flatImageFar(d, target, source, image);
+    const bool farBa = a == b || mirror ? farAb : flatImageFar(d, source, target, image);
+    const bool touch = d.curved && !farAb && curvedImageTouch(target, source, image);
+    const double ab = flatDirectedTerm(d, a, b, image, farAb, touch);
+    // A curved mirror pair apart from its image is an exact transpose and needs one direction.
+    if (a == b || (d.curved && mirror && !farAb && !touch)) return ab;
+    return 0.5 * (ab + flatDirectedTerm(d, b, a, image, farBa, d.curved && !farBa && curvedImageTouch(source, target, image)));
 }
 __device__ inline void flatCanonicalPair(const FlatDevice& d, std::size_t& a, std::size_t& b){
     const auto& target = d.charges[a];
