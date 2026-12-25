@@ -94,7 +94,7 @@ def test_real_production_hex_gettrafo_to_shield_lp_closure():
     from ngsolve.meshes import MakeStructured3DMesh
     from radia.vim._vim import _charge_basis_hex,build_charge_gram
     mesh=MakeStructured3DMesh(hexes=True,nx=1,ny=1,nz=1,
-        mapping=lambda x,y,z:(x+.03*y*z,y+.02*x*z,.1*z+.01*x*y))
+        mapping=lambda x,y,z:(x+.03*y*z,y+.02*x*z,.25*z+.01*x*y))
     fes=ng.HDiv(mesh,order=1); vf=ng.VectorH1(mesh,order=1)
     modes=[]
     for field in ((.01*ng.x,0,0),(0,.01*ng.y,0),(0,0,.01*ng.z)):
