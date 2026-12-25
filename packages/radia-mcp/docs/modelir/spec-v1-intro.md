@@ -1915,12 +1915,19 @@ magnetodynamic field. On straight tetrahedra shared by both fields,
 evaluate the thermal field with its full shape functions once per element.
 Use barycentric weight a on the first vertex listed in the mesh file
 identified by `geometry:meshSha256` and b on the other three vertices,
-using the values of a and b from `coupling:forceQuadrature`. The validator
-requires at least one geometry binding and a digest on every resolved
-binding. Resolve bindings on the coupling supports and their region
-supports. In the absence of coupling supports, use both fields' regions
-and their region supports. The reader refuses if it cannot recover the
-first vertex as listed in the mesh file.
+using the values of a and b from `coupling:forceQuadrature`.
+
+For each explicit coupling support, use its own mesh binding or the
+geometry binding whose `geometry:body` targets the support. Replace a
+region support with its `region:supports` targets when supplied. Surface
+and edge bindings do not participate. The validator requires exactly one
+complete tetrahedral mesh binding per support. Use the element rows
+selected by `geometry:elementIndices` in the identified file and the
+vertex order within each row. In a second-order row the vertices come
+first. The reader checks that the selection covers the whole support and
+can recover the listed first vertex. It refuses if either check fails.
+When coupling supports are absent, the reader applies the same binding
+and coverage rules to every body where both fields meet.
 
 Use that temperature for temperature-dependent permeability, B-H tables,
 and electric conductivity or resistivity. Evaluate tables using their own

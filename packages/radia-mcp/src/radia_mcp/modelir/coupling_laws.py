@@ -147,22 +147,47 @@ def _validate_temperature_evaluation(stage, coupling, quantity, source, target):
     formulation = _value(_prim(stage, target), "field:formulation")
     if formulation not in _MAGNETIC:
         _fail(coupling, name, f"got {formulation}, expected a magnetic field")
-    paths = _targets(coupling, "coupling:supports")
-    if not paths:
-        paths = [path for endpoint in (source, target)
-                 for path in _targets(_prim(stage, endpoint), "field:regions")]
-    bindings = {}
-    for path in paths:
-        prim = _prim(stage, path)
-        for binding in (prim, *(_prim(stage, child) for child in _targets(prim, "region:supports"))):
-            if binding and binding.HasAPI("GeometryBindingAPI"):
-                bindings[binding.GetPath()] = binding
-    digest = "geometry:meshSha256"
-    if not bindings:
-        _fail(coupling, name, f"got no geometry binding, expected one with {digest}")
-    for path, binding in bindings.items():
-        if not _value(binding, digest):
-            _fail(coupling, name, f"binding {path} has no {digest}, expected a mesh digest")
+    supports = _targets(coupling, "coupling:supports")
+    if not supports:
+        return
+
+    from .exterior import _mesh_cell_selection
+
+    bindings = [
+        prim for prim in stage.Traverse()
+        if prim.HasAPI("GeometryBindingAPI") and any(
+            _value(prim, "geometry:" + word) is not None for word in (
+                "meshAsset", "meshSha256", "meshFormat", "meshElementDataset",
+                "meshNodeDataset", "elementKind", "elementIndices",
+            )
+        )
+    ]
+    nonvolume = {"face", "edge", "vertex", "tri3", "tri6", "triangle", "quad4", "quad8"}
+    for path in supports:
+        region = _prim(stage, path)
+        members = (_targets(region, "region:supports")
+                   if region and region.HasAPI("RegionAPI") else [])
+        for support in members or [path]:
+            candidates = [
+                binding for binding in bindings
+                if (binding.GetPath() == support or support in _targets(binding, "geometry:body"))
+                and _value(binding, "geometry:elementKind") not in nonvolume
+            ]
+            candidate_paths = [str(binding.GetPath()) for binding in candidates]
+            context = f"support {support}, candidates {candidate_paths}"
+            for candidate in candidates:
+                if _value(candidate, "geometry:elementKind") is None:
+                    _fail(coupling, name, f"{context}: {candidate.GetPath()} missing geometry:elementKind")
+            if len(candidates) != 1:
+                _fail(coupling, name, f"{context}: expected exactly one volume mesh binding")
+            binding = candidates[0]
+            kind = _value(binding, "geometry:elementKind")
+            if kind not in ("tet4", "tet10"):
+                _fail(coupling, name, f"{context}: got {kind}, expected tet4 or tet10")
+            try:
+                _mesh_cell_selection(binding)
+            except ValueError as error:
+                _fail(coupling, name, f"{context}: {error}")
 
 
 def validate_coupling_laws(stage):

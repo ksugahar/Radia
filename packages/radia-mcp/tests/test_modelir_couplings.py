@@ -382,31 +382,55 @@ def test_edge_midpoint_quadratic_rule():
         assert tuple(v * (2 * v - 1) for v in (x, y, 1 - x - y)) == (0, 0, 0)
 
 
-@pytest.mark.parametrize("target,binding,digest,error", [
-    ("magnetostatic", "direct", True, None),
-    ("magnetodynamic", "region_support", True, None),
-    ("electric_currents", "direct", True, "electric_currents.*expected a magnetic field"),
-    ("magnetostatic", "direct", False, "has no geometry:meshSha256"),
-    ("magnetostatic", None, False, "got no geometry binding"),
+@pytest.mark.parametrize("case,error", [
+    ("direct", None),
+    ("external", None),
+    ("none", r"support /Model/Support, candidates \[\].*exactly one"),
+    ("two", "Support.*Binding.*exactly one"),
+    ("missing_digest", "geometry:meshAsset and geometry:meshSha256 must be supplied together"),
+    ("missing_kind", "Support.*Binding.*missing geometry:elementKind"),
+    ("face_beside_volume", None),
+    ("region_two_members", None),
+    ("hex", "Support.*got hex8, expected tet4 or tet10"),
+    ("no_supports", None),
+    ("electric_target", "electric_currents.*expected a magnetic field"),
 ])
-def test_temperature_evaluation_conformance(target, binding, digest, error):
+def test_temperature_evaluation_conformance(case, error):
     from pxr import Sdf
 
     stage = record()
     stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.2.0")
-    source, target_path = fields(stage, "thermal", target)
-    transfer = coupling(stage, "temperature", source, target_path,
+    target = "electric_currents" if case == "electric_target" else "magnetodynamic"
+    transfer = coupling(stage, "temperature", *fields(stage, "thermal", target),
                         temperatureEvaluation="first_vertex_point")
-    if binding:
-        values = [("geometry:meshAsset", Sdf.AssetPath("mesh.vol")),
-                  ("geometry:meshSha256", "a" * 64)] if digest else []
-        mesh = api(stage, "Binding", "GeometryBindingAPI", values)
-        if binding == "direct":
-            transfer.GetRelationship("coupling:supports").SetTargets([mesh.GetPath()])
-        else:
-            region = api(stage, "Region", "RegionAPI", [],
-                         [("region:supports", [mesh.GetPath()])])
-            stage.GetPrimAtPath(source).GetRelationship("field:regions").SetTargets([region.GetPath()])
+    support = stage.DefinePrim("/Model/Support").GetPath()
+    mesh = {
+        "geometry:meshAsset": Sdf.AssetPath("mesh.vol"),
+        "geometry:meshSha256": "a" * 64,
+        "geometry:meshFormat": "netgen_vol",
+        "geometry:elementKind": "tet10",
+        "geometry:elementIndices": [0],
+    }
+    if case in ("direct", "two", "region_two_members"):
+        api(stage, "Support", "GeometryBindingAPI", mesh.items())
+    if case not in ("direct", "none", "no_supports", "electric_target", "region_two_members"):
+        entries = mesh.copy()
+        if case == "missing_digest":
+            del entries["geometry:meshSha256"]
+        if case == "missing_kind":
+            del entries["geometry:elementKind"]
+        if case == "hex":
+            entries["geometry:elementKind"] = "hex8"
+        api(stage, "Binding", "GeometryBindingAPI", entries.items(), [("geometry:body", [support])])
+    if case == "face_beside_volume":
+        api(stage, "Face", "GeometryBindingAPI", (mesh | {"geometry:elementKind": "tri6"}).items(),
+            [("geometry:body", [support])])
+    if case == "region_two_members":
+        other = api(stage, "Other", "GeometryBindingAPI", (mesh | {"geometry:elementIndices": [1]}).items())
+        support = api(stage, "Region", "RegionAPI", [],
+                      [("region:supports", [support, other.GetPath()])]).GetPath()
+    if case != "no_supports":
+        transfer.GetRelationship("coupling:supports").SetTargets([support])
     stage = round_trip(stage)
     if error:
         with pytest.raises(ValueError, match=error):

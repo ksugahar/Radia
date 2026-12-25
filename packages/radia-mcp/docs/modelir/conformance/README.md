@@ -76,7 +76,7 @@ exercise these ModelIR 1.2.0 cases.
 |---|---|---|---|
 | `coupling:heatQuadrature` | `four_point` | Electromagnetic loss with hysteresis | Electromagnetic loss with dielectric loss |
 | `coupling:heatQuadrature` | `edge_midpoints` | Joule heating from an electric-current field | Joule heating from a magnetic field or on a volume support |
-| `coupling:temperatureEvaluation` | `first_vertex_point` | Temperature targeting a magnetic field with a mesh digest | Electric-current target, geometry binding without a digest, or no geometry binding |
+| `coupling:temperatureEvaluation` | `first_vertex_point` | Temperature targeting a magnetic field with one complete tetrahedral mesh binding per explicit support, or with no explicit supports | Electric-current target, missing or ambiguous binding, incomplete mesh identity, or non-tetrahedral volume binding |
 
 Both words are refused in ModelIR 1.1.0. The solve entry points refuse
 records that request either word before selecting a route.
