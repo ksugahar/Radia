@@ -207,7 +207,11 @@ def test_boundary_derivatives_from_specification(sign):
 @pytest.mark.parametrize("mode,kind,study,velocity,error", [
     ("incident_wave", "normal_particle_velocity", "frequency", -2, None),
     ("incident_wave", "normal_particle_velocity", "transient", -2, "frequency studies"),
-    ("incident_wave", "normal_particle_velocity", "frequency", None, "normalParticleVelocity"),
+    ("incident_wave", "normal_particle_velocity", "frequency", float("nan"), "normalParticleVelocity"),
+    # Missing facts stay unknown: the reader refuses them, not the validator.
+    ("incident_wave", "normal_particle_velocity", "frequency", None, None),
+    ("incident_wave", None, "frequency", -2, None),
+    ("incident_wave", "normal_particle_velocity", None, -2, None),
     ("incident_wave", "absorbing", "frequency", -2, "requires normal_particle_velocity"),
     ("prescribed_motion", "normal_particle_velocity", "transient", 2, None),
     (None, "normal_particle_velocity", "frequency", None, None),
@@ -217,8 +221,9 @@ def test_boundary_excitation(mode, kind, study, velocity, error):
     version = stage.GetDefaultPrim().GetAttribute("model:irVersion")
     version.Set("1.2.0")
     field = api(stage, "Field", "FieldAPI", [("field:formulation", "acoustic")])
-    api(stage, "Study", "StudyAPI", [("study:kind", study)])
-    options = [("boundary:kind", kind)]
+    if study:
+        api(stage, "Study", "StudyAPI", [("study:kind", study)])
+    options = [("boundary:kind", kind)] if kind else []
     if mode:
         options.append(("boundary:excitationForm", mode))
     if velocity is not None:

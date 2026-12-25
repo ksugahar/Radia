@@ -1146,7 +1146,8 @@ Superposing p = pi + pr with pi = -rho c vn gives the incident boundary law.
 
 For prescribed_motion, vn is the prescribed outward velocity.
 `boundary:normalParticleVelocityMagnitude` supplies no direction. A reader
-needs `boundary:normalParticleVelocity` to apply the formula.
+needs `boundary:normalParticleVelocity` to apply the formula and refuses
+the record without it.
 
 A complex density or sound speed uses the matching RealTable and ImaginaryTable
 relationships on the material. Both target property tables on the same
@@ -2424,7 +2425,7 @@ Unknown `p` and test `v` have rank 0.
 | `mass` | `field:massQuadrature` | `-w**2/K*p*v` |
 | `normal_acceleration` | `field:surfaceQuadrature` | `-a*v` |
 
-- For boundary:excitationForm = incident_wave, use total pressure p and signed outward incident velocity vn from boundary:normalParticleVelocity. With adjoining material rho and c, k = w/c, the derivative dp/dn is -2*i*w*rho*vn - i*k*p under exp(+jwt) and +2*i*w*rho*vn + i*k*p under exp(-jwt). boundary:normalParticleVelocityMagnitude gives no direction.
+- For boundary:excitationForm = incident_wave, use total pressure p and signed outward incident velocity vn from boundary:normalParticleVelocity. With adjoining material rho and c, k = w/c, the derivative dp/dn is -2*i*w*rho*vn - i*k*p under exp(+jwt) and +2*i*w*rho*vn + i*k*p under exp(-jwt).
 - a is inward acceleration. For outward velocity phasor U, a = -i*w*U under exp(+jwt) and a = +i*w*U under exp(-jwt). Use the same peak or RMS convention for pressure and velocity.
 - Sound speed is real. Losses and moving media are outside this record.
 - boundary:normalParticleVelocityMagnitude states no direction along the normal, so it does not determine a. Use boundary:normalParticleVelocity.

@@ -105,16 +105,17 @@ def _boundary_excitation(stage, boundary, studies):
     if not boundary.HasAPI("BoundaryConditionAPI") or _value(boundary, name) is None:
         return
     mode = _token(boundary, name, ("incident_wave", "prescribed_motion"))
-    if _value(boundary, "boundary:kind") != "normal_particle_velocity":
+    if _value(boundary, "boundary:kind") not in (None, "normal_particle_velocity"):
         _fail(boundary, name, "requires normal_particle_velocity")
     if mode == "incident_wave":
         fields = _require_fields(stage, boundary, "boundary:field", ("acoustic",))
         paths = {field.GetPath() for field in fields}
         applicable = [study for study in studies if not _targets(study, "study:fields")
                       or paths.intersection(_targets(study, "study:fields"))]
-        if not applicable or any(_value(study, "study:kind") != "frequency" for study in applicable):
+        if any(_value(study, "study:kind") not in (None, "frequency") for study in applicable):
             _fail(boundary, name, "incident_wave requires frequency studies")
-        _attribute_number(boundary, "boundary:normalParticleVelocity")
+        if boundary.GetAttribute("boundary:normalParticleVelocity").HasAuthoredValueOpinion():
+            _attribute_number(boundary, "boundary:normalParticleVelocity")
 
 
 def _incident_wave(stage, wave, studies):

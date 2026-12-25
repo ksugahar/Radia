@@ -1146,7 +1146,8 @@ Superposing p = pi + pr with pi = -rho c vn gives the incident boundary law.
 
 For prescribed_motion, vn is the prescribed outward velocity.
 `boundary:normalParticleVelocityMagnitude` supplies no direction. A reader
-needs `boundary:normalParticleVelocity` to apply the formula.
+needs `boundary:normalParticleVelocity` to apply the formula and refuses
+the record without it.
 
 A complex density or sound speed uses the matching RealTable and ImaginaryTable
 relationships on the material. Both target property tables on the same
