@@ -14,7 +14,6 @@ import math
 import pytest
 
 import radia._radia_pybind as _rp
-from ngsolve import ET, IntegrationRule
 
 
 def _unit_wedge_q2_nodes() -> list[float]:
@@ -29,7 +28,6 @@ def _unit_wedge_q2_nodes() -> list[float]:
 
 
 def _make_wedge_rt1_gram(*, build: bool, image_masks=None, image_signs=None):
-    field_rule = IntegrationRule(ET.TRIG, 5)
     return _rp._ChargeGramHMatrix(
         wedge_cell_nodes=_unit_wedge_q2_nodes(),
         face_nodes=[],
@@ -43,8 +41,6 @@ def _make_wedge_rt1_gram(*, build: bool, image_masks=None, image_signs=None):
         sym_tet_w=[1.0 / 6.0],
         sym_tri_pts=[1.0 / 3.0, 1.0 / 3.0],
         sym_tri_w=[0.5],
-        field_tri_pts=[ip.point[k] for ip in field_rule for k in (0, 1)],
-        field_tri_w=[ip.weight for ip in field_rule],
         gl_out=[0.5],
         gw_out=[1.0],
         gl_in=[0.5],

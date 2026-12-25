@@ -1,5 +1,5 @@
 #pragma once
-// Exterior and interior field of one mapped HEX cell or QUAD face with polynomial reference charges: tensor Gauss rules
+// Exterior and interior field of one mapped cell or face with polynomial reference charges: tensor Gauss rules
 // of rising order until two steps agree; for a target too near for that, the host is bisected towards the target.
 // Shared by the CPU evaluator and the device kernel.
 #include <cmath>
@@ -13,11 +13,12 @@
 
 namespace rad_hdiv {
 
-constexpr int mappedFieldLevels = 13;
-constexpr int mappedFieldOrders[mappedFieldLevels] = {4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 48};
+constexpr int mappedFieldLevels = 8;
+constexpr int mappedFieldOrders[mappedFieldLevels] = {4, 6, 8, 10, 12, 14, 16, 20};
+constexpr int mappedWholeLevels = 4;     // rules tried on the whole host; bisection is cheaper than higher ones
 RAD_HDIV_MAPPED_HD constexpr int MappedFieldOrder(int level)   // the table is not visible in device code
 {
-    return level < 7 ? 4 + 2*level : level < 11 ? 4*(level - 2) : 8*(level - 6);
+    return level < 7 ? 4 + 2*level : 20;
 }
 static_assert([] {
     for (int level = 0; level < mappedFieldLevels; ++level)
@@ -100,6 +101,25 @@ RAD_HDIV_MAPPED_HD inline bool MappedHostAnchor(
     for (int axis = 0; axis < 3; ++axis)
         if (!(target[axis] >= low[axis]-margin && target[axis] <= high[axis]+margin)) return false;
     if (!HexInverse(nodes, target, reference, map)) return false;
+    // HexInverse also returns points that have not converged, and its tolerance is coarse for a thin cell: go on with Newton steps as
+    // long as they halve the distance to the target.
+    double best = 0.0, trial[3] = {reference[0], reference[1], reference[2]};
+    for (int step = 0; step < 40; ++step) {
+        double x[3], j[3][3];
+        map(nodes, trial, x, j);
+        const double r[3] = {x[0]-target[0], x[1]-target[1], x[2]-target[2]};
+        const double distance = std::sqrt(r[0]*r[0] + r[1]*r[1] + r[2]*r[2]);
+        if (!ReferenceFinite(distance) || (step > 0 && !(distance < 0.5*best))) break;
+        best = distance;
+        for (int axis = 0; axis < 3; ++axis) reference[axis] = trial[axis];
+        const double minor[3] = {j[1][1]*j[2][2]-j[1][2]*j[2][1], j[1][2]*j[2][0]-j[1][0]*j[2][2], j[1][0]*j[2][1]-j[1][1]*j[2][0]};
+        const double determinant = j[0][0]*minor[0] + j[0][1]*minor[1] + j[0][2]*minor[2];
+        if (best == 0.0 || determinant == 0.0) break;
+        trial[0] -= (minor[0]*r[0] + (j[0][2]*j[2][1]-j[0][1]*j[2][2])*r[1] + (j[0][1]*j[1][2]-j[0][2]*j[1][1])*r[2])/determinant;
+        trial[1] -= (minor[1]*r[0] + (j[0][0]*j[2][2]-j[0][2]*j[2][0])*r[1] + (j[0][2]*j[1][0]-j[0][0]*j[1][2])*r[2])/determinant;
+        trial[2] -= (minor[2]*r[0] + (j[0][1]*j[2][0]-j[0][0]*j[2][1])*r[1] + (j[0][0]*j[1][1]-j[0][1]*j[1][0])*r[2])/determinant;
+    }
+    if (!(best <= margin)) return false;
     for (int axis = 0; axis < 3; ++axis) {
         if (!(reference[axis] >= -slack && reference[axis] <= 1.0+slack)) return false;
         reference[axis] = reference[axis] < 0.0 ? 0.0 : reference[axis] > 1.0 ? 1.0 : reference[axis];
@@ -131,87 +151,128 @@ struct MappedFieldSum {
     }
 };
 
+RAD_HDIV_MAPPED_HD inline double MappedChange(const double* a, const double* b)
+{
+    return std::sqrt((a[0]-b[0])*(a[0]-b[0]) + (a[1]-b[1])*(a[1]-b[1]) + (a[2]-b[2])*(a[2]-b[2]));
+}
+// Error of the last of three rules of rising order, from its change and the change before: the changes fall geometrically.
+RAD_HDIV_MAPPED_HD inline double MappedRuleError(double change, double before)
+{
+    return change < before ? change*(change/before) : change;
+}
+
 constexpr int mappedBoxDepth = 96;       // pending halves; a target on the surface of the host runs out of them
 constexpr int mappedBoxLimit = 20000;    // boxes of one host
 
-// The field of a host near the target: bisects the longest axis until every box is farther from the target than twice
-// its radius, or holds the anchor with even distances to its sides. Two rules per box give the error estimate.
+// The field of a host near the target: bisects the longest axis until every box is farther from the target than 1.5
+// times its radius, or holds the anchor with even distances to its sides. The changes between rules of rising order
+// estimate the error.
+// If their sum is too large, a second pass also bisects every box whose own estimate is large against the box and the host:
+// in a sheared box around the anchor it never becomes small against the box, but the box itself does against the host.
 template<class Point, class Integrate>
 RAD_HDIV_MAPPED_HD inline bool MappedHostNearField(
     const double* target, const double* direction, int dimension, const double* anchor, double* out, Point point, Integrate integrate)
 {
-    MappedBox pending[mappedBoxDepth];
-    int count = 1;
-    double total[3] = {0.0, 0.0, 0.0}, scale = 0.0, error = 0.0;
-    for (int visited = 0; count > 0; ++visited) {
-        if (visited == mappedBoxLimit) return false;
-        const MappedBox box = pending[--count];
-        double centre[3], middle[3] = {0.0, 0.0, 0.0}, length[3] = {0.0, 0.0, 0.0}, radius = 0.0;
-        for (int a = 0; a < dimension; ++a) middle[a] = box.lo[a] + 0.5*box.len[a];
-        point(middle, centre);
-        for (int corner = 0; corner < (dimension == 3 ? 8 : 4); ++corner) {
-            double xi[3] = {0.0, 0.0, 0.0}, x[3];
-            for (int a = 0; a < dimension; ++a) xi[a] = box.lo[a] + (corner >> a & 1)*box.len[a];
-            point(xi, x);
-            radius = std::fmax(radius, std::sqrt((x[0]-centre[0])*(x[0]-centre[0]) + (x[1]-centre[1])*(x[1]-centre[1])
-                                                 + (x[2]-centre[2])*(x[2]-centre[2])));
-        }
-        int axis = 0;
-        for (int a = 0; a < dimension; ++a) {
-            double low[3] = {middle[0], middle[1], middle[2]}, high[3] = {middle[0], middle[1], middle[2]}, p[3], q[3];
-            low[a] = box.lo[a];
-            high[a] = box.lo[a] + box.len[a];
-            point(low, p);
-            point(high, q);
-            length[a] = std::sqrt((q[0]-p[0])*(q[0]-p[0]) + (q[1]-p[1])*(q[1]-p[1]) + (q[2]-p[2])*(q[2]-p[2]));
-            if (length[a] > length[axis]*(1.0 + 1e-9)) axis = a;
-        }
-        double local[3] = {0.0, 0.0, 0.0};
-        bool holds = anchor != nullptr;
-        for (int a = 0; a < dimension && holds; ++a) {
-            local[a] = (anchor[a] - box.lo[a])/box.len[a];
-            holds = local[a] >= -1e-9 && local[a] <= 1.0 + 1e-9;
-            local[a] = local[a] < 1e-9 ? 0.0 : local[a] > 1.0 - 1e-9 ? 1.0 : local[a];
-        }
-        bool ready;
-        if (holds) {
-            double shortest = 0.0, longest = 0.0;
-            for (int a = 0; a < dimension; ++a)
-                for (int side = 0; side < 2; ++side) {
-                    const double extent = (side ? 1.0 - local[a] : local[a])*length[a];
-                    if (extent == 0.0) continue;
-                    if (shortest == 0.0 || extent < shortest) shortest = extent;
-                    if (extent > longest) { longest = extent; axis = a; }
+    double whole = 0.0;   // magnitude of the host field, from the first pass
+    for (int pass = 0; pass < 2; ++pass) {
+        MappedBox pending[mappedBoxDepth];
+        int count = 1;
+        double total[3] = {0.0, 0.0, 0.0}, scale = 0.0, error = 0.0;
+        for (int visited = 0; count > 0; ++visited) {
+            if (visited == mappedBoxLimit) return false;
+            const MappedBox box = pending[--count];
+            // The image of the box from its 3 x 3 (x 3) lattice: corners alone miss the bulge of a curved box.
+            double lattice[27][3], length[3] = {0.0, 0.0, 0.0}, radius = 0.0;
+            const int nodes = dimension == 3 ? 27 : 9, middle = nodes/2;
+            for (int m = 0; m < nodes; ++m) {
+                const double xi[3] = {box.lo[0] + 0.5*(m%3)*box.len[0], box.lo[1] + 0.5*(m/3%3)*box.len[1],
+                                      dimension == 3 ? box.lo[2] + 0.5*(m/9)*box.len[2] : 0.0};
+                point(xi, lattice[m]);
+            }
+            const double* centre = lattice[middle];
+            const auto apart = [&](int m, int n) {
+                return std::sqrt((lattice[m][0]-lattice[n][0])*(lattice[m][0]-lattice[n][0])
+                                 + (lattice[m][1]-lattice[n][1])*(lattice[m][1]-lattice[n][1])
+                                 + (lattice[m][2]-lattice[n][2])*(lattice[m][2]-lattice[n][2]));
+            };
+            for (int m = 0; m < nodes; ++m) radius = std::fmax(radius, apart(m, middle));
+            int axis = 0;
+            for (int a = 0, step = 1; a < dimension; ++a, step *= 3) {
+                length[a] = apart(middle+step, middle-step);
+                if (length[a] > length[axis]*(1.0 + 1e-9)) axis = a;
+            }
+            double local[3] = {0.0, 0.0, 0.0};
+            bool holds = anchor != nullptr;
+            for (int a = 0; a < dimension && holds; ++a) {
+                local[a] = (anchor[a] - box.lo[a])/box.len[a];
+                holds = local[a] >= -1e-9 && local[a] <= 1.0 + 1e-9;
+                local[a] = local[a] < 1e-9 ? 0.0 : local[a] > 1.0 - 1e-9 ? 1.0 : local[a];
+            }
+            bool ready;
+            if (holds) {
+                double shortest = 0.0, longest = 0.0;
+                for (int a = 0; a < dimension; ++a)
+                    for (int side = 0; side < 2; ++side) {
+                        const double extent = (side ? 1.0 - local[a] : local[a])*length[a];
+                        if (extent == 0.0) continue;
+                        if (shortest == 0.0 || extent < shortest) shortest = extent;
+                        if (extent > longest) { longest = extent; axis = a; }
+                    }
+                ready = longest <= 4.0*shortest;
+            } else {
+                const double d[3] = {target[0]-centre[0], target[1]-centre[1], target[2]-centre[2]};
+                ready = std::sqrt(d[0]*d[0] + d[1]*d[1] + d[2]*d[2]) > 1.5*radius;
+            }
+            if (ready) {
+                // Rules of rising order until the estimate is small. The last one is accepted in the first pass: the sum decides.
+                const int first = holds ? 1 : 0, last = holds ? 6 : 4;
+                MappedFieldSum fine;
+                double change = 0.0, before = 0.0;
+                bool agree = false;
+                for (int level = first; level <= last && !agree; ++level) {
+                    MappedFieldSum next;
+                    integrate(level, box, holds ? local : nullptr, [&](const double* x, double q) { next.add(target, direction, x, q); });
+                    const double step = MappedChange(next.value, fine.value);
+                    fine = next;
+                    if (level == first) continue;
+                    change = MappedRuleError(step, level == first+1 ? 0.0 : before);
+                    before = step;
+                    agree = change <= 1e-8*fine.scale || change <= 1e-10*whole;
                 }
-            ready = longest <= 4.0*shortest;
-        } else {
-            const double d[3] = {target[0]-centre[0], target[1]-centre[1], target[2]-centre[2]};
-            ready = std::sqrt(d[0]*d[0] + d[1]*d[1] + d[2]*d[2]) > 2.0*radius;
-        }
-        if (!ready) {
+                if (pass == 0 || agree) {
+                    for (int a = 0; a < 3; ++a) total[a] += fine.value[a];
+                    scale += fine.scale;
+                    error += change;
+                    continue;
+                }
+            }
             if (count + 2 > mappedBoxDepth) return false;
             for (int side = 0; side < 2; ++side) {
                 MappedBox half = box;
                 half.len[axis] *= 0.5;
                 half.lo[axis] += side*half.len[axis];
                 if (half.lo[axis] + 0.5*half.len[axis] == half.lo[axis]) return false;
+                // On a face, or nearer to it than about 1e-9 of its size, the jump of the field is lost in roundoff.
+                if (dimension == 2 && half.len[axis] < 1e-9) return false;
                 pending[count++] = half;
             }
-            continue;
         }
-        MappedFieldSum coarse, fine;
-        integrate(holds ? 4 : 2, box, holds ? local : nullptr, [&](const double* x, double q) { coarse.add(target, direction, x, q); });
-        integrate(holds ? 6 : 4, box, holds ? local : nullptr, [&](const double* x, double q) { fine.add(target, direction, x, q); });
-        double change = 0.0;
-        for (int a = 0; a < 3; ++a) {
-            total[a] += fine.value[a];
-            change += (fine.value[a]-coarse.value[a])*(fine.value[a]-coarse.value[a]);
+        if (ReferenceFinite(scale) && error <= 2e-7*scale) {
+            for (int a = 0; a < 3; ++a) out[a] += total[a];
+            return true;
         }
-        scale += fine.scale;
-        error += std::sqrt(change);
+        whole = scale;
     }
-    if (!(ReferenceFinite(scale) && error <= 1e-7*scale)) return false;
-    for (int a = 0; a < 3; ++a) out[a] += total[a];
+    return false;
+}
+
+// Whether the target is so near the host that only the bisection is safe: on a face, or at a tiny distance from its middle, the
+// rules of the whole host can agree by symmetry although they miss the jump of the field. On a face the bisection does not end.
+RAD_HDIV_MAPPED_HD inline bool MappedHostClose(const double* target, const double* low, const double* high)
+{
+    const double margin = 0.1*std::fmax(high[0]-low[0], std::fmax(high[1]-low[1], high[2]-low[2]));
+    for (int axis = 0; axis < 3; ++axis)
+        if (!(target[axis] >= low[axis]-margin && target[axis] <= high[axis]+margin)) return false;
     return true;
 }
 
@@ -221,23 +282,27 @@ template<class Integrate>
 RAD_HDIV_MAPPED_HD inline bool MappedHostField(
     const double* target, const double* direction, double* out, Integrate integrate)
 {
-    double previous[3] = {0.0, 0.0, 0.0};
-    int stable = 0;
-    for (int level = 0; level < mappedFieldLevels; ++level) {
+    MappedFieldSum last;
+    double before = 0.0;
+    for (int level = 0; level < mappedWholeLevels; ++level) {
         MappedFieldSum sum;
         integrate(level, [&](const double* x, double q) { sum.add(target, direction, x, q); });
-        const double (&value)[3] = sum.value;
-        const double scale = sum.scale;
-        const double change[3] = {value[0]-previous[0], value[1]-previous[1], value[2]-previous[2]};
-        const double error = std::sqrt(change[0]*change[0]+change[1]*change[1]+change[2]*change[2]);
-        // The unsigned host field keeps the estimate meaningful when signed charges nearly cancel.
-        if (level && ReferenceFinite(scale) && error <= 1e-7*scale) ++stable;
-        else stable = 0;
-        for (int axis = 0; axis < 3; ++axis) previous[axis] = value[axis];
-        if (stable == 2) {
-            for (int axis = 0; axis < 3; ++axis) out[axis] += value[axis];
-            return true;
+        const double change = MappedChange(sum.value, last.value);
+        last = sum;
+        if (!ReferenceFinite(sum.scale)) return false;
+        if (level == 0) continue;
+        if (level == 1) {
+            if (!(change <= 1e-3*sum.scale)) return false;   // the higher rules would not agree either
+        } else {
+            // The unsigned host field keeps the estimate meaningful when signed charges nearly cancel.
+            const double error = MappedRuleError(change, before);
+            if (error <= 1e-8*sum.scale) {
+                for (int axis = 0; axis < 3; ++axis) out[axis] += sum.value[axis];
+                return true;
+            }
+            if (!(change < before) || error*(change/before)*(change/before) > 1e-8*sum.scale) return false;
         }
+        before = change;
     }
     return false;
 }

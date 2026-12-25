@@ -1412,11 +1412,11 @@ void ChargeGramCreatePlanar2D(int nlhs, mxArray* plhs[], int nrhs,
 
 void ChargeGramCreateWedge(int nlhs, mxArray* plhs[], int nrhs,
                            const mxArray* prhs[]) {
-    CheckArity(nrhs, 27, nlhs, 1,
+    CheckArity(nrhs, 25, nlhs, 1,
         "handle = radia_mex('hacapk.charge_gram.create_wedge', wedge_cell_nodes, "
         "face_nodes, face_type, n_el, n_bf, charge_host, charge_kind, charge_expo, "
-        "sym_tet_pts, sym_tet_w, sym_tri_pts, sym_tri_w, field_tri_pts, "
-        "field_tri_w, gl_out, gw_out, gl_in, gw_in, far_tet_pts, far_tet_w, "
+        "sym_tet_pts, sym_tet_w, sym_tri_pts, sym_tri_w, "
+        "gl_out, gw_out, gl_in, gw_in, far_tet_pts, far_tet_w, "
         "far_tri_pts, far_tri_w, near_grade, far_inner_factor, image_masks, "
         "image_signs)");
     const int n_el = PositiveInteger(prhs[4], "n_el");
@@ -1449,27 +1449,24 @@ void ChargeGramCreateWedge(int nlhs, mxArray* plhs[], int nrhs,
             BadArgument("wedge charge_expo entries must lie in {0,1,2}");
 
     std::vector<double> sym_tet_pts, sym_tet_w, sym_tri_pts, sym_tri_w;
-    std::vector<double> field_tri_pts, field_tri_w;
     std::vector<double> far_tet_pts, far_tet_w, far_tri_pts, far_tri_w;
     std::vector<double> gl_out, gw_out, gl_in, gw_in;
     ReadQuadrature(prhs[9], prhs[10], 3, true, "sym_tet_pts", "sym_tet_w",
                    sym_tet_pts, sym_tet_w);
     ReadQuadrature(prhs[11], prhs[12], 2, true, "sym_tri_pts", "sym_tri_w",
                    sym_tri_pts, sym_tri_w);
-    ReadQuadrature(prhs[13], prhs[14], 2, true, "field_tri_pts", "field_tri_w",
-                   field_tri_pts, field_tri_w);
-    ReadRule1D(prhs[15], prhs[16], "gl_out", "gw_out", gl_out, gw_out);
-    ReadRule1D(prhs[17], prhs[18], "gl_in", "gw_in", gl_in, gw_in);
-    ReadQuadrature(prhs[19], prhs[20], 3, true, "far_tet_pts", "far_tet_w",
+    ReadRule1D(prhs[13], prhs[14], "gl_out", "gw_out", gl_out, gw_out);
+    ReadRule1D(prhs[15], prhs[16], "gl_in", "gw_in", gl_in, gw_in);
+    ReadQuadrature(prhs[17], prhs[18], 3, true, "far_tet_pts", "far_tet_w",
                    far_tet_pts, far_tet_w);
-    ReadQuadrature(prhs[21], prhs[22], 2, true, "far_tri_pts", "far_tri_w",
+    ReadQuadrature(prhs[19], prhs[20], 2, true, "far_tri_pts", "far_tri_w",
                    far_tri_pts, far_tri_w);
-    const double near_grade = Scalar(prhs[23], "near_grade");
-    const double far_inner_factor = Scalar(prhs[24], "far_inner_factor");
+    const double near_grade = Scalar(prhs[21], "near_grade");
+    const double far_inner_factor = Scalar(prhs[22], "far_inner_factor");
     if (near_grade <= 0.0 || far_inner_factor <= 0.0)
         BadArgument("near_grade and far_inner_factor must be positive");
-    auto image_masks = IntegerVector(prhs[25], "image_masks");
-    auto image_signs = RealVector(prhs[26], "image_signs");
+    auto image_masks = IntegerVector(prhs[23], "image_masks");
+    auto image_signs = RealVector(prhs[24], "image_signs");
     if (image_masks.size() != image_signs.size())
         BadArgument("image_masks and image_signs must have equal lengths");
     for (double sign : image_signs)
@@ -1483,7 +1480,6 @@ void ChargeGramCreateWedge(int nlhs, mxArray* plhs[], int nrhs,
         n_el, n_bf, std::move(charge_host), std::move(charge_kind),
         std::move(charge_expo), std::move(sym_tet_pts), std::move(sym_tet_w),
         std::move(sym_tri_pts), std::move(sym_tri_w),
-        std::move(field_tri_pts), std::move(field_tri_w),
         std::move(gl_out), std::move(gw_out), std::move(gl_in), std::move(gw_in),
         std::move(far_tet_pts), std::move(far_tet_w),
         std::move(far_tri_pts), std::move(far_tri_w), near_grade,

@@ -351,6 +351,7 @@ struct HDivFieldEvaluator::Impl {
     std::vector<CurvedTriSource> curved_triangles;
     std::vector<PointSource> points;
     std::vector<MappedTensorHost> mapped_hosts;
+    bool host_moments = false;
     bool reference_charge = false;
     std::vector<double> gauss_points;
     std::vector<double> gauss_weights;
@@ -524,7 +525,7 @@ struct HDivFieldEvaluator::Impl {
         const int index = static_cast<int>(nodes.size());
         nodes.push_back(node);
         const std::size_t count = end - begin;
-        if (count <= static_cast<std::size_t>(options.leaf_size) || depth >= 64) return index;
+        if (count <= (host_moments ? 1 : static_cast<std::size_t>(options.leaf_size)) || depth >= 64) return index;
 
         Vec center_lower = {inf, inf, inf};
         Vec center_upper = {-inf, -inf, -inf};
@@ -737,7 +738,7 @@ struct HDivFieldEvaluator::Impl {
         const TreeNode& node = nodes[node_index];
         const Vec R = {r[0]-node.center[0], r[1]-node.center[1], r[2]-node.center[2]};
         const double distance = Norm(R);
-        if (!node.IsLeaf() && distance > 0.0 && node.radius/distance <= options.theta) {
+        if ((!node.IsLeaf() || host_moments) && distance > 0.0 && node.radius/distance <= options.theta) {
             AddMultipole(node, r, out);
             return;
         }
@@ -1152,11 +1153,12 @@ std::shared_ptr<HDivFieldEvaluator> HDivFieldEvaluator::FromCloud(
 
 std::shared_ptr<HDivFieldEvaluator> HDivFieldEvaluator::FromMappedTensor(
     std::vector<MappedTensorHost> hosts, std::vector<int> image_masks,
-    std::vector<double> image_signs, const FieldEvaluatorOptions& options) {
+    std::vector<double> image_signs, const FieldEvaluatorOptions& options, bool host_moments) {
     auto impl = std::make_unique<Impl>();
     impl->options = options;
     impl->ValidateOptions();
     impl->SetImages(std::move(image_masks), std::move(image_signs));
+    impl->host_moments = host_moments;
     impl->mapped_hosts = std::move(hosts);
     for (std::size_t i = 0; i < impl->mapped_hosts.size(); ++i) {
         auto& host = impl->mapped_hosts[i];

@@ -2659,8 +2659,6 @@ def test_native_production_wedge_full_gram_derivative_translation_scale_and_loca
     faces=np.asarray(cb["face_nodes"],dtype=float).reshape(-1,9,3).copy()
     types=np.asarray(cb["face_type"],dtype=np.int32)
     glo,gwo=_g01(6);gli,gwi=_g01(5)
-    tri=ng.IntegrationRule(ng.ET.TRIG,5)
-    ftp=np.asarray([(ip.point[0],ip.point[1]) for ip in tri]);ftw=np.asarray([ip.weight for ip in tri])
     def make(c,f,near=.6,far=1.5):
         return rp._ChargeGramHMatrix(
             wedge_cell_nodes=_f64_buffer(c),face_nodes=_f64_buffer(f),face_type=_i32_buffer(types),
@@ -2668,7 +2666,6 @@ def test_native_production_wedge_full_gram_derivative_translation_scale_and_loca
             charge_kind=_i32_buffer(cb["kind"]),charge_expo=_i32_buffer(cb["expo"]),
             sym_tet_pts=_f64_buffer(_SYM5_TET[0]),sym_tet_w=_f64_buffer(_SYM5_TET[1]),
             sym_tri_pts=_f64_buffer(_SYM5_TRI[0]),sym_tri_w=_f64_buffer(_SYM5_TRI[1]),
-            field_tri_pts=_f64_buffer(ftp),field_tri_w=_f64_buffer(ftw),
             gl_out=_f64_buffer(glo),gw_out=_f64_buffer(gwo),gl_in=_f64_buffer(gli),gw_in=_f64_buffer(gwi),
             far_tet_pts=_f64_buffer(_SYM5_TET[0]),far_tet_w=_f64_buffer(_SYM5_TET[1]),
             far_tri_pts=_f64_buffer(_SYM5_TRI[0]),far_tri_w=_f64_buffer(_SYM5_TRI[1]),

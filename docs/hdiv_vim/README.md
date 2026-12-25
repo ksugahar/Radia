@@ -362,8 +362,11 @@ solves currently agree to `3.28e-13` in the sampled field; that is a separate
 Krylov/reduction error budget and is not represented as a field-evaluator pass.
 
 Every supported 3D solve also materializes one immutable C++ field evaluator.
-TET BDM1/BDM2 sources retain analytic volume/triangle kernels; HEX/WEDGE and
-curved sources retain the NGSolve quadrature cloud.  Repeated `radia.Field` calls pass contiguous NumPy target
+TET and affine HEX sources use analytic volume/triangle kernels.  Warped HEX,
+WEDGE and mixed sources integrate every element with rules of rising order and
+bisect it towards near targets, outside and inside the iron; a target on a
+charged surface, or nearer to it than about 1e-9 of the size of its element, raises.  Curved TET sources integrate their elements at
+observation time.  Repeated `radia.Field` calls pass contiguous NumPy target
 arrays directly to that evaluator, with no repeated source packing.  IMA terms
 are accumulated inside the same TaskManager region.  Ordinary batches use the
 exact direct source sum.  Only very large source-target work is considered for

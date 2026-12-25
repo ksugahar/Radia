@@ -97,9 +97,10 @@ public:
         std::vector<double> xyz, strength;
         std::function<void(const double*, const double*, double*)> field;
     };
+    // host_moments: the tree uses the moments of single far hosts instead of integrating the hosts of a leaf.
     static std::shared_ptr<HDivFieldEvaluator> FromMappedTensor(
         std::vector<MappedTensorHost> hosts, std::vector<int> image_masks,
-        std::vector<double> image_signs, const FieldEvaluatorOptions& options);
+        std::vector<double> image_signs, const FieldEvaluatorOptions& options, bool host_moments);
 
     // Curved P2 tetrahedra retain their geometry and BDM1/BDM2 reference-charge
     // polynomials.  Direct leaves integrate the actual element instead of a

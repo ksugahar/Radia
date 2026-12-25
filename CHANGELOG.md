@@ -9,13 +9,22 @@
   - Not affected: the magnetization of a single body, the vector potential, and meshes of HEX or TET cells only.
   - Recalculate the field. The solution of a single body can be used again.
 
-### Known limits
+### Results to check up to 5.8.0
 
-- **Field near and inside prism meshes:** meshes of prisms only use a fixed quadrature for H. It returns inaccurate values without an error nearer than about half an element and inside the iron. In one compared case the error was 0.6 to 3 % at 0.2 element lengths, 9 to 25 % at 0.1, and 9 to 33 % inside. Use HEX or TET cells there.
+- **Field near and inside meshes of prisms:** H was inaccurate without an error or a warning, because meshes of prisms only used a fixed quadrature. In one compared case the error was 0.6 to 3 % at 0.2 element lengths from the iron, 9 to 25 % at 0.1, and 9 to 33 % inside. One longest edge away it was about 1e-6 or less in the compared shapes.
+  - Affected: `radia.Field` and `radia.FieldCoefficient` for H, and B where it is computed from H, near and inside such meshes, and coupled solves of several bodies close to each other.
+  - Not affected: the magnetization of a single body and the vector potential.
+  - Recalculate the field. The solution of a single body can be used again.
 
 ### Changes
 
 - Fix the field of mixed meshes, outside and inside the iron.
+- Fix the field of prism meshes near and inside the iron. Prisms now use the same integration as warped HEX and mixed meshes. Targets on a charged surface raise, and so do field gradients inside the iron.
+- Raise for targets on a charged face of a warped HEX, prism or mixed mesh, or nearer to it than about 1e-9 of the size of the element. At the middle of a face the mean of both sides was returned.
+- Fix refusals inside very thin warped HEX and mixed cells (aspect ratios near 10000).
+- Compute the field near and inside warped HEX, prism and mixed meshes with fewer integration points. In the compared cases it is about 6 to 20 times faster inside the iron, and the values change by less than 1e-7.
+- The point source snapshot for CUDA raises for prism meshes, as for warped HEX meshes.
+- Remove the arguments `field_tri_pts` and `field_tri_w` of the native prism charge Gram, and `fieldTrianglePoints` and `fieldTriangleWeights` of `radia.HACApKChargeGram.from_wedge` in MATLAB.
 - The shape derivatives of single charge blocks and the lattice kernels raise for mixed meshes.
 - Fix singular preconditioner assembly at orders 2 and 3 for general closed 3D FEM-BEM workpieces.
 

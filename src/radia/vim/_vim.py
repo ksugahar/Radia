@@ -2328,12 +2328,6 @@ def _build_charge_gram_wedge(fes, glout_n=None, glin_n=None, near_grade=0.6, far
     cb = _charge_basis_wedge(fes, materialize_mass=materialize_mass)
     t1 = time.perf_counter()
     glo, gwo = _g01(glout_n); gli, gwi = _g01(glin_n)
-    # Field sampling integrates a nonpolynomial kernel over the prism and its
-    # triangular faces. Use a higher rule than the charge assembly's far rule.
-    field_tri_rule = ng.IntegrationRule(ng.ET.TRIG, 10)
-    field_tri_pts = np.asarray(
-        [(ip.point[0], ip.point[1]) for ip in field_tri_rule], dtype=float)
-    field_tri_w = np.asarray([ip.weight for ip in field_tri_rule], dtype=float)
     G = _rp._ChargeGramHMatrix(
         wedge_cell_nodes=cb["cell_nodes"], face_nodes=cb["face_nodes"], face_type=cb["face_type"],
         n_el=int(cb["n_el"]), n_bf=int(cb["n_bf"]),
@@ -2341,7 +2335,6 @@ def _build_charge_gram_wedge(fes, glout_n=None, glin_n=None, near_grade=0.6, far
         charge_expo=_i32_buffer(cb["expo"]),
         sym_tet_pts=_f64_buffer(_SYM5_TET[0]), sym_tet_w=_f64_buffer(_SYM5_TET[1]),
         sym_tri_pts=_f64_buffer(_SYM5_TRI[0]), sym_tri_w=_f64_buffer(_SYM5_TRI[1]),
-        field_tri_pts=_f64_buffer(field_tri_pts), field_tri_w=_f64_buffer(field_tri_w),
         gl_out=_f64_buffer(glo), gw_out=_f64_buffer(gwo),
         gl_in=_f64_buffer(gli), gw_in=_f64_buffer(gwi),
         far_tet_pts=_f64_buffer(_SYM5_TET[0]), far_tet_w=_f64_buffer(_SYM5_TET[1]),

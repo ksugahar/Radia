@@ -35,8 +35,11 @@ def test_near_field_matches_the_exact_field(order):
 
 
 def test_a_probe_on_the_surface_raises():
-    with pytest.raises(RuntimeError, match="surface of a HEX host"):
-        field_from_solution(_solve(1e-3, 1), np.array([[0.31, 0.0, 0.2]]), algorithm="direct")
+    result = _solve(1e-3, 1)
+    # At the middle of a face the rules agree by symmetry although the field jumps there.
+    for probe in ([0.31, 0.0, 0.2], [0.0, 0.25, 0.3]):
+        with pytest.raises(RuntimeError, match="surface of a source host"):
+            field_from_solution(result, np.array([probe]), algorithm="direct")
 
 
 @pytest.mark.parametrize("order", [1, 2])
