@@ -1427,7 +1427,8 @@ depend on the structural field.
 boundary, including mid-edge nodes, to its prescribed value at the start
 time. The other nodes retain the authored initial field. This defines T_0
 independently of the scheme. It only affects cases where the two values
-differ. When absent, the initial boundary treatment is unknown.
+differ. When absent, the initial boundary treatment is unknown, and a reader
+that solves such a case states its choice.
 
 For transient heat, `study:massMatrix = consistent` uses the same shape
 functions for trial and test in the capacity matrix without lumping. In the
