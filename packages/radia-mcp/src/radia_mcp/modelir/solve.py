@@ -187,7 +187,7 @@ def _solve_modelir(path, out_path, handles):
         usd_boundary_kinds.update(("floating_conductor", "prescribed_current"))
     for prim in stage.Traverse():
         for name in ("study:sourceTimeEvaluation", "coupling:heatQuadrature",
-                     "coupling:temperatureEvaluation"):
+                     "coupling:temperatureEvaluation", "coupling:interfaceQuadrature"):
             option = prim.GetAttribute(name)
             if option and option.HasAuthoredValueOpinion():
                 unsupported.add(f"{name}={option.Get()}")

@@ -104,7 +104,7 @@ def test_integration_conformance(word, token, context, invalid, diagnostic):
 
 @pytest.mark.parametrize("rule,degree", [
     ("five_point", 3), ("four_point", 2), ("eleven_point", 4),
-    ("vertices_and_face_centers", 3), ("edge_midpoints", 2),
+    ("vertices_and_face_centers", 3), ("edge_midpoints", 2), ("edge_gauss_3", 5),
 ])
 def test_quadrature_precision_from_specification(rule, degree):
     sympy = pytest.importorskip("sympy")
@@ -131,6 +131,22 @@ def test_quadrature_precision_from_specification(rule, degree):
         for powers in combinations_with_replacement(range(order + 1), dimension + 1):
             if sum(powers) == order:
                 assert error(powers) == 0, powers
+    if rule in ("edge_midpoints", "edge_gauss_3"):
+        def trace(point):
+            return sympy.Matrix([x * (2*x - 1) for x in point]
+                                + [4*x*y for x, y in combinations(point, 2)])
+
+        normal = sympy.Matrix([sympy.Rational(3, 5), sympy.Rational(4, 5)])
+        nodes = len(trace(next(iter(points))))
+        pressure_to_solid = sum(
+            (weight * sympy.kronecker_product(trace(point), -normal) * trace(point).T
+             for point, weight in points.items()), sympy.zeros(2*nodes, nodes)
+        )
+        solid_to_fluid = sum(
+            (weight * trace(point) * sympy.kronecker_product(trace(point), normal).T
+             for point, weight in points.items()), sympy.zeros(*pressure_to_solid.T.shape)
+        )
+        assert (pressure_to_solid + solid_to_fluid.T).applyfunc(sympy.simplify).is_zero_matrix
     if rule == "five_point":
         samples = sympy.Matrix([
             [x * (2*x - 1) for x in point]

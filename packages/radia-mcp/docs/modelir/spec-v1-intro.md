@@ -1939,6 +1939,17 @@ Use a weight of 1/6 times the local surface Jacobian at each point on
 the reference triangle of area 1/2. On a flat affine face each weight is
 one third of the face area. A reader refuses other face shapes with this
 rule and selects its own rule when the word is absent.
+From ModelIR 1.2.0, `coupling:interfaceQuadrature` states a single rule for
+both transfers on a common acoustic–structural wet surface. Acoustic pressure
+gives traction t = -p n on the structure, with n outward from the solid.
+Structural normal motion gives the transfer into the fluid. Using one rule
+makes the two coupling matrices transposes up to the physical factor.
+The word applies to acoustic_pressure, structural_velocity and displacement
+into an acoustic field. A reader refuses other quantities, incompatible
+spaces and different rules authored on opposite records of a two-way pair.
+If one record states a rule, it applies to both transfers.
+Coupled interface loads use `coupling:interfaceQuadrature`.
+
 Coupled heat uses only `coupling:heatQuadrature` to state its quadrature.
 
 ### Coupled temperature evaluation
@@ -1993,6 +2004,12 @@ all distinct permutations, each with the stated weight fraction.
 | vertices_and_face_centers | (1,0,0,0) | 1/40 |
 | vertices_and_face_centers | (1/3,1/3,1/3,0) | 9/40 |
 | edge_midpoints | (1/2,1/2,0) | 1/3 |
+| edge_gauss_3 | (1/2,1/2) | 4/9 |
+| edge_gauss_3 | (1/2+sqrt(3/5)/2,1/2-sqrt(3/5)/2) | 5/18 |
+
+For interface transfers, edge_midpoints uses six-node triangles in three
+dimensions. edge_gauss_3 uses three-node edges in planar space. The rule
+fractions multiply the reference measure and the local Jacobian.
 
 Here a = (5+3*sqrt(5))/20, b = (5-sqrt(5))/20,
 c = (1+sqrt(5/14))/4, d = 1/2-c.

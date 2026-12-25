@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Define a shared ModelIR 1.2 quadrature rule for acoustic–structural interface transfers.
+
 - Define acoustic volume quadrature and transient structural mass quadrature in ModelIR 1.2.
 
 - Publish the standard three-dimensional ModelIR laws as paired strong and weak forms.

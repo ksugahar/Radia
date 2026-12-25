@@ -508,3 +508,46 @@ def test_edge_midpoints_refuses_explicit_volume_support():
     transfer.GetRelationship("coupling:supports").SetTargets([support.GetPath()])
     with pytest.raises(ValueError, match="volume support /Model/Volume, expected a face"):
         validate_laws(round_trip(stage))
+
+
+@pytest.mark.parametrize("motion", ["structural_velocity", "displacement"])
+@pytest.mark.parametrize("space,rule", [
+    ("three_dimensional", "edge_midpoints"), ("planar", "edge_gauss_3"),
+])
+def test_interface_quadrature(motion, space, rule):
+    stage = record()
+    model = stage.GetDefaultPrim()
+    version = model.GetAttribute("model:irVersion")
+    version.Set("1.2.0")
+    acoustic, solid = fields(stage, "acoustic", "elastic")
+    forward = coupling(stage, "acoustic_pressure", acoustic, solid, direction="two_way",
+                       interfaceQuadrature=rule)
+    reverse = coupling(stage, motion, solid, acoustic, "Reverse", direction="two_way")
+    validate_laws(round_trip(stage))
+    word = "coupling:interfaceQuadrature"
+    other_rule = "edge_gauss_3" if rule == "edge_midpoints" else "edge_midpoints"
+    reverse.GetAttribute(word).Set(other_rule)
+    with pytest.raises(ValueError, match="interfaceQuadrature.*must match"):
+        validate_laws(round_trip(stage))
+    reverse.GetAttribute(word).Set(rule)
+    model.AddAppliedSchema("ModelSpaceAPI")
+    model.GetAttribute("space:kind").Set(space)
+    validate_laws(round_trip(stage))
+    model.GetAttribute("space:kind").Set("axisymmetric")
+    with pytest.raises(ValueError, match="interfaceQuadrature.*axisymmetric"):
+        validate_laws(round_trip(stage))
+    version.Set("1.1.0")
+    with pytest.raises(ValueError, match="interfaceQuadrature.*requires ModelIR 1.2.0"):
+        round_trip(stage)
+    forward.RemoveProperty(word)
+    reverse.RemoveProperty(word)
+    validate_laws(round_trip(stage))
+
+
+def test_interface_quadrature_rejects_other_transfer():
+    stage = record()
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.2.0")
+    endpoints = fields(stage, "elastic", "thermal")
+    coupling(stage, "displacement", *endpoints, interfaceQuadrature="edge_midpoints")
+    with pytest.raises(ValueError, match="interfaceQuadrature.*requires an acoustic"):
+        validate_laws(round_trip(stage))

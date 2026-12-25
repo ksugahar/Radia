@@ -2,7 +2,7 @@
 
 from math import sqrt
 
-from .laws import _PHASOR_AMPLITUDES, _fail, _prim, _require_fields, _targets, _token, _value
+from .laws import _PHASOR_AMPLITUDES, _fail, _model_space, _prim, _require_fields, _targets, _token, _value
 from .materials import FORMULATIONS_BY_PHYSICS as FORMULATIONS
 from .registration import require_schema_registration
 
@@ -38,6 +38,8 @@ _FORCE_QUANTITIES = ("magnetic_force", "lorentz_force", "electrostatic_force")
 _FORCE_REPRESENTATIONS = ("body_force_density", "surface_traction", "nodal_force")
 _LOSS_QUANTITIES = ("joule_heating", "electromagnetic_loss")
 _PHASOR_MODES = ("period_average", "harmonic", "second_harmonic")
+_INTERFACE_QUADRATURE = "coupling:interfaceQuadrature"
+_INTERFACE_SPACES = {"edge_midpoints": "three_dimensional", "edge_gauss_3": "planar"}
 _DIRECTIONS = ("one_way", "two_way")
 _TEMPORAL_MODES = ("stationary", "instantaneous", *_PHASOR_MODES)
 
@@ -137,6 +139,19 @@ def _validate_heat_quadrature(stage, coupling, quantity, source):
             _fail(coupling, name, f"got volume support {path}, expected a face")
 
 
+def _validate_interface_quadrature(stage, coupling, quantity, target):
+    if _value(coupling, _INTERFACE_QUADRATURE) is None:
+        return
+    rule = _token(coupling, _INTERFACE_QUADRATURE, _INTERFACE_SPACES)
+    target_form = _value(_prim(stage, target), "field:formulation")
+    if (quantity != "acoustic_pressure"
+            and (quantity not in ("structural_velocity", "displacement") or target_form not in _ACOUSTIC)):
+        _fail(coupling, _INTERFACE_QUADRATURE, "requires an acoustic–structural transfer")
+    space = _value(_model_space(coupling), "space:kind")
+    if space not in (None, _INTERFACE_SPACES[rule]):
+        _fail(coupling, _INTERFACE_QUADRATURE, f"{rule} with {space} requires {_INTERFACE_SPACES[rule]}")
+
+
 def _validate_temperature_evaluation(stage, coupling, quantity, source, target):
     name = "coupling:temperatureEvaluation"
     if _value(coupling, name) is None:
@@ -220,6 +235,8 @@ def validate_coupling_laws(stage):
         _validate_force_stress(stage, prims, prim, quantity, source)
         _validate_temperature_evaluation(stage, prim, quantity, source, target)
         _validate_heat_quadrature(stage, prim, quantity, source)
+        if version is None or version >= (1, 2, 0):
+            _validate_interface_quadrature(stage, prim, quantity, target)
         if _value(prim, name) is not None:
             if quantity == "thermoelastic_damping":
                 _fail(prim, name, "not used with thermoelastic_damping")
@@ -227,12 +244,19 @@ def validate_coupling_laws(stage):
             directed.setdefault((source, target), []).append((prim, direction))
 
     for (source, target), couplings in directed.items():
-        reverse = {direction for _, direction in directed.get((target, source), ())}
+        opposite = directed.get((target, source), ())
+        reverse = {direction for _, direction in opposite}
         for prim, direction in couplings:
             if "one_way" in reverse or (direction == "one_way" and reverse):
                 _fail(prim, name, "opposite couplings cannot include one_way")
             if direction == "two_way" and "two_way" not in reverse:
                 _fail(prim, name, "two_way requires an opposite two_way coupling")
+            if direction == "two_way" and (version is None or version >= (1, 2, 0)):
+                rule = _value(prim, _INTERFACE_QUADRATURE)
+                for other, other_direction in opposite:
+                    other_rule = _value(other, _INTERFACE_QUADRATURE)
+                    if other_direction == "two_way" and rule and other_rule and rule != other_rule:
+                        _fail(prim, _INTERFACE_QUADRATURE, f"must match the rule on {other.GetPath()}")
 
 
 def period_average_product(a, b, amplitude):

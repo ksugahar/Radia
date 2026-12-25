@@ -335,6 +335,7 @@ CouplingAPI.coupling:forceStress
 CouplingAPI.coupling:forceStressRegions
 CouplingAPI.coupling:forceQuadrature
 CouplingAPI.coupling:temperatureEvaluation
+CouplingAPI.coupling:interfaceQuadrature
 CouplingAPI.coupling:heatQuadrature
 CouplingAPI.coupling:forceRepresentation
 CouplingAPI.coupling:sourceField
