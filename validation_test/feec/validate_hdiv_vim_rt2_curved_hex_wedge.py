@@ -47,17 +47,20 @@ def _jsonable(value):
     return value
 
 
-def _ngsolve_surface_field(source, mesh, points, *, intorder=12):
-    """Independent exterior H from the projected M.n boundary charge."""
+def _ngsolve_charge_field(source, mesh, points, *, intorder):
+    """Independent exterior H from the charges M.n on the boundary and -div M in the volume."""
     normal = ng.specialcf.normal(3)
     position = ng.CoefficientFunction((ng.x, ng.y, ng.z))
     sigma = ng.InnerProduct(source.magnetization, normal)
+    rho = -ng.div(source.magnetization)   # not zero: a constant M is only projected on curved cells
     values = []
     for point in np.asarray(points, dtype=float):
         delta = ng.CoefficientFunction(tuple(float(value) for value in point)) - position
         radius = ng.sqrt(ng.InnerProduct(delta, delta))
-        integrand = sigma * delta / (4.0*np.pi*radius**3)
-        values.append(ng.Integrate(integrand, mesh, ng.BND, order=intorder))
+        kernel = delta / (4.0*np.pi*radius**3)
+        surface = ng.Integrate(sigma*kernel, mesh, ng.BND, order=intorder)
+        volume = ng.Integrate(rho*kernel, mesh, ng.VOL, order=intorder)
+        values.append(np.asarray(surface) + np.asarray(volume))
     return np.asarray(values, dtype=float)
 
 
@@ -134,20 +137,26 @@ def _run(path: Path, topology: str, solve: bool) -> dict:
         with ng.TaskManager():
             source = MagnetizationSource(
                 mesh, prescribed, order=2, curve_order=2, curve_gauss=8)
-            field_reference = _ngsolve_surface_field(source, mesh, points)
+            coarse_reference = _ngsolve_charge_field(source, mesh, points, intorder=12)
+            field_reference = _ngsolve_charge_field(source, mesh, points, intorder=20)
         source_field = radia.Field(source, "h", points, algorithm="direct")
         reference_scale = np.maximum(np.linalg.norm(field_reference, axis=1), 1.0)
+        reference_change = np.linalg.norm(coarse_reference-field_reference, axis=1) / reference_scale
         reference_error = np.linalg.norm(source_field-field_reference, axis=1) / reference_scale
         record.update({
             "prescribed_source_kind": source.stats["field_evaluator"]["source_kind"],
             "prescribed_projection_relative_residual": source.stats["projection_relative_residual"],
             "prescribed_field_ngsolve_reference_relative_error_max": float(reference_error.max()),
+            "prescribed_field_ngsolve_reference_change_order_12_to_20_max": float(reference_change.max()),
             "prescribed_field_ngsolve_reference_pass": bool(reference_error.max() < 1.0e-5),
         })
+        if not reference_change.max() < 1.0e-7:
+            raise RuntimeError(
+                f"{topology}: the NGSolve reference has not converged, change {reference_change.max():.3e}")
         if not record["prescribed_field_ngsolve_reference_pass"]:
             raise RuntimeError(
                 f"{topology} curved RT2 prescribed-source field differs from the independent "
-                f"NGSolve surface integral by {reference_error.max():.3e}")
+                f"NGSolve charge integral by {reference_error.max():.3e}")
     return record
 
 
