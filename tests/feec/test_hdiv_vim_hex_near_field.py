@@ -1,6 +1,7 @@
 """Field of mapped HEX hosts at probes near and inside the iron.
 
-Guards: the bisection of a host towards a near probe, outside and inside, and its refusal on the surface.
+Guards: the bisection of a host towards a near probe, outside and inside, its refusal on the surface of the iron, and values on
+faces, edges and nodes shared by elements.
 Assumes: a box whose lattice is bent by 1e-8 takes the mapped route; the unbent box has an exact field.
 """
 
@@ -36,3 +37,21 @@ def test_near_field_matches_the_exact_field(order):
 def test_a_probe_on_the_surface_raises():
     with pytest.raises(RuntimeError, match="surface of a HEX host"):
         field_from_solution(_solve(1e-3, 1), np.array([[0.31, 0.0, 0.2]]), algorithm="direct")
+
+
+@pytest.mark.parametrize("order", [1, 2])
+def test_the_field_on_shared_faces_edges_and_nodes_is_continuous(order):
+    """Guards: roundoff puts a probe on a shared face just outside both elements; it raised there. Assumes: no charge on shared
+    faces of a conforming solution, so H of the volume and surface charges is continuous across them."""
+    def bend(x, y, z):
+        return x + 0.13 * y * z, y + 0.13 * x * z, z + 0.13 * x * y
+
+    mesh = MakeStructured3DMesh(hexes=True, nx=2, ny=2, nz=2, mapping=bend)
+    result = radia.Solve(mesh, order=order, mu_r=50.0, H_ext=ng.CF((3e4, 1e4, 1e5)), tol=1e-10)
+    lattice = np.array([[0.5, 0.31, 0.42], [0.5, 0.77, 0.13], [0.23, 0.5, 0.71], [0.62, 0.19, 0.5], [0.5, 0.5, 0.27], [0.83, 0.5, 0.5],
+                        [0.5, 0.5, 0.5]])
+    offset = 1e-5 * np.array([1.0, 1.1, 0.9])
+    fields = [np.asarray(field_from_solution(result, np.array([bend(*point) for point in lattice + shift]), algorithm="direct"))
+              for shift in (0.0 * offset, offset, -offset)]
+    error = np.linalg.norm(fields[0] - 0.5 * (fields[1] + fields[2]), axis=1) / np.linalg.norm(fields[0], axis=1)
+    assert error.max() < 1e-4, error

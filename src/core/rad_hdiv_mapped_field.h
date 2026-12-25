@@ -89,16 +89,21 @@ RAD_HDIV_MAPPED_HD inline void MappedHostRule(
             }
 }
 
-// Reference point of a target inside the cell, where the volume integral is singular.
+// Reference point of a target inside the cell or on its boundary, where the volume integral is singular. Roundoff puts a target on a
+// face shared by two cells just outside either of them, so a target within 1e-9 of the cell is moved onto it.
 template<class Map>
 RAD_HDIV_MAPPED_HD inline bool MappedHostAnchor(
     const double* nodes, const double* low, const double* high, const double* target, double reference[3], Map map)
 {
+    constexpr double slack = 1e-9;
+    const double margin = slack*std::fmax(high[0]-low[0], std::fmax(high[1]-low[1], high[2]-low[2]));
     for (int axis = 0; axis < 3; ++axis)
-        if (!(target[axis] >= low[axis] && target[axis] <= high[axis])) return false;
+        if (!(target[axis] >= low[axis]-margin && target[axis] <= high[axis]+margin)) return false;
     if (!HexInverse(nodes, target, reference, map)) return false;
-    for (int axis = 0; axis < 3; ++axis)
-        if (!(reference[axis] >= 0 && reference[axis] <= 1)) return false;
+    for (int axis = 0; axis < 3; ++axis) {
+        if (!(reference[axis] >= -slack && reference[axis] <= 1.0+slack)) return false;
+        reference[axis] = reference[axis] < 0.0 ? 0.0 : reference[axis] > 1.0 ? 1.0 : reference[axis];
+    }
     return true;
 }
 
