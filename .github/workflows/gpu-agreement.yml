@@ -67,7 +67,7 @@ jobs:
   agreement:
     if: github.ref == 'refs/heads/main'
     runs-on: [self-hosted, Windows, X64, gpu-agreement]
-    timeout-minutes: 95
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
         with:

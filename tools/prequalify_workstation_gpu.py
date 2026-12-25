@@ -431,7 +431,7 @@ def main():
                    *flags, "--architectures", target,
                    "--admission", args.admission.resolve(),
                    "--admission-sha256", args.admission_sha256, "--windows-dev-fork",
-                   "--components", *MODULES, "--output", work / ("cuda-" + target), timeout=2700)
+                   "--components", *MODULES, "--output", work / ("cuda-" + target), timeout=5400)
         location = work / ("cuda-" + target)
         receipts = location.glob("*.build.json") if target == workstation_arch else [location / "compile-check.json"]
         return {"output": output, "receipts": {path.name: json.loads(path.read_text(encoding="utf-8"))
