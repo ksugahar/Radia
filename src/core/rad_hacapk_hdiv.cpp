@@ -898,7 +898,7 @@ static void GaussLegendre01(int n, std::vector<double>& x, std::vector<double>& 
 // the exponential rate is divided by AR.  A 100 x 100 x 1 mm hex came back with four negative
 // eigenvalues (lambda_min -3.46 against lambda_max 26.8) and the thin-shield solve broke down in CG at
 // iteration 11; the graded rule stays flat at 1e-4 for every AR measured.
-static constexpr double HEX_EXPONENTIAL_RULE_MAX_ANISOTROPY_DEFAULT = 5.0;
+static constexpr double HEX_EXPONENTIAL_RULE_MAX_ANISOTROPY_DEFAULT = rad_hdiv::HexPairMaxAnisotropy;
 
 // Diagnostic A/B of the crossover (performance/accuracy class; the effective value is published in
 // hmat_stats as hex_exponential_rule_max_anisotropy).  A huge value restores the pre-2026-09-20
@@ -3978,48 +3978,8 @@ RadHACApKChargeGram::RadHACApKChargeGram(
     }
     BuildHexCongruenceTemplates(n_el, m_hex_n_bf);   // translation-congruent pair cache (any mesh)
     BuildHexSiteTables();   // static-site radial tables (non-self near inner) + mapped site positions
-    m_hexFlatClosedForm = m_hexAffineOrder == 2 && m_hostType.empty() && HexFlatCellsTooThin();
-}
-
-// Whether the most elongated affine cell does not divide against itself or against a neighbour of the same shape. Its
-// pairs would keep the closed form while their neighbours are divided, and that mixture makes the equation indefinite.
-bool RadHACApKChargeGram::HexFlatCellsTooThin() const
-{
-    int cell = -1;
-    double worst = rad_hdiv::HexPairMaxAnisotropy;
-    for (int c = 0; c < m_n_el; ++c) {
-        if (!HexHostAffine(0, c)) continue;
-        double shortest, longest;
-        radia_hdiv_typed::HexAxisLengths(&m_hexNodes[(size_t)c*81], 3, shortest, longest);
-        if (longest > worst*shortest) { worst = longest/shortest; cell = c; }
-    }
-    if (cell < 0) return false;
-    // The cell with its six faces against itself and the seven neighbours on one side.
-    const double* nodes = &m_hexNodes[(size_t)cell*81];
-    const auto hosts = [nodes](int neighbour) {
-        double moved[81], face[27];
-        for (int i = 0; i < 81; ++i) {
-            moved[i] = nodes[i];
-            for (int a = 0, step = 1; a < 3; ++a, step *= 3)
-                if (neighbour >> a & 1) moved[i] += nodes[3*2*step + i%3] - nodes[i%3];
-        }
-        std::vector<rad_hdiv::HexPart> out{rad_hdiv::HexPart(moved, 3)};
-        for (int a = 0, step = 1; a < 3; ++a, step *= 3)
-            for (int side = 0; side < 3; side += 2) {
-                int k = 0;
-                for (int i = 0; i < 27; ++i)
-                    if ((i/step)%3 == side) std::copy_n(moved + 3*i, 3, face + 3*k++);
-                out.emplace_back(face, 2);
-            }
-        return out;
-    };
-    const auto count = [](const rad_hdiv::HexPart&, const rad_hdiv::HexPart&, int, const radia_hdiv_typed::HexAdjacency&) {};
-    const auto targets = hosts(0);
-    for (int neighbour = 0; neighbour < 8; ++neighbour)
-        for (const auto& source : hosts(neighbour))
-            for (const auto& target : targets)
-                if (!rad_hdiv::HexDividePair(target, source, count)) return true;
-    return false;
+    m_hexFlatClosedForm = m_hexAffineOrder == 2 && m_hostType.empty()
+        && rad_hdiv::HexFlatMeshElongated(m_hexNodes.data(), (size_t)m_n_el);
 }
 
 // WEDGE (PRISM) BDM1 ctor -- mirror of the hex ctor with 3-sub-tet prism cells + mixed tri/quad faces (see
@@ -4556,7 +4516,6 @@ void RadHACApKChargeGram::ResetHexCacheStats()
     m_hexBlkLine.store(0, std::memory_order_relaxed);
     m_hexBlkLineDeclined.store(0, std::memory_order_relaxed);
     m_hexBlkLineDivided.store(0, std::memory_order_relaxed);
-    m_hexGapUnresolved.store(0, std::memory_order_relaxed);
     m_hexBlkGeneralFar.store(0, std::memory_order_relaxed);
     m_hexNsAffineNear.store(0, std::memory_order_relaxed);
     m_hexNsAffineFar.store(0, std::memory_order_relaxed);
@@ -4642,7 +4601,6 @@ std::vector<std::pair<std::string, double>> RadHACApKChargeGram::HexCacheStats()
     out.emplace_back("hex_line_blocks", ld(m_hexBlkLine));
     out.emplace_back("hex_line_declined_blocks", ld(m_hexBlkLineDeclined));
     out.emplace_back("hex_line_divided_blocks", ld(m_hexBlkLineDivided));
-    out.emplace_back("hex_gap_unresolved_blocks", ld(m_hexGapUnresolved));
     out.emplace_back("hex_flat_closed_form", m_hexFlatClosedForm ? 1.0 : 0.0);
     out.emplace_back("hex_line_max_anisotropy", rad_hdiv::HexPairMaxAnisotropy);
     out.emplace_back("two_stage_blocks", ld(m_twoStageBlocks));
@@ -5904,7 +5862,7 @@ void HexLineBlock(const rad_hdiv::HexPart& target, const rad_hdiv::HexPart& sour
 }
 
 // How the line kernel serves a BDM2 HEX pair, in both directions alike: whole hosts, divided hosts, or not at all.
-// A pair of affine hosts that does not divide keeps the closed-form source potential and is counted for the warning.
+// A near pair of affine hosts takes the closed-form source potential when the mesh is thin or it needs many parts.
 RadHACApKChargeGram::HexLineUse RadHACApKChargeGram::HexLineRoute(
     int kindT, int hT, int kindS, int hS, int img, std::vector<double>* block) const
 {
@@ -5915,7 +5873,10 @@ RadHACApKChargeGram::HexLineUse RadHACApKChargeGram::HexLineRoute(
     for (int i = 0; i < (kindS == 0 ? 27 : 9); ++i) ImageApplyVector(img, nodes + 3*i, moved + 3*i);
     const rad_hdiv::HexPart source(moved, kindS == 0 ? 3 : 2);
     const bool affine = HexHostAffine(kindT, hT) && HexHostAffine(kindS, hS);
-    if (affine && m_hexFlatClosedForm) return HexLineUse::none;
+    if (affine && m_hexFlatClosedForm) {
+        const double distance = std::hypot(target.centre[0] - source.centre[0], target.centre[1] - source.centre[1], target.centre[2] - source.centre[2]);
+        if (rad_hdiv::HexPairClass(distance/(target.radius + source.radius)) < rad_hdiv::HexPairFarClass) return HexLineUse::none;
+    }
     const std::vector<int>& targetCharges = kindT == 0 ? m_cellCharges[hT] : m_faceCharges[hT];
     const std::vector<int>& sourceCharges = kindS == 0 ? m_cellCharges[hS] : m_faceCharges[hS];
     static const HexLineRules rules;
@@ -5936,12 +5897,9 @@ RadHACApKChargeGram::HexLineUse RadHACApKChargeGram::HexLineRoute(
 #undef RAD_HEX_LINE
             default: throw std::logic_error("HEX line kernel: unsupported host contact");
             }
-        });
+        }, affine ? rad_hdiv::HexSplitMaxFlatParts : rad_hdiv::HexSplitMaxParts);
     if (resolved) return parts == 1 ? HexLineUse::whole : HexLineUse::divided;
-    if (affine) {
-        m_hexGapUnresolved.fetch_add(1, std::memory_order_relaxed);
-        return HexLineUse::none;
-    }
+    if (affine) return HexLineUse::none;
     throw std::runtime_error("HEX charge Gram: a curved order 2 host pair (kind " + std::to_string(kindT) + " host " + std::to_string(hT)
         + ", kind " + std::to_string(kindS) + " host " + std::to_string(hS) + ") is too thin, too close or not conforming: it does not divide into "
         + std::to_string(rad_hdiv::HexSplitMaxParts) + " parts of length ratio " + std::to_string(rad_hdiv::HexPairMaxAnisotropy) + ". Refine the long directions of the mesh.");
@@ -6067,7 +6025,7 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHex(int kindT, int hT, int kin
     if (m_hexAffineOrder == 2 && !(affineT && affineS))
         throw std::logic_error("HEX charge Gram: an order 2 pair with a mapped host has no rule outside the pair kernel");
     if (affineT && affineS && (m_hexAffineOrder == 2 || !affine_exact_near)) {
-        const bool exact_near = affine_exact_near;
+        const bool exact_near = m_hexAffineOrder == 2 || affine_exact_near;
         return exact_near
             ? timed(m_hexBlkAffineNear, m_hexNsAffineNear,
                     [&]{ return QuadBlockHexAffineProduct(kindT, hT, kindS, hS, img); })

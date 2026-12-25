@@ -5,6 +5,7 @@
 // Include after hdiv_typed_host_math.inc, whose contact and length functions it uses.
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include "rad_hdiv_hex_pair.h"
 
 namespace rad_hdiv {
@@ -69,7 +70,38 @@ inline bool HexElongated(const HexPart& part)
 }
 
 // Greatest number of parts of one host pair on the CPU and on the device; a pair that needs more is not resolved.
-constexpr int HexSplitMaxParts = 2048, HexSplitMaxDeviceParts = 65536;
+// A pair of flat hosts has a closed-form source potential to fall back on, which is cheaper than many parts.
+constexpr int HexSplitMaxParts = 2048, HexSplitMaxDeviceParts = 65536, HexSplitMaxFlatParts = 8;
+
+// Whether the lattice of a host is flat: straight edges and parallel sides, the hosts with a closed-form potential.
+inline bool HexFlat(const HexPart& part)
+{
+    const double* p = part.nodes;
+    double scale = 0.0, error = 0.0;
+    const int corner[3] = {2, 6, 18};
+    for (int a = 0; a < part.dim; ++a)
+        scale = std::max(scale, std::hypot(p[3*corner[a]] - p[0], p[3*corner[a] + 1] - p[1], p[3*corner[a] + 2] - p[2]));
+    for (int i = 0; i < part.count(); ++i) {
+        double d[3];
+        for (int c = 0; c < 3; ++c) {
+            d[c] = p[3*i + c] - p[c];
+            for (int a = 0, step = 1; a < part.dim; ++a, step *= 3) d[c] -= 0.5*((i/step)%3)*(p[3*corner[a] + c] - p[c]);
+        }
+        error = std::max(error, std::hypot(d[0], d[1], d[2]));
+    }
+    return error <= 1e-10*scale + 1e-12;
+}
+
+// One elongated flat cell sends every near pair of flat hosts of the mesh to the closed form: divided neighbours of
+// closed-form pairs make the equation indefinite.
+inline bool HexFlatMeshElongated(const double* cells, size_t count)
+{
+    for (size_t c = 0; c < count; ++c) {
+        const HexPart cell(cells + 81*c, 3);
+        if (HexElongated(cell) && HexFlat(cell)) return true;
+    }
+    return false;
+}
 
 // emit(target part, source part, separation class, contact) for every part, or false when the pair does not resolve:
 // a contact that no bisection makes conforming, or too many parts. A pair within the shape limit is one part.

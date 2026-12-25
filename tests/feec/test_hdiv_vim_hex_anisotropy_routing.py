@@ -58,7 +58,7 @@ def _gram(aspect_ratio, nx=1, ny=1):
 def test_up_to_the_shape_limit_nothing_is_routed(aspect_ratio):
     gram, dense = _gram(aspect_ratio)
     stats = gram.stats()
-    assert stats["hex_exponential_rule_max_anisotropy"] == SHAPE_LIMIT
+    assert stats["hex_exponential_rule_max_anisotropy"] == pytest.approx(SHAPE_LIMIT, rel=1e-6)
     assert stats["hex_pair_anisotropy_graded"] == 0.0, (
         "a pair at or below the shape limit must stay on the "
         "Duffy family, which is the only one with a consistent shape "

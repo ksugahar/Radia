@@ -25,7 +25,8 @@ RAD_HEX_PAIR_HD inline int HexPairClass(double ratio)
 // First class of the two-stage far leaves; its rules place the points of the low-rank approximation.
 constexpr int HexPairFarClass = 3;
 // Largest length-scale ratio (edges of a host, or edge over gap of separate hosts) the kernel is verified for.
-constexpr double HexPairMaxAnisotropy = 5.0;
+// One limit for BDM1 and BDM2 on both backends; the margin gives congruent elements of ratio 5 the same rule.
+constexpr double HexPairMaxAnisotropy = 5.0*(1.0 + 1e-9);
 
 RAD_HEX_PAIR_HD constexpr int IntPow(int base, int n) { return n == 0 ? 1 : base*IntPow(base, n - 1); }
 

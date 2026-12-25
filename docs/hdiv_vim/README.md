@@ -547,20 +547,20 @@ not part of the public docs surface.
 
 QuadBlockHex/QuadBlockWedge remain production routes for general cells. Box closed forms are axis-aligned local oracles, not replacements for warped/curved/swept cells; removable singularities require real limits and quadrants. Average directed AB/BA FAR quadrature for HEX, WEDGE and high-order TET: upper-triangle mirroring alone does not ensure reflection invariance. One-sided switches are diagnostic only.
 
-Very thin BDM2 HEX elements and narrow gaps between HEX elements whose meshes do not line up: a pair of elements is divided
-into at most 2048 parts on the CPU and 65536 on the device. On the CPU `radia.Solve` warns about a pair that needs more, and
-a pair of flat elements keeps a rule with about 1 % error. For two unit cubes (one element each, relative permeability 1000,
-meshes shifted by 0.247) this starts at a gap of about 4 % of the element size; the magnetization is low by 1.1 % at 2 % and
-by 1.6 % at 1 %, compared with the resolved integrals on the same mesh, which the device computes.
+Thin flat BDM2 HEX elements: if one flat element of the mesh is more elongated than 5, every near pair of flat elements takes
+the closed-form source potential with a numerical outer rule, on the CPU and on the device. One rule for all of them keeps
+the equation definite. On 2x2x1 plates of aspect 10, 25 and 100 (relative permeability 1000, magnetized across the plate) the
+magnetization was within 0.2 % of the divided integrals.
 
-Flat BDM2 HEX elements more elongated than about 40 (less when sheared) exceed the CPU division. Every flat pair of that mesh
-then uses the closed form and `radia.Solve` warns; on 2x2x1 plates of aspect 5 to 100 it was within 0.2 % of the divided
-integrals. The device divides up to an aspect of more than 100, which is slow (minutes for four elements), and raises beyond.
-Refine in the plane, or use order 1.
+Narrow gaps between BDM2 HEX elements: a pair of flat elements that needs more than 8 parts takes the same closed form. For two
+unit cubes (one element each, relative permeability 1000, meshes shifted by 0.247) the magnetization is low by 0.1 % at a gap
+of 10 % of the element size, 0.3 % at 5 %, 0.9 % at 2 % and 1.4 % at 1 %, compared with the resolved integrals on the same
+mesh; with aligned meshes the difference stays within 0.2 %. Both backends warn below 5 %. Curved and distorted pairs are
+divided into at most 2048 parts on the CPU and 65536 on the device, and raise beyond.
 
-BDM1 HEX elements across a gap below one sixth of their size: the magnetization of the same cubes is high by up to 1.5 %.
-Both backends warn; elongated elements are not checked. Use order 2, or refine the elements at the gap. BDM1 elements more
-elongated than 5 have no shape derivative.
+BDM1 HEX elements across a gap below one sixth of their size: the magnetization of the same cubes is high by up to about 2 %
+(gap 1 %, shifted). Both backends warn; elongated elements are not checked. Use order 2, or refine the elements at the gap.
+BDM1 elements more elongated than 5 leave the exponentially convergent pair rules and have no shape derivative.
 
 ## Topology optimization solver contract
 
