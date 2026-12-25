@@ -13,9 +13,10 @@ import os
 
 import pytest
 
+from radia_mcp.gmsh._gmsh_subprocess import gmsh_available
 from radia_mcp.gmsh.readback import native_readback, require_native_readback
 
-pytestmark = pytest.mark.skipif(not os.environ.get("RADIA_GMSH_PROVENANCE"),
+pytestmark = pytest.mark.skipif(not (os.environ.get("RADIA_GMSH_PROVENANCE") and gmsh_available()),
                                 reason="needs the qualified Gmsh 5 runtime (RADIA_GMSH_PROVENANCE)")
 
 HEADER = "$MeshFormat\n4.2 0 8\n$EndMeshFormat\n$PhysicalNames\n1\n2 1 \"skin\"\n$EndPhysicalNames\n"
