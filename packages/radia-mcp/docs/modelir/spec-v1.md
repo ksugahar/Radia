@@ -1407,8 +1407,8 @@ which is therefore implicit. Prescribed values and boundary loads, including
 h T_ambient, use t_n. Sources with `source:timeFunction` follow
 `study:sourceTimeEvaluation`. Coupled Joule heat follows
 `coupling:sourceTimeEvaluation` when stated.
-Readers refuse temperature-dependent capacity or conductivity, surface
-radiation and phase change. They also refuse temperature-dependent boundary
+Readers refuse temperature-dependent heat capacity, thermal conductivity or
+volume heat sources, surface radiation and phase change. They also refuse temperature-dependent boundary
 coefficients, with the power-law film exception below. The scheme governs only the
 thermal fields of the study and requires one. It excludes transient acoustic
 fields and authored Newmark parameters. Source evaluation and capacity
@@ -1426,8 +1426,8 @@ convergence. A fixed number of corrections defines a different scheme.
 Integration points follow `field:boundaryMatrixQuadrature`. If this time
 option is absent in a `backward_euler` study with a power-law film, its time
 evaluation is unknown and the reader refuses the solve. Stationary studies do
-not need it. Natural plate convection with a temperature-
-dependent coefficient and tabulated h(T) remain outside the supported laws.
+not need it. Natural plate convection with a coefficient that depends on
+temperature and tabulated h(T) remain outside the supported laws.
 
 A structural field may share the study. From ModelIR 1.2.0,
 `field:inertia = neglected` states that a structural field in a transient
@@ -2055,7 +2055,8 @@ as for `study:sourceTimeEvaluation`. The coupled heat rule is independent
 of spatial integration by `coupling:heatQuadrature` and of time evaluation
 for `source:timeFunction` loads by `study:sourceTimeEvaluation`. When absent,
 the time evaluation of coupled heat is unknown and the reader states its
-choice.
+choice. A reader refuses the rule when the electric conductivity depends on
+the unknown temperature.
 
 ### Coupled temperature evaluation
 
