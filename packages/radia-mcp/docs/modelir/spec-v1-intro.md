@@ -1408,26 +1408,35 @@ h T_ambient, use t_n. Sources with `source:timeFunction` follow
 `study:sourceTimeEvaluation`. Coupled Joule heat follows
 `coupling:sourceTimeEvaluation` when stated.
 Readers refuse temperature-dependent heat capacity, thermal conductivity or
-volume heat sources, surface radiation and phase change. They also refuse temperature-dependent boundary
-coefficients, with the power-law film exception below. The scheme governs only the
+volume heat sources, and phase change. They also refuse surface radiation and
+temperature-dependent boundary coefficients, except for the laws that
+`study:boundaryCoefficientTime` covers below. The scheme governs only the
 thermal fields of the study and requires one. It excludes transient acoustic
 fields and authored Newmark parameters. Source evaluation and capacity
 discretization are independent choices. Readers state their choices when the
 corresponding options are absent.
 
 From ModelIR 1.2.0, `study:boundaryCoefficientTime = step_end` with
-`backward_euler` applies to thermal convection with
-`boundary:convectionModel = power_law_film`. Its contribution is the whole
-flux law F(T_n) = c |T_n - Ta(t_n)|^n (T_n - Ta(t_n)), with both the film
-coefficient and the temperature difference evaluated at the end of the step.
-The equation is C (T_n - T_(n-1)) / dt_n + K T_n + F(T_n) = f_n, where K
+`backward_euler` evaluates the whole outward flux F of these nonlinear
+boundary laws at the temperature T_n of the end of the step, with the ambient
+temperature Ta at t_n:
+
+- `boundary:convectionModel = power_law_film`: F = c |T_n - Ta|^n (T_n - Ta).
+- `boundary:convectionModel = natural_plate`: the flux law of that model at
+  T_n. Its plate factor and characteristic length do not depend on temperature
+  and follow `field:plateCoefficientEvaluation`.
+- Surface radiation with constant emissivity:
+  F = epsilon sigma_SB (T_n^4 - Ta^4).
+
+The one choice applies to every such law in the study. The equation is
+C (T_n - T_(n-1)) / dt_n + K T_n + F(T_n) = f_n, where F sums these laws and K
 and f_n contain the remaining terms. Solve F(T_n) together with T_n to
 convergence. A fixed number of corrections defines a different scheme.
-Integration points follow `field:boundaryMatrixQuadrature`. If this time
-option is absent in a `backward_euler` study with a power-law film, its time
-evaluation is unknown and the reader refuses the solve. Stationary studies do
-not need it. Natural plate convection with a coefficient that depends on
-temperature and tabulated h(T) remain outside the supported laws.
+Integration points follow the boundary rules of the thermal field, stated at
+`field:boundaryMatrixQuadrature`. If this option is absent in a
+`backward_euler` study with one of these laws, the time evaluation is unknown
+and the reader refuses the solve. Stationary studies do not need it. Tabulated
+h(T) and temperature-dependent emissivity remain outside the supported laws.
 
 A structural field may share the study. From ModelIR 1.2.0,
 `field:inertia = neglected` states that a structural field in a transient
