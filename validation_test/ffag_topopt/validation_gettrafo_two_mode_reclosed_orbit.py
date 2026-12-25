@@ -109,7 +109,7 @@ def run(args):
         def __init__(self, evaluator):
             self.evaluator = evaluator
 
-        def b_field(self, points):
+        def FluxDensityField(self, points):
             raw = np.asarray(points, dtype=float)
             single = raw.shape == (3,)
             packed = np.ascontiguousarray(raw.reshape(-1, 3))

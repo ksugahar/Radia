@@ -114,7 +114,9 @@ class _SourceField:
         self._source = source
         self._mu0 = float(mu0)
 
-    def b_field(self, points):
+    def FluxDensityField(self, points):
+        import radia
+
         values = np.asarray(points, dtype=float)
         single = values.shape == (3,)
         packed = np.ascontiguousarray(values.reshape(-1, 3))
@@ -178,7 +180,7 @@ def run_validation(args):
             np.zeros(args.nominal_probe_count),
         )
     )
-    nominal_bz = np.asarray(field.b_field(nominal_points), dtype=float)[:, 2]
+    nominal_bz = np.asarray(field.FluxDensityField(nominal_points), dtype=float)[:, 2]
     nominal_bz_mean = float(np.mean(nominal_bz))
     if nominal_bz_mean <= args.minimum_nominal_bz_t:
         raise RuntimeError(

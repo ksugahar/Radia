@@ -47,10 +47,11 @@ import scipy.sparse as sp                               # noqa: E402
 import ngsolve as ng                                    # noqa: E402
 from ngsolve.meshes import MakeStructured3DMesh         # noqa: E402
 
-import radia
+import radia                                            # noqa: E402
+from radia import MU0                                   # noqa: E402
 import radia.vim as vim                                 # noqa: E402
 from radia.vim._hysteresis import (PlayHysteresisMaterial,      # noqa: E402
-                                   _solve_pointwise_B, MU0)
+                                   _solve_pointwise_B)
 from radia.vim._vim import build_charge_gram            # noqa: E402
 from radia.vim._solve import (  # noqa: E402
     _f64,
