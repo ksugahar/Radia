@@ -50,6 +50,7 @@ Recalculate 5.7.0 results that depend on these cases. No error or warning was ra
   reached 14 % at 10. They have no shape derivative: it raises beyond a length ratio of 5.
 - Add depth-temperature ESIM for induction heating of solid round bars. The axisymmetric workflow accepts a temperature-dependent electromagnetic material and deposits the calculated loss in the workpiece volume.
 - ModelIR 1.1 readers reject unknown schema and property names and transforms they cannot apply. The default prim can declare prefixes for annotations.
+- The Gmsh export and the near-field source command reject a `.sol` file whose size does not fit the declared space. NGSolve loads such a file without an error, which gave a wrong field.
 - 3D FEM-BEM linear solves stop at the accuracy that the remaining Newton steps need. Fine meshes no longer spend most iterations on the last steps.
 
 ## radia-gpu 5.7.0

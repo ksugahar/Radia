@@ -107,6 +107,7 @@ def Main():
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     from equivalence_source import NearFieldSource, MU_0
+    from gmsh_post_export import LoadGridFunction
 
     if not args.vol.exists():
         print(json.dumps({"status": "error",
@@ -140,14 +141,14 @@ def Main():
         if args.field_component == "a":
             fes = HCurl(mesh, order=1)
             gf_A = GridFunction(fes)
-            gf_A.Load(str(args.sol))
+            LoadGridFunction(gf_A, args.sol)
             # H = (1/(mu_0 mu_r)) curl(A)
             H_cf = (1.0 / (MU_0 * args.mu_r)) * curl(gf_A)
             E_cf = None  # static omega = 0 assumed when field is A only
         else:
             fes = VectorH1(mesh, order=1)
             gf = GridFunction(fes)
-            gf.Load(str(args.sol))
+            LoadGridFunction(gf, args.sol)
             if args.field_component == "h":
                 H_cf = gf
             else:

@@ -38,6 +38,8 @@ Part of Radia project
 from dataclasses import dataclass, field
 from typing import List, Tuple
 
+import os
+
 import numpy as np
 
 # Physical constants
@@ -1394,6 +1396,21 @@ def _write_companion_opt(msh_filename, n_vector_views=0,
 # Public API: ConvertNetgenVolumeMeshToGmshMesh single-mesh converter (Phase B, 2026-04-15)
 # ============================================================
 
+def LoadGridFunction(gf, path):
+    """Load a ``.sol`` file into ``gf``; raise when its size does not fit the space of ``gf``.
+
+    ``GridFunction.Load`` accepts a file from another space without an error.
+    """
+    fes = gf.space
+    expected = 8 * fes.ndof * fes.dim * (2 if fes.is_complex else 1)
+    size = os.path.getsize(path)
+    if size != expected:
+        raise ValueError(
+            f"{os.path.basename(os.fspath(path))} holds {size} bytes but {type(fes).__name__} order "
+            f"{fes.globalorder} on this mesh needs {expected}; the field was saved on another space or mesh")
+    gf.Load(os.fspath(path))
+
+
 def ConvertNetgenVolumeMeshToGmshMesh(output_msh, vol_path, fields, *, mesh_curve_order=1,
              boundary=False, companion_opt=True):
     """Load a .vol + zero-or-more .sol files and write a GMSH .msh.
@@ -1468,7 +1485,7 @@ def ConvertNetgenVolumeMeshToGmshMesh(output_msh, vol_path, fields, *, mesh_curv
             else:
                 raise ValueError(f"ConvertNetgenVolumeMeshToGmshMesh: unsupported fes kind {fes_kind!r}")
             gf = GridFunction(fes)
-            gf.Load(f["sol"])
+            LoadGridFunction(gf, f["sol"])
             post.AddField(name, gf, ncomp=ncomp,
                            material=material, cell_data=cell_data)
         else:
