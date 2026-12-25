@@ -230,7 +230,7 @@ def test_solve_refuses_source_time_evaluation_before_route(tmp_path, mode):
 
 @pytest.mark.parametrize("word,token,form,kind,error", [
     ("timeIntegrationScheme", "backward_euler", "thermal", "transient", None),
-    ("timeIntegrationScheme", "backward_euler", "elastic", "transient", "second-order.*Field"),
+    ("timeIntegrationScheme", "backward_euler", "elastic", "transient", "requires a thermal"),
     ("timeIntegrationScheme", "backward_euler", "acoustic", "transient", "second-order.*Field"),
     ("timeIntegrationScheme", "backward_euler", "electric_currents", "transient", "thermal"),
     ("timeIntegrationScheme", "backward_euler", "thermal", "stationary", "transient"),
@@ -298,3 +298,46 @@ def test_backward_euler_quadratic_chain():
         midpoint, vertex = exact_operator.inv() * sp.Matrix(load)
         assert values == sp.Matrix([midpoint, vertex, midpoint])
     assert first_steps[0] != first_steps[1]
+
+
+@pytest.mark.parametrize("version,form,scheme,kind,extra,error", [
+    ("1.2.0", "elastic", "backward_euler", "transient", {}, None),
+    ("1.2.0", None, "backward_euler", None, {}, None),
+    ("1.2.0", "elastic", None, "stationary", {}, "expected a transient study"),
+    ("1.2.0", "elastic", "newmark", "transient", {}, "incompatible.*newmark"),
+    ("1.2.0", "elastic", "backward_euler", "transient", {"field:massQuadrature": "eleven_point"}, "field:massQuadrature"),
+    ("1.2.0", "fluid", "backward_euler", "transient", {}, "expected a structural formulation"),
+    ("1.1.0", "elastic", None, "transient", {}, "names"),
+])
+@pytest.mark.parametrize("stated", [True, False])
+def test_structural_inertia_beside_transient_heat(version, form, scheme, kind, extra, error, stated):
+    from radia_mcp.modelir.names import scan_names
+
+    stage = Usd.Stage.CreateInMemory()
+    model = stage.DefinePrim("/Model")
+    stage.SetDefaultPrim(model)
+    model.CreateAttribute("model:irVersion", Sdf.ValueTypeNames.String).Set(version)
+    for name, formulation in (("Heat", "thermal"), ("Solid", form)):
+        field = stage.DefinePrim(f"/Model/{name}")
+        field.ApplyAPI("FieldAPI")
+        if formulation:
+            field.GetAttribute("field:formulation").Set(formulation)
+    if stated:
+        assert field.GetAttribute("field:inertia").Set("neglected")
+        for word, value in extra.items():
+            assert field.GetAttribute(word).Set(value)
+    study = stage.DefinePrim("/Model/Study")
+    study.ApplyAPI("StudyAPI")
+    for word, value in (("kind", kind), ("timeIntegrationScheme", scheme)):
+        if value:
+            assert study.GetAttribute(f"study:{word}").Set(value)
+    rejected = scan_names(stage)["rejected"]
+    if stated and error == "names":
+        assert any("field:inertia" in name and "1.2.0" in name for _, name in rejected)
+        return
+    assert not rejected
+    if stated and error:
+        with pytest.raises(ValueError, match=error):
+            validate_laws(stage)
+    else:
+        validate_laws(stage)

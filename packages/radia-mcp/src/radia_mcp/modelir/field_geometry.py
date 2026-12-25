@@ -47,12 +47,12 @@ def validate_field_geometry(stage):
         if version is None or version >= (1, 2, 0):
             kinds = {kind for paths, kind in studies if not paths or field.GetPath() in paths}
             _validate_quadrature(field, kinds if studies else None)
+            _validate_inertia(field, prims)
 
 
 _STRUCTURAL = FORMULATIONS_BY_PHYSICS["elasticity"] + FORMULATIONS_BY_PHYSICS["piezoelectricity"]
 _THERMAL = FORMULATIONS_BY_PHYSICS["heat transfer"]
 _CURRENT = FORMULATIONS_BY_PHYSICS["electric currents"]
-_SECOND_ORDER_TIME = _STRUCTURAL + FORMULATIONS_BY_PHYSICS["acoustics"]
 _STIFFNESS = ("acoustic",) + _STRUCTURAL + FORMULATIONS_BY_PHYSICS["electrostatics"] + _THERMAL + _CURRENT
 _STUDY_KINDS = {"stationary", "transient", "frequency", "eigenfrequency", "linearized_buckling"}
 
@@ -76,6 +76,26 @@ def _validate_source_time_evaluation(study):
         _fail(study, name, f"got formulations {formulations!r}; expected first-order time fields")
 
 
+def _validate_inertia(field, prims):
+    name = "field:inertia"
+    if not field.GetAttribute(name).HasAuthoredValueOpinion():
+        return
+    _token(field, name, ("neglected",))
+    formulation = _value(field, "field:formulation")
+    if formulation not in (None, *_STRUCTURAL):
+        _fail(field, name, f"got formulation {formulation!r}; expected a structural formulation")
+    if field.GetAttribute("field:massQuadrature").HasAuthoredValueOpinion():
+        _fail(field, name, "incompatible with field:massQuadrature")
+    studies = [prim for prim in prims if prim.HasAPI("StudyAPI")
+               and (not _targets(prim, "study:fields") or field.GetPath() in _targets(prim, "study:fields"))]
+    kinds = {_value(study, "study:kind") for study in studies}
+    if studies and not kinds & {None, "transient"}:
+        _fail(field, name, f"got study kinds {sorted(kinds)}; expected a transient study")
+    for study in studies:
+        if _value(study, "study:timeIntegrationScheme") == "newmark":
+            _fail(field, name, f"incompatible with study:timeIntegrationScheme=newmark in {study.GetPath()}")
+
+
 def _validate_thermal_time_options(study):
     scheme = "study:timeIntegrationScheme"
     initial = "study:initialPrescribedValues"
@@ -95,7 +115,7 @@ def _validate_thermal_time_options(study):
               else [prim for prim in stage.Traverse() if prim.HasAPI("FieldAPI")])
     formulations = [(field.GetPath(), _value(field, "field:formulation")) for field in fields]
     if backward:
-        second_order = [str(path) for path, form in formulations if form in _SECOND_ORDER_TIME]
+        second_order = [str(path) for path, form in formulations if form in FORMULATIONS_BY_PHYSICS["acoustics"]]
         if second_order:
             _fail(study, scheme, f"second-order time fields: {', '.join(second_order)}")
         for parameter in ("newmarkBeta", "newmarkGamma", "timeIntegrationParameterMode"):

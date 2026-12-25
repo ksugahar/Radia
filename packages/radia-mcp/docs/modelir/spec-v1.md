@@ -1402,12 +1402,25 @@ value. A reader refuses extrapolation when no rule is given.
 
 From ModelIR 1.2.0, `study:timeIntegrationScheme = backward_euler` for
 transient heat solves C (T_n - T_(n-1)) / dt_n + K T_n = f_n using each
-authored step length. Prescribed values and boundary loads use t_n.
+authored step length. K contains conduction and the convection term h T,
+which is therefore implicit. Prescribed values and boundary loads, including
+h T_ambient, use t_n. Volume heat sources follow `study:sourceTimeEvaluation`.
 Readers refuse temperature-dependent capacity, conductivity or boundary
-coefficients. The scheme requires a thermal field and excludes coupled
-second-order time fields and authored Newmark parameters. Source evaluation
-and capacity discretization are independent choices. Readers state their
-choices when the corresponding options are absent.
+coefficients, surface radiation and phase change. The scheme governs only the
+thermal fields of the study and requires one. It excludes transient acoustic
+fields and authored Newmark parameters. Source evaluation and capacity
+discretization are independent choices. Readers state their choices when the
+corresponding options are absent.
+
+A structural field may share the study. From ModelIR 1.2.0,
+`field:inertia = neglected` states that a structural field in a transient
+study is in static equilibrium at every authored time with the loads and
+temperature of that time. Mass, damping and initial velocity or acceleration
+do not enter. The word is incompatible with a Newmark study and with
+`field:massQuadrature` on the same field. When it is absent, inertia is
+unknown, and a reader refuses to solve that structural field with
+`backward_euler`. The thermal field can still be solved if it does not
+depend on the structural field.
 
 `study:initialPrescribedValues = prescribed` sets every node on a prescribed
 boundary, including mid-edge nodes, to its prescribed value at the start
@@ -1416,7 +1429,8 @@ independently of the scheme. It only affects cases where the two values
 differ. When absent, the initial boundary treatment is unknown.
 
 For transient heat, `study:massMatrix = consistent` uses the same shape
-functions for trial and test in the capacity matrix without lumping.
+functions for trial and test in the capacity matrix without lumping. In the
+same study it says nothing about a structural field with neglected inertia.
 Quadrature remains a separate choice.
 
 From ModelIR 1.2.0, `study:sourceTimeEvaluation` selects one source load
@@ -2841,6 +2855,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `field:incrementalPermeabilityEvaluation` | token | — | Optional | — | `element_centroid` | Incremental permeability evaluation |
 | `field:finiteStrainLaw` | token | — | Optional | — | `green_lagrange_linear` | Finite strain law |
 | `field:stiffnessQuadrature` | token | — | Optional | — | `four_point`, `edge_midpoints` | Stiffness quadrature |
+| `field:inertia` | token | — | Optional | — | `neglected` | Inertia |
 | `field:massQuadrature` | token | — | Optional | — | `four_point`, `eleven_point`, `five_point`, `seven_point` | Mass quadrature |
 | `field:bodyForceQuadrature` | token | — | Optional | — | `four_point` | Body force quadrature |
 | `field:plateCoefficientEvaluation` | token | — | Optional | — | `nodal_maximum` | Plate coefficient evaluation |

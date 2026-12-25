@@ -103,7 +103,7 @@ def _structural_study_options(stage, study, fields, *, thermal_mass):
         thermal = (thermal_mass and kind in (None, "transient")
                    and (not formulations or formulations.intersection((None, *FORMULATIONS_BY_PHYSICS["heat transfer"]))))
         if not (structural or thermal):
-            _fail(study, _MASS, "requires a transient, frequency or eigenfrequency structural study")
+            _fail(study, _MASS, "requires a transient heat study, or a transient, frequency or eigenfrequency structural study")
     stationary = options - {_MASS}
     if not stationary:
         return

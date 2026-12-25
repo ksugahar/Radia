@@ -12,6 +12,7 @@ _INTRODUCED_IN = {
     "coupling:heatQuadrature": (1, 2, 0),
     "field:incrementalPermeabilityEvaluation": (1, 2, 0),
     "study:initialPrescribedValues": (1, 2, 0),
+    "field:inertia": (1, 2, 0),
     "study:sourceTimeEvaluation": (1, 2, 0),
     "field:plateCoefficientEvaluation": (1, 2, 0),
     "study:stefanBoltzmannConstant": (1, 2, 0),

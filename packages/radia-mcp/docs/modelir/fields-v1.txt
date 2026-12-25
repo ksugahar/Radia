@@ -149,6 +149,7 @@ FieldAPI.field:thickness
 FieldAPI.field:incrementalPermeabilityEvaluation
 FieldAPI.field:finiteStrainLaw
 FieldAPI.field:stiffnessQuadrature
+FieldAPI.field:inertia
 FieldAPI.field:massQuadrature
 FieldAPI.field:bodyForceQuadrature
 FieldAPI.field:plateCoefficientEvaluation
