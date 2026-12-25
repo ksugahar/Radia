@@ -1405,12 +1405,26 @@ transient heat solves C (T_n - T_(n-1)) / dt_n + K T_n = f_n using each
 authored step length. K contains conduction and the convection term h T,
 which is therefore implicit. Prescribed values and boundary loads, including
 h T_ambient, use t_n. Volume heat sources follow `study:sourceTimeEvaluation`.
-Readers refuse temperature-dependent capacity, conductivity or boundary
-coefficients, surface radiation and phase change. The scheme governs only the
+Readers refuse temperature-dependent capacity or conductivity, surface
+radiation and phase change. They also refuse temperature-dependent boundary
+coefficients, with the power-law film exception below. The scheme governs only the
 thermal fields of the study and requires one. It excludes transient acoustic
 fields and authored Newmark parameters. Source evaluation and capacity
 discretization are independent choices. Readers state their choices when the
 corresponding options are absent.
+
+From ModelIR 1.2.0, `study:boundaryCoefficientTime = step_end` with
+`backward_euler` applies to thermal convection with
+`boundary:convectionModel = power_law_film`. Its contribution is the whole
+flux law F(T_n) = c |T_n - Ta(t_n)|^n (T_n - Ta(t_n)), with both the film
+coefficient and the temperature difference evaluated at the end of the step.
+The equation is C (T_n - T_(n-1)) / dt_n + K T_n + F(T_n) = f_n, where K
+and f_n contain the remaining terms. Solve F(T_n) together with T_n to
+convergence. A fixed number of corrections defines a different scheme.
+Integration points follow `field:boundaryMatrixQuadrature`. If this time
+option is absent for a power-law film, its time evaluation is unknown and
+the reader refuses the solve. Natural plate convection with a temperature-
+dependent coefficient and tabulated h(T) remain outside the supported laws.
 
 A structural field may share the study. From ModelIR 1.2.0,
 `field:inertia = neglected` states that a structural field in a transient

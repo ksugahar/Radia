@@ -341,3 +341,61 @@ def test_structural_inertia_beside_transient_heat(version, form, scheme, kind, e
             validate_laws(stage)
     else:
         validate_laws(stage)
+
+
+@pytest.mark.parametrize("token,scheme,kind,form,error", [
+    ("step_end", "backward_euler", "transient", "thermal", None),
+    ("step_end", None, None, None, None),
+    ("unknown", None, None, None, "expected.*step_end"),
+    ("step_end", "newmark", "transient", "thermal", "newmark"),
+    ("step_end", None, "stationary", "thermal", "transient"),
+    ("step_end", None, "transient", "electric_currents", "thermal"),
+])
+def test_boundary_coefficient_time(token, scheme, kind, form, error):
+    from radia_mcp.modelir.names import scan_names
+
+    stage = Usd.Stage.CreateInMemory()
+    root = stage.DefinePrim("/Model")
+    stage.SetDefaultPrim(root)
+    version = root.CreateAttribute("model:irVersion", Sdf.ValueTypeNames.String)
+    version.Set("1.2.0")
+    study = stage.DefinePrim("/Model/Study")
+    study.ApplyAPI("StudyAPI")
+    field = stage.DefinePrim("/Model/Heat")
+    field.ApplyAPI("FieldAPI")
+    for prim, name, value in (
+        (study, "study:boundaryCoefficientTime", token),
+        (study, "study:timeIntegrationScheme", scheme),
+        (study, "study:kind", kind),
+        (field, "field:formulation", form),
+    ):
+        if value is not None:
+            assert prim.GetAttribute(name).Set(value)
+    if error:
+        with pytest.raises(ValueError, match=f"boundaryCoefficientTime.*{error}"):
+            validate_laws(stage)
+    else:
+        validate_laws(stage)
+        assert not scan_names(stage)["rejected"]
+        version.Set("1.1.0")
+        assert any("boundaryCoefficientTime" in name and "requires ModelIR 1.2.0" in name
+                   for _, name in scan_names(stage)["rejected"])
+
+
+def test_power_law_film_step_end_root():
+    # Unit capacity, film coefficient and step length, with zero ambient.
+    initial = 2.0
+    low, high = 0.0, initial
+    for _ in range(55):
+        middle = (low + high) / 2
+        if middle - initial + abs(middle) * middle > 0:
+            high = middle
+        else:
+            low = middle
+    temperature = (low + high) / 2
+    frozen = initial / (1 + abs(initial))
+    one_correction = initial / (1 + abs(frozen))
+    assert temperature == pytest.approx(1.0)
+    assert temperature - initial + abs(temperature) * temperature == pytest.approx(0)
+    assert temperature != pytest.approx(frozen)
+    assert temperature != pytest.approx(one_correction)

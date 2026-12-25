@@ -101,9 +101,15 @@ def _validate_thermal_time_options(study):
     initial = "study:initialPrescribedValues"
     backward = _value(study, scheme) == "backward_euler"
     prescribed = _value(study, initial) is not None
-    if not backward and not prescribed:
+    boundary = "study:boundaryCoefficientTime"
+    boundary_time = study.GetAttribute(boundary).HasAuthoredValueOpinion()
+    if boundary_time:
+        _token(study, boundary, ("step_end",))
+        if _value(study, scheme) == "newmark":
+            _fail(study, boundary, f"incompatible with {scheme}=newmark")
+    if not backward and not prescribed and not boundary_time:
         return
-    name = scheme if backward else initial
+    name = boundary if boundary_time else (scheme if backward else initial)
     if prescribed:
         _token(study, initial, ("prescribed",))
     kind = _value(study, "study:kind")

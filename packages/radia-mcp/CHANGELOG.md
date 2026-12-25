@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Define the step-end power-law convection film for ModelIR backward Euler heat.
+
 - Require Radia 5.8.1. Update the guidance on order 2 in 3D FEM-BEM and on fields of mixed and prism meshes.
 
 - Define four-point quadrature for thermal strain, volume Joule heat, and stationary electric currents in ModelIR 1.2.
