@@ -98,7 +98,8 @@ def test_cli_result_contract(tmp_path):
     assert result["provenance"]["residual_gate"]["passed"] is True
 
 
-@pytest.mark.parametrize("feature", ["time_multiplier", "amplitude_envelope", "surface_radiation"])
+@pytest.mark.parametrize("feature", ["time_multiplier", "amplitude_envelope", "surface_radiation",
+                                     "floating_conductor", "terminal_current"])
 def test_route_refuses_unsupported_record_features(tmp_path, feature):
     """Guards: the common solver entry refuses features even on unused entities.
     Assumes: an otherwise valid filament input with a region outside its route.
@@ -116,6 +117,9 @@ def test_route_refuses_unsupported_record_features(tmp_path, feature):
         model.boundary_conditions.append(BoundaryCondition(
             "unused", feature, surface_emissivity=.4, radiation_ambient_temperature=293.15,
         ))
+    elif feature in {"floating_conductor", "terminal_current"}:
+        value = 1.0 if feature == "terminal_current" else None
+        model.boundary_conditions.append(BoundaryCondition("faces", feature, value))
     else:
         table = PropertyTable("time", "multiplier", [[0, 1], [20, 0]], "previous")
         model.sources.append(Source("unused", "current_density", "other", **{feature: table}))

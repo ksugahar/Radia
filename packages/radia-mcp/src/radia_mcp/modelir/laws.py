@@ -638,6 +638,41 @@ def _validate_boundary_studies(stage):
             _fail(boundary, name, "each target must solve a field of the boundary")
 
 
+def _validate_floating_conductors(stage):
+    from .flow_laws import _boundary_supports, _defaults
+    from .usd_io import _stage_version
+
+    version = _stage_version(stage, optional=True)
+    if version is not None and version < (1, 2, 0):
+        return
+    prims = list(stage.Traverse())
+    defaults = _defaults(prims)
+    kind = "floating_conductor"
+    boundaries = [(prim, _value(prim, "boundary:kind")) for prim in prims
+                  if prim.HasAPI("BoundaryConditionAPI")]
+    formulations = FORMULATIONS_BY_PHYSICS["electrostatics"] + FORMULATIONS_BY_PHYSICS["piezoelectricity"]
+    for prim, boundary_kind in boundaries:
+        if boundary_kind != kind:
+            continue
+        fields = _require_fields(stage, prim, "boundary:field", formulations)
+        if prim.GetPath() in defaults:
+            _fail(prim, "boundary:kind", "floating conductor cannot be a default boundary")
+        faces = _boundary_supports(stage, prim, fields, defaults, flat_edges=False)
+        if any(face.HasAPI("RegionAPI") for face in faces):
+            _fail(prim, "boundary:supports", "requires existing support faces")
+        supports = {face.GetPath() for face in faces}
+        for name in ("boundary:electricPotential", "boundary:potentialTimeTable",
+                     "boundary:current", "boundary:timeFunction",
+                     "boundary:surfaceChargeDensity", "boundary:pointCharge"):
+            prop = prim.GetProperty(name)
+            if prop and prop.IsAuthored():
+                _fail(prim, name, "floating conductor forbids prescribed potential, current or charge")
+        if any(other != prim and other_kind in (kind, "prescribed_electric_potential")
+               and supports.intersection(_targets(other, "boundary:supports"))
+               for other, other_kind in boundaries):
+            _fail(prim, "boundary:supports", "floating conductor has shared support")
+
+
 def validate_boundary_laws(stage):
     """Validate prescribed acoustic pressure, complex impedance and electrode kinetics."""
     require_schema_registration()
@@ -725,6 +760,7 @@ def validate_laws(stage):
     validate_contact_resistance(stage)
     _validate_boundary_studies(stage)
     validate_boundary_laws(stage)
+    _validate_floating_conductors(stage)
     from .periodic_laws import validate_periodic_factors
 
     validate_periodic_factors(stage)

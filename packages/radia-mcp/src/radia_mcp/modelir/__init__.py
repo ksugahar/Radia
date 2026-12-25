@@ -64,7 +64,8 @@ BC_KINDS = (
     # --- electric (currents / electrostatics): BoundaryCondition.value = volts ---
     "electric_potential",         # V = value  (Electric Potential / Terminal)
     "ground",                     # V = 0      (Ground)
-    "terminal_current",           # total current = value (Terminal, current)
+    "floating_conductor",        # one unknown equipotential on a face set, zero net charge
+    "terminal_current",           # one unknown equipotential; value is total current entering the field [A]
     "electric_insulation",        # n.J = 0 / n.D = 0 (natural)
     # --- thermal: value = temperature [K] or flux [W/m^2] ---
     "fixed_temperature",          # T = value  (Temperature)
@@ -204,6 +205,18 @@ class BoundaryCondition:
     spatial_samples: list[list[float]] = field(default_factory=list)  # coordinates followed by value
     surface_emissivity: Optional[float] = None
     radiation_ambient_temperature: Optional[float] = None
+
+    def __post_init__(self):
+        self.validate_electric_boundary()
+
+    def validate_electric_boundary(self) -> None:
+        """Validate the scalar input for the electrical boundary record."""
+        if self.kind == "floating_conductor" and self.value is not None:
+            raise ValueError("floating_conductor forbids value")
+        if self.kind == "terminal_current":
+            from .._shared.numbers import real_number
+
+            real_number(self.value, "terminal_current value")
 
     def validate_surface_radiation(self) -> None:
         """Check fields reserved for the scalar surface radiation law."""
@@ -433,6 +446,8 @@ class ModelIR:
             for name in ("phase_rad", "time_multiplier", "amplitude_envelope"):
                 if source[name] is None:
                     del source[name]
+        for boundary in self.boundary_conditions:
+            boundary.validate_electric_boundary()
         for boundary in record["boundary_conditions"]:
             for name in ("surface_emissivity", "radiation_ambient_temperature"):
                 if boundary[name] is None:

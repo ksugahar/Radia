@@ -8,7 +8,7 @@ from importlib.metadata import version
 from pathlib import Path
 from time import perf_counter
 
-from .usd_io import _read_model_with_stage
+from .usd_io import _read_model_with_stage, _stage_version
 
 RESULT_SCHEMA = "radia-mcp.modelir-result.v1"
 RELATIVE_LIMIT = 1e-6
@@ -179,8 +179,12 @@ def _solve_modelir(path, out_path, handles):
         name for name in ("time_multiplier", "amplitude_envelope")
         if any(getattr(source, name) is not None for source in model.sources)
     }
-    if any(boundary.kind == "surface_radiation" for boundary in model.boundary_conditions):
-        unsupported.add("surface_radiation")
+    unsupported_boundary_kinds = {"surface_radiation", "floating_conductor", "terminal_current"}
+    unsupported.update(boundary.kind for boundary in model.boundary_conditions
+                       if boundary.kind in unsupported_boundary_kinds)
+    usd_boundary_kinds = {"surface_radiation"}
+    if _stage_version(stage) >= (1, 2, 0):
+        usd_boundary_kinds.update(("floating_conductor", "prescribed_current"))
     for prim in stage.Traverse():
         for name in ("study:sourceTimeEvaluation", "coupling:heatQuadrature",
                      "coupling:temperatureEvaluation"):
@@ -193,8 +197,8 @@ def _solve_modelir(path, out_path, handles):
             if relationship and relationship.HasAuthoredTargets():
                 unsupported.add(feature)
         kind = prim.GetAttribute("boundary:kind")
-        if kind and kind.Get() == "surface_radiation":
-            unsupported.add("surface_radiation")
+        if kind and kind.Get() in usd_boundary_kinds:
+            unsupported.add(kind.Get())
     if unsupported:
         raise ValueError(f"This solver does not support ModelIR features: {', '.join(sorted(unsupported))}")
     if any(source.phase_rad for source in model.sources):

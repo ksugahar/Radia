@@ -1619,8 +1619,8 @@ geometric nonlinearity. Material axes rotate with the rotation part of
 the base deformation gradient. Material coefficients are constant, and
 the formulation excludes Maxwell stress and electrostriction. The
 eigenproblem uses homogeneous conditions, with zero prescribed
-displacement and potential. A floating electrode retains an unknown
-equipotential with zero net charge.
+displacement and potential. A `floating_conductor` retains one unknown
+equipotential with zero net charge, as defined below.
 
 ### Boundary conditions per study
 
@@ -1769,6 +1769,34 @@ These factors use exp(+iωt). Conjugate them under exp(−iωt). Eigenfrequencie
 are complex with loss, and a positive imaginary part under exp(+iωt) gives
 decay. Transient use is unspecified, so a reader refuses it.
 
+### Floating conductor
+
+In electrostatics and the electric field of piezoelectricity, each
+`floating_conductor` record defines one conductor with one unknown
+potential and zero total charge. Disconnected closed surfaces in one
+record share the potential and the charge balance. Its supports include
+all conductor faces bounding or lying inside the field region, including
+cavity faces. The Python record names that face set in `boundary`.
+
+A meshed conductor interior is charge-free at the same potential. A
+reader that needs interior elements derives the body enclosed by the
+faces and refuses faces that enclose no body. Crossing each face toggles
+inside and outside, which leaves cavities unfilled.
+
+The record carries no prescribed potential, current or charge. The
+Python `value` must be absent, including when its proposed value is zero.
+A reader refuses contact with another floating conductor or a prescribed
+potential, including ground. Another condition must fix the electric
+potential level. A reader refuses a floating conductor on an electric
+currents field.
+
+From 1.2.0, USD validation checks the field formulation, face supports,
+absence of prescribed data and shared support targets with another
+floating conductor or a prescribed electric potential. Ground is a
+prescribed electric potential of zero. Readers resolve physical contact
+and enclosure using the mesh. USD 1.0 and 1.1 retain their previous
+validation rules.
+
 ### Prescribed current electrode
 
 For `prescribed_current` on an electric currents field, the whole support
@@ -1778,7 +1806,10 @@ The solution determines the current density, which can vary over the
 support. At least one other condition must fix the potential level.
 A reader refuses the problem without that condition. A uniform current
 density condition requires separate vocabulary. The current distribution
-for other field physics is unspecified here.
+for other field physics is unspecified here. The Python
+`terminal_current` record uses this electrode law, with a required finite
+`value` in amperes. Readers must preserve the equipotential constraint
+and total current.
 
 ### Acoustic absorbing boundaries
 
@@ -2474,7 +2505,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:ownerBodies` | relationship | — | Optional | — | — | Resolved geometry body prims that own this condition or its selected supports. |
 | `boundary:portNumber` | int | — | Optional | — | — | Port number |
 | `boundary:portType` | token | — | Optional | — | `power`, `current`, `voltage`, `waveguide` | Port type |
-| `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `asymptotic_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `floating_temperature`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_acoustic_pressure`, `electrode_kinetics`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_shell_rotation`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `fan_outlet`, `internal_fan`, `prescribed_normal_outlet_speed`, `prescribed_volume_flow_rate`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling`, `prescribed_scalar`, `inflow_scalar`, `prescribed_velocity_potential`, `moving_wall`, `rotating_wall`, `point_charge`, `point_load`, `joint_load` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. |
+| `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `asymptotic_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `floating_temperature`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_acoustic_pressure`, `electrode_kinetics`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_shell_rotation`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `fan_outlet`, `internal_fan`, `prescribed_normal_outlet_speed`, `prescribed_volume_flow_rate`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling`, `prescribed_scalar`, `inflow_scalar`, `prescribed_velocity_potential`, `moving_wall`, `rotating_wall`, `point_charge`, `point_load`, `joint_load` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. floating_conductor gives the entire face support one unknown electric potential with zero total charge. |
 | `boundary:absorbingLaw` | token | — | Optional | — | `plane`, `outgoing_spherical`, `outgoing_cylindrical` | Absorbing law |
 | `boundary:absorbingOrder` | int | — | Optional | — | — | Absorbing order |
 | `boundary:absorbingOrigin` | double3 | m | Optional | — | — | Absorbing origin |

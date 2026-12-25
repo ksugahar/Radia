@@ -7,6 +7,10 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Define floating conductor and prescribed current electrode laws. ModelIR
+  1.2 validates floating conductors in USD, and Python boundary records validate
+  floating conductor and terminal current values.
+
 - Document PyPI as the default installation route for the Gmsh 5 extra.
 
 - Add ModelIR 1.2.0 `coupling:temperatureEvaluation` validation and solve refusal.

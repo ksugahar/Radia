@@ -80,3 +80,6 @@ exercise these ModelIR 1.2.0 cases.
 
 Both words are refused in ModelIR 1.1.0. The solve entry points refuse
 records that request either word before selecting a route.
+
+The synthetic floating-conductor tests reopen USDA text and check face support,
+field applicability, prescribed data, shared supports and the 1.2.0 validation gate.

@@ -766,7 +766,7 @@ class "BoundaryConditionAPI" (
         allowedTokens = ["power", "current", "voltage", "waveguide"]
     )
     token boundary:kind (
-        doc = "uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own."
+        doc = "uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. floating_conductor gives the entire face support one unknown electric potential with zero total charge."
         allowedTokens = [
             "prescribed_electric_potential", "floating_conductor",
             "perfect_electric_conductor", "perfect_magnetic_conductor", "insulation",
