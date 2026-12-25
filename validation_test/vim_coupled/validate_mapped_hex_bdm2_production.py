@@ -148,11 +148,15 @@ def _operator_sweep(mesh: ng.Mesh, rules: list[tuple[int, int]]) -> dict:
     return {"hdiv_dofs": int(fes.ndof), "rules": rows, "comparison": comparison}
 
 
-def _solve_summary(result: dict) -> dict:
+def _solve_summary(result: dict, *, nonlinear: bool = False) -> dict:
+    converged_key = "nonlinear_converged_final_stage" if nonlinear else "last_solve_converged"
+    residual_key = (
+        "nonlinear_final_relative_residual" if nonlinear else "last_solve_final_relative_residual"
+    )
     return {
-        "converged": bool(result["last_solve_converged"]),
+        "converged": bool(result[converged_key]),
         "iterations": int(result["iters"]),
-        "final_relative_residual": float(result["last_solve_final_relative_residual"]),
+        "final_relative_residual": float(result[residual_key]),
         "linear_solver": str(result["linear_solver"]),
         "M_avg": np.asarray(result["M_avg"], dtype=float).tolist(),
         "timing": dict(result.get("timing", {})),
@@ -196,7 +200,7 @@ def _solve_and_ima() -> dict:
     return {
         "linear_full": _solve_summary(full),
         "linear_reduced": _solve_summary(reduced),
-        "nonlinear_full": _solve_summary(nonlinear),
+        "nonlinear_full": _solve_summary(nonlinear, nonlinear=True),
         "ima_solve_comparison": {
             "magnetization_relative": _relative(
                 np.asarray(full["M_avg"], dtype=float),
@@ -215,8 +219,8 @@ def _prescribed_source_roundoff() -> dict:
     magnetization = (0.0, 2.0e4, 1.0e5)
     full = MagnetizationSource(_mesh(half=False), magnetization, order=2)
     reduced = MagnetizationSource(_mesh(half=True), magnetization, order=2, image="+x")
-    full_field = np.asarray(full.Field(FIELD_POINTS, algorithm="direct"))
-    reduced_field = np.asarray(reduced.Field(FIELD_POINTS, algorithm="direct"))
+    full_field = np.asarray(radia.Field(full, "h", FIELD_POINTS, algorithm="direct"))
+    reduced_field = np.asarray(radia.Field(reduced, "h", FIELD_POINTS, algorithm="direct"))
     scale = float(np.max(np.abs(full_field)))
     absolute = float(np.max(np.abs(full_field - reduced_field)))
     return {

@@ -40,11 +40,15 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _solve_summary(result: dict) -> dict:
+def _solve_summary(result: dict, *, nonlinear: bool = False) -> dict:
+    converged_key = "nonlinear_converged_final_stage" if nonlinear else "last_solve_converged"
+    residual_key = (
+        "nonlinear_final_relative_residual" if nonlinear else "last_solve_final_relative_residual"
+    )
     return {
-        "converged": bool(result["last_solve_converged"]),
+        "converged": bool(result[converged_key]),
         "iterations": int(result["iters"]),
-        "final_relative_residual": float(result["last_solve_final_relative_residual"]),
+        "final_relative_residual": float(result[residual_key]),
         "linear_solver": str(result["linear_solver"]),
         "M_avg": np.asarray(result["M_avg"], dtype=float).tolist(),
         "timing": dict(result.get("timing", {})),
@@ -56,29 +60,37 @@ def _source_reference(mesh: ng.Mesh) -> dict:
     actual = np.asarray(radia.Field(source, "h", FIELD_POINTS, algorithm="direct"), dtype=float)
     position = ng.CF((ng.x, ng.y, ng.z))
     sigma = ng.InnerProduct(source.magnetization, ng.specialcf.normal(3))
-    reference = []
+    # The projected magnetization on curved cells can carry volume as well as surface charge.
+    volume_charge = -ng.div(source.magnetization)
+    surface_parts = []
+    volume_parts = []
     for point in FIELD_POINTS:
         delta = ng.CF(tuple(point)) - position
         radius = ng.sqrt(ng.InnerProduct(delta, delta))
-        reference.append(
-            ng.Integrate(
-                sigma * delta / (4.0 * np.pi * radius**3),
-                mesh,
-                ng.BND,
-                order=14,
-            )
-        )
-    reference_array = np.asarray(reference, dtype=float)
-    relative = np.linalg.norm(actual - reference_array, axis=1) / np.maximum(
-        np.linalg.norm(reference_array, axis=1), np.finfo(float).tiny
+        kernel = delta / (4.0 * np.pi * radius**3)
+        surface_parts.append(ng.Integrate(sigma * kernel, mesh, ng.BND, order=24))
+        volume_parts.append(ng.Integrate(volume_charge * kernel, mesh, ng.VOL, order=24))
+    surface_reference = np.asarray(surface_parts, dtype=float)
+    volume_reference = np.asarray(volume_parts, dtype=float)
+    charge_reference = surface_reference + volume_reference
+    reference_norm = np.maximum(
+        np.linalg.norm(charge_reference, axis=1), np.finfo(float).tiny
     )
+    relative = np.linalg.norm(actual - charge_reference, axis=1) / reference_norm
+    surface_only_relative = np.linalg.norm(actual - surface_reference, axis=1) / reference_norm
     return {
         "actual": actual.tolist(),
-        "ngsolve_boundary_reference": reference_array.tolist(),
+        "ngsolve_magnetic_charge_reference": charge_reference.tolist(),
+        "ngsolve_surface_charge_part": surface_reference.tolist(),
+        "ngsolve_volume_charge_part": volume_reference.tolist(),
+        "quadrature_order": 24,
         "relative_error": relative.tolist(),
         "maximum_relative_error": float(relative.max()),
+        "surface_only_relative_error": surface_only_relative.tolist(),
+        "maximum_surface_only_relative_error": float(surface_only_relative.max()),
         "source_stats": source.stats,
     }
+
 
 
 def run(mesh_path: Path) -> dict:
@@ -146,13 +158,16 @@ def run(mesh_path: Path) -> dict:
         ),
         "linear_material_solve_converged": bool(linear["last_solve_converged"]),
         "nonlinear_energy_newton_converged": (
-            bool(nonlinear["last_solve_converged"])
+            bool(nonlinear["nonlinear_converged_final_stage"])
             and nonlinear["linear_solver"] == "energy-newton-cpp"
         ),
         "linear_and_equivalent_nonlinear_material_match": material_difference <= 1.0e-6,
         "radfld_is_finite": bool(np.isfinite(linear_field).all()),
-        "prescribed_field_matches_ngsolve_boundary_integral": (
+        "prescribed_field_matches_ngsolve_charge_integral": (
             source["maximum_relative_error"] <= 1.0e-8
+        ),
+        "prescribed_field_requires_volume_charge": (
+            source["maximum_surface_only_relative_error"] > 1.0e-6
         ),
         "mapped_shape_derivative_fails_loud": derivative_rejected,
     }
@@ -178,10 +193,12 @@ def run(mesh_path: Path) -> dict:
             "minimum_scaled_jacobian": float(
                 mesh_check["quality"]["minimum_scaled_jacobian"]
             ),
-            "volume_error_percent": float(mesh_check["materials"][0]["error_pct"]),
+            "volume_error_percent": (
+                float(mesh_check["materials"][0]["error_pct"]) if sidecar.is_file() else None
+            ),
         },
         "linear": _solve_summary(linear),
-        "nonlinear": _solve_summary(nonlinear),
+        "nonlinear": _solve_summary(nonlinear, nonlinear=True),
         "equivalent_material_relative_difference": material_difference,
         "field_points": FIELD_POINTS.tolist(),
         "linear_field": linear_field.tolist(),
