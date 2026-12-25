@@ -422,7 +422,9 @@ Primary Python entry points:
   object dispatches to this same evaluator; per-element constant-M write-back
   is metadata/visualization only, not the field oracle.  Solve materializes an
   immutable C++ source evaluator once.  TET keeps analytic volume/triangle
-  near kernels; HEX/WEDGE/curved sources keep an NGSolve quadrature cloud.  Calls
+  near kernels; warped HEX, WEDGE and curved sources keep an NGSolve quadrature
+  cloud, and warped HEX, WEDGE and mixed meshes integrate targets near or inside
+  the source more accurately.  Calls
   pass contiguous NumPy target arrays without rebuilding source lists, and all
   IMA terms are accumulated in one TaskManager region.  Ordinary work uses the
   exact direct sum.  Very large non-IMA maps may use a quadrupole source tree
@@ -431,15 +433,13 @@ Primary Python entry points:
   reduced/full roundoff contract.  `algorithm="direct"` is available on
   `radia.Field` for strict validation.
 
-**Do not use fields of a mesh that mixes element types.** In Radia 5.7.0 and
-5.8.0 on the CPU, `radia.Field` and `radia.FieldCoefficient` can return a wrong
-field, without an error, when hexahedra are combined with pyramids or
-tetrahedra. For one uniformly magnetized block of a hexahedron, pyramids and
-two tetrahedra, H outside was wrong by 67 to 157 %. The magnetization is not
-affected. Mesh the magnetic body with one element type. To use an existing
-magnetization `M` on a mixed mesh, integrate its charges in NGSolve
-(`M*n/(4*pi) * r/|r|**3` over the surface, plus the volume charge `-div(M)`
-where it is not zero), and raise the integration order near the surface.
+**Recalculate fields computed before Radia 5.8.1.** From 5.4.3 to 5.8.0 the
+magnetic field was wrong, without an error, on meshes that contain pyramids or
+combine hexahedra with tetrahedra. Up to 5.8.0 it was also inaccurate within
+about one element length of a prism mesh and inside it. Radia 5.8.1 corrects
+both. The magnetization of a single body was not affected, so only its field
+needs to be computed again. Coupled solves of several bodies must be repeated:
+with the first mesh types always, with prisms when the bodies are close.
 
 Core pieces:
 

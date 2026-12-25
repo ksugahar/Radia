@@ -1981,7 +1981,7 @@ production path. No modulation of surface panels needed.
 
 
 INDUCTION_HEATING_WORKPIECE_METHODS = """
-# Workpiece methods in Radia 5.8.0
+# Workpiece methods in Radia 5.8.1
 
 The coil is solved first and its field drives the workpiece. In all three
 methods below the workpiece does not act back on the coil current, so they give
@@ -2036,17 +2036,17 @@ import ngsolve as ng
 from radia.ih_fembem import VolumeFEMBEMSource
 
 with ng.TaskManager():
-    source = VolumeFEMBEMSource(mesh, material, frequency, coil_h, coil_a, order=1)
+    source = VolumeFEMBEMSource(mesh, material, frequency, coil_h, coil_a, order=2)
     source.Update(20.0)          # workpiece temperature in deg C
     print(source.power)          # time-average loss in W
 ```
 
-- Pass `order=1` for a general mesh. In Radia 5.8.0 the default `order=2` and higher
-  orders stop there with "CalcLU: matrix singular". Order 1 is coarse in
-  magnetic steel: for a sphere of relative permeability 100 (10 mm radius,
-  50 Hz, 5e6 S/m) its loss was 39 % above the analytic value with 107 elements,
-  30 % with 215 and 3.3 % with 1677. Refine until the loss settles. Meshes from `RevolveLayeredMesh` take another
-  path that does not use the failing step.
+- Use `order=2`, the default, or higher in magnetic steel, and refine until the
+  loss settles. For a sphere of relative permeability 100 (10 mm radius, 50 Hz,
+  5e6 S/m) meshed with 107 curved elements, the loss differed from the analytic
+  value by +39 % at order 1, +4.8 % at order 2 and -0.9 % at order 3. Radia
+  before 5.8.1 stops at order 2 and higher on a general mesh with
+  "CalcLU: matrix singular".
 - `coil_h` in A/m and `coil_a` in T m are peak phasors as CoefficientFunctions,
   evaluable on the whole surface. They must belong to the same closed current:
   the solver checks circulation and refuses an open coil path.
