@@ -50,14 +50,14 @@ def test_gmsh_ci_setup_qualifies_exact_wheel_before_exporting_provenance(tmp_pat
     module = "from pathlib import Path\nlibpath = str(Path(__file__).with_name('gmsh.dll'))\n"
     (installed / 'gmsh.py').write_text(module, encoding='utf-8')
     (installed / 'gmsh.dll').write_bytes(b'fixture DLL, not a native library')
-    metadata = 'Name: gmsh\nVersion: 5.0.0.dev1\n'
-    info = installed / 'gmsh-5.0.0.dev1.dist-info'; info.mkdir()
+    metadata = 'Name: gmsh\nVersion: 5.0.0\n'
+    info = installed / 'gmsh-5.0.0.dist-info'; info.mkdir()
     (info / 'METADATA').write_text(metadata, encoding='utf-8')
     wheel = tmp_path / 'original.whl'
     with zipfile.ZipFile(wheel, 'w') as archive:
         archive.writestr('gmsh.py', (installed / 'gmsh.py').read_bytes())
         archive.writestr('gmsh.dll', (installed / 'gmsh.dll').read_bytes())
-        archive.writestr('gmsh-5.0.0.dev1.dist-info/METADATA', metadata)
+        archive.writestr('gmsh-5.0.0.dist-info/METADATA', metadata)
     digest = hashlib.sha256(wheel.read_bytes()).hexdigest()
     driver = tmp_path / 'python-driver.py'
     driver.write_text('''from pathlib import Path
@@ -66,13 +66,13 @@ r=Path(__file__).parent;a=sys.argv[1:];failure=os.environ['SETUP_FAILURE']
 def trace(stage):
  with (r/'trace.txt').open('a',encoding='utf-8') as f:f.write(stage+'\\n')
 if a[:3]==['-m','pip','install']:
- trace('install');assert '--extra-index-url' not in a and a[a.index('-i')+1]=='https://gmsh.info/python-packages-dev'
+ trace('install');assert '--extra-index-url' not in a and '--pre' not in a and a[a.index('-i')+1]=='https://pypi.org/simple'
  digest=os.environ['WHEEL_SHA'] if failure!='wheel_hash' else '0'*64
- url='https://gmsh.info/python-packages-dev/gmsh-fixture.whl' if failure!='foreign_url' else 'https://other.invalid/gmsh.whl'
+ url='https://files.pythonhosted.org/packages/gmsh-fixture.whl' if failure!='foreign_url' else 'https://other.invalid/gmsh.whl'
  hashes={'sha256':digest} if failure!='missing_hash' else {}
  Path(a[a.index('--report')+1]).write_text(json.dumps({'install':[{'metadata':{'name':'gmsh'},'download_info':{'url':url,'archive_info':{'hashes':hashes}}}]}),encoding='utf-8')
 elif a[:3]==['-m','pip','download']:
- trace('download');assert '--no-index' in a and a[-1]=='https://gmsh.info/python-packages-dev/gmsh-fixture.whl'
+ trace('download');assert '--no-index' in a and a[-1]=='https://files.pythonhosted.org/packages/gmsh-fixture.whl'
  d=Path(a[a.index('--dest')+1]);d.mkdir();shutil.copyfile(r/'original.whl',d/'gmsh-fixture.whl')
 elif a[:2]==['-m','radia_mcp.gmsh.runtime']:
  trace('record');sys.path.insert(0,str(r/'installed'))

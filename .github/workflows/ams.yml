@@ -103,15 +103,15 @@ jobs:
         env:
           PYTHONPATH: '${{ github.workspace }}\packages\radia-mcp\src'
         run: |
-          # Resolve Gmsh alone; never mix its dedicated index with PyPI.
-          python -m pip install --force-reinstall --no-deps --pre -i https://gmsh.info/python-packages-dev --report "$env:RUNNER_TEMP/gmsh-install.json" gmsh
+          # Resolve the released Gmsh wheel alone, from PyPI only.
+          python -m pip install --force-reinstall --no-deps -i https://pypi.org/simple --report "$env:RUNNER_TEMP/gmsh-install.json" 'gmsh>=5.0.0'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $gmsh = @((Get-Content -Raw "$env:RUNNER_TEMP/gmsh-install.json" | ConvertFrom-Json).install |
             Where-Object { $_.metadata.name -eq 'gmsh' })
           if ($gmsh.Count -ne 1) { throw 'Expected one Gmsh install identity' }
           $url = [uri]$gmsh[0].download_info.url
-          if ($url.Scheme -ne 'https' -or $url.Host -ne 'gmsh.info') {
-            throw 'Gmsh must come from its official index'
+          if ($url.Scheme -ne 'https' -or $url.Host -ne 'files.pythonhosted.org') {
+            throw 'Gmsh must come from PyPI'
           }
           $expected = $gmsh[0].download_info.archive_info.hashes.sha256
           if ($expected -cnotmatch '^[0-9a-f]{64}$') { throw 'Missing Gmsh wheel SHA256' }
