@@ -24,6 +24,7 @@ on:
       - 'src/core/rad_hacapk_hdiv.cpp'
       - 'src/core/rad_hdiv_*'
       - 'src/core/rad_planar_energy.h'
+      - 'src/core/rad_quad_pack.h'
       - 'src/core/rad_two_stage_aca.h'
       - 'src/core/rad_host_parallel.h'
       - 'src/radia/_fe_sdk_identity.py'

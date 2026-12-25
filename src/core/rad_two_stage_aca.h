@@ -2,7 +2,7 @@
 // Two-stage low-rank block of a Galerkin Laplace matrix. Stage 1: ACA+ on 1/|x-y| between quadrature
 // points. Stage 2 (caller): project on the charges, then recompress by QR and SVD. A pivot therefore
 // costs one row and one column of 1/r values instead of pair integrals.
-#include <immintrin.h>
+#include "rad_quad_pack.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -29,26 +29,25 @@ inline void AcaMap(const AcaImage& g, bool inverse, const double* v, double* o)
 inline void AddInverseDistance(const PointCloud& c, double px, double py, double pz, double sign, double* out)
 {
     const int n = c.size();
-    const __m256d ax = _mm256_set1_pd(px), ay = _mm256_set1_pd(py), az = _mm256_set1_pd(pz), s = _mm256_set1_pd(sign);
+    const Quad ax = QuadSet(px), ay = QuadSet(py), az = QuadSet(pz), s = QuadSet(sign);
     int i = 0;
     for (; i + 4 <= n; i += 4) {
-        const __m256d dx = _mm256_sub_pd(_mm256_loadu_pd(&c.x[i]), ax), dy = _mm256_sub_pd(_mm256_loadu_pd(&c.y[i]), ay), dz = _mm256_sub_pd(_mm256_loadu_pd(&c.z[i]), az);
-        const __m256d r = _mm256_sqrt_pd(_mm256_add_pd(_mm256_add_pd(_mm256_mul_pd(dx, dx), _mm256_mul_pd(dy, dy)), _mm256_mul_pd(dz, dz)));
-        _mm256_storeu_pd(out + i, _mm256_add_pd(_mm256_loadu_pd(out + i), _mm256_div_pd(s, r)));
+        const Quad dx = QuadLoad(&c.x[i]) - ax, dy = QuadLoad(&c.y[i]) - ay, dz = QuadLoad(&c.z[i]) - az;
+        QuadStore(out + i, QuadLoad(out + i) + s/QuadSqrt(dx*dx + dy*dy + dz*dz));
     }
     for (; i < n; ++i) out[i] += sign/std::sqrt((c.x[i]-px)*(c.x[i]-px) + (c.y[i]-py)*(c.y[i]-py) + (c.z[i]-pz)*(c.z[i]-pz));
 }
 
 inline double AcaDot(const double* a, const double* b, int n)
 {
-    __m256d s = _mm256_setzero_pd(), t = s;
+    Quad s = QuadSet(0.0), t = s;
     int i = 0;
     for (; i + 8 <= n; i += 8) {
-        s = _mm256_add_pd(s, _mm256_mul_pd(_mm256_loadu_pd(a + i), _mm256_loadu_pd(b + i)));
-        t = _mm256_add_pd(t, _mm256_mul_pd(_mm256_loadu_pd(a + i + 4), _mm256_loadu_pd(b + i + 4)));
+        s = s + QuadLoad(a + i)*QuadLoad(b + i);
+        t = t + QuadLoad(a + i + 4)*QuadLoad(b + i + 4);
     }
     double v[4];
-    _mm256_storeu_pd(v, _mm256_add_pd(s, t));
+    QuadStore(v, s + t);
     double sum = v[0] + v[1] + v[2] + v[3];
     for (; i < n; ++i) sum += a[i]*b[i];
     return sum;
@@ -56,9 +55,9 @@ inline double AcaDot(const double* a, const double* b, int n)
 
 inline void AcaAxpy(double f, const double* x, double* y, int n)
 {
-    const __m256d g = _mm256_set1_pd(f);
+    const Quad g = QuadSet(f);
     int i = 0;
-    for (; i + 4 <= n; i += 4) _mm256_storeu_pd(y + i, _mm256_add_pd(_mm256_loadu_pd(y + i), _mm256_mul_pd(g, _mm256_loadu_pd(x + i))));
+    for (; i + 4 <= n; i += 4) QuadStore(y + i, QuadLoad(y + i) + g*QuadLoad(x + i));
     for (; i < n; ++i) y[i] += f*x[i];
 }
 
