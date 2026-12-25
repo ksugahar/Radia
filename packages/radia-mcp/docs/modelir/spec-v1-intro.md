@@ -1414,9 +1414,10 @@ corresponding options are absent.
 
 A structural field may share the study. From ModelIR 1.2.0,
 `field:inertia = neglected` states that a structural field in a transient
-study is in static equilibrium at every authored time with the loads and
-temperature of that time. Mass, damping and initial velocity or acceleration
-do not enter. The word is incompatible with a Newmark study and with
+study is in static equilibrium with the loads and temperature of t_n at the
+end of each authored step, t_1 to t_N. The start time is not included, and the
+word does not define the structural state there. Mass, damping and initial
+velocity or acceleration do not enter. The word is incompatible with a Newmark study and with
 `field:massQuadrature` on the same field. When it is absent, inertia is
 unknown, and a reader refuses to solve that structural field with
 `backward_euler`. The thermal field can still be solved if it does not
