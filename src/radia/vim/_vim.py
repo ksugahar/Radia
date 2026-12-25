@@ -1696,7 +1696,8 @@ def _new_hex_gram(cb, *, glout_n, glin_n, glnear_n, glin_self_n, glpair_n,
 
 
 # Below extent/ratio the pair rules lose 0.2 % (BDM1) or 0.3 % (BDM2) of the magnetization and more (two unit cubes).
-_HEX_GAP_RATIO = {1: 6.0, 2: 20.0}
+# Order 0 uses the BDM1 pair rules: its constant face mode has the same error at every resolved gap.
+_HEX_GAP_RATIO = {0: 6.0, 1: 6.0, 2: 20.0}
 
 
 def _warn_narrow_hex_gaps(order, cell_nodes, image_masks=None, image_rot_angle=None):
@@ -1718,9 +1719,9 @@ def _warn_narrow_hex_gaps(order, cell_nodes, image_masks=None, image_rot_angle=N
     if pairs:
         import warnings
         warnings.warn(
-            f"{pairs} pairs of BDM{order} HEX elements without a common node may be closer than 1/{ratio:g} of their size "
+            f"{pairs} pairs of {f'BDM{order}' if order else 'order-0'} HEX elements without a common node may be closer than 1/{ratio:g} of their size "
             "(images included); the magnetization can then be off by one to two percent. "
-            + ("Use order=2, or refine" if order == 1 else "Refine") + " the elements at the gap.", RuntimeWarning, stacklevel=3)
+            + ("Use order=2, or refine" if order < 2 else "Refine") + " the elements at the gap.", RuntimeWarning, stacklevel=3)
 
 
 def _build_charge_gram_hex(fes, glout_n=None, glin_n=None, near_grade=1.0, far_inner=1.0,

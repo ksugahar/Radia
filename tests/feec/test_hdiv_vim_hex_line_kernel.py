@@ -105,7 +105,7 @@ def test_facing_hosts_across_a_narrow_gap_with_shifted_nodes(order, limit):
     assert abs(value / reference - 1.0) < limit, (value, reference)
 
 
-@pytest.mark.parametrize("order,narrow,wide", [(1, 0.1, 0.2), (2, 0.04, 0.1)])
+@pytest.mark.parametrize("order,narrow,wide", [(0, 0.1, 0.2), (1, 0.1, 0.2), (2, 0.04, 0.1)])
 def test_an_unresolved_gap_is_reported(order, narrow, wide):
     """Guards: a gap that the pair rules do not resolve is not integrated silently. Assumes: two unit cubes."""
     import warnings
