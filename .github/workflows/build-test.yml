@@ -541,7 +541,6 @@ jobs:
           }
 
       - name: Run full release numerical contracts
-        if: ${{ !cancelled() && steps.suite-wheel.outcome == 'success' }}
         shell: pwsh
         env:
           RADIA_TESTS_ALLOW_PARTIAL: '0'
