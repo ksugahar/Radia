@@ -21,6 +21,7 @@ transfer artifact and retains its original calculation scope.
 | ... **run a workflow or reproduce a paper figure** | [`WORKFLOWS.md`](WORKFLOWS.md) |
 | ... understand the math / cite the paper | [`MATHEMATICAL_ANALYSIS.md`](MATHEMATICAL_ANALYSIS.md) |
 | ... understand the code architecture / Karl loop internals | [`IMPLEMENTATION.md`](IMPLEMENTATION.md) |
+| ... know when a round workpiece needs no cross-section solve, and why a coil does | [Induction heating guide](../induction_heating/README.md#surface-models-for-the-workpiece-and-the-coil) |
 | ... see numerical validation tables | [`CROSS_VALIDATION.md`](CROSS_VALIDATION.md) |
 | ... understand the honest limits of ESIM validation (and why) | [`CROSS_VALIDATION.md`](CROSS_VALIDATION.md) § 1b |
 | ... diagnose a Karl loop that didn't converge | [`IMPLEMENTATION.md`](IMPLEMENTATION.md) § 3.4 + [`plot_karl_history.py`](../../validation_test/ih_esim_benchmark/plot_karl_history.py) |

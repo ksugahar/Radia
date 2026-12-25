@@ -69,6 +69,49 @@ replacing the checked evidence or the IH MCP operating manual.
 
 IH Level-2 wrappers own checked native handles. LUTs, lumped plants and Python trajectory playback do not establish solver parity. Advance thermal state only in Update. Nonlinear parity requires constitutive iterations and conservative transfer between noncoincident meshes; linear wiring fixtures do not certify it.
 
+## Surface models for the workpiece and the coil
+
+A solid round bar in a coaxial coil needs no two-dimensional solve of its
+cross-section. The coil conductor does. The difference is the direction of
+the field relative to the cross-section, not only the round shape. The names
+TE and TM differ between fields of study, so this section names the field
+components instead.
+
+| | Workpiece in a coaxial coil | Coil conductor |
+|---|---|---|
+| Component normal to the cross-section | Magnetic field Hz | Electric field Ez and current |
+| Current | Circulates within the section | Flows along the conductor |
+| Magnetic field on the perimeter | One value along the whole perimeter | Varies at corners and near other conductors |
+| Relation needed on the perimeter | One interior solve for that value | Nonlocal operator between perimeter points |
+
+These statements assume a field that does not vary along the axis. The air
+around a solid workpiece section then carries no in-plane current, so Hz is
+constant on its perimeter for any section shape. A noncircular section still
+needs one two-dimensional interior solve. In a round section that solve
+reduces to one radial equation from the surface to the axis. It is exact at
+any ratio of skin depth to radius, including curvature and the far side of
+the bar.
+
+For a linear round bar of radius a and resistivity rho, with time dependence
+exp(+j omega t), k = (1+j)/delta and modified Bessel functions I0 and I1:
+
+| | Surface impedance | Thin skin | Thick skin |
+|---|---|---|---|
+| Workpiece, Hz on the surface | `rho k I1(ka)/I0(ka)` | `rho k` | tends to 0 |
+| Isolated round conductor carrying current | `rho k I0(ka)/I1(ka)` | `rho k` | `2 rho/a`, the DC resistance |
+
+The two agree only for a thin skin. Do not use a conductor impedance for the
+workpiece or the reverse.
+
+`method="esim-t"` solves the radial workpiece equation with B-H nonlinearity
+and the radial temperature profile. Each axial panel has its own radial
+solve, and the exterior boundary integral couples the panels. Axial diffusion
+of field and current inside the steel is not included. Expect errors near bar
+ends and corners, and where the field changes along the axis over a length
+comparable to the skin depth or the radius. End faces use a slab of half the
+bar length, not the cylindrical equation. Use `method="fem-bem"` when these
+regions matter: it solves the meridian (r-z) plane.
+
 ## Experimental 3D volume FEM-BEM workpiece
 
 Use `VolumeFEMBEMSource` from `radia.ih_fembem` for a conducting workpiece
