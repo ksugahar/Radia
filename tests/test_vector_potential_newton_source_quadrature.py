@@ -119,6 +119,7 @@ def test_newton_rejects_negative_bonus_intorder():
         solver.SolveNonlinearNewton(BH, bonus_intorder=-1, verbose=False)
 
 
+@pytest.mark.serial_cores
 def test_newton_ams_assembles_in_caller_task_manager(monkeypatch):
     """Guards: Jacobian assembly uses the caller's multithreaded region."""
     from contextlib import contextmanager

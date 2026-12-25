@@ -143,6 +143,7 @@ def test_invalid_inputs(linear_mesh, kwargs):
         solve(linear_mesh, **kwargs)
 
 
+@pytest.mark.serial_cores
 def test_thread_agreement(linear_mesh):
     ng.SetNumThreads(1)
     try:

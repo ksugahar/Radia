@@ -130,7 +130,8 @@ def _sector_action(check_spd):
 
     from radia.vim._image import cyclic_image_terms
 
-    ng.SetNumThreads(8)
+    # This file also runs as a script, without the tests package.
+    ng.SetNumThreads(int(os.environ.get("RADIA_TEST_NGSOLVE_THREADS", "8")))
     corner = 2 ** -0.5
     profile = (WorkPlane().MoveTo(1, 0).LineTo(2, 0)
                .LineTo(2 * corner, 2 * corner).LineTo(corner, corner).Close().Face())

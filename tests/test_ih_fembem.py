@@ -17,6 +17,7 @@ from radia.ih_fembem import (
     ClosedSurfaceComponents, RevolveLayeredMesh, VolumeFEMBEMSource, _HarmonicFactor, _RevolvedBoundary,
     _HarmonicOwners, _PeriodCurl, _RotationInverse, _check_revolved_boundary, _csr, _rotation_blocks, _rotation_orbits,
 )
+from tests.thread_limit import LimitThreads
 
 
 MERIDIAN = [(0.015, -0.015), (0.030, -0.015), (0.030, 0.015), (0.015, 0.015)]
@@ -34,7 +35,7 @@ def test_revolved_mesh_refuses_folded_layers():
 
 
 def test_rotation_boundary_preserves_complex_phase():
-    ng.SetNumThreads(2)
+    LimitThreads(2)
     with ng.TaskManager():
         mesh = RevolveLayeredMesh(MERIDIAN, [0.001], 0.008, 6)
         boundary = _RevolvedBoundary(mesh, 1, 6, dense_bytes_limit=2**25)
@@ -49,7 +50,7 @@ def test_harmonic_factor_keeps_signed_imaginary_offsets():
     mass = csr_matrix([[2, -0.4j], [0.4j, 3]])
     rng = np.random.default_rng(11)
     rhs = rng.normal(size=(2, 5)) + 1j * rng.normal(size=(2, 5))
-    ng.SetNumThreads(2)
+    LimitThreads(2)
     with ng.TaskManager():
         factor = _HarmonicFactor(stiffness, mass)
         solution = factor.Solve(rhs)
@@ -80,7 +81,7 @@ def test_rotation_inverse_matches_unreduced_coupled_operator(planes, monkeypatch
             lifetimes.append((self.creator, get_ident()))
 
     monkeypatch.setattr(sparse_linalg, "splu", TrackedFactor)
-    ng.SetNumThreads(2)
+    LimitThreads(2)
     with ng.TaskManager():
         mesh = RevolveLayeredMesh(MERIDIAN, [0.001], 0.02, planes)
         boundary = _RevolvedBoundary(mesh, 1, planes, dense_bytes_limit=2**25)
@@ -118,7 +119,7 @@ def test_rotation_inverse_matches_unreduced_coupled_operator(planes, monkeypatch
 
 @pytest.mark.parametrize("order", [1, 2])
 def test_point_rules_in_heat_load_and_assembly(order):
-    ng.SetNumThreads(2)
+    LimitThreads(2)
     with ng.TaskManager():
         mesh = RevolveLayeredMesh(MERIDIAN, [0.001], 0.008, 6)
         rule = ng.comp.IntegrationRuleSpace(mesh, order=2 * order)
@@ -153,7 +154,7 @@ def test_point_rules_in_heat_load_and_assembly(order):
 
 
 def test_source_boundary_refuses_wrong_plane_count():
-    ng.SetNumThreads(2)
+    LimitThreads(2)
     with ng.TaskManager():
         mesh = RevolveLayeredMesh(MERIDIAN, [0.001], 0.008, 6)
         with pytest.raises(ValueError, match="plane count|rotation period|rotation sectors"):
@@ -162,7 +163,7 @@ def test_source_boundary_refuses_wrong_plane_count():
 
 @pytest.mark.parametrize("mutation", ["missing_strip", "wrong_label"])
 def test_source_boundary_refuses_missing_or_mislabeled_faces(mutation):
-    ng.SetNumThreads(2)
+    LimitThreads(2)
     with ng.TaskManager():
         mesh = RevolveLayeredMesh(MERIDIAN, [0.001], 0.008, 6)
         boundary = list(mesh.Elements(ng.BND))
@@ -186,7 +187,7 @@ def test_source_boundary_refuses_incomplete_volume_orbits(monkeypatch):
         return orbits[:, :-1] if region == ng.VOL else orbits
 
     monkeypatch.setattr(fembem, "_rotation_orbits", incomplete_orbits)
-    ng.SetNumThreads(2)
+    LimitThreads(2)
     with ng.TaskManager():
         mesh = RevolveLayeredMesh(MERIDIAN, [0.001], 0.008, 6)
         with pytest.raises(ValueError, match="cover every workpiece DOF"):
@@ -195,7 +196,7 @@ def test_source_boundary_refuses_incomplete_volume_orbits(monkeypatch):
 
 @pytest.mark.parametrize(("order", "planes"), [(1, 6), (2, 8), (3, 10)])
 def test_period_curl_matches_direct_assembly(order, planes):
-    ng.SetNumThreads(2)
+    LimitThreads(2)
     with ng.TaskManager():
         mesh = RevolveLayeredMesh(MERIDIAN, [0.001], 0.015, planes)
         volume = ng.HCurl(mesh, order=order)
@@ -288,7 +289,7 @@ def _mesh_with_holes(holes, detached=False):
     if detached:
         unit = Box(Pnt(1.3, -.3, -.2), Pnt(1.8, .3, .2))
         body = Glue([body, unit])
-    ng.SetNumThreads(2)
+    LimitThreads(2)
     with ng.TaskManager():
         return ng.Mesh(OCCGeometry(body).GenerateMesh(maxh=.45))
 
@@ -320,7 +321,7 @@ def test_general_closed_source_rotates_with_complex_drive():
 
     from netgen.occ import OCCGeometry, Pnt, Sphere
 
-    ng.SetNumThreads(2)
+    LimitThreads(2)
     with ng.TaskManager():
         mesh = ng.Mesh(OCCGeometry(Sphere(Pnt(0, 0, 0), .02)).GenerateMesh(maxh=.02))
         mesh.Curve(3)
@@ -370,7 +371,7 @@ def test_two_handles_can_be_driven_independently():
     loops = [winding(-.5, .31, horizontal=True), winding(.5, .31, horizontal=True)]
     drives = [winding(-.45, .85), winding(.45, .85)]
     zero = ng.CF((0., 0., 0.))
-    ng.SetNumThreads(2)
+    LimitThreads(2)
     with ng.TaskManager():
         source = VolumeFEMBEMSource(mesh, LinearMaterial(), 1., *drives[0],
                                     loops=loops, order=1)
@@ -408,7 +409,7 @@ def test_reaction_multipoles_match_direct_kernel():
         + 3 * np.sum(displacement * moments, axis=2)[..., None] * displacement / radius**5,
         axis=1,
     ) / (4 * np.pi)
-    ng.SetNumThreads(2)
+    LimitThreads(2)
     with ng.TaskManager():
         potential, field = _ReactionExpansion(locations, currents, moments).Evaluate(points)
     for actual, expected in [(potential, direct_a), (field, direct_h)]:
@@ -426,7 +427,7 @@ def test_general_source_updates_conductivity_with_temperature():
             value = np.full_like(amplitude, 1 / (4e-7 * np.pi))
             return value, value
 
-    ng.SetNumThreads(2)
+    LimitThreads(2)
     with ng.TaskManager():
         mesh = ng.Mesh(OCCGeometry(Sphere(Pnt(0, 0, 0), .02)).GenerateMesh(maxh=.025))
         h = ng.CF((0., 0., 100.))

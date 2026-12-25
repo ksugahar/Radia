@@ -56,7 +56,7 @@ def test_alternating_linear_solves_are_same_process_deterministic():
         assert current["iters"] == first["iters"]
 
 
-@pytest.fixture(params=[1, 2])
+@pytest.fixture(params=[1, pytest.param(2, marks=pytest.mark.serial_cores)])
 def nonlinear_threads(request):
     from radia import _radia_pybind as native
     previous = native.HACApKMaxThreads()

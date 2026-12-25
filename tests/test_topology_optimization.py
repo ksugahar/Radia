@@ -3049,6 +3049,7 @@ def test_native_production_tet_complete_gram_and_piola_product_derivative():
                                rtol=2e-11,atol=2e-13)
 
 
+@pytest.mark.serial_cores
 def test_native_tet_cluster_contractions_many_matches_across_thread_counts(request):
     import ngsolve as ng
     from ngsolve.meshes import MakeStructured3DMesh

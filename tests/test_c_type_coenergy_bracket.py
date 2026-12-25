@@ -17,6 +17,7 @@ from netgen.meshing import Element0D, Element2D, Element3D, FaceDescriptor, Mesh
 from radia import Compound
 from radia.coil_builder import CoilBuilder
 from radia.kelvin_identify_ngsolve import EnsureKelvinIdentification
+from tests.thread_limit import LimitThreads
 
 
 RADIUS = 0.235
@@ -84,7 +85,7 @@ def _coil():
     ],
 )
 def test_coenergy_bracket(monkeypatch, material, expected_width):
-    ng.SetNumThreads(4)  # the default takes every host CPU and stalls inside a pinned job
+    LimitThreads(4)  # the default takes every host CPU and stalls inside a pinned job
     runner = Path(__file__).resolve().parents[1] / "validation_test" / "c_type_three_engine"
     monkeypatch.syspath_prepend(str(runner))
     from magnetic_energy import CoenergyBracket, MU0

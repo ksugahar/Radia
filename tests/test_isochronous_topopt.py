@@ -18,10 +18,11 @@ ng = pytest.importorskip("ngsolve")
 radia = pytest.importorskip("radia")
 
 from netgen.occ import OCCGeometry, Pnt, Sphere  # noqa: E402
-from ngsolve import HDiv, InnerProduct, Mesh, SetNumThreads, TaskManager  # noqa: E402
+from ngsolve import HDiv, InnerProduct, Mesh, TaskManager  # noqa: E402
 
 from radia.ffag_topopt import FFAGCyclicDensityMap  # noqa: E402
 from radia import MU0
+from tests.thread_limit import LimitThreads  # noqa: E402
 from radia.isochronous_topopt import CHI_MIN, DensityAdjointVIM, HelmholtzFilter, HeavisideProjection, _accept_deep_restoration, _solve_minimax_lp_update, DemagnetizingFieldEvaluator, ComputeDensityGradientFromInverseSusceptibilityGradient, DensityDiscreteness, MapDensityToInverseSusceptibility, FieldFunctionalLoad, GradientPairPoints, IronOnlyVerificationReady, IronOnlyMesh, OptimizeDensity, OrbitArcPoints, UniformFieldLoad, VerifyDesignIronOnly, TrackSectorOrbit, ComputeSectorLinearOptics, ComputeCombinedFunctionExitMetrics, CombinedFunctionExitMetricsFromFieldResponse, ComputeCombinedFunctionLinearOptics, ComputeCombinedFunctionTransferMap, CombinedFunctionTransferMapFromFieldResponse, DesignCombinedFunctionTransferMapTarget, DesignAchromaticGradientProfile, ValidateStraightenedBend, IsochronousIncrementTargets, IsochronousTotalFieldBands, IsochronousProfileMetrics, ComputeTransferMapReachability
 
 
@@ -403,7 +404,7 @@ def test_heaviside_projection_chain_and_grayness_gate():
 
 @pytest.fixture(scope="module")
 def problem():
-    SetNumThreads(4)
+    LimitThreads(4)
     with TaskManager():
         mesh = Mesh(OCCGeometry(Sphere(Pnt(0, 0, 0), 1.0)).GenerateMesh(maxh=0.45))
         fes = HDiv(mesh, order=1)
