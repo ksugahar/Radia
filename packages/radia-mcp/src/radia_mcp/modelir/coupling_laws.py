@@ -228,6 +228,32 @@ def _validate_temperature_evaluation(stage, coupling, quantity, source, target):
                 _fail(coupling, name, f"{context}: {error}")
 
 
+_SOURCE_TIME = "coupling:sourceTimeEvaluation"
+
+
+def _validate_source_time(stage, coupling, quantity, source, target, studies):
+    _token(coupling, _SOURCE_TIME, ("step_end", "step_mean"))
+    if quantity != "joule_heating":
+        _fail(coupling, _SOURCE_TIME, "requires joule_heating")
+    formulation = _value(_prim(stage, source), "field:formulation")
+    if formulation not in (None, *_CONDUCTION):
+        _fail(coupling, _SOURCE_TIME, "requires an electric-current source field")
+    if _value(coupling, "coupling:temporalMode") not in (None, "instantaneous"):
+        _fail(coupling, _SOURCE_TIME, "requires instantaneous temporal mode")
+    source_studies = set()
+    target_studies = set()
+    for study, fields in studies:
+        if not fields or source in fields or target in fields:
+            if _value(study, "study:kind") not in (None, "transient"):
+                _fail(coupling, _SOURCE_TIME, f"requires transient study at {study.GetPath()}")
+        if source in fields:
+            source_studies.add(study.GetPath())
+        if target in fields:
+            target_studies.add(study.GetPath())
+    if source_studies and target_studies and source_studies.isdisjoint(target_studies):
+        _fail(coupling, _SOURCE_TIME, "requires a common study for source and target")
+
+
 def validate_coupling_laws(stage):
     """Check the field coupling vocabulary for ModelIR 1.1 and later."""
     require_schema_registration()
@@ -238,11 +264,9 @@ def validate_coupling_laws(stage):
         return
 
     prims = list(stage.Traverse())
-    frequency_studies = [
-        (prim, _targets(prim, "study:fields"))
-        for prim in prims
-        if prim.HasAPI("StudyAPI") and _value(prim, "study:kind") == "frequency"
-    ]
+    studies = [(prim, _targets(prim, "study:fields")) for prim in prims if prim.HasAPI("StudyAPI")]
+    frequency_studies = [(study, fields) for study, fields in studies
+                         if _value(study, "study:kind") == "frequency"]
     directed = {}
     name = "coupling:direction"
     for prim in prims:
@@ -253,8 +277,14 @@ def validate_coupling_laws(stage):
         volume_joule = ((version is None or version >= (1, 2, 0))
                         and quantity == "joule_heating"
                         and _value(prim, "coupling:heatQuadrature") == "four_point")
-        source = _endpoint(stage, prim, "coupling:sourceField", source_forms, allow_unknown=volume_joule)
-        target = _endpoint(stage, prim, "coupling:targetField", target_forms, allow_unknown=volume_joule)
+        source_time = ((version is None or version >= (1, 2, 0))
+                       and prim.GetAttribute(_SOURCE_TIME).HasAuthoredValueOpinion())
+        source = _endpoint(stage, prim, "coupling:sourceField", source_forms,
+                           allow_unknown=volume_joule or source_time)
+        target = _endpoint(stage, prim, "coupling:targetField", target_forms,
+                           allow_unknown=volume_joule or source_time)
+        if source_time:
+            _validate_source_time(stage, prim, quantity, source, target, studies)
         if source == target:
             _fail(prim, "coupling:targetField", "requires a field different from the source")
         _validate_options(prim, quantity, source, frequency_studies)

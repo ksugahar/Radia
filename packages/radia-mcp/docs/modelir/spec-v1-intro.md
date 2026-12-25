@@ -1404,7 +1404,9 @@ From ModelIR 1.2.0, `study:timeIntegrationScheme = backward_euler` for
 transient heat solves C (T_n - T_(n-1)) / dt_n + K T_n = f_n using each
 authored step length. K contains conduction and the convection term h T,
 which is therefore implicit. Prescribed values and boundary loads, including
-h T_ambient, use t_n. Volume heat sources follow `study:sourceTimeEvaluation`.
+h T_ambient, use t_n. Sources with `source:timeFunction` follow
+`study:sourceTimeEvaluation`. Coupled Joule heat follows
+`coupling:sourceTimeEvaluation` when stated.
 Readers refuse temperature-dependent capacity or conductivity, surface
 radiation and phase change. They also refuse temperature-dependent boundary
 coefficients, with the power-law film exception below. The scheme governs only the
@@ -1462,8 +1464,8 @@ When the token is absent the reader states its choice.
 
 The rule covers `source:timeFunction`. Python `time_multiplier` maps to
 this source relationship. Python records have no study option for selecting
-the rule. Boundary time functions, prescribed values and loads coupled
-from another study are outside its scope. A reader refuses the rule for
+the rule. Boundary time functions, prescribed values and coupled loads
+are outside its scope. See `coupling:sourceTimeEvaluation` for coupled Joule heat. A reader refuses the rule for
 sources depending on the unknown.
 
 In a transient study, Source.time_multiplier scales instantaneous current
@@ -1987,7 +1989,7 @@ the field depth. Couplings transfer the total in newtons or watts across
 fields of different thickness. A thinner receiver carries the full total.
 
 From ModelIR 1.2.0, `coupling:heatQuadrature` states the coupled heat
-integration rule. When the word is absent, the reader states its rule.
+spatial integration rule. When the word is absent, the reader states its rule.
 
 - `four_point` requires `electromagnetic_loss` or electric-current
   `joule_heating` on straight volume tetrahedra with both fields on the
@@ -2036,6 +2038,22 @@ If one record states a rule, it applies to both transfers.
 Coupled interface loads use `coupling:interfaceQuadrature`.
 
 Coupled heat uses only `coupling:heatQuadrature` to state its quadrature.
+
+### Coupled Joule heat evaluation in time
+
+From ModelIR 1.2.0, `coupling:sourceTimeEvaluation = step_end | step_mean`
+applies to instantaneous `joule_heating` from an electric-current field
+to a thermal field solved in the same transient study. With `step_end`,
+evaluate the heat sigma |grad V|^2 once from the source field at t_n.
+At a switch use the left limit. With `step_mean`, integrate the heat
+exactly over the step and divide by the step length. Average the square
+of the potential gradient, rather than squaring its average. Treat kinks,
+switches, periodic repetitions and extrapolation of driving time functions
+as for `study:sourceTimeEvaluation`. The coupled heat rule is independent
+of spatial integration by `coupling:heatQuadrature` and of time evaluation
+for `source:timeFunction` loads by `study:sourceTimeEvaluation`. When absent,
+the time evaluation of coupled heat is unknown and the reader states its
+choice.
 
 ### Coupled temperature evaluation
 

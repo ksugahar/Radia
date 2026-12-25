@@ -9,6 +9,7 @@ _INTRODUCED_IN = {
     "field:finiteStrainLaw": (1, 2, 0),
     "coupling:temperatureEvaluation": (1, 2, 0),
     "coupling:interfaceQuadrature": (1, 2, 0),
+    "coupling:sourceTimeEvaluation": (1, 2, 0),
     "coupling:heatQuadrature": (1, 2, 0),
     "field:incrementalPermeabilityEvaluation": (1, 2, 0),
     "study:initialPrescribedValues": (1, 2, 0),

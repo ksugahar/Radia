@@ -506,6 +506,7 @@ def test_coupling_discretization_words_require_1_2(word, token):
 
 @pytest.mark.parametrize("word,token,quantity,source,target", [
     ("heatQuadrature", "four_point", "electromagnetic_loss", "magnetostatic", "thermal"),
+    ("sourceTimeEvaluation", "step_mean", "joule_heating", "electric_currents", "thermal"),
     ("temperatureEvaluation", "first_vertex_point", "temperature", "thermal", "magnetostatic"),
 ])
 def test_coupling_discretization_solve_refusal(tmp_path, capsys, word, token, quantity, source, target):
@@ -586,3 +587,63 @@ def test_interface_quadrature_rejects_other_transfer():
     coupling(stage, "displacement", *endpoints, interfaceQuadrature="edge_midpoints")
     with pytest.raises(ValueError, match="interfaceQuadrature.*requires an acoustic"):
         validate_laws(round_trip(stage))
+
+
+@pytest.mark.parametrize("mode,quantity,form,temporal,selections,error", [
+    ("step_end", "joule_heating", "electric_currents", "instantaneous", [("transient", "both")], None),
+    ("step_mean", "joule_heating", None, None, [(None, "")], None),
+    ("step_mean", "joule_heating", "electric_currents", None, [("transient", "source")], None),
+    ("unknown", "joule_heating", "electric_currents", None, [], "expected"),
+    ("step_end", "electromagnetic_loss", "electric_currents", None, [], "joule_heating"),
+    ("step_end", "joule_heating", "magnetostatic", None, [], "electric-current"),
+    ("step_end", "joule_heating", "electric_currents", "stationary", [], "instantaneous"),
+    ("step_end", "joule_heating", "electric_currents", None, [("stationary", "source")], "transient"),
+    ("step_mean", "joule_heating", "electric_currents", None, [("stationary", "target")], "transient"),
+    ("step_mean", "joule_heating", "electric_currents", None,
+     [("transient", "source"), ("transient", "target")], "common study"),
+    ("step_mean", "joule_heating", "electric_currents", None,
+     [("transient", "source"), ("transient", "target"), ("transient", "both")], None),
+])
+def test_joule_source_time(mode, quantity, form, temporal, selections, error):
+    stage = record()
+    version = stage.GetDefaultPrim().GetAttribute("model:irVersion")
+    version.Set("1.2.0")
+    source, target = fields(stage, form or "electric_currents", "thermal")
+    if form is None:
+        stage.GetPrimAtPath(source).GetAttribute("field:formulation").Clear()
+    options = {"sourceTimeEvaluation": mode}
+    if temporal is not None:
+        options["temporalMode"] = temporal
+    coupling(stage, quantity, source, target, **options)
+    paths = {"source": [source], "target": [target], "both": [source, target], "": []}
+    for index, (kind, selection) in enumerate(selections):
+        api(stage, f"Study{index}", "StudyAPI", [("study:kind", kind)] if kind else [],
+            [("study:fields", paths[selection])] if selection else [])
+    if error:
+        with pytest.raises(ValueError, match=f"sourceTimeEvaluation.*{error}"):
+            validate_laws(round_trip(stage, check_names=False))
+    else:
+        validate_laws(round_trip(stage))
+        version.Set("1.1.0")
+        with pytest.raises(ValueError, match=r"sourceTimeEvaluation.*1\.2\.0"):
+            round_trip(stage)
+
+
+def test_sinusoidal_joule_step_mean():
+    from math import cos, sin
+
+    frequency = 2.0
+    start, end = 0.15, 0.68
+    width = end - start
+    mean_heat = 0.5 - (sin(2 * frequency * end) - sin(2 * frequency * start)) / (4 * frequency * width)
+    end_heat = sin(frequency * end) ** 2
+    square_mean = ((cos(frequency * start) - cos(frequency * end)) / (frequency * width)) ** 2
+    intervals = 10_000
+    midpoint_mean = sum(
+        sin(frequency * (start + (index + 0.5) * width / intervals)) ** 2
+        for index in range(intervals)
+    ) / intervals
+    assert mean_heat == pytest.approx(midpoint_mean, abs=1e-8)
+    assert mean_heat != pytest.approx(end_heat)
+    assert mean_heat != pytest.approx(square_mean)
+    assert end_heat != pytest.approx(square_mean)

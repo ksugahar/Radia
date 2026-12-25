@@ -1065,6 +1065,7 @@ class "CouplingAPI" (
     token coupling:forceQuadrature (allowedTokens = ["four_point"])
     token coupling:temperatureEvaluation (allowedTokens = ["first_vertex_point"])
     token coupling:interfaceQuadrature (allowedTokens = ["edge_midpoints", "edge_gauss_3"])
+    token coupling:sourceTimeEvaluation (allowedTokens = ["step_end", "step_mean"])
     token coupling:heatQuadrature (allowedTokens = ["four_point", "edge_midpoints"])
     token coupling:forceRepresentation (
         allowedTokens = ["body_force_density", "surface_traction", "nodal_force"]
