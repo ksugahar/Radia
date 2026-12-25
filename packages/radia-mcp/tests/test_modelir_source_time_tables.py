@@ -210,8 +210,15 @@ def test_source_time_evaluation_conformance(mode):
                for _, name in scan_names(stage)["rejected"])
 
 
-@pytest.mark.parametrize("mode", ["step_end", "step_mean"])
-def test_solve_refuses_source_time_evaluation_before_route(tmp_path, mode):
+@pytest.mark.parametrize("word,token", [
+    ("study:sourceTimeEvaluation", "step_end"),
+    ("study:sourceTimeEvaluation", "step_mean"),
+    ("study:timeIntegrationScheme", "backward_euler"),
+    ("study:initialPrescribedValues", "prescribed"),
+    ("study:boundaryCoefficientTime", "step_end"),
+    ("field:inertia", "neglected"),
+])
+def test_solve_refuses_time_options_before_route(tmp_path, word, token):
     from radia_mcp.modelir.solve import SolveModelIR, SolveModelIRNative
 
     path = tmp_path / "transient.usda"
@@ -221,10 +228,15 @@ def test_solve_refuses_source_time_evaluation_before_route(tmp_path, mode):
     study = stage.DefinePrim("/Model/TransientStudy")
     study.ApplyAPI("StudyAPI")
     study.GetAttribute("study:kind").Set("transient")
-    assert study.GetAttribute("study:sourceTimeEvaluation").Set(mode)
+    for name in ("Heat", "Solid"):
+        field = stage.DefinePrim(f"/Model/{name}")
+        field.ApplyAPI("FieldAPI")
+        field.GetAttribute("field:formulation").Set("thermal" if name == "Heat" else "elastic")
+    owner = field if word.startswith("field:") else study
+    assert owner.GetAttribute(word).Set(token)
     stage.GetRootLayer().Save()
     for solve in (SolveModelIR, SolveModelIRNative):
-        with pytest.raises(ValueError, match=f"study:sourceTimeEvaluation={mode}"):
+        with pytest.raises(ValueError, match=f"does not support ModelIR features.*{word}={token}"):
             solve(path)
 
 

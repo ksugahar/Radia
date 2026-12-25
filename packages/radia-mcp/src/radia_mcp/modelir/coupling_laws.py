@@ -240,18 +240,15 @@ def _validate_source_time(stage, coupling, quantity, source, target, studies):
         _fail(coupling, _SOURCE_TIME, "requires an electric-current source field")
     if _value(coupling, "coupling:temporalMode") not in (None, "instantaneous"):
         _fail(coupling, _SOURCE_TIME, "requires instantaneous temporal mode")
-    source_studies = set()
-    target_studies = set()
-    for study, fields in studies:
-        if not fields or source in fields or target in fields:
-            if _value(study, "study:kind") not in (None, "transient"):
-                _fail(coupling, _SOURCE_TIME, f"requires transient study at {study.GetPath()}")
-        if source in fields:
-            source_studies.add(study.GetPath())
-        if target in fields:
-            target_studies.add(study.GetPath())
-    if source_studies and target_studies and source_studies.isdisjoint(target_studies):
+    # Other studies may use either field. One study that can solve both in time is enough.
+    related = [(study, fields) for study, fields in studies if not fields or source in fields or target in fields]
+    common = [(study, fields) for study, fields in related if not fields or source in fields and target in fields]
+    if not common and all(any(end in fields for _, fields in related) for end in (source, target)):
         _fail(coupling, _SOURCE_TIME, "requires a common study for source and target")
+    candidates = common or related
+    if candidates and all(_value(study, "study:kind") not in (None, "transient") for study, _ in candidates):
+        paths = ", ".join(str(study.GetPath()) for study, _ in candidates)
+        _fail(coupling, _SOURCE_TIME, f"requires a transient study; got {paths}")
 
 
 def validate_coupling_laws(stage):

@@ -603,6 +603,9 @@ def test_interface_quadrature_rejects_other_transfer():
      [("transient", "source"), ("transient", "target")], "common study"),
     ("step_mean", "joule_heating", "electric_currents", None,
      [("transient", "source"), ("transient", "target"), ("transient", "both")], None),
+    ("step_end", "joule_heating", "electric_currents", None, [("stationary", "source"), ("transient", "both")], None),
+    ("step_end", "joule_heating", "electric_currents", None, [("stationary", "both"), ("transient", "source")], "transient"),
+    ("step_end", "joule_heating", "electric_currents", None, [("stationary", "")], "transient"),
 ])
 def test_joule_source_time(mode, quantity, form, temporal, selections, error):
     stage = record()

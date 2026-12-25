@@ -1424,8 +1424,9 @@ The equation is C (T_n - T_(n-1)) / dt_n + K T_n + F(T_n) = f_n, where K
 and f_n contain the remaining terms. Solve F(T_n) together with T_n to
 convergence. A fixed number of corrections defines a different scheme.
 Integration points follow `field:boundaryMatrixQuadrature`. If this time
-option is absent for a power-law film, its time evaluation is unknown and
-the reader refuses the solve. Natural plate convection with a temperature-
+option is absent in a `backward_euler` study with a power-law film, its time
+evaluation is unknown and the reader refuses the solve. Stationary studies do
+not need it. Natural plate convection with a temperature-
 dependent coefficient and tabulated h(T) remain outside the supported laws.
 
 A structural field may share the study. From ModelIR 1.2.0,
@@ -1465,8 +1466,8 @@ When the token is absent the reader states its choice.
 The rule covers `source:timeFunction`. Python `time_multiplier` maps to
 this source relationship. Python records have no study option for selecting
 the rule. Boundary time functions, prescribed values and coupled loads
-are outside its scope. See `coupling:sourceTimeEvaluation` for coupled Joule heat. A reader refuses the rule for
-sources depending on the unknown.
+are outside its scope. See `coupling:sourceTimeEvaluation` for coupled Joule
+heat. A reader refuses the rule for sources depending on the unknown.
 
 In a transient study, Source.time_multiplier scales instantaneous current
 and excludes phase_rad. Both Python tables apply to coil and current_density
@@ -2043,7 +2044,8 @@ Coupled heat uses only `coupling:heatQuadrature` to state its quadrature.
 
 From ModelIR 1.2.0, `coupling:sourceTimeEvaluation = step_end | step_mean`
 applies to instantaneous `joule_heating` from an electric-current field
-to a thermal field solved in the same transient study. With `step_end`,
+to a thermal field solved in the same transient study. Other studies may
+use either field. With `step_end`,
 evaluate the heat sigma |grad V|^2 once from the source field at t_n.
 At a switch use the left limit. With `step_mean`, integrate the heat
 exactly over the step and divide by the step length. Average the square
