@@ -4,6 +4,7 @@ Assumes: synthetic isotropic stiffness and homogeneous gradients.
 
 import numpy as np
 import pytest
+from pxr import Gf
 
 from radia_mcp.modelir import usd_io
 from radia_mcp.modelir.laws import validate_laws
@@ -70,6 +71,21 @@ def test_sheet(sheet):
     api(stage, "Sheet", "RegionAPI", [("region:sheetModel", sheet), ("region:thickness", 0.1)])
     with pytest.raises(ValueError, match="region:sheetModel"):
         validate_laws(stage)
+
+
+@pytest.mark.parametrize("name,value", [
+    ("initialStrain:value", 1e-3), ("initialStrain:tensor", Gf.Matrix3d(1e-3)),
+])
+def test_initial_strain(name, value):
+    stage, field, _ = strain_record()
+    api(stage, "SolidRegion", "RegionAPI", [
+        (name, value), ("initialStrain:measure", "nominal"),
+        ("initialStrain:loadStepScaling", "proportional"),
+    ])
+    with pytest.raises(ValueError, match=f"(?s){name}.*{LAW}"):
+        validate_laws(stage)
+    field.GetAttribute(LAW).Block()
+    validate_laws(stage)
 
 
 @pytest.mark.parametrize("kind,plane", [

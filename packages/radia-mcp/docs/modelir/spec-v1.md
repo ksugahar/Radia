@@ -2195,7 +2195,7 @@ swirl. In axisymmetry \(F_\theta=1+u_r/r\) and
 \(E_\theta=u_r/r+(u_r/r)^2/2\), with weight \(2\pi r\) for undeformed
 radius \(r\). On the axis \(u_r=0\) and \(u_r/r\) tends to \(du_r/dr\).
 Thermal strain and plane stress with this law are undefined. Shells, plates,
-initial stress and combinations with hyperelasticity, plasticity, creep or
+initial strain, initial stress and combinations with hyperelasticity, plasticity, creep or
 viscoelasticity are excluded.
 
 A study using the field must state `study:geometricNonlinearity = true`.

@@ -39,6 +39,10 @@ def _validate_strain_region(stage, region, name):
     sheet = _value(region, "region:sheetModel")
     if sheet is not None:
         _fail(region, "region:sheetModel", f"got {sheet!r}, expected a solid region for {name}")
+    for prop in ("initialStrain:value", "initialStrain:tensor"):
+        value = _value(region, prop)
+        if value is not None:
+            _fail(region, prop, f"got {value!r}, expected no initial strain for {name}")
     for path in _targets(region, "region:material"):
         material = _prim(stage, path)
         law = _value(material, "hyperelastic:law")
