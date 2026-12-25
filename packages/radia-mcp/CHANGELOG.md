@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Define backward Euler and initial boundary and capacity options for transient heat in ModelIR 1.2.
+
 - Define planar and axisymmetric acoustic quadrature, planar structural mass quadrature, and planar incident-pressure interpolation in ModelIR 1.2.
 
 - Specify incident and prescribed acoustic excitation and fixed-radius finite rotation in ModelIR 1.2.

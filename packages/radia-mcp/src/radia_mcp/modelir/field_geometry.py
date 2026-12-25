@@ -32,6 +32,7 @@ def validate_field_geometry(stage):
         for study in prims:
             if study.HasAPI("StudyAPI"):
                 _validate_source_time_evaluation(study)
+                _validate_thermal_time_options(study)
     for field in prims:
         if not field.HasAPI("FieldAPI"):
             continue
@@ -71,6 +72,36 @@ def _validate_source_time_evaluation(study):
     formulations = [_value(field, "field:formulation") for field in fields]
     if formulations and all(formulation in _STRUCTURAL for formulation in formulations):
         _fail(study, name, f"got formulations {formulations!r}; expected first-order time fields")
+
+
+def _validate_thermal_time_options(study):
+    scheme = "study:timeIntegrationScheme"
+    initial = "study:initialPrescribedValues"
+    backward = _value(study, scheme) == "backward_euler"
+    prescribed = _value(study, initial) is not None
+    if not backward and not prescribed:
+        return
+    name = scheme if backward else initial
+    if prescribed:
+        _token(study, initial, ("prescribed",))
+    kind = _value(study, "study:kind")
+    if kind not in (None, "transient"):
+        _fail(study, name, f"got study kind {kind!r}; expected transient")
+    stage = study.GetStage()
+    targets = _targets(study, "study:fields")
+    fields = ([stage.GetPrimAtPath(path) for path in targets] if targets
+              else [prim for prim in stage.Traverse() if prim.HasAPI("FieldAPI")])
+    formulations = [(field.GetPath(), _value(field, "field:formulation")) for field in fields]
+    if backward:
+        second_order = [str(path) for path, form in formulations if form in _STRUCTURAL]
+        if second_order:
+            _fail(study, scheme, f"second-order time fields: {', '.join(second_order)}")
+        for parameter in ("newmarkBeta", "newmarkGamma", "timeIntegrationParameterMode"):
+            attribute = study.GetAttribute(f"study:{parameter}")
+            if attribute and attribute.HasAuthoredValueOpinion():
+                _fail(study, scheme, f"incompatible with study:{parameter}")
+    if formulations and all(form not in (None, *_THERMAL) for _, form in formulations):
+        _fail(study, name, "requires a thermal formulation")
 
 
 _RULES = {

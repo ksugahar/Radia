@@ -1125,7 +1125,8 @@ class "StudyAPI" (
     token study:loadStepOutput (allowedTokens = ["every_stage"])
     token study:loadStepState (allowedTokens = ["continue_previous"])
     token study:loadTableSampling (allowedTokens = ["step_points"])
-    token study:timeIntegrationScheme (allowedTokens = ["newmark"])
+    token study:timeIntegrationScheme (allowedTokens = ["newmark", "backward_euler"])
+    token study:initialPrescribedValues (allowedTokens = ["prescribed"])
     token study:timeIntegrationParameterMode (allowedTokens = ["automatic", "prescribed"])
     double study:newmarkBeta
     double study:newmarkGamma

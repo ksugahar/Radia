@@ -11,6 +11,7 @@ _INTRODUCED_IN = {
     "coupling:interfaceQuadrature": (1, 2, 0),
     "coupling:heatQuadrature": (1, 2, 0),
     "field:incrementalPermeabilityEvaluation": (1, 2, 0),
+    "study:initialPrescribedValues": (1, 2, 0),
     "study:sourceTimeEvaluation": (1, 2, 0),
     "field:plateCoefficientEvaluation": (1, 2, 0),
     "study:stefanBoltzmannConstant": (1, 2, 0),
@@ -175,7 +176,10 @@ def scan_names(stage, *, applies_transforms=False, require_version=False):
                             value if prop.GetTypeName() == Sdf.ValueTypeNames.TokenArray else (value,)
                         )
                         for word in words:
-                            if word not in options:
+                            if (name == "study:timeIntegrationScheme" and word == "backward_euler"
+                                    and version < (1, 2, 0)):
+                                problems.append((path, f"{name}={word} (requires ModelIR 1.2.0)"))
+                            elif word not in options:
                                 message = f"unknown token {word!r}"
                                 if introduced is not None:
                                     message += f"; expected one of {', '.join(options)}"

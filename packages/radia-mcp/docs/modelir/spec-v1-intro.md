@@ -1400,6 +1400,25 @@ until the next period starts. Load-stage tables use linear interpolation.
 Outside a nonperiodic table, constant extrapolation holds the nearest end
 value. A reader refuses extrapolation when no rule is given.
 
+From ModelIR 1.2.0, `study:timeIntegrationScheme = backward_euler` for
+transient heat solves C (T_n - T_(n-1)) / dt_n + K T_n = f_n using each
+authored step length. Prescribed values and boundary loads use t_n.
+Readers refuse temperature-dependent capacity, conductivity or boundary
+coefficients. The scheme requires a thermal field and excludes coupled
+second-order time fields and authored Newmark parameters. Source evaluation
+and capacity discretization are independent choices. Readers state their
+choices when the corresponding options are absent.
+
+`study:initialPrescribedValues = prescribed` sets every node on a prescribed
+boundary, including mid-edge nodes, to its prescribed value at the start
+time. The other nodes retain the authored initial field. This defines T_0
+independently of the scheme. It only affects cases where the two values
+differ. When absent, the initial boundary treatment is unknown.
+
+For transient heat, `study:massMatrix = consistent` uses the same shape
+functions for trial and test in the capacity matrix without lumping.
+Quadrature remains a separate choice.
+
 From ModelIR 1.2.0, `study:sourceTimeEvaluation` selects one source load
 value per step in a transient scheme for fields first order in time.
 A reader refuses schemes that evaluate loads several times per step.

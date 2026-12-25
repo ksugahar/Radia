@@ -226,3 +226,74 @@ def test_solve_refuses_source_time_evaluation_before_route(tmp_path, mode):
     for solve in (SolveModelIR, SolveModelIRNative):
         with pytest.raises(ValueError, match=f"study:sourceTimeEvaluation={mode}"):
             solve(path)
+
+
+@pytest.mark.parametrize("word,token,form,kind,error", [
+    ("timeIntegrationScheme", "backward_euler", "thermal", "transient", None),
+    ("timeIntegrationScheme", "backward_euler", "elastic", "transient", "second-order.*Field"),
+    ("timeIntegrationScheme", "backward_euler", "electric_currents", "transient", "thermal"),
+    ("timeIntegrationScheme", "backward_euler", "thermal", "stationary", "transient"),
+    ("initialPrescribedValues", "prescribed", "thermal", "transient", None),
+    ("initialPrescribedValues", "prescribed", "elastic", "transient", "thermal"),
+    ("massMatrix", "consistent", "thermal", "transient", None),
+    ("massMatrix", "consistent", "thermal", "frequency", "requires"),
+])
+def test_thermal_time_options(word, token, form, kind, error):
+    from radia_mcp.modelir.names import scan_names
+
+    stage = Usd.Stage.CreateInMemory()
+    model = stage.DefinePrim("/Model")
+    stage.SetDefaultPrim(model)
+    version = model.CreateAttribute("model:irVersion", Sdf.ValueTypeNames.String)
+    version.Set("1.2.0")
+    field = stage.DefinePrim("/Model/Field")
+    field.ApplyAPI("FieldAPI")
+    field.GetAttribute("field:formulation").Set(form)
+    study = stage.DefinePrim("/Model/Study")
+    study.ApplyAPI("StudyAPI")
+    study.GetAttribute("study:kind").Set(kind)
+    assert study.GetAttribute(f"study:{word}").Set(token)
+    assert not scan_names(stage)["rejected"]
+    if error:
+        if "second-order" in error:
+            thermal = stage.DefinePrim("/Model/Heat")
+            thermal.ApplyAPI("FieldAPI")
+            thermal.GetAttribute("field:formulation").Set("thermal")
+        with pytest.raises(ValueError, match=error):
+            validate_laws(stage)
+    else:
+        validate_laws(stage)
+        version.Set("1.1.0")
+        if word == "massMatrix":
+            with pytest.raises(ValueError, match="structural"):
+                validate_laws(stage)
+        else:
+            assert any("requires ModelIR 1.2.0" in name
+                       for _, name in scan_names(stage)["rejected"])
+
+
+def test_backward_euler_quadratic_chain():
+    import sympy as sp
+
+    x = sp.Symbol("x")
+    basis = [(1 - x) * (1 - 2*x), 4*x*(1-x), x*(2*x-1)]
+    capacity = sp.zeros(5)
+    stiffness = sp.zeros(5)
+    for offset in (0, 2):
+        for i, test in enumerate(basis, offset):
+            for j, trial in enumerate(basis, offset):
+                capacity[i, j] += sp.integrate(test * trial, (x, 0, 1))
+                stiffness[i, j] += sp.integrate(test.diff(x) * trial.diff(x), (x, 0, 1))
+    operator = 2 * capacity + stiffness
+    interior = [1, 2, 3]
+    shift = operator.extract(interior, [0, 4]) * sp.ones(2, 1)
+    first_steps = []
+    for initial in (sp.Matrix([1, 0, 0, 0, 1]), sp.zeros(5, 1)):
+        rhs = (2 * capacity * initial).extract(interior, [0]) - shift
+        first_steps.append(operator.extract(interior, interior).inv() * rhs)
+    # Symmetry reduces the exact equations to one midpoint and one vertex.
+    exact_operator = sp.Matrix([[96, -38], [-76, 78]])
+    for values, load in zip(first_steps, ([40, -10], [38, -8])):
+        midpoint, vertex = exact_operator.inv() * sp.Matrix(load)
+        assert values == sp.Matrix([midpoint, vertex, midpoint])
+    assert first_steps[0] != first_steps[1]

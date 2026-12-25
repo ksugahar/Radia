@@ -87,7 +87,7 @@ def _study_fields(stage, study, fields):
     return fields
 
 
-def _structural_study_options(stage, study, fields):
+def _structural_study_options(stage, study, fields, *, thermal_mass):
     words = {prop.GetName() for prop in study.GetAuthoredProperties()}
     restraints = _value(study, _RESTRAINTS)
     if restraints is not None and "nodal_mean_zero" in restraints and _value(study, _SUPPRESS) is not True:
@@ -99,7 +99,10 @@ def _structural_study_options(stage, study, fields):
     formulations = {_value(field, "field:formulation") for field in _study_fields(stage, study, fields)}
     if _MASS in options:
         _token(study, _MASS, ("consistent",))
-        if kind not in ("transient", "frequency", "eigenfrequency") or not formulations.intersection(_STRUCTURAL):
+        structural = kind in ("transient", "frequency", "eigenfrequency") and formulations.intersection(_STRUCTURAL)
+        thermal = (thermal_mass and kind in (None, "transient")
+                   and (not formulations or formulations.intersection((None, *FORMULATIONS_BY_PHYSICS["heat transfer"]))))
+        if not (structural or thermal):
             _fail(study, _MASS, "requires a transient, frequency or eigenfrequency structural study")
     stationary = options - {_MASS}
     if not stationary:
@@ -152,7 +155,7 @@ def validate_solid_laws(stage):
     regions = [p for p in prims if p.HasAPI("RegionAPI")]
     fields = [p for p in prims if p.HasAPI("FieldAPI")]
     for study in studies:
-        _structural_study_options(stage, study, fields)
+        _structural_study_options(stage, study, fields, thermal_mass=version is None or version >= (1, 2, 0))
     for prim in prims:
         _initial_acceleration(stage, prim, studies)
         if _value(prim, "boundary:kind") == "joint_load":

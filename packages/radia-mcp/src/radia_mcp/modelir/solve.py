@@ -187,7 +187,10 @@ def _solve_modelir(path, out_path, handles):
     if current_rules:
         usd_boundary_kinds.update(("floating_conductor", "prescribed_current"))
     for prim in stage.Traverse():
-        for name in ("study:sourceTimeEvaluation", "coupling:heatQuadrature",
+        scheme = prim.GetAttribute("study:timeIntegrationScheme")
+        if scheme and scheme.Get() == "backward_euler":
+            unsupported.add("study:timeIntegrationScheme=backward_euler")
+        for name in ("study:initialPrescribedValues", "study:sourceTimeEvaluation", "coupling:heatQuadrature",
                      "coupling:temperatureEvaluation", "coupling:interfaceQuadrature"):
             option = prim.GetAttribute(name)
             if option and option.HasAuthoredValueOpinion():

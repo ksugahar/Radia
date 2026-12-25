@@ -363,6 +363,7 @@ StudyAPI.study:loadStepOutput
 StudyAPI.study:loadStepState
 StudyAPI.study:loadTableSampling
 StudyAPI.study:timeIntegrationScheme
+StudyAPI.study:initialPrescribedValues
 StudyAPI.study:timeIntegrationParameterMode
 StudyAPI.study:newmarkBeta
 StudyAPI.study:newmarkGamma
