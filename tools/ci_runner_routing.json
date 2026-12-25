@@ -14,6 +14,14 @@
       "owner": "radia",
       "target": "github-hosted"
     },
+    "build-test.yml:release-results": {
+      "owner": "radia",
+      "target": "github-hosted"
+    },
+    "build-test.yml:release-tests": {
+      "owner": "radia",
+      "target": "github-hosted"
+    },
     "policy-lint.yml:policy-checks": {
       "owner": "shared",
       "target": "github-hosted"
@@ -163,7 +171,7 @@
         "tools/prequalify_workstation_gpu.py",
         "packages/radia-gpu/agreement_routes.json"
       ],
-      "audit_sha256": "28ba28e7452b5b0a76661adf69bcf13852bdde30a6b398c7e32c9babf9812459",
+      "audit_sha256": "35f214d6de8b4368bcb28b8d82b9c320fe0d705aea23b2448644ea6d1aa16db4",
       "deferred_or_mocked_imports": {
         "tools/verify_cpu_wheel.py": [
           "radia",
