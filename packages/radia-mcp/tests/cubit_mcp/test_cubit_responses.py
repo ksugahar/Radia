@@ -174,6 +174,7 @@ class TestNetgenWorkflowKnowledge:
         "simple_torus":    ["torus"],
         "accuracy":        ["order", "accuracy", "curving", "curve"],
         "kelvin_auto":     ["Kelvin", "auto"],
+        "skin_layers":     ["45-degree cones"],
         "troubleshooting": ["troubleshoot", "fix", "error", "problem"],
     }
 

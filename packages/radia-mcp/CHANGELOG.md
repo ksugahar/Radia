@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Add a `skin_layers` meshing topic: skin-depth hexahedra on nested CAD shells, with a tested Cubit example.
+
 - Add an energy-based POD topic and Newton example for coupled eddy currents and saturating iron.
 
 - Define floating conductor and prescribed current electrode laws. ModelIR

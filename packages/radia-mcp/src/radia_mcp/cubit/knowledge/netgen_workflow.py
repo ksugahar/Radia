@@ -9,6 +9,8 @@ This is the most important knowledge module. It covers:
 - Troubleshooting guide
 """
 
+from radia_mcp.cubit.knowledge.skin_layer_mesh import SKIN_LAYERS
+
 WORKFLOW_OVERVIEW = """
 # Netgen High-Order Curving: Workflow Overview
 
@@ -1439,6 +1441,7 @@ sideset 2 add surface <gap2>; sideset 2 name "sink"
 		"complex": WORKFLOW_COMPLEX,
 		"complex_named": WORKFLOW_COMPLEX,  # Alias for backward compat
 		"accuracy": WORKFLOW_ACCURACY,
+		"skin_layers": SKIN_LAYERS,
 		"field_solve": WORKFLOW_FIELD_SOLVE,
 		"capacitance": WORKFLOW_FIELD_SOLVE,
 		"kelvin_auto": KELVIN_AUTO,
@@ -1455,7 +1458,7 @@ sideset 2 add surface <gap2>; sideset 2 name "sink"
 			WORKFLOW_OVERVIEW, WORKFLOW_EXPORT_CURVED,
 			WORKFLOW_CYLINDER, WORKFLOW_SPHERE, WORKFLOW_TORUS,
 			WORKFLOW_COMPLEX, WORKFLOW_VOL_2ND_ORDER,
-			WORKFLOW_ACCURACY, WORKFLOW_FIELD_SOLVE, TROUBLESHOOTING,
+			WORKFLOW_ACCURACY, SKIN_LAYERS, WORKFLOW_FIELD_SOLVE, TROUBLESHOOTING,
 		]
 		return "\n\n".join(main_topics)
 	elif workflow in topics:

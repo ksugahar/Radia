@@ -706,6 +706,10 @@ Source: forum.coreform.com/t/2454 (700 views)
 FORUM_BOUNDARY_LAYER = """
 # Boundary Layer Meshing
 
+This tool leaves no CAD face between its rows, so an export cannot curve the
+inner rows. For curved elements in a skin depth, cut the layers in CAD:
+`netgen_workflow_guide("skin_layers")`.
+
 ## Basic Boundary Layer Setup
 
 ```python

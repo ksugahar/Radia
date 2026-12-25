@@ -1571,6 +1571,7 @@ def netgen_workflow_guide(workflow: str = "overview") -> str:
 	        "simple_torus"      - Torus example
 	        "complex"           - Complex geometry (Boolean operations, any shape)
 	        "accuracy"          - Accuracy guide: order selection and verification
+	        "skin_layers"       - Skin-depth hex layers as nested CAD shells, for curved elements
 	        "kelvin_auto"       - Kelvin auto-add (auto R, symmetry, mesh copy)
 	        "vol_2nd_order"     - Simplest 2nd order .vol workflow
 	        "troubleshooting"   - Common errors and fixes
