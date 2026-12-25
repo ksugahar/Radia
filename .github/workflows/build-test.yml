@@ -485,6 +485,7 @@ jobs:
           exit $LASTEXITCODE
 
       - name: Install the exact wheel into the suite environment
+        id: suite-wheel
         shell: pwsh
         run: |
           $wheels = @(Get-ChildItem dist -Filter radia-*.whl)
@@ -540,6 +541,7 @@ jobs:
           }
 
       - name: Run full release numerical contracts
+        if: ${{ !cancelled() && steps.suite-wheel.outcome == 'success' }}
         shell: pwsh
         env:
           RADIA_TESTS_ALLOW_PARTIAL: '0'
@@ -551,6 +553,7 @@ jobs:
           exit $LASTEXITCODE
 
       - name: Run additional installed CPU wheel tests
+        if: ${{ !cancelled() && steps.suite-wheel.outcome == 'success' }}
         shell: pwsh
         env:
           RADIA_TEST_NGSOLVE_THREADS: '1'
@@ -559,6 +562,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Execute full release solver-heavy contracts
+        if: ${{ !cancelled() && steps.suite-wheel.outcome == 'success' }}
         shell: pwsh
         env:
           RADIA_TESTS_ALLOW_PARTIAL: '0'
@@ -571,7 +575,7 @@ jobs:
           exit $LASTEXITCODE
 
       - name: Run adopted cases on the exact wheel
-        if: inputs.run_adopted_validation
+        if: ${{ !cancelled() && steps.suite-wheel.outcome == 'success' && inputs.run_adopted_validation }}
         shell: pwsh
         run: |
           $wheels = @(Get-ChildItem dist -Filter radia-*.whl)
