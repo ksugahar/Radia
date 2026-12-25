@@ -127,11 +127,13 @@ def test_the_inside_of_a_thin_cell_is_computed(width, gap, prism):
 
 
 def test_the_tree_uses_the_moments_of_far_prisms():
+    # Two charged faces of radius 0.71, at 14.6 and 15.6: far enough each (ratio below 0.05), too near as a pair of radius 0.87.
+    # Integrated leaves would agree with the direct sum to roundoff.
     with ng.TaskManager():
-        source = radia.MagnetizationSource(_mesh(True), _given(1), order=1)
-        direct, tree = [np.asarray(radia.Field(source, "h", [[19, .7, .6]], algorithm=name)) for name in ("direct", "tree")]
+        source = radia.MagnetizationSource(_mesh(True, 1), ng.CF((1e5, 0, 0)), order=1)
+        direct, tree = [np.asarray(radia.Field(source, "h", [[15.6, .7, .6]], algorithm=name)) for name in ("direct", "tree")]
     error = _relative(tree, direct)
-    assert 0.0 < error.max() < 1e-4, error
+    assert 1e-9 < error.max() < 1e-4, error
 
 
 def test_flat_triangles_do_not_stop_the_bisection():
