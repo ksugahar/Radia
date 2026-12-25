@@ -2221,6 +2221,8 @@ Three-dimensional Cartesian models only.
 
 The strong form holds inside each region. At a material interface without a source on it and without given values the weak form gives continuity of flux . n of the volume terms together: normal flux (scalar), traction (elastic), tangential field strength (magnetic).
 
+The integral of a constraint states its meaning in the continuous problem. In a discrete problem, replace the unknowns of the support by one common value and set the sum of all weak integrals of the form, tested with a function that is one on the support and zero on every other constrained support, equal to the stated value. Numerical integration of the gradient over the support does not implement the constraint: the field is singular at electrode edges and the total is then inaccurate.
+
 Here n is the outward unit normal and x is the position in metres.
 For a vector u, grad(u)[i,j] is the derivative of u[i] in direction j.
 Divergence contracts the last index. The product * requires a scalar operand.

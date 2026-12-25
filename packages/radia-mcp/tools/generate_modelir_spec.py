@@ -173,6 +173,7 @@ def standard_forms_chapter():
     """Render the catalogue verbatim where it gives mathematical expressions."""
     catalogue = json.loads(SCHEMA.with_name("standard_forms.json").read_text(encoding="utf-8"))
     lines = ["", catalogue["space"], "", catalogue["interfaces"], "",
+             catalogue["integral_constraints"], "",
              "Here n is the outward unit normal and x is the position in metres.",
              "For a vector u, grad(u)[i,j] is the derivative of u[i] in direction j.",
              "Divergence contracts the last index. The product * requires a scalar operand.", "",
