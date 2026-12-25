@@ -37,7 +37,7 @@ OPERATOR_REL = 1e-9
 ACA_OPERATOR_REL = 1e-5
 RING_REL = 1e-5
 FIELD_REL = 1e-9
-DISTORTED_FIELD_REL = 1e-5
+MAPPED_REL = 1e-10   # one shared integration on both backends
 SOLVE_REL = 1e-7
 # The CPU Newton stops on its residual: at 1e-9 it stands 1.6e-7 from its own converged state on the HEX -x cut, and two
 # runs on one input can take different paths there. At 1e-11 it is converged, so the reference is that state.
@@ -53,6 +53,11 @@ _H = np.r_[0.0, np.geomspace(0.1, 5e5, 5000)]
 _LONG_BH = np.c_[_H, 4e-7*np.pi*(_H + 1.6e6*_H/(_H + 400.0))].tolist()
 _KEYS = ("cell_vertices", "face_vertices", "charge_host", "charge_kind", "charge_exponents", "tet_rule", "tri_rule",
          "tet_low_rule", "tri_low_rule", "far_factor", "family", "hex_rules", "hex_bands")
+
+
+def _mesh_points(path):
+    import ngsolve as ng
+    return np.array([vertex.point for vertex in ng.Mesh(str(path)).vertices])
 
 
 def _hex_faces(corners, boundary):
@@ -491,21 +496,32 @@ def test_cyclic_hex_field_on_source_face_matches_cpu(meshes, prepared):
 
 
 @pytest.mark.parametrize("order", (1, 2))
+@pytest.mark.parametrize("name", ("distorted", "cut"))
 @pytest.mark.gpu_device
-def test_distorted_hex_field_matches_cpu(meshes, prepared, order):
-    """Guards: outside and inside distorted HEX the device takes the same field rule as the CPU route.
+def test_mapped_hex_field_and_gradient_match_cpu(meshes, prepared, name, order):
+    """Guards: outside, inside and beside distorted HEX, and on the mirror plane, the device field and gradient are those of the
+    CPU; the gradient of affine HEX takes the same integration; no gradient is returned on the surface of the iron.
 
-    Assumes: the same mesh, mirror image, state and direct field algorithm; B outside the iron is mu0 H.
+    Assumes: the same mesh, mirror image, state and direct field algorithm; the CPU route is held to differences of the field by
+    tests/feec/test_hdiv_vim_field_gradient.py.
     """
-    points = np.vstack((_PROBES, [[0.005, -0.004, 0.006]]))   # the last one is inside the iron
-    cpu, _ = _cpu_solve(meshes["distorted"], order, mu_r=500.0, image="-x")
-    with prepared.PreparedHDivLinear(meshes["distorted"], backend="gpu", order=order,
+    from radia.vim._field_batch import _materialize_field_evaluator
+    corner = np.array(_mesh_points(meshes[name])).max(axis=0)
+    points = np.vstack((_PROBES, [[0.005, -0.004, 0.006], [0.0, 0.002, 0.05], [0.004, 0.003, corner[2] + 1e-6]]))
+    cpu, _ = _cpu_solve(meshes[name], order, mu_r=500.0, image="-x")
+    with prepared.PreparedHDivLinear(meshes[name], backend="gpu", order=order,
                                      gram_compression="dense", **_RECEIPT, image="-x") as device:
         state = np.asarray(cpu["_m_coefficients"], dtype=np.float64)
-        expected = np.asarray(radia.Field(cpu, "h", points, algorithm="direct"), dtype=float)
-        actual = device.Field(state, points, algorithm="direct")
-    relative = np.linalg.norm(actual["field"] - expected, axis=1)/np.linalg.norm(expected, axis=1)
-    assert relative.max() <= DISTORTED_FIELD_REL, f"order={order} relative={relative.tolist()} limit={DISTORTED_FIELD_REL:.0e}"
+        pairs = [("field", device.Field(state, points, algorithm="direct")["field"], np.asarray(radia.Field(cpu, "h", points, algorithm="direct"))),
+                 ("gradient", device.FieldGradient(state, points)["gradient"],
+                  np.asarray(_materialize_field_evaluator(cpu).field_gradient(points))/(4.0*np.pi))]
+        surface = _mesh_points(meshes[name])[0]
+        with pytest.raises(RuntimeError, match="no gradient at a probe"):
+            device.FieldGradient(state, np.atleast_2d(surface))
+    for what, actual, expected in pairs:
+        axes = tuple(range(1, expected.ndim))
+        relative = np.sqrt(((actual - expected)**2).sum(axis=axes)/(expected**2).sum(axis=axes))
+        assert relative.max() <= MAPPED_REL, f"{name} order={order} {what} relative={relative.tolist()} limit={MAPPED_REL:.0e}"
 
 
 @pytest.mark.parametrize("aspect,start,images", [(25.0, 0.01, {}), (25.0, 0.01, dict(image="-x")), (1.0, 0.0001, dict(image="-x"))])

@@ -2841,6 +2841,18 @@
       "selection": "all_owners"
     },
     {
+      "pattern": "packages/radia-gpu/native/hdiv/hdiv_mapped_field.cuh",
+      "owners": [
+        "radia-gpu",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "shared_abi",
+        "detail": "Single Radia-owned HDiv numerical/material implementation consumed by Python and MEX."
+      },
+      "selection": "all_owners"
+    },
+    {
       "pattern": "packages/radia-gpu/native/hdiv/hdiv_flat_field.cuh",
       "owners": [
         "radia-gpu",

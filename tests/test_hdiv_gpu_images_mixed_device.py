@@ -7,7 +7,8 @@ alternating signs included, and the device operator and linear solve equal the d
 On those meshes and on a transition cube set off from or cut by its mirror, the dense and compressed linear solves and the
 nonlinear solve reproduce the element means of the CPU solve of the explicit mesh, averaged over its copies, as closely as
 those copies agree. A classification that ignores the image or a typed inner integral on the unmapped point moves them far
-beyond the detectors. A space with a compressed trace, a connected periodic sector and a field request refuse.
+beyond the detectors. The field and its gradient equal the CPU sum over the images.
+A space with a compressed trace and a connected periodic sector refuse.
 Assumes: the CPU typed route on a mesh of explicit copies is the reference; a solve in the mirror-symmetric or cyclic
 subspace is the same discretization only when the copies carry the same elements, so the copies are built from one cell
 list. That route integrates a pair of two hosts from one side only, chosen by cost and then by number, so the explicit matrix
@@ -39,6 +40,7 @@ ACA_SOLVE_REL = 1e-5
 SPREAD_FACTOR = 2.0
 INV_CHI = 1.0/499.0
 PAIR_SAMPLE = 1500
+FIELD_REL = 1e-7   # the tolerance of the shared integration
 _BH = [[0.0, 0.0], [200.0, 0.8], [1000.0, 1.4], [5000.0, 1.7], [50000.0, 1.95], [500000.0, 2.6]]
 _GEOMETRY = ("cell_vertices", "face_vertices", "charge_host", "charge_kind", "charge_exponents",
              "tet_rule", "tri_rule", "tet_low_rule", "tri_low_rule", "far_factor", "family",
@@ -341,11 +343,42 @@ def test_the_kernel_expansion_refuses_images(meshes, cuda):
                                              dofs=setup["dofs"], backend="gpu")
 
 
-def test_a_compressed_trace_a_periodic_sector_and_a_field_request_refuse(meshes, prepared, cuda):
+def test_a_compressed_trace_and_a_periodic_sector_refuse(meshes, prepared, cuda):
     with pytest.raises(NotImplementedError, match="pure HEX family"):
         prepared.PreparedHDivLinear(meshes["cut"], backend="gpu", order=1, gram_compression="dense", **_RECEIPT, image="+x")
     with pytest.raises(NotImplementedError, match="pure HEX"):
         prepared._DeviceImages(None, 6, False, ("periodic_min", "periodic_max")).checked_terms(None, 1, prepared._MIXED)
-    with prepared.PreparedHDivLinear(meshes["gap"], backend="gpu", order=1, gram_compression="dense", **_RECEIPT, image="-x") as device:
-        with pytest.raises(ValueError, match="no route"):
-            device.Field(np.zeros(device.dofs), np.array([[0.05, 0.0, 0.0]]))
+
+
+@pytest.mark.parametrize("order", (1, 2))
+@pytest.mark.parametrize("images,maps", [({}, [(1.0, np.eye(3))]), (dict(image="-x"), [(1.0, np.eye(3)), (-1.0, np.diag((-1.0, 1.0, 1.0)))]),
+                                         (dict(image_cyclic=6), [(1.0, np.array([[math.cos(k*math.pi/3), -math.sin(k*math.pi/3), 0.0],
+                                                                                [math.sin(k*math.pi/3), math.cos(k*math.pi/3), 0.0], [0.0, 0.0, 1.0]])) for k in range(6)])])
+def test_field_and_gradient_equal_the_cpu_sum_over_the_images(meshes, prepared, images, maps, order):
+    """Guards: field and gradient of TET, pyramid and HEX hosts on the device, inside and outside, with images folded.
+
+    Assumes: the CPU evaluator of the same state without images, summed here over the images, sign T E(T^-1 x); it takes closed
+    forms on TET and TRI hosts, where the device integrates. tests/feec/test_hdiv_vim_field_gradient.py holds it to the charges.
+    """
+    import ngsolve as ng
+    from radia.vim import _solve
+    from radia.vim._field_batch import _materialize_field_evaluator
+    name = "disjoint" if "image_cyclic" in images else "gap"
+    with ng.TaskManager():
+        cpu = _solve.hdiv_demag_solve(ng.Mesh(str(meshes[name])), H_ext=ng.CF((1e5, 2e4, 5e4)), order=order, gram_eps=1e-10, tol=1e-9, mu_r=500.0)
+        evaluator = _materialize_field_evaluator(cpu)
+        start = 0.04 if name == "disjoint" else 0.004
+        points = np.array([[start + 0.02*x, 0.02*(y - 0.5), 0.02*(z - 0.5)] for x, y, z in (
+            (0.13, 0.21, 0.32), (0.52, 0.47, 0.58), (0.81, 0.33, 0.77), (1.4, 0.3, 0.6), (0.3, 1.0005, 0.4), (-0.1, 0.4, 1.3))])
+        field, gradient = np.zeros((len(points), 3)), np.zeros((len(points), 3, 3))
+        for sign, turn in maps:
+            field += sign*np.asarray(evaluator.field(points @ turn, algorithm="direct")) @ turn.T/(4.0*np.pi)
+            gradient += sign*turn @ np.asarray(evaluator.field_gradient(points @ turn)) @ turn.T/(4.0*np.pi)
+    state = np.asarray(cpu["_m_coefficients"], dtype=np.float64)
+    with prepared.PreparedHDivLinear(meshes[name], backend="gpu", order=order, gram_compression="dense", **_RECEIPT, **images) as device:
+        pairs = (("field", device.Field(state, points, algorithm="direct")["field"], field),
+                 ("gradient", device.FieldGradient(state, points)["gradient"], gradient))
+    for what, actual, expected in pairs:
+        axes = tuple(range(1, expected.ndim))
+        relative = np.sqrt(((actual - expected)**2).sum(axis=axes)/(expected**2).sum(axis=axes))
+        assert relative.max() <= FIELD_REL, f"{images} order={order} {what} relative={relative.tolist()} limit={FIELD_REL:.0e}"

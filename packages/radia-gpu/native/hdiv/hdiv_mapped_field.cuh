@@ -1,0 +1,149 @@
+// Device field and field gradient of HEX, QUAD, pyramid, TET and TRI hosts by the shared integration of rad_hdiv_mapped_field.h.
+// Far hosts are summed in one block per probe and image. The pairs left over (near hosts, or a first rule that missed the
+// tolerance) are selected on the device, and each takes a block of its own, whose threads share the quadrature lines.
+// The host uploads geometry only; charges stay on the device.
+#pragma once
+#include <cub/device/device_select.cuh>
+#include <thrust/iterator/counting_iterator.h>
+#include "hdiv_flat_gram.cuh"
+#include "rad_hdiv_mapped_field.h"
+namespace radia_hmatrix_cuda {
+constexpr int mappedFieldThreads=64;
+constexpr std::size_t mappedFieldPairs=std::size_t(1)<<21;   // (probe, image, host) triples of one pass
+enum MappedHostState:int {mappedSilent=0,mappedCharged=1,mappedUncharged=2};   // an uncharged cell matters to a gradient inside it
+// Tree reduction of one value per thread; every thread receives the sum. T::Merge or MergeMappedLanes adds two of them.
+template<class T,class Merge>__device__ inline void mappedReduce(T& mine,double* raw,Merge merge){
+    T* shared=reinterpret_cast<T*>(raw);
+    shared[threadIdx.x]=mine;__syncthreads();
+    for(int s=mappedFieldThreads/2;s>0;s>>=1){if(int(threadIdx.x)<s)merge(shared[threadIdx.x],shared[threadIdx.x+s]);__syncthreads();}
+    mine=shared[0];__syncthreads();
+}
+__host__ __device__ inline rad_hdiv::MappedImage mappedImage(const HexImage& image){
+    rad_hdiv::MappedImage out;
+    for(int k=0;k<3;++k)if(image.flip[k]<0.0)out.mask|=1<<k;
+    out.sign=image.sign;
+    if(image.rotated!=0.0){out.cosine=image.c;out.sine=image.s;}
+    return out;
+}
+__device__ inline rad_hdiv::MappedImage mappedImage(const HexDevice& d,int img){return img?mappedImage(d.images[img-1]):rad_hdiv::MappedImage();}
+template<int D> __global__ void mappedFillHosts(HexDevice d,const double* charges,rad_hdiv::MappedHost<D>* hosts,int* state,int* invalid){
+    const int g=int(blockIdx.x)*blockDim.x+threadIdx.x;if(g>=d.hosts||state[g]==mappedSilent)return;
+    const int shape=d.type?d.type[g]:hexCell(d,g)?rad_hdiv::mappedHex:rad_hdiv::mappedQuad;
+    for(int l=0;l<d.count[g];++l)if(!rad_hdiv::AddMappedHostCharge(hosts[g],shape,hexExponent(d,g,l),charges[d.first[g]+l]))atomicOr(invalid,2);
+    if(!rad_hdiv::MappedHostCharged(hosts[g]))state[g]=hexCell(d,g)?mappedUncharged:mappedSilent;
+}
+// Rows are (probe, image) in that order; `left` marks the hosts of a row that need a block of their own.
+template<int N,int D> __global__ void mappedFarRows(HexDevice d,const rad_hdiv::MappedHost<D>* hosts,const int* state,const rad_hdiv::MappedRules* rules,
+        const double* probes,rad_hdiv::MappedTotal<N>* rows,unsigned char* left){
+    __shared__ double raw[mappedFieldThreads*sizeof(rad_hdiv::MappedTotal<N>)/sizeof(double)];
+    const std::size_t row=blockIdx.x;const int terms=1+d.imageCount,img=int(row%terms);
+    double target[3];hexImagePoint(d,img,probes+3*(row/terms),target);
+    const auto image=mappedImage(d,img);rad_hdiv::MappedTotal<N> total;
+    for(int g=int(threadIdx.x);g<d.hosts;g+=mappedFieldThreads){
+        const bool distant=rad_hdiv::MappedHostFar(hosts[g],target);bool remains=!distant&&(state[g]==mappedCharged||(N==6&&state[g]==mappedUncharged));
+        if(distant&&state[g]==mappedCharged){
+            rad_hdiv::MappedPart<N> part;rad_hdiv::IntegrateMappedWhole(hosts[g],*rules,0,target,part);
+            if(rad_hdiv::MappedConverged(part))total.Add(part,image,false);else remains=true;
+        }
+        left[row*d.hosts+g]=remains;
+    }
+    mappedReduce(total,raw,[](auto& a,const auto& b){a.Merge(b);});
+    if(threadIdx.x==0)rows[row]=total;
+}
+template<int N,int D> __global__ void mappedNearPairs(HexDevice d,const rad_hdiv::MappedHost<D>* hosts,const int* state,const rad_hdiv::MappedRules* rules,
+        const double* probes,const int* pairs,int first,rad_hdiv::MappedTotal<N>* out){
+    __shared__ double raw[mappedFieldThreads*sizeof(rad_hdiv::MappedPart<N>)/sizeof(double)];
+    const int pair=first+int(blockIdx.x),row=pairs[pair]/d.hosts,g=pairs[pair]%d.hosts,terms=1+d.imageCount,img=row%terms;
+    double target[3],reference[3];hexImagePoint(d,img,probes+3*std::size_t(row/terms),target);
+    const bool held=rad_hdiv::MappedHostHolds(hosts[g],target,reference);
+    rad_hdiv::MappedPart<N> part;
+    if(held||state[g]==mappedCharged)for(int rung=1;rung<rad_hdiv::mappedRungs;++rung){
+        part=rad_hdiv::MappedPart<N>();
+        rad_hdiv::IntegrateMappedHost(hosts[g],*rules,rung,target,held?reference:nullptr,part,int(threadIdx.x),mappedFieldThreads);
+        mappedReduce(part,raw,[](auto& a,const auto& b){rad_hdiv::MergeMappedLanes(a,b);});
+        if(part.failed||rad_hdiv::MappedConverged(part))break;
+    }
+    if(threadIdx.x==0){rad_hdiv::MappedTotal<N> total;total.Add(part,mappedImage(d,img),held);out[pair]=total;}
+}
+// Sums the rows and pairs of a probe in index order and scales by 1/(4 pi) like the CPU.
+template<int N> __global__ void mappedCollect(int probes,int terms,int hosts,const rad_hdiv::MappedTotal<N>* rows,const int* pairs,int pairCount,
+        const rad_hdiv::MappedTotal<N>* nearRows,double* values,int* invalid){
+    const int p=int(blockIdx.x)*blockDim.x+threadIdx.x;if(p>=probes)return;
+    rad_hdiv::MappedTotal<N> total;
+    for(int t=0;t<terms;++t)total.Merge(rows[p*terms+t]);
+    int low=0,high=pairCount;
+    while(low<high){const int middle=low+(high-low)/2;if(pairs[middle]<p*terms*hosts)low=middle+1;else high=middle;}
+    for(;low<pairCount&&pairs[low]<(p+1)*terms*hosts;++low)total.Merge(nearRows[low]);
+    if(!total.Finish())atomicOr(invalid,1);
+    const double scale=1.0/(4.0*rad_hdiv::mappedPi);
+    if(N==3){for(int k=0;k<3;++k)values[3*p+k]=scale*total.value[k];return;}
+    const int entry[9]={0,3,4,3,1,5,4,5,2};
+    for(int k=0;k<9;++k)values[9*p+k]=scale*total.value[entry[k]%N];
+}
+struct MappedFieldValues {HostVector<double> values;std::size_t ownedBytes=0;};
+template<int N,int D,class Block,class Record>
+inline MappedFieldValues mappedDeviceHosts(const Block& block,const HexDevice& d,const double* charges,const double* probe,std::size_t probes,
+        cudaStream_t stream,Record& record,std::size_t& launches){
+    using Total=rad_hdiv::MappedTotal<N>;
+    const std::size_t cells=block.cellCount(),hosts=cells+block.faceCount(),terms=1+block.images.size(),width=N==3?3:9;
+    std::vector<rad_hdiv::MappedImage> images(1);for(const auto& image:block.images)images.push_back(mappedImage(image));
+    HostVector<rad_hdiv::MappedHost<D>> geometry(hosts);HostVector<int> states(hosts,mappedCharged);
+    for(std::size_t g=0;g<hosts;++g){const bool cell=g<cells;
+        const double* nodes=cell?block.cells.data()+81*g:block.faces.data()+27*(g-cells);
+        rad_hdiv::SetMappedHostGeometry(geometry[g],nodes,cell?3:2);
+        if(!cell&&rad_hdiv::MappedFaceCancels(nodes,images.data(),int(images.size())))states[g]=mappedSilent;}
+    const HostVector<rad_hdiv::MappedRules> table(1,rad_hdiv::MakeMappedRules());
+    Buffer<rad_hdiv::MappedHost<D>> host;Buffer<int> state,invalid,selected,pairs;Buffer<rad_hdiv::MappedRules> rules;
+    host.upload(geometry);record("field_host_geometry","H2D",hosts*sizeof(geometry[0]));
+    state.upload(states);record("field_host_state","H2D",hosts*sizeof(int));
+    rules.upload(table);record("field_rules","H2D",sizeof(rad_hdiv::MappedRules));
+    invalid.allocate(1);selected.allocate(1);check(cudaMemsetAsync(invalid.data,0,sizeof(int),stream));
+    mappedFillHosts<D><<<unsigned((hosts+127)/128),128,0,stream>>>(d,charges,host.data,state.data,invalid.data);check(cudaGetLastError());++launches;
+    // Whole probes per pass. A device with a display watchdog takes the near pairs in short launches.
+    const std::size_t perProbe=checkedProduct(terms,hosts);
+    if(perProbe>std::size_t(INT_MAX))throw std::invalid_argument("Device field: too many hosts and images");
+    const std::size_t pass=std::min(probes,std::max<std::size_t>(1,mappedFieldPairs/perProbe)),triples=pass*perProbe;
+    int device=0,watchdog=0;check(cudaGetDevice(&device));check(cudaDeviceGetAttribute(&watchdog,cudaDevAttrKernelExecTimeout,device));
+    const std::size_t nearLaunch=watchdog?4096:std::size_t(1)<<20;
+    Buffer<Total> rows;Buffer<unsigned char> left;Buffer<double> values;Buffer<char> scratch;
+    rows.allocate(pass*terms);left.allocate(triples);pairs.allocate(triples);values.allocate(checkedProduct(probes,width));
+    std::size_t scratchBytes=0;const thrust::counting_iterator<int> index(0);
+    check(cub::DeviceSelect::Flagged(nullptr,scratchBytes,index,left.data,pairs.data,selected.data,int(triples),stream));
+    scratch.allocate(std::max<std::size_t>(1,scratchBytes));
+    std::size_t nearBytes=0,counted=0;int flag=0;
+    for(std::size_t first=0;first<probes;first+=pass){
+        const std::size_t here=std::min(pass,probes-first);const double* target=probe+3*first;
+        mappedFarRows<N,D><<<unsigned(here*terms),mappedFieldThreads,0,stream>>>(d,host.data,state.data,rules.data,target,rows.data,left.data);
+        check(cudaGetLastError());++launches;
+        std::size_t bytes=scratchBytes;int count=0;
+        check(cub::DeviceSelect::Flagged(scratch.data,bytes,index,left.data,pairs.data,selected.data,int(here*perProbe),stream));++launches;
+        check(cudaMemcpyAsync(&count,selected.data,sizeof(int),cudaMemcpyDeviceToHost,stream));check(cudaStreamSynchronize(stream));counted+=sizeof(int);
+        Buffer<Total> nearRows;nearRows.allocate(std::size_t(std::max(count,1)));nearBytes=std::max(nearBytes,nearRows.size*sizeof(Total));
+        for(std::size_t begin=0;begin<std::size_t(count);begin+=nearLaunch){
+            mappedNearPairs<N,D><<<unsigned(std::min(nearLaunch,std::size_t(count)-begin)),mappedFieldThreads,0,stream>>>(
+                d,host.data,state.data,rules.data,target,pairs.data,int(begin),nearRows.data);
+            check(cudaGetLastError());++launches;
+            if(watchdog)check(cudaStreamSynchronize(stream));}
+        mappedCollect<N><<<unsigned((here+63)/64),64,0,stream>>>(int(here),int(terms),int(hosts),rows.data,pairs.data,count,nearRows.data,
+            values.data+width*first,invalid.data);
+        check(cudaGetLastError());++launches;check(cudaStreamSynchronize(stream));
+    }
+    record("field_near_pairs","D2H",counted);
+    check(cudaMemcpyAsync(&flag,invalid.data,sizeof(int),cudaMemcpyDeviceToHost,stream));check(cudaStreamSynchronize(stream));record("field_flag","D2H",sizeof(int));
+    if(flag&2)throw std::invalid_argument("Device field: the degree of a reference charge is too high for its host");
+    if(flag)throw std::runtime_error(N==3?"Device field evaluation: mapped field quadrature failed to converge: a probe lies on the surface of a source host, or nearer to it than about 1e-12 of its size"
+        :"Device field gradient: no gradient at a probe: it lies on the surface of the iron, on a face where the charge density jumps, or too near to an edge");
+    MappedFieldValues out;out.values.resize(values.size);
+    check(cudaMemcpyAsync(out.values.data(),values.data,values.size*sizeof(double),cudaMemcpyDeviceToHost,stream));check(cudaStreamSynchronize(stream));
+    record("field_values","D2H",values.size*sizeof(double));
+    out.ownedBytes=hosts*(sizeof(geometry[0])+sizeof(int))+sizeof(rad_hdiv::MappedRules)+rows.size*sizeof(Total)+triples*(1+sizeof(int))+scratchBytes
+        +nearBytes+values.size*sizeof(double);
+    return out;
+}
+template<int N,class Block,class Record>
+inline MappedFieldValues mappedDeviceField(const Block& block,const HexDevice& d,const double* charges,const double* probe,std::size_t probes,
+        cudaStream_t stream,Record& record,std::size_t& launches){
+    return block.hostTypes.empty()?mappedDeviceHosts<N,3>(block,d,charges,probe,probes,stream,record,launches)
+                                  :mappedDeviceHosts<N,4>(block,d,charges,probe,probes,stream,record,launches);
+}
+} // namespace radia_hmatrix_cuda

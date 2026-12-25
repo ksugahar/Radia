@@ -264,8 +264,8 @@ public:
         record={flat.family=="mixed"?"device-mixed":flat.family=="hex"?"device-hex":flat.family=="curved-tet"?"device-curved-tet":"device-flat-tet",plan.n,resident->setupPeakOwnedBytes,oracle.launches+builder.launches,{}};
         record.compression=flat.compression;
         record.reportsPairCounts=flat.fp32Pairs;record.pairCounts=oracle.pairCounts;
-        if(flat.family!="mixed")fieldBlock=radia_hmatrix_cuda::makeHostUnique<radia_hmatrix_cuda::FlatBlock>("python.field-block",flatBlock(flat));
-        if(fieldBlock&&charges.curved){fieldBlock->cellMassRule.assign(charges.cellRule.begin(),charges.cellRule.end());fieldBlock->faceMassRule.assign(charges.faceRule.begin(),charges.faceRule.end());}
+        fieldBlock=radia_hmatrix_cuda::makeHostUnique<radia_hmatrix_cuda::FlatBlock>("python.field-block",flatBlock(flat));
+        if(charges.curved){fieldBlock->cellMassRule.assign(charges.cellRule.begin(),charges.cellRule.end());fieldBlock->faceMassRule.assign(charges.faceRule.begin(),charges.faceRule.end());}
         for(std::size_t i=0;i<ChargeBudget::count;++i)record.budget.push_back({ChargeBudget::names[i],budget.bytes[i]});
         planTransfer(plan);
         for(const auto& t:builder.transfers)record.transfers.push_back({t.payload,t.direction,t.bytes});
@@ -333,12 +333,13 @@ public:
         if(gramOnly)throw std::invalid_argument("The analytic Gram has no charge map or material solve");
         return linearBridge(*resident,mass,rhs,options);
     }
-    FieldResult field(const radia_hmatrix_cuda::HostVector<double>& x,const radia_hmatrix_cuda::HostVector<double>& points,bool multipole,bool mixed,bool fp32)override{
+    FieldResult field(const radia_hmatrix_cuda::HostVector<double>& x,const radia_hmatrix_cuda::HostVector<double>& points,bool multipole,bool mixed,bool fp32,bool gradient)override{
         std::lock_guard<std::mutex> lock(mutex);if(!resident)throw std::invalid_argument("HDiv resident has been closed");
         if(!fieldBlock)throw std::invalid_argument("Device field evaluation has no route for this geometry family");
         if(fp32&&(fieldBlock->hex||fieldBlock->curved))
             throw std::invalid_argument("FP32 field precision requires affine TET sources");
-        auto computed=fieldBlock->hex?radia_hmatrix_cuda::hexDeviceField(*fieldBlock,*resident,x,points,multipole,mixed):radia_hmatrix_cuda::flatDeviceField(*fieldBlock,*resident,x,points,multipole,mixed,fp32);
+        if(gradient&&!fieldBlock->hex)throw std::invalid_argument("Device field gradient has no route for TET meshes; use the CPU evaluator");
+        auto computed=fieldBlock->hex?radia_hmatrix_cuda::hexDeviceField(*fieldBlock,*resident,x,points,multipole,mixed,gradient):radia_hmatrix_cuda::flatDeviceField(*fieldBlock,*resident,x,points,multipole,mixed,fp32);
         FieldResult out;out.field.assign(computed.field.begin(),computed.field.end());out.launches=computed.launches;out.ownedBytes=computed.ownedBytes;out.route=computed.route;out.farPairs=computed.farPairs;out.exactPairs=computed.exactPairs;out.fieldRule=computed.fieldRule;
         for(const auto& t:computed.transfers)out.transfers.push_back({t.payload,t.direction,t.bytes});
         return out;

@@ -233,6 +233,20 @@ static py::dict publishNewton(const NewtonResult& result){
     py::dict transfers;transfers["input_h2d_bytes"]=result.inputBytes;transfers["requested_output_d2h_bytes"]=result.outputBytes;transfers["scalar_result_d2h_bytes"]=result.scalarResultBytes;out["solver_transfers"]=transfers;
     py::list history;for(const auto& s:result.history){py::dict row;row["relative_residual"]=s.residual;row["energy"]=s.energy;row["alpha"]=s.alpha;row["linear_relative_residual"]=s.linearResidual;row["linear_iterations"]=s.linearIterations;row["backtracks"]=s.backtracks;row["original_residual_certified"]=s.residualCertified;history.append(row);}out["history"]=history;return out;
 }
+py::dict deviceField(DeviceOperator& self,const Array<double>& x,const Array<double>& points,bool multipole,bool mixed,bool fp32,bool gradient){
+    if(x.ndim()!=1||points.ndim()!=2||points.shape(1)!=3)throw py::value_error("Device field requires a state vector and (points,3) probes");
+    std::size_t bytes=0;const auto state=snapshot(x,bytes);
+    if(std::size_t(points.size())>(hostSnapshotBudget-bytes)/sizeof(double))throw py::value_error("Resident host snapshot budget exceeded");
+    const radia_hmatrix_cuda::HostVector<double> probes(points.data(),points.data()+points.size());FieldResult result;
+    {py::gil_scoped_release release;result=self.field(state,probes,multipole,mixed,fp32,gradient);}
+    const std::vector<py::ssize_t> shape=gradient?std::vector<py::ssize_t>{points.shape(0),3,3}:std::vector<py::ssize_t>{points.shape(0),3};
+    py::array_t<double> values(shape);
+    if(std::size_t(values.size())!=result.field.size())throw std::runtime_error("Device field returned an unexpected size");
+    std::copy(result.field.begin(),result.field.end(),values.mutable_data());
+    py::list ledger;for(const auto& t:result.transfers){py::dict row;row["payload"]=t.payload;row["direction"]=t.direction;row["bytes"]=t.bytes;ledger.append(row);}
+    py::dict out;out[gradient?"gradient":"field"]=values;out["transfer_ledger"]=ledger;out["kernel_launches"]=result.launches;out["transient_device_bytes"]=result.ownedBytes;
+    out["route"]=result.route;out["field_rule"]=result.fieldRule;out["far_pairs"]=result.farPairs;out["exact_pairs"]=result.exactPairs;return out;
+}
 PYBIND11_MODULE(_hdiv_cuda,m) {
     m.def("classic_field",[](Array<double> geometry,Array<double> transforms,Array<double> repair,
                               Array<double> points,int precision) {
@@ -499,16 +513,10 @@ PYBIND11_MODULE(_hdiv_cuda,m) {
           if(algorithm!="direct"&&algorithm!="multipole")throw py::value_error("Device field algorithm must be direct or multipole");
           if(precision!="fp64"&&precision!="mixed"&&precision!="fp32")throw py::value_error("Device field precision must be fp64, mixed or fp32");
           if(precision!="fp64"&&algorithm!="multipole")throw py::value_error("Reduced field precision requires multipole evaluation");
-          if(x.ndim()!=1||points.ndim()!=2||points.shape(1)!=3)throw py::value_error("Device field requires a state vector and (points,3) probes");
-          std::size_t bytes=0;const auto state=snapshot(x,bytes);
-          if(std::size_t(points.size())>(hostSnapshotBudget-bytes)/sizeof(double))throw py::value_error("Resident host snapshot budget exceeded");
-          radia_hmatrix_cuda::HostVector<double> probes(points.data(),points.data()+points.size());FieldResult result;
-          {py::gil_scoped_release release;result=self.field(state,probes,algorithm=="multipole",precision!="fp64",precision=="fp32");}
-          py::array_t<double> values({py::ssize_t(result.field.size()/3),py::ssize_t(3)});std::copy(result.field.begin(),result.field.end(),values.mutable_data());
-          py::list ledger;for(const auto& t:result.transfers){py::dict row;row["payload"]=t.payload;row["direction"]=t.direction;row["bytes"]=t.bytes;ledger.append(row);}
-          py::dict out;out["field"]=values;out["transfer_ledger"]=ledger;out["kernel_launches"]=result.launches;out["transient_device_bytes"]=result.ownedBytes;
-          out["route"]=result.route;out["field_rule"]=result.fieldRule;out["far_pairs"]=result.farPairs;out["exact_pairs"]=result.exactPairs;return out;
+          return deviceField(self,x,points,algorithm=="multipole",precision!="fp64",precision=="fp32",false);
       },py::arg("x").noconvert(),py::arg("points").noconvert(),py::arg("algorithm")="multipole",py::arg("precision")="fp64","H in A/m of the resident solution at the probes, images folded; only the state, geometry and probes cross H2D and the values D2H.")
+      .def("field_gradient",[](DeviceOperator& self,Array<double> x,Array<double> points){return deviceField(self,x,points,false,false,false,true);},
+          py::arg("x").noconvert(),py::arg("points").noconvert(),"dH_i/dx_j in A/m^2 of the resident solution at the probes, (points,3,3), images folded, in FP64.")
       .def("solve_nonlinear_material",[](DeviceOperator& self,radia_hdiv_bh::MaterialOperator& material,Array<double> rhs,Array<double> initial,double tolerance,double linearTolerance,int maximumIterations,int maximumLinearIterations,const std::string& preconditioner,int degree,double lower){
           const auto n=self.stats().dimension;
           if(rhs.ndim()!=1||std::size_t(rhs.size())!=n||initial.ndim()!=1||std::size_t(initial.size())!=n)throw py::value_error("Newton payload dimensions exceeded");

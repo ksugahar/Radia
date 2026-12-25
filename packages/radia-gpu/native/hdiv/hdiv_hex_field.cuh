@@ -1,11 +1,11 @@
 // Device magnetization field of a resident HEX solution, with its mirror and cyclic images: the CPU direct route
 // (HDivFieldEvaluator). All affine hosts take the exact 6-tet and 2-triangle polynomial fields of their physical
-// charge densities; otherwise every host takes the adaptive tensor rules of rad_hdiv_mapped_field.h. E_T(x) = T E(T^-1 x), added with the
-// image sign. Only probes, the state vector and geometry cross H2D and the requested field D2H; the charges are the
+// charge densities; otherwise, on a mixed mesh and for the field gradient, every host takes the shared integration of
+// rad_hdiv_mapped_field.h (hdiv_mapped_field.cuh). E_T(x) = T E(T^-1 x), added with the image sign. Only probes, the state vector and geometry cross H2D and the requested field D2H; the charges are the
 // resident charge map's product on the device.
 #pragma once
 #include "hdiv_flat_gram.cuh"
-#include "rad_hdiv_mapped_field.h"
+#include "hdiv_mapped_field.cuh"
 namespace radia_hmatrix_cuda {
 constexpr int hexFieldThreads=64;
 inline std::size_t fieldLaunchRows(std::size_t rowCount){
@@ -110,27 +110,6 @@ __device__ inline void hexFieldAffineHost(const HexDevice& d,int g,const double*
         else{double basis[35][3];rad_hdiv_cuda::TriFieldBasisUpTo4(V,lr,basis);
             for(int i=0;i<35;++i)for(int k=0;k<3;++k)out[k]+=p[i]*basis[i][k];}}
 }
-// Rules of all levels one after another, and the bounds of every host.
-struct HexFieldMapped {const double* points;const double* weights;const double* bounds;};
-__device__ inline void hexFieldMappedHost(const HexDevice& d,const HexFieldMapped& m,int g,const double* charges,const double* r,double* out,int* invalid){
-    const bool cell=hexCell(d,g);const double *nodes=hexNodes(d,g),*low=m.bounds+6*std::size_t(g);const int count=d.count[g];const double* q=charges+d.first[g];
-    bool charged=false;for(int l=0;l<count;++l)charged=charged||q[l]!=0.0;
-    if(!charged)return;
-    double reference[3];
-    const double* anchor=cell&&rad_hdiv::MappedHostAnchor(nodes,low,low+3,r,reference,
-        [](const double* n,const double* u,double* x,double j[3][3]){hexMapJ(n,u,x,j);})?reference:nullptr;
-    const auto integrate=[&](int level,const rad_hdiv::MappedBox& box,const double* local,auto&& accumulate){
-        int first=0;for(int l=0;l<level;++l)first+=rad_hdiv::MappedFieldOrder(l);
-        rad_hdiv::MappedHostRule(m.points+first,m.weights+first,rad_hdiv::MappedFieldOrder(level),cell?3:2,box,local,[&](const double* xi,double weight){
-            double x[3],density=0.0;hexPoint(d,g,xi,x);
-            for(int l=0;l<count;++l)density+=q[l]*hexDensity(d,g,hexExponent(d,g,l),xi);
-            accumulate(x,density*weight);});};
-    const auto point=[&](const double* xi,double* x){hexPoint(d,g,xi,x);};
-    const bool converged=(!rad_hdiv::MappedHostClose(r,low,low+3)
-            &&rad_hdiv::MappedHostField(r,nullptr,out,[&](int level,auto&& accumulate){integrate(level,rad_hdiv::MappedBox{},nullptr,accumulate);}))
-        ||rad_hdiv::MappedHostNearField(r,nullptr,cell?3:2,anchor,out,point,integrate);
-    if(!converged)atomicOr(invalid,4);
-}
 __device__ inline double hexFieldBlockSum(double x,double* shared){
     shared[threadIdx.x]=x;__syncthreads();
     for(int s=hexFieldThreads/2;s>0;s>>=1){if(int(threadIdx.x)<s)shared[threadIdx.x]+=shared[threadIdx.x+s];__syncthreads();}
@@ -169,14 +148,14 @@ __global__ void hexFieldMoments(HexDevice d,const double* poly,rad_hdiv::FieldMu
     for(double value : host.moments)if(!isfinite(value))atomicExch(invalid,1);
 }
 // One block per (probe, term); its threads share the hosts, then reduce.
-__global__ void hexFieldRows(HexDevice d,HexFieldMapped mapped,const double* charges,const double* poly,bool affine,const double* probes,std::size_t firstRow,double* rows,const rad_hdiv::FieldMultipole* moments,unsigned long long* farPairs,bool mixed,int* invalid){
+__global__ void hexFieldRows(HexDevice d,const double* poly,const double* probes,std::size_t firstRow,double* rows,const rad_hdiv::FieldMultipole* moments,unsigned long long* farPairs,bool mixed,int* invalid){
     __shared__ double shared[hexFieldThreads];
     const auto row=firstRow+std::size_t(blockIdx.x);const std::size_t terms=1+std::size_t(d.imageCount),probe=row/terms;const int img=int(row%terms);
     double rm[3];hexImagePoint(d,img,probes+3*probe,rm);double sum[3]={0.0,0.0,0.0};
     double farCount=0;
     for(int g=int(threadIdx.x);g<d.hosts;g+=hexFieldThreads){
         if(moments&&(mixed?rad_hdiv::AddFarHostFieldMixed(moments[g],rm,sum):rad_hdiv::AddFarHostField(moments[g],rm,sum))){++farCount;continue;}
-        if(affine)hexFieldAffineHost(d,g,poly,rm,sum,invalid);else hexFieldMappedHost(d,mapped,g,charges,rm,sum,invalid);}
+        hexFieldAffineHost(d,g,poly,rm,sum,invalid);}
     if(moments){farCount=hexFieldBlockSum(farCount,shared);if(threadIdx.x==0&&farCount>0)atomicAdd(farPairs,static_cast<unsigned long long>(farCount));}
     for(int k=0;k<3;++k)sum[k]=hexFieldBlockSum(sum[k],shared);
     if(threadIdx.x==0){double image[3];hexImageVector(d,img,sum,image);const double sign=img?d.images[img-1].sign:1.0;
@@ -190,8 +169,8 @@ __global__ void hexFieldReduce(std::size_t probes,std::size_t terms,const double
 }
 struct HexFieldResult {HostVector<double> field;HostVector<FlatTransfer> transfers{HostFaultAllocator<FlatTransfer>("hex.field-transfers")};std::size_t launches=0,ownedBytes=0,farPairs=0,exactPairs=0;const char* fieldRule="";bool affine=false;const char* route="";};
 // x is the prepared FE state; the Resident supplies q = B x on its own stream and device.
-inline HexFieldResult hexDeviceField(const FlatBlock& block,Resident& resident,const HostVector<double>& x,const HostVector<double>& points,bool multipole,bool mixed){
-    if(!block.hex||!block.hostTypes.empty())throw std::invalid_argument("Device field evaluation has no route for this geometry family");
+inline HexFieldResult hexDeviceField(const FlatBlock& block,Resident& resident,const HostVector<double>& x,const HostVector<double>& points,bool multipole,bool mixed,bool gradient){
+    if(!block.hex)throw std::invalid_argument("Device field evaluation has no route for this geometry family");
     if(points.empty()||points.size()%3||x.size()!=resident.fieldStateSize())throw std::invalid_argument("Device field evaluation requires (points,3) probes and the prepared state");
     for(double v:points)if(!std::isfinite(v))throw std::invalid_argument("Nonfinite field probe");
     for(double v:x)if(!std::isfinite(v))throw std::invalid_argument("Nonfinite field state");
@@ -199,35 +178,31 @@ inline HexFieldResult hexDeviceField(const FlatBlock& block,Resident& resident,c
     if(rowCount>std::size_t(INT_MAX))throw std::invalid_argument("Device field probes exceed the launch range");
     HexFieldResult result;cudaStream_t stream=resident.executionStream();
     auto record=[&](const char* payload,const char* direction,std::size_t bytes){result.transfers.push_back({payload,direction,bytes});};
-    uploadHexFieldFarGauss();record("field_far_gauss","H2D",sizeof(rad_hdiv_cuda::GaussLegendreTable));
     HexPrepared prepared;int code=0;prepared.prepareHosts(block,stream,record,result.launches,code);
     const HexDevice d=prepared.d;const std::size_t hosts=block.cellCount()+block.faceCount();
     Buffer<double> state,charges,probe,poly,rows,field;
     state.upload(x);record("field_state","H2D",checkedProduct(x.size(),sizeof(double)));
     probe.upload(points);record("field_probes","H2D",checkedProduct(points.size(),sizeof(double)));
     charges.allocate(n);resident.chargeProducts(state.data,charges.data);
-    // CPU route choice: one non-affine host sends every host to the mapped rules.
-    {HostVector<unsigned char> flags(hosts,0,HostFaultAllocator<unsigned char>("hex.field-affine"));
+    // CPU route choice: one non-affine host sends every host to the shared integration, as do a mixed mesh and the gradient.
+    if(!gradient&&block.hostTypes.empty()){HostVector<unsigned char> flags(hosts,0,HostFaultAllocator<unsigned char>("hex.field-affine"));
         check(cudaMemcpyAsync(flags.data(),d.affine,hosts,cudaMemcpyDeviceToHost,stream));check(cudaStreamSynchronize(stream));record("field_host_affine","D2H",hosts);
         result.affine=true;for(auto flag:flags)result.affine=result.affine&&flag!=0;}
-    const bool expand = multipole && result.affine;
-    if (mixed && !expand) throw std::invalid_argument("Mixed field precision requires affine HEX multipoles");
-    result.route=result.affine?"device-hex-polynomial":"device-hex-mapped";
-    poly.allocate(result.affine?checkedProduct(hosts,84):1);
-    if(result.affine){hexFieldPolynomials<<<unsigned((hosts+127)/128),128,0,stream>>>(d,charges.data,poly.data,prepared.invalid.data);check(cudaGetLastError());++result.launches;
-        if(prepared.flag(stream,record,"field_polynomial_flag")!=0)throw std::runtime_error("Device field polynomial is nonfinite or its host stopped being affine");}
-    Buffer<double> rulePoints,ruleWeights,bounds;HexFieldMapped mapped{};
+    if(mixed&&!(multipole&&result.affine))throw std::invalid_argument("Mixed field precision requires affine HEX multipoles");
     if(!result.affine){
-        HostVector<double> points,weights,box(6*hosts);std::vector<double> controls;
-        for(int order:rad_hdiv::mappedFieldOrders){HostVector<double> x(order),w(order);fieldGauss01(order,x.data(),w.data());
-            points.insert(points.end(),x.begin(),x.end());weights.insert(weights.end(),w.begin(),w.end());}
-        for(std::size_t g=0;g<hosts;++g){const bool cell=g<block.cellCount();
-            const double* nodes=cell?block.cells.data()+81*g:block.faces.data()+27*(g-block.cellCount());
-            rad_hdiv::MappedHostBounds(nodes,cell?3:2,&box[6*g],&box[6*g+3],controls);}
-        rulePoints.upload(points);ruleWeights.upload(weights);record("field_rules","H2D",2*points.size()*sizeof(double));
-        bounds.upload(box);record("field_host_bounds","H2D",box.size()*sizeof(double));
-        mapped={rulePoints.data,ruleWeights.data,bounds.data};
+        const auto evaluated=gradient?mappedDeviceField<6>(block,d,charges.data,probe.data,probes,stream,record,result.launches)
+                                     :mappedDeviceField<3>(block,d,charges.data,probe.data,probes,stream,record,result.launches);
+        result.field=evaluated.values;result.exactPairs=checkedProduct(rowCount,hosts);result.fieldRule="direct";
+        result.route=block.hostTypes.empty()?"device-hex-mapped":"device-mixed-mapped";
+        result.ownedBytes=flatSum(evaluated.ownedBytes,checkedProduct(n+x.size()+points.size(),sizeof(double)));
+        return result;
     }
+    uploadHexFieldFarGauss();record("field_far_gauss","H2D",sizeof(rad_hdiv_cuda::GaussLegendreTable));
+    const bool expand=multipole;
+    result.route="device-hex-polynomial";
+    poly.allocate(checkedProduct(hosts,84));
+    hexFieldPolynomials<<<unsigned((hosts+127)/128),128,0,stream>>>(d,charges.data,poly.data,prepared.invalid.data);check(cudaGetLastError());++result.launches;
+    if(prepared.flag(stream,record,"field_polynomial_flag")!=0)throw std::runtime_error("Device field polynomial is nonfinite or its host stopped being affine");
     Buffer<rad_hdiv::FieldMultipole> moments;
     Buffer<unsigned long long> farPairs;
     if (expand) {
@@ -244,17 +219,16 @@ inline HexFieldResult hexDeviceField(const FlatBlock& block,Resident& resident,c
     rows.allocate(checkedProduct(rowCount,3));field.allocate(points.size());
     const std::size_t launchRows=fieldLaunchRows(rowCount);
     for(std::size_t first=0;first<rowCount;first+=launchRows){const auto here=std::min(launchRows,rowCount-first);
-        hexFieldRows<<<unsigned(here),hexFieldThreads,0,stream>>>(d,mapped,charges.data,poly.data,result.affine,probe.data,first,rows.data,moments.data,farPairs.data,mixed,prepared.invalid.data);
+        hexFieldRows<<<unsigned(here),hexFieldThreads,0,stream>>>(d,poly.data,probe.data,first,rows.data,moments.data,farPairs.data,mixed,prepared.invalid.data);
         check(cudaGetLastError());++result.launches;}
     hexFieldReduce<<<unsigned((probes+63)/64),64,0,stream>>>(probes,terms,rows.data,field.data,prepared.invalid.data);check(cudaGetLastError());++result.launches;
     const int fieldFlag=prepared.flag(stream,record,"field_flag");
-    if(fieldFlag&4)throw std::runtime_error("Device field evaluation: mapped HEX field quadrature failed to converge: a probe lies on the surface of a HEX host, or nearer to it than about 1e-9 of its size");
     if(fieldFlag&2)throw std::runtime_error("Device field evaluation: undefined charged edge or vertex field");
     if(fieldFlag&1)throw std::runtime_error("Device field evaluation produced a nonfinite value");
     result.field.resize(points.size());
     check(cudaMemcpyAsync(result.field.data(),field.data,points.size()*sizeof(double),cudaMemcpyDeviceToHost,stream));check(cudaStreamSynchronize(stream));
     record("field_values","D2H",points.size()*sizeof(double));
-    result.ownedBytes=checkedProduct(rowCount,3*sizeof(double))+checkedProduct(n+x.size()+2*points.size(),sizeof(double))+(result.affine?checkedProduct(hosts,84*sizeof(double)):0);
+    result.ownedBytes=checkedProduct(rowCount,3*sizeof(double))+checkedProduct(n+x.size()+2*points.size(),sizeof(double))+checkedProduct(hosts,84*sizeof(double));
     if (expand) {
         unsigned long long count=0;
         check(cudaMemcpyAsync(&count,farPairs.data,sizeof(count),cudaMemcpyDeviceToHost,stream));

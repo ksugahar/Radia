@@ -390,22 +390,28 @@ class PreparedHDivNonlinear:
                         mesh_sha256=self.mesh_sha256, order=self.order, dofs=self.dofs, field_units="A/m")
 
     def Field(self, x, points, *, algorithm="multipole", Backend="gpu", Precision="fp64"):
-        """H in A/m of a solved state at (points, 3) probes, images folded; a mixed mesh refuses.
+        """H in A/m of a solved state at (points, 3) probes, images folded.
 
-        Use ``algorithm="direct"`` for the exact rule. The charges
+        ``algorithm="direct"`` sums every host without expansions: closed forms on affine HEX and TET meshes, integration to
+        1e-7 on warped HEX and mixed meshes, where a probe on the surface of the iron raises. The charges
         are the resident charge map's product and only the state, geometry and probes cross.
         """
-        import numpy as np
         with self._lock:
-            if self._closed:
-                raise RuntimeError("Prepared HDiv workflow has been closed")
-            state = np.ascontiguousarray(x, dtype=np.float64)
-            probes = np.ascontiguousarray(points, dtype=np.float64)
-            if state.shape != (self.dofs,) or probes.ndim != 2 or probes.shape[1] != 3:
-                raise ValueError("field requires the prepared state and (points, 3) probes: %r, %r"
-                                 % (state.shape, probes.shape))
+            state, probes = _field_arguments(self, x, points)
             result = _evaluate_device_field(self._operator, state, probes, algorithm, Backend, Precision)
             return _checked_device_field(result, self._gram_arguments, state, probes)
+
+    def FieldGradient(self, x, points, *, Backend="gpu"):
+        """dH_i/dx_j in A/m^2 of a solved state at (points, 3) probes, images folded, in FP64.
+
+        HEX and mixed meshes, inside and outside the iron. It raises where the gradient does not exist: on the surface of
+        the iron, and on a face where the charge density jumps. TET meshes have no device route: use the CPU evaluator.
+        """
+        if Backend != "gpu":
+            raise ValueError("Prepared HDiv FieldGradient requires Backend='gpu'")
+        with self._lock:
+            state, probes = _field_arguments(self, x, points)
+            return _checked_device_field(self._operator.field_gradient(state, probes), self._gram_arguments, state, probes)
 
     def SolveAdjoint(self, state, rhs, *, tolerance=1e-10, max_iterations=30000):
         """Solve the resident symmetric material tangent at a supplied state."""
@@ -553,22 +559,28 @@ class PreparedHDivLinear:
                         mesh_sha256=self.mesh_sha256, order=self.order, dofs=self.dofs, field_units="A/m")
 
     def Field(self, x, points, *, algorithm="multipole", Backend="gpu", Precision="fp64"):
-        """H in A/m of a solved state at (points, 3) probes, images folded; a mixed mesh refuses.
+        """H in A/m of a solved state at (points, 3) probes, images folded.
 
-        Use ``algorithm="direct"`` for the exact rule. The charges
+        ``algorithm="direct"`` sums every host without expansions: closed forms on affine HEX and TET meshes, integration to
+        1e-7 on warped HEX and mixed meshes, where a probe on the surface of the iron raises. The charges
         are the resident charge map's product and only the state, geometry and probes cross.
         """
-        import numpy as np
         with self._lock:
-            if self._closed:
-                raise RuntimeError("Prepared HDiv workflow has been closed")
-            state = np.ascontiguousarray(x, dtype=np.float64)
-            probes = np.ascontiguousarray(points, dtype=np.float64)
-            if state.shape != (self.dofs,) or probes.ndim != 2 or probes.shape[1] != 3:
-                raise ValueError("field requires the prepared state and (points, 3) probes: %r, %r"
-                                 % (state.shape, probes.shape))
+            state, probes = _field_arguments(self, x, points)
             result = _evaluate_device_field(self._operator, state, probes, algorithm, Backend, Precision)
             return _checked_device_field(result, self._gram_arguments, state, probes)
+
+    def FieldGradient(self, x, points, *, Backend="gpu"):
+        """dH_i/dx_j in A/m^2 of a solved state at (points, 3) probes, images folded, in FP64.
+
+        HEX and mixed meshes, inside and outside the iron. It raises where the gradient does not exist: on the surface of
+        the iron, and on a face where the charge density jumps. TET meshes have no device route: use the CPU evaluator.
+        """
+        if Backend != "gpu":
+            raise ValueError("Prepared HDiv FieldGradient requires Backend='gpu'")
+        with self._lock:
+            state, probes = _field_arguments(self, x, points)
+            return _checked_device_field(self._operator.field_gradient(state, probes), self._gram_arguments, state, probes)
 
     def GetStatistics(self):
         with self._lock:
@@ -1046,19 +1058,40 @@ def _expected_tet_field_ledger(result, arguments):
     return expected
 
 
+def _field_arguments(prepared, x, points):
+    import numpy as np
+    if prepared._closed:
+        raise RuntimeError("Prepared HDiv workflow has been closed")
+    state = np.ascontiguousarray(x, dtype=np.float64)
+    probes = np.ascontiguousarray(points, dtype=np.float64)
+    if state.shape != (prepared.dofs,) or probes.ndim != 2 or probes.shape[1] != 3:
+        raise ValueError("field requires the prepared state and (points, 3) probes: %r, %r" % (state.shape, probes.shape))
+    return state, probes
+
+
+# Bytes of one host of the shared integration (rad_hdiv::MappedHost<3> and <4>) and of its Gauss rules.
+_MAPPED_HOST_BYTES = {"device-hex-mapped": 1552, "device-mixed-mapped": 2736}
+_MAPPED_RULE_BYTES = 960
+
+
 def _expected_hex_field_ledger(result, arguments):
-    hosts = arguments["cell_class"].size + arguments["face_class"].size
+    hosts = arguments["host_types"].size if arguments["family"] == _MIXED else arguments["cell_class"].size + arguments["face_class"].size
     expected = {(name, "H2D"): size for name, size in (
         ("cell_q2_nodes_m", arguments["cell_vertices"].nbytes), ("face_q2_nodes_m", arguments["face_vertices"].nbytes),
         ("hex_host_first", 4*hosts), ("hex_host_count", 4*hosts), ("charge_host", arguments["charge_host"].nbytes),
         ("charge_exponents", arguments["charge_exponents"].nbytes), ("hex_invalid_flag", 4))}
     if arguments.get("image_masks") is not None:
         expected[("image_transforms", "H2D")] = _IMAGE_ROW_BYTES*arguments["image_masks"].size
-    expected[("field_host_affine", "D2H")] = hosts
-    if result["route"] == "device-hex-polynomial":
+    route, gradient = result["route"], "gradient" in result
+    if arguments["family"] == _MIXED:
+        expected[("host_types", "H2D")] = 4*hosts
+    elif not gradient:
+        expected[("field_host_affine", "D2H")] = hosts
+    if route == "device-hex-polynomial" and arguments["family"] == _HEX and not gradient:
         expected[("field_polynomial_flag", "D2H")] = 4
-    elif result["route"] == "device-hex-mapped":
-        expected.update({("field_rules", "H2D"): 1440, ("field_host_bounds", "H2D"): 48*hosts})
+    elif route == ("device-mixed-mapped" if arguments["family"] == _MIXED else "device-hex-mapped"):
+        expected.update({("field_rules", "H2D"): _MAPPED_RULE_BYTES, ("field_host_state", "H2D"): 4*hosts,
+                         ("field_host_geometry", "H2D"): _MAPPED_HOST_BYTES[route]*hosts, ("field_near_pairs", "D2H"): None})
     else:
         raise RuntimeError("Unexpected device field route: %r" % (result["route"],))
     return expected
@@ -1076,10 +1109,12 @@ def _evaluate_device_field(operator, state, probes, algorithm, backend, precisio
 
 def _checked_device_field(result, arguments, state, probes):
     """Reject a field evaluation whose ledger holds anything but geometry, the state, probes and values."""
-    expected = (_expected_hex_field_ledger if arguments["family"] == _HEX else _expected_tet_field_ledger)(result, arguments)
-    expected.update({("field_far_gauss", "H2D"): None, ("field_state", "H2D"): state.nbytes, ("field_probes", "H2D"): probes.nbytes,
+    expected = (_expected_hex_field_ledger if arguments["family"] in (_HEX, _MIXED) else _expected_tet_field_ledger)(result, arguments)
+    expected.update({("field_state", "H2D"): state.nbytes, ("field_probes", "H2D"): probes.nbytes,
                      ("prepare_flag", "D2H"): 4, ("field_flag", "D2H"): 4,
-                     ("field_values", "D2H"): probes.nbytes})
+                     ("field_values", "D2H"): (3 if "gradient" in result else 1)*probes.nbytes})
+    if result["route"] not in _MAPPED_HOST_BYTES:
+        expected[("field_far_gauss", "H2D")] = None
     affine_routes = {"device-flat-tet-polynomial", "device-hex-polynomial"}
     if result.get("field_rule") == "multipole" and result["route"] in affine_routes:
         expected.update({("field_multipole_flag", "D2H"): 4, ("field_far_pairs", "D2H"): 8})
