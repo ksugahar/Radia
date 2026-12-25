@@ -100,6 +100,62 @@ __global__ void integrate(const Real* coefficients, rad_hdiv::HexPairRule rule, 
     for (int k = 0; k < n; ++k) atomicAdd(moments + q*n + k, double(weight*part[k]));
 }
 
+// Closed-form potential of the flat hosts: polynomial of every centred power (xi - 1/2)^e about the host centre.
+constexpr int cellTable = 27*84, faceTable = 9*35, closedContact = -2;
+struct Closed {
+    double *tables, *centres;
+    const double* maps;   // T of every image, as Far::map
+    int cells;
+    __device__ double* table(int h) const { return tables + (h < cells ? std::size_t(h)*cellTable : std::size_t(cells)*cellTable + std::size_t(h - cells)*faceTable); }
+};
+__global__ void closedTables(Device d, Closed z)
+{
+    for (int h = blockIdx.x*blockDim.x + threadIdx.x; h < d.hosts; h += gridDim.x*blockDim.x) {
+        const double* nd = d.nodes + 81*std::size_t(h);
+        const bool cell = h < z.cells;
+        double lin[3][4], inverse = 0.0;
+        if (!hexAffineForms(nd, cell, lin, inverse)) continue;
+        hexCenterForms(nd, cell, lin, z.centres + 3*std::size_t(h));
+        for (int a = 0; a < (cell ? 3 : 2); ++a) lin[a][0] -= 0.5;
+        for (int k = 0; k < (cell ? 27 : 9); ++k) {
+            const int e[3] = {k%3, (k/3)%3, k/9};
+            hexMonomialCoeff(lin, inverse, cell, e, z.table(h) + std::size_t(k)*(cell ? 84 : 35));
+        }
+    }
+}
+// Mean of the two directed rules: a tensor rule on one host against the closed-form potential of the other.
+template<int DT, int DS>
+__global__ void closedPairs(Device d, Closed z, const Pair* pairs, const double* x, const double* w, int n, long long first, int count, double* moments)
+{
+    const std::size_t id = blockIdx.x*std::size_t(blockDim.x) + threadIdx.x;
+    if (id >= count) return;
+    constexpr int sizeT = DT == 3 ? 27 : 9, sizeS = DS == 3 ? 27 : 9;
+    const int forward = DT == 3 ? n*n*n : n*n, both = forward + (DS == 3 ? n*n*n : n*n);
+    const long long item = first + (long long)id;
+    const std::size_t q = item/both;
+    int k = int(item%both);
+    const bool back = k >= forward;
+    if (back) k -= forward;
+    const Pair& p = pairs[q];
+    const int outer = back ? p.source : p.target, inner = back ? p.target : p.source%d.hosts;
+    const bool outerCell = (back ? DS : DT) == 3;
+    const int sizeOuter = back ? sizeS : sizeT, sizeInner = back ? sizeT : sizeS;
+    const double xi[3] = {x[k%n], x[(k/n)%n], outerCell ? x[k/(n*n)] : 0.5};
+    const double weight = 0.5*w[k%n]*w[(k/n)%n]*(outerCell ? w[k/(n*n)] : 1.0);
+    double X[3], at[3], potential[27];
+    if (outerCell) hexMapX(d.nodes + 81*std::size_t(outer), xi, X); else quadMapX(d.nodes + 81*std::size_t(outer), xi, X);
+    const double* t = z.maps + 9*std::size_t(back ? 0 : p.source/d.hosts);
+    for (int a = 0; a < 3; ++a) at[a] = t[a]*X[0] + t[3 + a]*X[1] + t[6 + a]*X[2];
+    for (int l = 0; l < sizeInner; ++l) potential[l] = 0.0;
+    hexAffineInner(d.nodes + 81*std::size_t(inner), z.centres + 3*std::size_t(inner), sizeInner == 27, 2, at, sizeInner, potential, z.table(inner));
+    for (int i = 0; i < sizeOuter; ++i) {
+        const int e[3] = {i%3, (i/3)%3, i/9};
+        double f = weight;
+        for (int a = 0; a < 3; ++a) for (int r = 0; r < e[a]; ++r) f *= xi[a] - 0.5;
+        for (int l = 0; l < sizeInner; ++l) atomicAdd(moments + q*sizeT*sizeS + (back ? l + sizeT*i : i + sizeT*l), f*potential[l]);
+    }
+}
+
 template<int E, int NT, int NS>
 __global__ void scatter(Device d, const Pair* pairs, int count, double* moments, const LeafSpan* leaves, double* out)
 {
@@ -108,7 +164,11 @@ __global__ void scatter(Device d, const Pair* pairs, int count, double* moments,
         const Pair& p = pairs[q];
         double* m = moments + q*Integral::Moments;
         int stepT[3] = {}, stepS[3] = {};
-        rad_hdiv::HexPairReferenceMoments<E, NT, NS>(p.contact, m, stepT, stepS, true);
+        if (p.contact.entity_dim == closedContact) {
+            for (int a = 0, step = 1; a < E + NT; ++a, step *= 3) stepT[a] = step;
+            for (int a = 0, step = rad_hdiv::IntPow(3, E + NT); a < E + NS; ++a, step *= 3) stepS[a] = step;
+        }
+        else rad_hdiv::HexPairReferenceMoments<E, NT, NS>(p.contact, m, stepT, stepS, true);
         double lo[3], len[3];
         if (divided(p.part[0])) { centredBox(p.part[0], lo, len); rad_hdiv::HexPartMoments(lo, len, E + NT, stepT, Integral::Moments, m); }
         if (divided(p.part[1])) { centredBox(p.part[1], lo, len); rad_hdiv::HexPartMoments(lo, len, E + NS, stepS, Integral::Moments, m); }
@@ -427,7 +487,7 @@ __global__ void findNonfinite(long long n, const double* a, int* invalid)
 class HexTwoStageOracle {
     using Pair = hex_two_stage::Pair;
     using LeafSpan = hex_two_stage::LeafSpan;
-    static constexpr int classes = rad_hdiv::HexPairClasses, groups = classes*16, pairBatch = 60000;
+    static constexpr int classes = rad_hdiv::HexPairClasses, closedGroups = classes*16, groups = closedGroups + 4, pairBatch = 60000;
     const FlatBlock& block;
     FlatAcaOptions options;
     FlatAcaPartition partition;
@@ -435,7 +495,9 @@ class HexTwoStageOracle {
     int hosts = 0, images = 0;
     HostVector<int> first, position, hostAt;            // hostAt: host at a leaf position
     HostVector<double> nodes, centre, radius, maps, signs, ruleX[classes], ruleW[classes];
-    Buffer<double> deviceNodes, scale, deviceSigns, deviceRules, moments;
+    HostVector<char> flat;
+    bool elongated = false;                             // near pairs of flat hosts take the closed form
+    Buffer<double> deviceNodes, scale, deviceSigns, deviceRules, moments, closedTables, closedCentres, closedMaps;
     Buffer<int> deviceFirst, deviceExponents, devicePosition, invalid;
     Buffer<Pair> devicePairs;
     Buffer<char> coefficients;
@@ -488,6 +550,13 @@ class HexTwoStageOracle {
         pair.part[0] = pair.part[1] = hex_two_stage::Part{};
         const int whole = rad_hdiv::HexPairClass(ratio(pair.target, pair.source));
         if (whole >= rad_hdiv::HexPairFarClass) { put(whole, {-1, {0, 1, 2}, {0, 0, 0}, {0, 1, 2}, {0, 0, 0}}); return; }
+        const bool bothFlat = flat[pair.target] && flat[s];
+        const auto closed = [&] {
+            pair.part[0] = pair.part[1] = hex_two_stage::Part{};
+            pair.contact = {hex_two_stage::closedContact, {0, 1, 2}, {0, 0, 0}, {0, 1, 2}, {0, 0, 0}};
+            at(closedGroups + (dT - 2)*2 + dS - 2).push_back(pair);
+        };
+        if (bothFlat && elongated) { closed(); return; }
         const rad_hdiv::HexPart target(&nodes[81*std::size_t(pair.target)], dT), source(&nodes[81*std::size_t(pair.source)], dS);
         const auto store = [](const rad_hdiv::HexPart& from, hex_two_stage::Part& to) {
             for (int a = 0; a < 3; ++a) {
@@ -495,12 +564,16 @@ class HexTwoStageOracle {
                 to.index[a] = (unsigned short)std::lround(from.lo[a]/from.len[a]);
             }
         };
+        if (bothFlat) {
+            const auto count = [](const rad_hdiv::HexPart&, const rad_hdiv::HexPart&, int, const radia_hdiv_typed::HexAdjacency&) {};
+            if (!rad_hdiv::HexDividePair(target, source, count, rad_hdiv::HexSplitMaxFlatParts)) { closed(); return; }
+        }
         if (!rad_hdiv::HexDividePair(target, source, [&](const rad_hdiv::HexPart& a, const rad_hdiv::HexPart& b, int separation, const radia_hdiv_typed::HexAdjacency& contact) {
                 store(a, pair.part[0]);
                 store(b, pair.part[1]);
                 put(separation, contact);
             }, rad_hdiv::HexSplitMaxDeviceParts))
-            throw std::invalid_argument("The device HEX pair kernel cannot divide a pair of hosts that is too thin, too close or not conforming: refine the long directions of the elements there, line up the meshes on both sides, or solve on the CPU with radia.Solve, which warns about such pairs");
+            throw std::invalid_argument("The device HEX pair kernel cannot divide a pair of curved or distorted hosts that is too thin, too close or not conforming: refine the long directions of the elements there, or line up the meshes on both sides");
     }
     hex_two_stage::Device device() const
     {
@@ -535,6 +608,45 @@ class HexTwoStageOracle {
             pairCounts[0] += here;
         }
     }
+    void prepareClosed()
+    {
+        if (closedTables.size) return;
+        const std::size_t cells = block.cellCount();
+        reserve(closedTables, cells*hex_two_stage::cellTable + (hosts - cells)*hex_two_stage::faceTable);
+        reserve(closedCentres, 3*std::size_t(hosts));
+        upload(closedMaps, maps, "closed_form_maps");
+        live += (closedTables.size + closedCentres.size + closedMaps.size)*sizeof(double);
+        ownedBytes = std::max(ownedBytes, live);
+        hex_two_stage::closedTables<<<64, 64, 0, stream>>>(device(), closedData());
+        launched();
+    }
+    hex_two_stage::Closed closedData() const { return {closedTables.data, closedCentres.data, closedMaps.data, int(block.cellCount())}; }
+    template<int DT, int DS>
+    void runClosed(HostVector<Pair>& pairs, const LeafSpan* leaves, double* out)
+    {
+        if (pairs.empty()) return;
+        prepareClosed();
+        const int n = int(block.ruleOut.size());
+        const long long both = (DT == 3 ? n*n*n : n*n) + (DS == 3 ? n*n*n : n*n);
+        const double* rule = deviceRules.data + 32*classes;
+        for (std::size_t begin = 0; begin < pairs.size(); begin += pairBatch) {
+            const int here = int(std::min<std::size_t>(pairBatch, pairs.size() - begin));
+            check(cudaMemcpyAsync(devicePairs.data, pairs.data() + begin, here*sizeof(Pair), cudaMemcpyHostToDevice, stream));
+            check(cudaMemsetAsync(moments.data, 0, std::size_t(here)*(DT == 3 ? 27 : 9)*(DS == 3 ? 27 : 9)*sizeof(double), stream));
+            constexpr long long step = 1 << 18;
+            for (long long start = 0; start < here*both; start += step) {
+                const int items = int(std::min(step, here*both - start));
+                hex_two_stage::closedPairs<DT, DS><<<unsigned((items + 63)/64), 64, 0, stream>>>(device(), closedData(), devicePairs.data, rule, rule + 16, n, start, items, moments.data);
+                launched();
+            }
+            hex_two_stage::scatter<0, DT, DS><<<256, 64, 0, stream>>>(device(), devicePairs.data, here, moments.data, leaves, out);
+            launched();
+            check(cudaStreamSynchronize(stream));   // the pair list is pageable and reused
+            pairBytes += here*sizeof(Pair);
+            pairCounts[1] += here;
+        }
+        pairs.clear();
+    }
     void integrateGroups(HostVector<HostVector<Pair>>& all, const LeafSpan* leaves, double* out)
     {
         for (int q = 0; q < classes; ++q) {
@@ -554,6 +666,8 @@ class HexTwoStageOracle {
             RADIA_HEX_GROUP(3,3,3)
             #undef RADIA_HEX_GROUP
         }
+        runClosed<2, 2>(all[closedGroups], leaves, out); runClosed<2, 3>(all[closedGroups + 1], leaves, out);
+        runClosed<3, 2>(all[closedGroups + 2], leaves, out); runClosed<3, 3>(all[closedGroups + 3], leaves, out);
     }
     // Run work(worker, item) for item = 0..count-1 on a few host threads; the first error is rethrown.
     template<class Work> static void parallel(std::size_t count, Work work)
@@ -678,7 +792,7 @@ public:
         if ((invalidCode = readFlag("dense_flag"))) throw std::runtime_error("The two-stage HEX Gram produced a nonfinite entry");
         record("host_pairs", "H2D", pairBytes);
         stats.denseMicroseconds = elapsed(started);
-        devicePairs.release(); coefficients.release(); moments.release();   // room for the tiles of the matrix
+        devicePairs.release(); coefficients.release(); moments.release(); closedTables.release(); closedCentres.release();   // room for the tiles of the matrix
     }
 private:
     static std::size_t elapsed(std::chrono::steady_clock::time_point from)
@@ -723,7 +837,12 @@ private:
             for (int i = 0; i < points; ++i)
                 radius[e] = std::max(radius[e], std::hypot(to[3*i] - centre[3*e], to[3*i + 1] - centre[3*e + 1], to[3*i + 2] - centre[3*e + 2]));
         }
-        HostVector<double> rules(32*classes, 0.0);
+        for (int h = 0; h < hosts; ++h) flat.push_back(char(rad_hdiv::HexFlat(rad_hdiv::HexPart(&nodes[81*std::size_t(h)], dimension(h)))));
+        elongated = rad_hdiv::HexFlatMeshElongated(nodes.data(), cells);
+        HostVector<double> rules(32*(classes + 1), 0.0);   // the last one is the outer rule of the closed form
+        if (block.ruleOut.size() > 16) throw std::invalid_argument("The outer HEX rule takes at most 16 points per direction");
+        std::copy(block.ruleOut.begin(), block.ruleOut.end(), rules.begin() + 32*classes);
+        std::copy(block.ruleOutW.begin(), block.ruleOutW.end(), rules.begin() + 32*classes + 16);
         for (int q = 0; q < classes; ++q) {
             gauss(rad_hdiv::HexPairOrders[q], ruleX[q], ruleW[q]);
             std::copy(ruleX[q].begin(), ruleX[q].end(), rules.begin() + 32*q);

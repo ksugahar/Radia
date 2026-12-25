@@ -676,14 +676,17 @@ def test_nonlinear_solve_matches_cpu(meshes, request, prepared, cuda, name, orde
 
 @pytest.mark.parametrize("name,order,curve_order,images", [
     ("gap", 1, 1, dict(image="-x")), ("gap", 2, 1, {}), ("cut", 2, 1, dict(image="-x")), ("corner", 1, 1, dict(image="-x-y")),
-    ("apart", 1, 1, dict(image_cyclic=8)), ("apart", 2, 1, dict(image_cyclic=8)), ("half_ball", 1, 2, dict(image="-x"))])
+    ("apart", 1, 1, dict(image_cyclic=8)), ("apart", 2, 1, dict(image_cyclic=8)), ("half_ball", 1, 2, dict(image="-x")),
+    ("half_ball", 2, 2, dict(image="-x")), ("half_ball", 1, 2, {}), ("half_ball", 2, 2, {})])
 def test_field_of_the_cpu_state_matches_cpu(meshes, request, prepared, cuda, name, order, curve_order, images):
     from radia import vim
     x_cpu, cpu = _cpu_solve(meshes[name], order, curve_order, mu_r=500.0, **images)
-    field_cpu = np.asarray(radia.Field(cpu, "h", _PROBES, algorithm="direct"), float)
+    # Curved hosts: also 0.2 mm outside the sphere, off its symmetry planes.
+    probes = np.vstack((_PROBES, [[0.0147, 0.0091, 0.0104]])) if curve_order == 2 else _PROBES
+    field_cpu = np.asarray(radia.Field(cpu, "h", probes, algorithm="direct"), float)
     with prepared.PreparedHDivLinear(meshes[name], backend="gpu", order=order, gram_compression="dense", curve_order=curve_order,
                                      **_RECEIPT, **images) as device:
-        same_state = device.Field(x_cpu, _PROBES, algorithm="direct")
+        same_state = device.Field(x_cpu, probes, algorithm="direct")
     relative = np.linalg.norm(same_state["field"] - field_cpu)/np.linalg.norm(field_cpu)
     request.node.user_properties += [("field_relative", float(relative)), ("field_route", same_state["route"])]
     assert relative <= FIELD_REL, (f"{name} order={order} curve={curve_order} {images} field relative={relative:.3e} "

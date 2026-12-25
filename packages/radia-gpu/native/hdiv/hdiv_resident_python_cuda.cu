@@ -265,6 +265,7 @@ public:
         record.compression=flat.compression;
         record.reportsPairCounts=flat.fp32Pairs;record.pairCounts=oracle.pairCounts;
         if(flat.family!="mixed")fieldBlock=radia_hmatrix_cuda::makeHostUnique<radia_hmatrix_cuda::FlatBlock>("python.field-block",flatBlock(flat));
+        if(fieldBlock&&charges.curved){fieldBlock->cellMassRule.assign(charges.cellRule.begin(),charges.cellRule.end());fieldBlock->faceMassRule.assign(charges.faceRule.begin(),charges.faceRule.end());}
         for(std::size_t i=0;i<ChargeBudget::count;++i)record.budget.push_back({ChargeBudget::names[i],budget.bytes[i]});
         planTransfer(plan);
         for(const auto& t:builder.transfers)record.transfers.push_back({t.payload,t.direction,t.bytes});

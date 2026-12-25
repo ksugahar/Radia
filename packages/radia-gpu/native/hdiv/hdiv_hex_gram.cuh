@@ -29,6 +29,7 @@
 #include <cub/device/device_scan.cuh>
 #include "hmatrix_resident.cuh"
 #include "rad_hdiv_quadrature.h"
+#include "rad_hdiv_hex_pair.h"
 #define RADIA_TYPED_KERNEL __device__
 #define RADIA_TYPED_SHARED __host__ __device__
 #define RADIA_TYPED_FIELD rad_hdiv_cuda
@@ -39,7 +40,7 @@ constexpr int hexRuleCap=16,hexThreads=128;
 __device__ __host__ inline int hexGradedCoeff(int order){return (order==2?27:8)*84;}
 constexpr double hexInvFourPi=0.07957747154594766788;
 // CPU HEX_EXPONENTIAL_RULE_MAX_ANISOTROPY_DEFAULT, HEX_AFFINE_EXACT_NEAR_FACTOR and HexDistortedFarFactor().
-constexpr double hexMaxAnisotropy=5.0,hexAffineExactNear=1.0,hexDistortedFar=1.0;
+constexpr double hexMaxAnisotropy=rad_hdiv::HexPairMaxAnisotropy,hexAffineExactNear=1.0,hexDistortedFar=1.0;
 // CPU HOST_CONE_SINH_MIN_WIDTH and HOST_CONE_SINH_MAX_WIDTH.
 struct HexRule {double x[hexRuleCap],w[hexRuleCap];int n;};
 // One image T = M R(angle): mirror flips, cos/sin of the forward and of the inverse rotation, the
@@ -190,22 +191,22 @@ __device__ inline void hexFarInnerTable(const HexDevice& d,int s,const double* p
         [&](int q,int local){return table[std::size_t(q)*nS+local];},inner);
 }
 // Closed-form potential of the charges of an affine source at p; local holds the physical polynomial of each of its nS monomials.
-__device__ inline void hexAffineInner(const HexDevice& d,int s,const double* p,int nS,double* inner,const double* local){
-    const double* nd=hexNodes(d,s);const double* c=d.affineCenter+3*std::size_t(s);const double lp[3]={p[0]-c[0],p[1]-c[1],p[2]-c[2]};
-    if(hexCell(d,s)){
+__device__ inline void hexAffineInner(const double* nd,const double* c,bool cell,int order,const double* p,int nS,double* inner,const double* local){
+    const double lp[3]={p[0]-c[0],p[1]-c[1],p[2]-c[2]};
+    if(cell){
         // The corners as Q2 lattice nodes, one face in order and then the opposite one.
         const int corner[8]={0,2,8,6,18,20,26,24};
         // A BDM1 charge has degree at most 3 on a cell and 2 on a face; its other polynomial coefficients are zero.
-        const int used=d.order==2?84:20;
+        const int used=order==2?84:20;
         double C[8][3];for(int i=0;i<8;++i)for(int k=0;k<3;++k)C[i][k]=nd[3*corner[i]+k]-c[k];
-        double moments[84];if(d.order==2)rad_hdiv_cuda::HexPotentialMomentsUpTo6(C,lp,moments);else rad_hdiv_cuda::HexPotentialMomentsUpTo3(C,lp,moments);
+        double moments[84];if(order==2)rad_hdiv_cuda::HexPotentialMomentsUpTo6(C,lp,moments);else rad_hdiv_cuda::HexPotentialMomentsUpTo3(C,lp,moments);
         for(int l=0;l<nS;++l){const double* coeff=local+std::size_t(l)*84;
             double v=0.0;for(int i=0;i<used;++i)v+=coeff[i]*moments[i];inner[l]+=v;}
         return;
     }
-    const int corner[4]={0,2,8,6};const int used=d.order==2?35:10;
+    const int corner[4]={0,2,8,6};const int used=order==2?35:10;
     double V[4][3];for(int i=0;i<4;++i)for(int k=0;k<3;++k)V[i][k]=nd[3*corner[i]+k]-c[k];
-    double moments[35];if(d.order==2)rad_hdiv_cuda::QuadPotentialMomentsUpTo4(V,lp,moments);else rad_hdiv_cuda::QuadPotentialMomentsUpTo2(V,lp,moments);
+    double moments[35];if(order==2)rad_hdiv_cuda::QuadPotentialMomentsUpTo4(V,lp,moments);else rad_hdiv_cuda::QuadPotentialMomentsUpTo2(V,lp,moments);
     for(int l=0;l<nS;++l){const double* coeff=local+std::size_t(l)*35;
         double v=0.0;for(int i=0;i<used;++i)v+=coeff[i]*moments[i];inner[l]+=v;}
 }
@@ -236,7 +237,7 @@ __device__ inline void hexConeFanInner(const HexDevice& d,int s,const double* p,
 // source of a mixed mesh, otherwise the cone/fan rule, its apex the outer point itself (self) or the source's closest
 // point. A self pair stays on the unmapped outer point p; every other pair evaluates at the image-mapped point pm.
 __device__ inline bool hexGradedInner(const HexDevice& d,bool self,int s,const double* p,const double* pm,const double* xi,int nS,double* inner,const double* local){
-    if(d.affine[s]){hexAffineInner(d,s,self?p:pm,nS,inner,local);return true;}
+    if(d.affine[s]){hexAffineInner(hexNodes(d,s),d.affineCenter+3*std::size_t(s),hexCell(d,s),d.order,self?p:pm,nS,inner,local);return true;}
     if(d.tangent.n){const HexRule& Q=d.type[s]==radia_hdiv_typed::quadHost?d.inSelf:d.tangent;return radia_hdiv_typed::warpedPotentials(d.type[s],hexNodes(d,s),self?p:pm,self?xi:nullptr,hexExponent(d,s,0),nS,d.order,Q.x,Q.w,Q.n,inner);}
     if(self){hexConeFanInner(d,s,p,xi,nS,inner);return true;}
     double ref[3]={0.5,0.5,0.0};

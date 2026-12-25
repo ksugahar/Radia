@@ -1,6 +1,6 @@
 // Device magnetization field of a resident TET solution, with its mirror and cyclic images: the CPU direct route
 // (HDivFieldEvaluator). Affine hosts take the closed-form cell and triangle fields of their physical polynomials about the
-// host centroid; curved hosts integrate their P2 maps with the Gram's Duffy rule at every probe. E_T(x) = T E(T^-1 x),
+// host centroid; curved hosts integrate reference charges over their P2 maps with the Gram's Duffy rule at every probe. E_T(x) = T E(T^-1 x),
 // added with the image sign. Only probes, the state vector, geometry and host lists cross H2D and the requested field D2H;
 // the charges are the resident charge map's product on the device.
 #pragma once
@@ -28,6 +28,37 @@ __global__ void flatFieldPolynomials(FlatDevice d,std::size_t cellCount,std::siz
         for(std::size_t i=10;i<flatFieldStride;++i)out[i]=0.0;
     }
     for(std::size_t i=0;i<flatFieldStride;++i)if(!isfinite(out[i]))atomicExch(invalid,1);
+}
+
+// Curved hosts: the charge map gives densities q with int q m_a |dX| = int_ref c m_a. The field integrates the reference charge
+// c, as the CPU evaluator does; the mass rule of the charge map recovers its moments exactly. Both live in the span of the
+// charges of the host: 1 or 4 modes of a cell, 3 or 6 of a face, at the places of flatCurvedCellMode/flatCurvedFaceMode.
+__device__ inline int flatCurvedPlace(bool cell,int n,int a){return !cell&&n==3&&a==2?3:a;}
+__device__ inline void flatCurvedModes(bool cell,int n,const double* x,double* m){
+    m[0]=1.0;
+    if(cell){if(n==4){m[1]=x[0];m[2]=x[1];m[3]=x[2];}}
+    else if(n==3){m[1]=x[1];m[2]=x[0];}
+    else{m[1]=x[1];m[2]=x[1]*x[1];m[3]=x[0];m[4]=x[0]*x[1];m[5]=x[0]*x[0];}
+}
+__global__ void flatFieldReferenceCharges(FlatDevice d,std::size_t cellCount,std::size_t hosts,const std::size_t* first,const double* cellRule,int cellPoints,
+    const double* faceRule,int facePoints,double* poly,int* invalid){
+    const auto g=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;if(g>=hosts)return;
+    const bool cell=g<cellCount;const int n=int(first[g+1]-first[g]),points=cell?cellPoints:facePoints;const double* rule=cell?cellRule:faceRule;
+    if(cell?n!=1&&n!=4:n!=3&&n!=6){atomicExch(invalid,1);return;}
+    double* p=poly+g*flatFieldStride;double G[36]={},b[6]={};
+    for(int q=0;q<points;++q){const double* row=rule+4*q;double X[3],measure,m[6],density=0.0;
+        if(cell)rad_hdiv_cuda::CurvedTetMapMeasure(reinterpret_cast<const double(*)[3]>(d.cellNodes+30*g),row[0],row[1],row[2],X,measure);
+        else rad_hdiv_cuda::CurvedTriMapMeasure(reinterpret_cast<const double(*)[3]>(d.faceNodes+18*(g-cellCount)),row[0],row[1],X,measure);
+        flatCurvedModes(cell,n,row,m);
+        for(int a=0;a<n;++a)density+=p[flatCurvedPlace(cell,n,a)]*m[a];
+        for(int a=0;a<n;++a){b[a]+=row[3]*measure*density*m[a];for(int c=0;c<n;++c)G[a*n+c]+=row[3]*m[a]*m[c];}
+    }
+    // Symmetric positive definite: elimination without pivoting.
+    for(int c=0;c<n;++c){if(!(G[c*n+c]>0.0)){atomicExch(invalid,1);return;}
+        for(int r=0;r<n;++r){if(r==c)continue;const double f=G[r*n+c]/G[c*n+c];
+            for(int j=c;j<n;++j)G[r*n+j]-=f*G[c*n+j];
+            b[r]-=f*b[c];}}
+    for(int a=0;a<n;++a){const double value=b[a]/G[a*n+a];if(!isfinite(value))atomicExch(invalid,1);p[flatCurvedPlace(cell,n,a)]=value;}
 }
 
 __device__ inline double flatSurfaceCharge(const double* v, const double* p, const double* point) {
@@ -117,11 +148,11 @@ __device__ inline void flatFieldHost(const FlatDevice& d,std::size_t cellCount,s
         if(cell){rad_hdiv::FieldCurvedTetSource source;const double* X=d.cellNodes+30*g;
             for(int i=0;i<10;++i)for(int k=0;k<3;++k)source.nodes[i][k]=X[3*i+k];
             for(int i=0;i<4;++i)source.coefficient[i]=p[i];
-            rad_hdiv_cuda::AddCurvedTet(source,r,out,d.gl,d.gw,d.nq);
+            rad_hdiv_cuda::AddCurvedTet(source,r,out,d.gl,d.gw,d.nq,true);
         }else{rad_hdiv::FieldCurvedTriSource source;const double* X=d.faceNodes+18*(g-cellCount);
             for(int i=0;i<6;++i)for(int k=0;k<3;++k)source.nodes[i][k]=X[3*i+k];
             for(int i=0;i<6;++i)source.coefficient[i]=p[i];
-            rad_hdiv_cuda::AddCurvedTriangle(source,r,out,d.gl,d.gw,d.nq);}
+            rad_hdiv_cuda::AddCurvedTriangle(source,r,out,d.gl,d.gw,d.nq,true);}
         return;
     }
     double value[3]={0.0,0.0,0.0};
@@ -226,7 +257,7 @@ inline HexFieldResult flatDeviceField(const FlatBlock& block,Resident& resident,
     {HostVector<std::size_t> next(first.begin(),first.end()-1,HostFaultAllocator<std::size_t>("flat.field-next"));
         for(std::size_t a=0;a<n;++a)order[next[std::size_t(block.host[a])+(block.kind[a]?cellCount:0)]++]=int(a);}
     result.ownedBytes=flatSum(FlatPrepared::workspaceBytes(block),flatSum(checkedProduct(rowCount,3*sizeof(double)),
-        checkedProduct(checkedProduct(hosts,flatFieldStride)+n+x.size()+2*points.size(),sizeof(double))));
+        checkedProduct(checkedProduct(hosts,flatFieldStride)+n+x.size()+2*points.size()+block.cellMassRule.size()+block.faceMassRule.size(),sizeof(double))));
     if(expand)result.ownedBytes=flatSum(result.ownedBytes,flatSum(checkedProduct(hosts,sizeof(rad_hdiv::FieldMultipole)),sizeof(unsigned long long)));
     flatReserve(result.ownedBytes,"Device field evaluation would exceed the GPU reserve");
     uploadHexFieldFarGauss();
@@ -245,7 +276,7 @@ inline HexFieldResult flatDeviceField(const FlatBlock& block,Resident& resident,
     record("field_far_gauss","H2D",gaussBytes);
     FlatPrepared prepared;int code=0;prepared.prepare(block,stream,result.transfers,result.launches,code,false);
     const FlatDevice d=prepared.device();
-    Buffer<std::size_t> hostFirst;Buffer<int> hostOrder;Buffer<double> state,charges,probe,poly,rows,field;
+    Buffer<std::size_t> hostFirst;Buffer<int> hostOrder;Buffer<double> state,charges,probe,poly,rows,field,cellRule,faceRule;
     hostFirst.upload(first);record("field_host_first","H2D",checkedProduct(first.size(),sizeof(std::size_t)));
     hostOrder.upload(order);record("field_host_order","H2D",checkedProduct(order.size(),sizeof(int)));
     state.upload(x);record("field_state","H2D",checkedProduct(x.size(),sizeof(double)));
@@ -253,6 +284,13 @@ inline HexFieldResult flatDeviceField(const FlatBlock& block,Resident& resident,
     charges.allocate(n);resident.chargeProducts(state.data,charges.data);
     poly.allocate(checkedProduct(hosts,flatFieldStride));
     flatFieldPolynomials<<<unsigned((hosts+127)/128),128,0,stream>>>(d,cellCount,hosts,hostFirst.data,hostOrder.data,charges.data,poly.data,prepared.invalid.data);check(cudaGetLastError());++result.launches;
+    if(block.curved){
+        if(block.cellMassRule.empty()||block.faceMassRule.empty())throw std::invalid_argument("The curved field needs the rules of its charge map");
+        cellRule.upload(block.cellMassRule);record("field_cell_mass_rule","H2D",checkedProduct(block.cellMassRule.size(),sizeof(double)));
+        faceRule.upload(block.faceMassRule);record("field_face_mass_rule","H2D",checkedProduct(block.faceMassRule.size(),sizeof(double)));
+        flatFieldReferenceCharges<<<unsigned((hosts+127)/128),128,0,stream>>>(d,cellCount,hosts,hostFirst.data,cellRule.data,int(block.cellMassRule.size()/4),
+            faceRule.data,int(block.faceMassRule.size()/4),poly.data,prepared.invalid.data);check(cudaGetLastError());++result.launches;
+    }
     if(prepared.flag(stream,result.transfers,"field_polynomial_flag")!=0)throw std::runtime_error("Device field polynomial is nonfinite");
     Buffer<rad_hdiv::FieldMultipole> moments;
     Buffer<unsigned long long> farPairs;

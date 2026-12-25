@@ -596,7 +596,7 @@ def test_hex_gram_downloads_only_flags_and_table_sizes():
     assert "cudaMemcpyToSymbol" not in source and "cudaMemcpyHostToDevice" not in source
 
 
-def test_the_device_route_warns_about_narrow_bdm1_gaps():
-    """Guards: the shared BDM1 gap check runs on the staged HEX lattices of the device route."""
+def test_the_device_route_warns_about_narrow_gaps():
+    """Guards: the shared gap check runs on the staged HEX lattices of the device route."""
     source = inspect.getsource(hdiv_gpu._prepare_device_components)
-    assert "_warn_narrow_bdm1_hex_gaps(inputs[\"cell_nodes\"]" in source
+    assert "_warn_narrow_hex_gaps(order, inputs[\"cell_nodes\"]" in source

@@ -71,6 +71,8 @@ struct FlatBlock {
     // decide touching and (gl,gw) is the [0,1] Duffy Gauss rule.
     bool curved=false;
     HostVector<double> gl{HostFaultAllocator<double>("flat.gl")},gw{HostFaultAllocator<double>("flat.gw")};
+    // Rules (xi, weight) of the curved charge map; the field needs them to return to reference charges.
+    HostVector<double> cellMassRule{HostFaultAllocator<double>("flat.cell-mass-rule")},faceMassRule{HostFaultAllocator<double>("flat.face-mass-rule")};
     HostVector<int> cellNumbers{HostFaultAllocator<int>("flat.cell-numbers")},faceNumbers{HostFaultAllocator<int>("flat.face-numbers")};
     // HEX hosts: cells/faces hold the 27/9-node Q2 lattices, charges are
     // reference monomials grouped by host, and the four [0,1] Gauss rules

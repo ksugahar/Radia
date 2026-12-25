@@ -508,6 +508,30 @@ def test_distorted_hex_field_matches_cpu(meshes, prepared, order):
     assert relative.max() <= DISTORTED_FIELD_REL, f"order={order} relative={relative.tolist()} limit={DISTORTED_FIELD_REL:.0e}"
 
 
+@pytest.mark.parametrize("aspect,start,images", [(25.0, 0.01, {}), (25.0, 0.01, dict(image="-x")), (1.0, 0.0001, dict(image="-x"))])
+@pytest.mark.filterwarnings("ignore:.*closer than 1/20 of their size:RuntimeWarning")
+@pytest.mark.gpu_device
+def test_thin_and_narrow_flat_hex_match_cpu(tmp_path, prepared, aspect, start, images):
+    """Guards: thin flat BDM2 HEX elements, and a 0.2 mm gap to the mirror image, take the same closed form on both backends.
+
+    Assumes: 10 mm elements, a dense Gram, and the same state and direct algorithm for the field.
+    """
+    from ngsolve.meshes import MakeStructured3DMesh
+    path = tmp_path/"plate.vol"
+    MakeStructured3DMesh(hexes=True, nx=2, ny=2, nz=1, mapping=lambda x, y, z: (
+        start + 0.02*x + 0.002*x*x, 0.02*y + 0.0014*y*y, 0.01*z/aspect)).ngmesh.Save(str(path))
+    points = np.array([[0.02, 0.011, 0.0123], [0.041, 0.008, 0.003], [0.013, -0.007, 0.002]])
+    cpu, x_cpu = _cpu_solve(path, 2, mu_r=500.0, **images)
+    with prepared.PreparedHDivLinear(path, backend="gpu", order=2, gram_compression="dense", **_RECEIPT, **images) as device:
+        solved = device.Solve((0.0, 0.0, 1e5), INV_CHI, tolerance=1e-10, max_iterations=4000)["x"]
+        field = device.Field(x_cpu, points, algorithm="direct")["field"]
+    expected = np.asarray(radia.Field(cpu, "h", points, algorithm="direct"), dtype=float)
+    solve = np.linalg.norm(solved - x_cpu)/np.linalg.norm(x_cpu)
+    difference = np.linalg.norm(field - expected)/np.linalg.norm(expected)
+    assert solve <= SOLVE_REL, f"aspect={aspect} {images} solve={solve:.3e} limit={SOLVE_REL:.0e}"
+    assert difference <= FIELD_REL, f"aspect={aspect} {images} field={difference:.3e} limit={FIELD_REL:.0e}"
+
+
 @pytest.mark.gpu_device
 def test_a_labeled_seam_refuses(meshes, prepared):
     with pytest.raises(NotImplementedError, match="azimuthal"):

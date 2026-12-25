@@ -787,7 +787,7 @@ _GRAM_EXPANSION = "hca"
 # Pure BDM2 HEX: the pair kernel shared with the CPU, far leaves by ACA on 1/r between quadrature points.
 _TWO_STAGE_OPTIONAL_ROWS = tuple((name, "H2D") for name in (
     "far_points", "far_weights", "far_images", "far_rules", "host_dimensions", "leaf_exponents",
-    "far_leaves", "far_leaf_hosts", "far_leaf_charges", "aca_factor_moves", "dense_spans")) + (("aca_rank_status", "D2H"),)
+    "far_leaves", "far_leaf_hosts", "far_leaf_charges", "aca_factor_moves", "dense_spans", "closed_form_maps")) + (("aca_rank_status", "D2H"),)
 
 
 def _two_stage_gram(arguments):
@@ -914,7 +914,7 @@ def _expected_hex_ledger(arguments):
         images = 1 + (0 if arguments.get("image_masks") is None else arguments["image_masks"].size)
         charges = arguments["charge_host"].size
         expected = {(name, "H2D"): size for name, size in (
-            ("host_nodes", 648*hosts*images), ("image_signs", 8*images), ("quadrature", 1536), ("charge_first", 4*(hosts + 1)),
+            ("host_nodes", 648*hosts*images), ("image_signs", 8*images), ("quadrature", 1792), ("charge_first", 4*(hosts + 1)),
             ("charge_exponents", 12*charges), ("charge_positions", 4*charges), ("host_pairs", None), ("matrix_tiles", None),
             ("charge_map_invalid_flag", 4), ("charge_basis", 6480), ("resident_plan", None))}
         expected.update((("charge_" + name, "H2D"), arguments[name].nbytes) for name in _CHARGE_TABLE_KEYS
@@ -1036,6 +1036,9 @@ def _expected_tet_field_ledger(result, arguments):
     hosts = (arguments["cell_vertices"].size//(30 if curved else 12)) + (arguments["face_vertices"].size//(18 if curved else 9))
     expected.update({("field_host_first", "H2D"): 8*(hosts + 1), ("field_host_order", "H2D"): 4*arguments["charge_host"].size,
                      ("field_polynomial_flag", "D2H"): 4})
+    if curved:
+        expected.update({("field_cell_mass_rule", "H2D"): arguments["cell_mass_rule"].nbytes,
+                         ("field_face_mass_rule", "H2D"): arguments["face_mass_rule"].nbytes})
     return expected
 
 
@@ -1400,10 +1403,9 @@ def _prepare_device_components(path, order, native, *, aca, compression=_GRAM_CO
         inputs = _prepare_gpu_mixed_charge_inputs(fes, backend="gpu")
     elif family == _HEX:
         inputs = _prepare_gpu_hex_charge_inputs(fes, backend="gpu", excluded_boundaries=periodic)
-        if order == 1:
-            from radia.vim._vim import _warn_narrow_bdm1_hex_gaps
-            terms = image_terms or {}
-            _warn_narrow_bdm1_hex_gaps(inputs["cell_nodes"], terms.get("image_masks"), terms.get("image_rotations"))
+        from radia.vim._vim import _warn_narrow_hex_gaps
+        terms = image_terms or {}
+        _warn_narrow_hex_gaps(order, inputs["cell_nodes"], terms.get("image_masks"), terms.get("image_rotations"))
     elif curve_order == 2:
         inputs = _prepare_gpu_curved_charge_inputs(fes, backend="gpu")
     else:
