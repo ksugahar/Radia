@@ -1058,7 +1058,7 @@ def _expected_hex_field_ledger(result, arguments):
     if result["route"] == "device-hex-polynomial":
         expected[("field_polynomial_flag", "D2H")] = 4
     elif result["route"] == "device-hex-mapped":
-        expected.update({("field_rules", "H2D"): 4192, ("field_host_bounds", "H2D"): 48*hosts})
+        expected.update({("field_rules", "H2D"): 1440, ("field_host_bounds", "H2D"): 48*hosts})
     else:
         raise RuntimeError("Unexpected device field route: %r" % (result["route"],))
     return expected

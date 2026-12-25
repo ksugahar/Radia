@@ -125,8 +125,10 @@ __device__ inline void hexFieldMappedHost(const HexDevice& d,const HexFieldMappe
             double x[3],density=0.0;hexPoint(d,g,xi,x);
             for(int l=0;l<count;++l)density+=q[l]*hexDensity(d,g,hexExponent(d,g,l),xi);
             accumulate(x,density*weight);});};
-    const bool converged=rad_hdiv::MappedHostField(r,nullptr,out,[&](int level,auto&& accumulate){integrate(level,rad_hdiv::MappedBox{},anchor,accumulate);})
-        ||rad_hdiv::MappedHostNearField(r,nullptr,cell?3:2,anchor,out,[&](const double* xi,double* x){hexPoint(d,g,xi,x);},integrate);
+    const auto point=[&](const double* xi,double* x){hexPoint(d,g,xi,x);};
+    const bool converged=(!rad_hdiv::MappedHostClose(r,low,low+3)
+            &&rad_hdiv::MappedHostField(r,nullptr,out,[&](int level,auto&& accumulate){integrate(level,rad_hdiv::MappedBox{},nullptr,accumulate);}))
+        ||rad_hdiv::MappedHostNearField(r,nullptr,cell?3:2,anchor,out,point,integrate);
     if(!converged)atomicOr(invalid,4);
 }
 __device__ inline double hexFieldBlockSum(double x,double* shared){
@@ -246,7 +248,7 @@ inline HexFieldResult hexDeviceField(const FlatBlock& block,Resident& resident,c
         check(cudaGetLastError());++result.launches;}
     hexFieldReduce<<<unsigned((probes+63)/64),64,0,stream>>>(probes,terms,rows.data,field.data,prepared.invalid.data);check(cudaGetLastError());++result.launches;
     const int fieldFlag=prepared.flag(stream,record,"field_flag");
-    if(fieldFlag&4)throw std::runtime_error("Device field evaluation: mapped HEX field quadrature failed to converge: a probe lies on the surface of a HEX host, or too near to it");
+    if(fieldFlag&4)throw std::runtime_error("Device field evaluation: mapped HEX field quadrature failed to converge: a probe lies on the surface of a HEX host, or nearer to it than about 1e-9 of its size");
     if(fieldFlag&2)throw std::runtime_error("Device field evaluation: undefined charged edge or vertex field");
     if(fieldFlag&1)throw std::runtime_error("Device field evaluation produced a nonfinite value");
     result.field.resize(points.size());
