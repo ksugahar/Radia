@@ -113,8 +113,8 @@ calculation on 64 cells gave 1.13% and 11%. The two trial spaces had
 58 and 28 unknowns, respectively. The graded volume model
 needed four POD modes for 1% current error in one field direction.
 Surface enrichment can use fewer unknowns and is optional. These
-results give no speed recommendation. Coupling to iron and nonlinear
-iron were outside the tests.
+results give no speed recommendation. These tests did not include coupling to iron. See
+`saturating_iron_pod` for coupled eddy currents and saturating iron.
 
 The executable NumPy and SciPy example is in `radia_mcp.mor.conductor_ring`.
 """

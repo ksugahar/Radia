@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Add an energy-based POD topic and Newton example for coupled eddy currents and saturating iron.
+
 - Define floating conductor and prescribed current electrode laws. ModelIR
   1.2 validates floating conductors in USD, and Python boundary records validate
   floating conductor and terminal current values.

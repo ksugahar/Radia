@@ -26,6 +26,7 @@ from radia_mcp.common.topics import section_text
 
 from .conductor_page import CONDUCTOR_SURFACE_SNAPSHOTS
 from .nonlinear_page import NONLINEAR_MAGNETOSTATICS_POD
+from .saturating_iron_page import SATURATING_IRON_POD
 
 
 MOR_TAXONOMY = """\
@@ -730,6 +731,7 @@ Worth considering for future investment:
 SECTIONS = {
     "conductor_surface_snapshots": CONDUCTOR_SURFACE_SNAPSHOTS,
     "nonlinear_magnetostatics_pod": NONLINEAR_MAGNETOSTATICS_POD,
+    "saturating_iron_pod": SATURATING_IRON_POD,
     "mor_taxonomy": MOR_TAXONOMY,
     "projection_pod_rb": PROJECTION_POD_RB,
     "projection_krylov": PROJECTION_KRYLOV,
