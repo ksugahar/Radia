@@ -192,6 +192,66 @@ def test_touching_cyclic_tet_image_gram(tmp_path):
     assert np.linalg.norm(action - reference) <= 1e-6 * np.linalg.norm(reference)
 
 
+@pytest.mark.parametrize("order,limit", [(0, 1e-7), (2, 1e-11)])
+def test_folded_tet_entries_equal_the_explicit_ring(tmp_path, order, limit):
+    """Guards: each direction of a rotated pair takes the quadrature rule of its own distance, as the pair does in the full ring.
+
+    Assumes: charges are numbered cells before faces, host by host in mesh order, with the same modes in every host.
+    """
+    from radia.vim._image import cyclic_image_terms
+    from tests.test_hdiv_gpu_images_tet_device import _tet_ring, _tet_sector
+    fold, far_factor = 8, 2.0
+
+    def gram(path, copies):
+        masks, signs, angles = cyclic_image_terms([], copies)
+        with ng.TaskManager():
+            return vim.ChargeGram(ng.HDiv(ng.Mesh(str(path)), order=order), image_masks=masks, image_signs=signs,
+                                  image_rot_angle=angles, ho_far_factor=far_factor, _build_hmatrix=False)[1]
+
+    def hosts(path):
+        mesh = ng.Mesh(str(path))
+        return [[np.array([mesh[v].point for v in element.vertices]) for element in mesh.Elements(kind)] for kind in (ng.VOL, ng.BND)]
+
+    turns = []
+    for k in range(fold):
+        c, sn = math.cos(2*math.pi*k/fold), math.sin(2*math.pi*k/fold)
+        turns.append(np.array([[c, -sn, 0.0], [sn, c, 0.0], [0.0, 0.0, 1.0]]))
+    sector, ring_path = _tet_sector(tmp_path/"sector.vol", 1, fold), _tet_ring(tmp_path/"ring.vol", 1, fold)
+    parts, copies = hosts(sector), hosts(ring_path)
+    centre_order = lambda points: points[np.lexsort(np.round(points, 9).T)]
+    for part, copy in zip(parts, copies):
+        assert len(copy) == fold*len(part)
+        for k in range(fold):
+            for host, points in enumerate(part):
+                np.testing.assert_allclose(centre_order(points @ turns[k].T), centre_order(copy[k*len(part) + host]), atol=1e-10)
+
+    plain, folded, ring = gram(sector, 1), gram(sector, fold), gram(ring_path, 1)
+    size, cells = plain.ndof(), len(parts[0])
+    cell_modes, face_modes = {0: (1, 1), 2: (4, 6)}[order]
+    assert size == cells*cell_modes + len(parts[1])*face_modes
+    host_of = np.r_[np.repeat(np.arange(cells), cell_modes), cells + np.repeat(np.arange(len(parts[1])), face_modes)]
+    first_face = cells*cell_modes
+    index = np.array([[k*first_face + a if a < first_face else fold*first_face + k*(size - first_face) + a - first_face
+                       for a in range(size)] for k in range(fold)])
+    scale = np.sqrt([plain.entry(a, a) for a in range(size)])
+    np.testing.assert_allclose([ring.entry(int(i), int(i)) for i in index.ravel()], np.tile(scale**2, fold), rtol=1e-9)
+
+    points = parts[0] + parts[1]
+    centre = np.array([p.mean(axis=0) for p in points])
+    radius = np.array([np.linalg.norm(p - p.mean(axis=0), axis=1).max() for p in points])
+    far = np.array([np.linalg.norm(centre[:, None] - centre[None] @ turn.T, axis=2) > far_factor*(radius[:, None] + radius[None])
+                    for turn in turns])
+    mixed = (far != far.transpose(0, 2, 1)).any(axis=0)
+    pairs = [(a, b) for a in range(size) for b in range(a, size)]
+    one_sided = [pair for pair in pairs if mixed[host_of[pair[0]], host_of[pair[1]]]]
+    assert one_sided, "no pair has one far and one near direction, so the case cannot detect the rule choice"
+    pairs = pairs[::max(1, len(pairs)//500)] + one_sided[::max(1, len(one_sided)//300)]
+    worst = max((abs(folded.entry(a, b) - 0.5*sum(ring.entry(int(index[0, a]), int(index[k, b])) + ring.entry(int(index[0, b]), int(index[k, a]))
+                                                  for k in range(fold)))/(scale[a]*scale[b]), a, b) for a, b in pairs)
+    assert worst[0] <= limit, (f"relative={worst[0]:.3e} at pair {worst[1:]}, one far direction only: "
+                               f"{bool(mixed[host_of[worst[1]], host_of[worst[2]]])}, limit={limit:.0e}")
+
+
 def _gram(mapping=None, images=1):
     from ngsolve.meshes import MakeStructured3DMesh
     from radia import vim

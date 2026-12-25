@@ -3042,22 +3042,24 @@ bool RadHACApKChargeGram::IsMirrorImage(int img) const
     return i >= m_image_rot_angle.size() || m_image_rot_angle[i] == 0.0;
 }
 
-bool RadHACApKChargeGram::ImageFarPair(int a, int b, int img) const
+bool RadHACApKChargeGram::ImageFarDirection(int tgt, int src, int img) const
 {
     if (img <= 0 || m_ho_far_factor >= 1e29 || !HOTetImageFarEnabled()) return false;
-    const double threshold = m_ho_far_factor * (m_size[a] + m_size[b]);
-    const auto separated = [&](int target, int source) {
-        double mapped[3];
-        ImageEvalPoint(img, &m_cent[(size_t)3*target], mapped);
-        const double* center = &m_cent[(size_t)3*source];
-        const double dx = mapped[0] - center[0];
-        const double dy = mapped[1] - center[1];
-        const double dz = mapped[2] - center[2];
-        return std::sqrt(dx*dx + dy*dy + dz*dz) > threshold;
-    };
-    // The folded entry can sample both directions. Across a cyclic seam only
-    // one direction may be near. A pure mirror has equal distances.
-    return separated(a, b) && (a == b || IsMirrorImage(img) || separated(b, a));
+    double mapped[3];
+    ImageEvalPoint(img, &m_cent[(size_t)3*tgt], mapped);
+    const double* center = &m_cent[(size_t)3*src];
+    const double dx = mapped[0] - center[0];
+    const double dy = mapped[1] - center[1];
+    const double dz = mapped[2] - center[2];
+    return std::sqrt(dx*dx + dy*dy + dz*dz) > m_ho_far_factor * (m_size[tgt] + m_size[src]);
+}
+
+bool RadHACApKChargeGram::ImageFarPair(int a, int b, int img) const
+{
+    // Each direction of a rotated pair is one pair of the full ring and has its own distance: across a cyclic
+    // seam only one direction may be near, and each keeps the rule of its own distance (GetHOTetSymBlock).
+    // A pure mirror has equal distances.
+    return ImageFarDirection(a, b, img) && (a == b || IsMirrorImage(img) || ImageFarDirection(b, a, img));
 }
 
 double RadHACApKChargeGram::QuadDotFarImage(int tgt, int src, int img) const
@@ -7508,9 +7510,23 @@ const std::vector<double>& RadHACApKChargeGram::GetHOTetSymBlock(
                                     : (int)m_hoFaceCharges[hostA].size();
         const int nB = (kindB == 0) ? (int)m_hoCellCharges[hostB].size()
                                     : (int)m_hoFaceCharges[hostB].size();
+        const auto& chargesA = kindA == 0 ? m_hoCellCharges[hostA] : m_hoFaceCharges[hostA];
+        const auto& chargesB = kindB == 0 ? m_hoCellCharges[hostB] : m_hoFaceCharges[hostB];
+        // One direction of a rotated pair may be far while the other is near: it takes the far rule of its own distance.
+        const auto image_block = [&](int kindT, int hostT, const std::vector<int>& targets,
+                                     int kindS, int hostS, const std::vector<int>& sources) {
+            if (IsMirrorImage(img) || !ImageFarDirection(targets[0], sources[0], img))
+                return QuadBlockHOTetImage(kindT, hostT, kindS, hostS, img);
+            std::vector<double> block;
+            block.reserve(targets.size() * sources.size());
+            for (int target : targets)
+                for (int source : sources)
+                    block.push_back(QuadDotFarImage(target, source, img));
+            return block;
+        };
         std::vector<double> ab = img == 0
             ? QuadBlockHOTet(kindA, hostA, kindB, hostB)
-            : QuadBlockHOTetImage(kindA, hostA, kindB, hostB, img);
+            : image_block(kindA, hostA, chargesA, kindB, hostB, chargesB);
         // The curved product rule is an exact transpose under a MIRROR (|T^-1 x - y| == |T^-1 y - x| for an
         // involution), so the BA integration is redundant there.  A rotation image keeps both directions:
         // 0.5*(G_T + G_{T^-1}) is the designed symmetrization.
@@ -7522,12 +7538,11 @@ const std::vector<double>& RadHACApKChargeGram::GetHOTetSymBlock(
         // The entry strategy supplies the canonical host order. Within a
         // self block, use the same charge-index tie break as the scalar route.
         const bool direct_touch = img == 0 && P1TouchHosts(kindA, hostA, kindB, hostB, 0);
-        const auto& chargesA = kindA == 0 ? m_hoCellCharges[hostA] : m_hoFaceCharges[hostA];
         std::vector<double> ba;
         if (!direct_touch && !direct_curved && !same_host)
             ba = img == 0
                 ? QuadBlockHOTet(kindB, hostB, kindA, hostA)
-                : QuadBlockHOTetImage(kindB, hostB, kindA, hostA, img);
+                : image_block(kindB, hostB, chargesB, kindA, hostA, chargesA);
         std::vector<double> sym((size_t)nA*nB);
         for (int localA = 0; localA < nA; ++localA)
             for (int localB = 0; localB < nB; ++localB)

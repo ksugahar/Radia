@@ -211,8 +211,12 @@ double RadHACApKChargeGram::HighOrderTetEntryStrategy::Evaluate(
         }
         else {
             EntryStatAdd(owner.m_hexCacheStatsEnabled, owner.m_hoImageScalarEntries);
-            value += sign * 0.5 *
-                (owner.QuadDotRefl(a, b, image_id) + owner.QuadDotRefl(b, a, image_id));
+            const auto directed = [&](int target, int source) {
+                return !owner.IsMirrorImage(image_id) && owner.ImageFarDirection(target, source, image_id)
+                    ? owner.QuadDotFarImage(target, source, image_id)
+                    : owner.QuadDotRefl(target, source, image_id);
+            };
+            value += sign * 0.5 * (directed(a, b) + directed(b, a));
         }
     }
     return value;
