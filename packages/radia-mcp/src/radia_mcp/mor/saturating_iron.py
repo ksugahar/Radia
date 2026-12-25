@@ -22,7 +22,7 @@ def _check(chi, ms, **arrays):
 def _norm(vector):
     """Euclidean norm whose squares neither overflow nor underflow."""
     largest = np.max(np.abs(vector))
-    return largest * np.linalg.norm(vector / largest) if largest > 0 else 0.0
+    return 0.0 if largest == 0 else largest * np.linalg.norm(vector / largest)
 
 
 def _inside(points, ms):
@@ -87,7 +87,7 @@ def solve(coupling, weights, basis, load, *, method="plain", start=None,
     for step in range(max_steps + 1):
         residual, energy, scale, radius, gap, unit, nu = current
         norm = _norm(residual)
-        if norm <= tolerance * scale:
+        if norm <= tolerance * scale < np.inf:
             return state, step, True
         if step == max_steps:
             break

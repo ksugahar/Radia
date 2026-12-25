@@ -109,6 +109,21 @@ def test_extreme_loads_never_report_a_zero_solution(method):
         assert not converged, amplitude
 
 
+@pytest.mark.parametrize("signs", [(1, -1), (1, 1)])
+def test_an_overflowing_residual_is_not_converged(signs):
+    # Finite input whose products overflow: opposite signs give NaN, equal signs infinity.
+    coupling = 1e308 * np.outer(np.ones(6), np.repeat(signs, 3))
+    basis = np.tile(np.eye(3), 2)[None]
+    with np.errstate(all="ignore"):
+        assert not np.isfinite(coupling @ np.full(6, 0.9)).any()
+        try:
+            _, _, converged = solve(coupling, np.ones(1), basis / 4, np.ones(6),
+                                    start=np.full(6, 0.9))
+        except np.linalg.LinAlgError:
+            return
+    assert not converged
+
+
 @pytest.mark.parametrize("ms", [-1.0, 0.0, np.nan])
 def test_material_rejects_an_invalid_saturation(ms):
     with pytest.raises(ValueError, match="positive and finite"):
