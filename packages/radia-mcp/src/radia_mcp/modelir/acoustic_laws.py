@@ -118,7 +118,7 @@ def _boundary_excitation(stage, boundary, studies):
             _attribute_number(boundary, "boundary:normalParticleVelocity")
 
 
-def _incident_wave(stage, wave, studies):
+def _incident_wave(stage, wave, studies, *, current_rules):
     field_name = "incidentWave:field"
     fields = _require_fields(stage, wave, field_name, ("acoustic",))
     if len(fields) != 1:
@@ -126,10 +126,20 @@ def _incident_wave(stage, wave, studies):
     field_path = fields[0].GetPath()
     applicable = [study for study in studies if not _targets(study, "study:fields")
                   or field_path in _targets(study, "study:fields")]
-    if not applicable or any(_value(study, "study:kind") != "frequency" for study in applicable):
-        _fail(wave, field_name, "requires frequency studies")
+    evaluation = "incidentWave:evaluation"
+    interpolated = current_rules and wave.GetAttribute(evaluation).HasAuthoredValueOpinion()
+    if interpolated:
+        _token(wave, evaluation, ("nodal_interpolation",))
+        space_kind = _value(_model_space(fields[0]), "space:kind")
+        if space_kind not in (None, "planar"):
+            _fail(wave, evaluation, f"got space {space_kind!r}; expected planar")
+    allowed_kinds = (None, "frequency") if interpolated else ("frequency",)
+    if (not applicable and (studies or not interpolated)
+            or any(_value(study, "study:kind") not in allowed_kinds for study in applicable)):
+        _fail(wave, evaluation if interpolated else field_name, "requires frequency studies")
     for study in applicable:
-        _token(study, "study:phasorAmplitude", _PHASOR_AMPLITUDES)
+        if not interpolated or _value(study, "study:kind") is not None:
+            _token(study, "study:phasorAmplitude", _PHASOR_AMPLITUDES)
     _token(wave, "incidentWave:kind", ("plane",))
     _attribute_number(wave, "incidentWave:pressureAmplitude", positive=True)
     _attribute_number(wave, "incidentWave:phase")
@@ -193,12 +203,13 @@ def validate_acoustic_laws(stage):
     prims = list(stage.Traverse())
     studies = [prim for prim in prims if prim.HasAPI("StudyAPI")]
     acoustic = {prim.GetPath() for prim in prims if _value(prim, "field:formulation") == "acoustic"}
+    current_rules = version is None or version >= (1, 2, 0)
     for prim in prims:
         _absorbing_boundary(stage, prim, studies)
-        if version is None or version >= (1, 2, 0):
+        if current_rules:
             _boundary_excitation(stage, prim, studies)
         if prim.HasAPI("IncidentWaveAPI"):
-            _incident_wave(stage, prim, studies)
+            _incident_wave(stage, prim, studies, current_rules=current_rules)
         if prim.HasAPI("MaterialAPI"):
             complex_properties = [_complex_table(stage, prim, name, unit) for name, unit in
                                   (("material:density", "kg/m^3"), ("material:soundSpeed", "m/s"))]

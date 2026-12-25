@@ -4,6 +4,7 @@ from .registration import require_schema_registration
 
 
 _INTRODUCED_IN = {
+    "incidentWave:evaluation": (1, 2, 0),
     "boundary:loadConfiguration": (1, 2, 0),
     "field:finiteStrainLaw": (1, 2, 0),
     "coupling:temperatureEvaluation": (1, 2, 0),

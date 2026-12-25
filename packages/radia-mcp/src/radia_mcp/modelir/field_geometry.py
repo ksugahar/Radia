@@ -74,8 +74,8 @@ def _validate_source_time_evaluation(study):
 
 
 _RULES = {
-    "field:stiffnessQuadrature": ("four_point",),
-    "field:massQuadrature": ("four_point", "eleven_point", "five_point"),
+    "field:stiffnessQuadrature": ("four_point", "edge_midpoints"),
+    "field:massQuadrature": ("four_point", "eleven_point", "five_point", "seven_point"),
     "field:bodyForceQuadrature": ("four_point",),
     "field:boundaryMatrixQuadrature": ("edge_midpoints",),
     "field:magneticQuadrature": ("vertices_and_face_centers",),
@@ -102,6 +102,13 @@ def _validate_quadrature(field, study_kinds):
             _fail(field, name, f"got {rule!r}; expected one of {', '.join(choices)}")
         if name == "field:stiffnessQuadrature" and formulation not in (None, *_STIFFNESS):
             _fail(field, name, f"got formulation {formulation!r}; expected one of {', '.join(_STIFFNESS)}")
+        if name == "field:stiffnessQuadrature" and rule == "edge_midpoints":
+            if formulation not in (None, "acoustic"):
+                _fail(field, name, f"got formulation {formulation!r}; expected acoustic")
+            space = _value(_model_space(field), "space:kind")
+            if space not in (None, "planar"):
+                _fail(field, name, f"got space {space!r}; expected planar")
+            continue
         acoustic_volume = (name == "field:stiffnessQuadrature" and formulation == "acoustic"
                            or name == "field:massQuadrature" and rule == "five_point")
         if acoustic_volume:
@@ -109,7 +116,9 @@ def _validate_quadrature(field, study_kinds):
             if space not in (None, "three_dimensional"):
                 _fail(field, name, f"got space {space!r}; expected three_dimensional")
         if name == "field:massQuadrature":
-            if rule == "five_point":
+            if rule == "seven_point":
+                _validate_seven_point(field, name, formulation, study_kinds)
+            elif rule == "five_point":
                 if formulation not in (None, "acoustic"):
                     _fail(field, name, f"got formulation {formulation!r}; expected acoustic")
                 if study_kinds is not None and (not study_kinds or study_kinds - {None, "frequency"}):
@@ -130,3 +139,20 @@ def _validate_quadrature(field, study_kinds):
             unsupported = (study_kinds or set()) - {None, "stationary"}
             if unsupported:
                 _fail(field, name, f"got study kinds {sorted(unsupported)}; expected stationary")
+
+
+def _validate_seven_point(field, name, formulation, study_kinds):
+    elastic = FORMULATIONS_BY_PHYSICS["elasticity"]
+    if formulation not in (None, "acoustic", *elastic):
+        _fail(field, name, f"got formulation {formulation!r}; expected acoustic or elastic")
+    space = _value(_model_space(field), "space:kind")
+    spaces = ("planar", "axisymmetric") if formulation not in elastic else ("planar",)
+    if space not in (None, *spaces):
+        _fail(field, name, f"got space {space!r}; expected {' or '.join(spaces)}")
+    if study_kinds is None:
+        return
+    if formulation == "acoustic" or space == "axisymmetric":
+        if not study_kinds or study_kinds - {None, "frequency"}:
+            _fail(field, name, "seven_point requires frequency studies only")
+    elif None not in study_kinds and not study_kinds & {"frequency", "eigenfrequency", "transient"}:
+        _fail(field, name, "seven_point requires a frequency or eigenfrequency or transient study using this field")

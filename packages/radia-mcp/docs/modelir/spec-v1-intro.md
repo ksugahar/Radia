@@ -1127,7 +1127,15 @@ With `exp(+jwt)`, incident pressure is
 `P exp(j (phase - k d · (x - x0)))`, where `k = 2 pi f / c`.
 With `exp(-jwt)`, use the conjugate with the same physical wave parameters.
 Total pressure is incident plus scattered. Wall laws use total pressure and
-the open boundary uses scattered pressure.
+the open boundary uses scattered pressure, p - p_i.
+
+From ModelIR 1.2.0, planar space supports
+`incidentWave:evaluation = nodal_interpolation`. In the absorbing term on
+an open boundary, evaluate p_i by interpolating the exact incident pressure
+at the boundary element's nodes with its shape functions. Evaluate the
+normal derivative of p_i exactly at the integration points. An absent
+evaluation word leaves the method unknown. A missing space or study kind
+leaves that fact unknown.
 
 From ModelIR 1.2.0, `boundary:excitationForm = incident_wave` on a
 `normal_particle_velocity` boundary of a frequency study describes a normal
@@ -2009,8 +2017,8 @@ different record.
 
 From ModelIR 1.2.0, each optional field quadrature word sets the named
 integration rule. When absent, the reader selects and states its rule.
-Volume rules use ten-node tetrahedra. Multiply each weight fraction by
-the reference volume and by |det J| at its point. Evaluate curved geometry
+Unless stated otherwise, volume rules use ten-node tetrahedra. Multiply each weight fraction by
+the reference element measure and by |det J| at its point. Evaluate curved geometry
 at the integration points where the rule permits it. A reader refuses
 other element shapes.
 
@@ -2027,6 +2035,9 @@ all distinct permutations, each with the stated weight fraction.
 | eleven_point | (c,c,d,d) | 336/2250 |
 | vertices_and_face_centers | (1,0,0,0) | 1/40 |
 | vertices_and_face_centers | (1/3,1/3,1/3,0) | 9/40 |
+| seven_point | (1/3,1/3,1/3) | 9/40 |
+| seven_point | (1-2*e,e,e) | (155+sqrt(15))/1200 |
+| seven_point | (1-2*f,f,f) | (155-sqrt(15))/1200 |
 | edge_midpoints | (1/2,1/2,0) | 1/3 |
 | edge_gauss_3 | (1/2,1/2) | 4/9 |
 | edge_gauss_3 | (1/2+sqrt(3/5)/2,1/2-sqrt(3/5)/2) | 5/18 |
@@ -2036,7 +2047,8 @@ dimensions. edge_gauss_3 uses three-node edges in planar space. The rule
 fractions multiply the reference measure and the local Jacobian.
 
 Here a = (5+3*sqrt(5))/20, b = (5-sqrt(5))/20,
-c = (1+sqrt(5/14))/4, d = 1/2-c.
+c = (1+sqrt(5/14))/4, d = 1/2-c,
+e = (6+sqrt(15))/21, f = (6-sqrt(15))/21.
 
 `field:stiffnessQuadrature = four_point` integrates terms with a gradient
 of both trial and test functions. It covers elastic strain-stress terms,
@@ -2069,8 +2081,23 @@ p q/(rho c^2), including complex material. The rule is exact through degree
 element, making it indefinite for positive real material. It is defined
 only for frequency studies. Eigenfrequency and transient studies refuse it.
 Acoustic mass refuses four_point and eleven_point, and structural and
-piezoelectric mass refuse five_point. Planar and axisymmetric acoustic
-fields refuse both volume quadrature words.
+piezoelectric mass refuse five_point.
+
+`field:massQuadrature = seven_point` uses six-node triangles. Its weights
+are positive and the rule is exact through degree 5. Planar and
+axisymmetric acoustic fields use it only for the volume term p q/(rho c^2)
+in frequency studies, including complex material. In axisymmetric space
+multiply the measure at each integration point by 2 pi r at that point.
+Planar structural fields use the rule for mass in frequency, eigenfrequency
+or transient studies, with the same study applicability as four_point and
+eleven_point. Piezoelectric fields and three-dimensional space refuse
+seven_point.
+
+`field:stiffnessQuadrature = edge_midpoints` is defined only for planar
+acoustic fields on six-node triangles and integrates grad p . grad q / rho.
+It is exact through degree 2 and gives the exact stiffness matrix for a
+straight triangle with constant material. Axisymmetric acoustic stiffness
+has no quadrature word. The reader states its own rule for that term.
 
 On an acoustic field, boundaryMatrixQuadrature covers absorbing and impedance
 terms containing p. surfaceQuadrature covers prescribed velocity or

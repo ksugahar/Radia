@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Define planar and axisymmetric acoustic quadrature, planar structural mass quadrature, and planar incident-pressure interpolation in ModelIR 1.2.
+
 - Specify incident and prescribed acoustic excitation and fixed-radius finite rotation in ModelIR 1.2.
 
 - Define a shared ModelIR 1.2 quadrature rule for acoustic–structural interface transfers.

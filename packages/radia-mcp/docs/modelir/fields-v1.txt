@@ -661,6 +661,7 @@ ConductorGroupAPI.conductor:netCurrent
 ConductorGroupAPI.conductor:joinedAcross
 IncidentWaveAPI.incidentWave:field
 IncidentWaveAPI.incidentWave:kind
+IncidentWaveAPI.incidentWave:evaluation
 IncidentWaveAPI.incidentWave:pressureAmplitude
 IncidentWaveAPI.incidentWave:phase
 IncidentWaveAPI.incidentWave:direction

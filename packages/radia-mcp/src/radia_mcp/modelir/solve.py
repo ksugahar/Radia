@@ -197,6 +197,9 @@ def _solve_modelir(path, out_path, handles):
             relationship = prim.GetRelationship(name)
             if relationship and relationship.HasAuthoredTargets():
                 unsupported.add(feature)
+        evaluation = prim.GetAttribute("incidentWave:evaluation")
+        if current_rules and evaluation and evaluation.HasAuthoredValueOpinion():
+            unsupported.add(f"incidentWave:evaluation={evaluation.Get()}")
         kind = prim.GetAttribute("boundary:kind")
         if current_rules and kind:
             if (kind.Get() == "normal_particle_velocity"

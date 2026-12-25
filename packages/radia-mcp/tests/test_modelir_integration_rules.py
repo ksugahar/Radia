@@ -39,6 +39,24 @@ from pxr import Sdf, Usd
      ("acoustic", "axisymmetric", "frequency"), "axisymmetric.*expected three_dimensional"),
     ("field:massQuadrature", "eleven_point", ("piezoelectric", None, "eigenfrequency"),
      ("piezoelectric", None, "stationary"), "stationary.*expected a frequency or eigenfrequency"),
+    ("field:massQuadrature", "seven_point", ('acoustic', 'planar', 'frequency'),
+     ('acoustic', 'three_dimensional', 'frequency'), "three_dimensional.*expected planar"),
+    ("field:massQuadrature", "seven_point", ('acoustic', 'axisymmetric', 'frequency'),
+     ('acoustic', 'axisymmetric', 'transient'), "requires frequency"),
+    ("field:massQuadrature", "seven_point", ('acoustic', None, None),
+     ('acoustic', 'planar', 'eigenfrequency'), "requires frequency"),
+    ("field:massQuadrature", "seven_point", ('elastic', 'planar', 'transient'),
+     ('elastic', 'axisymmetric', 'transient'), "axisymmetric.*expected planar"),
+    ("field:massQuadrature", "seven_point", ('elastic', 'planar', 'frequency'),
+     ('piezoelectric', 'planar', 'frequency'), "expected acoustic or elastic"),
+    ("field:massQuadrature", "seven_point", ('elastic', None, 'eigenfrequency'),
+     ('elastic', 'planar', 'stationary'), "requires a frequency"),
+    ("field:stiffnessQuadrature", "edge_midpoints", ('acoustic', 'planar', 'frequency'),
+     ('acoustic', 'axisymmetric', 'frequency'), "axisymmetric.*expected planar"),
+    ("field:stiffnessQuadrature", "edge_midpoints", ('acoustic', None, None),
+     ('acoustic', 'three_dimensional', 'frequency'), "three_dimensional.*expected planar"),
+    ("field:stiffnessQuadrature", "edge_midpoints", ('acoustic', 'planar', 'eigenfrequency'),
+     ('elastic', 'planar', 'frequency'), "expected acoustic"),
     ("field:bodyForceQuadrature", "four_point", ("elastic", None, None),
      ("elastic", None, None), "invalid.*expected.*four_point"),
     ("field:boundaryMatrixQuadrature", "edge_midpoints", ("magnetostatic", None, None),
@@ -102,11 +120,7 @@ def test_integration_conformance(word, token, context, invalid, diagnostic):
         validator(stage)
 
 
-@pytest.mark.parametrize("rule,degree", [
-    ("five_point", 3), ("four_point", 2), ("eleven_point", 4),
-    ("vertices_and_face_centers", 3), ("edge_midpoints", 2), ("edge_gauss_3", 5),
-])
-def test_quadrature_precision_from_specification(rule, degree):
+def _spec_rule(rule):
     sympy = pytest.importorskip("sympy")
     spec = Path(__file__).resolve().parents[1] / "docs/modelir/spec-v1-intro.md"
     source = spec.read_text(encoding="utf-8")
@@ -118,7 +132,16 @@ def test_quadrature_precision_from_specification(rule, degree):
     points = {}
     for point, weight in re.findall(rf"^\| {rule} \| (.*?) \| (.*?) \|$", source, re.M):
         orbit = set(permutations(sympy.sympify(point, locals=constants)))
-        points.update(dict.fromkeys(orbit, sympy.Rational(weight)))
+        points.update(dict.fromkeys(orbit, sympy.sympify(weight, locals=constants)))
+    return sympy, points
+
+
+@pytest.mark.parametrize("rule,degree", [
+    ("seven_point", 5), ("five_point", 3), ("four_point", 2), ("eleven_point", 4),
+    ("vertices_and_face_centers", 3), ("edge_midpoints", 2), ("edge_gauss_3", 5),
+])
+def test_quadrature_precision_from_specification(rule, degree):
+    sympy, points = _spec_rule(rule)
     dimension = len(next(iter(points))) - 1
 
     def error(powers):
@@ -147,6 +170,8 @@ def test_quadrature_precision_from_specification(rule, degree):
              for point, weight in points.items()), sympy.zeros(*pressure_to_solid.T.shape)
         )
         assert (pressure_to_solid + solid_to_fluid.T).applyfunc(sympy.simplify).is_zero_matrix
+    if rule == "seven_point":
+        assert all(weight.is_positive for weight in points.values())
     if rule == "five_point":
         samples = sympy.Matrix([
             [x * (2*x - 1) for x in point]
@@ -224,3 +249,47 @@ def test_edge_and_face_gradient_identities():
             for i in range(4):
                 assert tuple(sum((int(b == i) - int(a == i)) * vectors[a, b][j]
                                  for a, b in edges) for j in range(3)) == grads[i]
+
+
+def test_quadratic_triangle_mass_and_stiffness():
+    import numpy as np
+
+    sympy, mass_rule = _spec_rule("seven_point")
+    _, stiffness_rule = _spec_rule("edge_midpoints")
+    x, y = sympy.symbols("x y")
+    barycentric = (1-x-y, x, y)
+    shape = sympy.Matrix([b * (2*b - 1) for b in barycentric]
+                        + [4*a*b for a, b in combinations(barycentric, 2)])
+    gradients = shape.jacobian([x, y])
+    values = sympy.lambdify((x, y), shape, "numpy")
+    derivatives = sympy.lambdify((x, y), gradients, "numpy")
+    nodes = np.array([[0., 0.], [1., 0.], [0., 1.], [.5, 0.], [0., .5], [.5, .5]])
+    bent = nodes.copy()
+    bent[3, 1] = -.15
+
+    def mass(x, y):
+        trace = values(x, y)
+        return trace @ trace.T
+
+    def stiffness(x, y, coordinates):
+        gradient = derivatives(x, y)
+        jacobian = coordinates.T @ gradient
+        physical = gradient @ np.linalg.inv(jacobian)
+        return np.linalg.det(jacobian) * (physical @ physical.T)
+
+    def rule_integral(integrand, rule):
+        return sum(float(weight) * integrand(float(point[1]), float(point[2])) / 2
+                   for point, weight in rule.items())
+
+    def reference(integrand):
+        points, weights = np.polynomial.legendre.leggauss(24)
+        points, weights = (1 + points) / 2, weights / 2
+        return sum(wx * wy * (1-u) * integrand(u, (1-u)*v)
+                   for u, wx in zip(points, weights) for v, wy in zip(points, weights))
+
+    assert np.allclose(rule_integral(mass, mass_rule), reference(mass))
+    for coordinates, exact in ((nodes, True), (bent, False)):
+        def integrand(x, y):
+            return stiffness(x, y, coordinates)
+
+        assert np.allclose(rule_integral(integrand, stiffness_rule), reference(integrand)) == exact

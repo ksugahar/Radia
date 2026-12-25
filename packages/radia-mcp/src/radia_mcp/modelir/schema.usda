@@ -502,8 +502,8 @@ class "FieldAPI" (
     double field:thickness (customData = { string unit = "m" })
     token field:incrementalPermeabilityEvaluation (allowedTokens = ["element_centroid"])
     token field:finiteStrainLaw (allowedTokens = ["green_lagrange_linear"])
-    token field:stiffnessQuadrature (allowedTokens = ["four_point"])
-    token field:massQuadrature (allowedTokens = ["four_point", "eleven_point", "five_point"])
+    token field:stiffnessQuadrature (allowedTokens = ["four_point", "edge_midpoints"])
+    token field:massQuadrature (allowedTokens = ["four_point", "eleven_point", "five_point", "seven_point"])
     token field:bodyForceQuadrature (allowedTokens = ["four_point"])
     token field:plateCoefficientEvaluation (allowedTokens = ["nodal_maximum"])
     token field:boundaryMatrixQuadrature (allowedTokens = ["edge_midpoints"])
@@ -1939,6 +1939,7 @@ class "IncidentWaveAPI" (
 {
     rel incidentWave:field
     token incidentWave:kind (allowedTokens = ["plane"])
+    token incidentWave:evaluation (allowedTokens = ["nodal_interpolation"])
     double incidentWave:pressureAmplitude (customData = { string unit = "Pa" })
     double incidentWave:phase (customData = { string unit = "rad" })
     double3 incidentWave:direction

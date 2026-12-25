@@ -276,3 +276,54 @@ def test_fixed_radius_solver_refusal(tmp_path, fixed, diagnostic):
     stage.GetRootLayer().Save()
     with pytest.raises(ValueError, match=diagnostic):
         SolveModelIR(path)
+
+
+@pytest.mark.parametrize("space,formulation,kind,version,mode,error", [
+    ("planar", "acoustic", "frequency", "1.2.0", "nodal_interpolation", None),
+    (None, "acoustic", None, "1.2.0", "nodal_interpolation", None),
+    ("planar", "acoustic", False, "1.2.0", "nodal_interpolation", None),
+    ("axisymmetric", "acoustic", "frequency", "1.2.0", "nodal_interpolation", "expected planar"),
+    ("three_dimensional", "acoustic", "frequency", "1.2.0", "nodal_interpolation", "expected planar"),
+    ("planar", "elastic", "frequency", "1.2.0", "nodal_interpolation", "formulation acoustic"),
+    ("planar", "acoustic", "transient", "1.2.0", "nodal_interpolation", "requires frequency"),
+    ("planar", "acoustic", "frequency", "1.1.0", "nodal_interpolation", "requires ModelIR 1.2.0"),
+    ("planar", "acoustic", "frequency", "1.2.0", "unknown", "expected one of nodal_interpolation"),
+])
+def test_incident_wave_evaluation(space, formulation, kind, version, mode, error):
+    stage = record()
+    model = stage.GetDefaultPrim()
+    model.GetAttribute("model:irVersion").Set(version)
+    if space:
+        model.AddAppliedSchema("ModelSpaceAPI")
+        model.GetAttribute("space:kind").Set(space)
+    field = api(stage, "Field", "FieldAPI", [("field:formulation", formulation)])
+    if kind is not False:
+        api(stage, "Study", "StudyAPI",
+            [("study:kind", kind), ("study:phasorAmplitude", "peak")] if kind else [])
+    api(stage, "Wave", "IncidentWaveAPI", [
+        ("incidentWave:kind", "plane"), ("incidentWave:pressureAmplitude", 1),
+        ("incidentWave:phase", 0), ("incidentWave:phaseOrigin", (0, 0, 0)),
+        ("incidentWave:direction", (1, 0, 0)), ("incidentWave:evaluation", mode),
+    ], [("incidentWave:field", [field.GetPath()])])
+    if error:
+        with pytest.raises(ValueError, match=error):
+            validate_acoustic_laws(round_trip(stage))
+    else:
+        validate_acoustic_laws(round_trip(stage))
+
+
+def test_quadratic_incident_pressure_interpolation():
+    from cmath import exp
+
+    nodes = (0, .5, 1)
+
+    def exact(t):
+        return exp(-2j*t)
+
+    def interpolated(t):
+        return ((1-t)*(1-2*t)*exact(0) + 4*t*(1-t)*exact(.5)
+                + t*(2*t-1)*exact(1))
+
+    for t in nodes:
+        assert interpolated(t) == pytest.approx(exact(t))
+    assert interpolated(.25) != pytest.approx(exact(.25))
