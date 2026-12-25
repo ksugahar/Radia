@@ -525,9 +525,9 @@ Standard SIBC assumes linear material (single Z_s value).  For
 saturating iron under high B, Z_s(|B|) becomes field-dependent.
 
 Two approaches:
+1. **ESIM (Effective Surface Impedance Method)**: solve 1D cell
    problem `d/dz[rho dH/dz] = j*omega*mu(z)*H` per surface point, with
    time factor exp(+j omega t) and depth-dependent mu(z) reflecting saturation.
-   spatially-varying μ(z) reflecting saturation.
    → Already in Radia via `esim_cell_problem.py` (radia_mcp.induction_heating.esim).
 2. **Nonlinear effective Z_s in scalar potential**: K. Hollaus,
    V. Hanser, M. Schoebinger, "A Nonlinear Effective Surface Impedance
