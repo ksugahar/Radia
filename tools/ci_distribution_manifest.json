@@ -1374,6 +1374,45 @@
       "selection": "all_owners"
     },
     {
+      "pattern": "src/core/rad_hdiv_hex_pair.h",
+      "owners": [
+        "radia",
+        "radia-gpu",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "shared_abi",
+        "detail": "Shared HDiv numerical header exported in the CPU wheel SDK."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "src/core/rad_hdiv_hex_split.h",
+      "owners": [
+        "radia",
+        "radia-gpu",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "shared_abi",
+        "detail": "Shared HDiv numerical header exported in the CPU wheel SDK."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "src/core/rad_hdiv_mapped_field.h",
+      "owners": [
+        "radia",
+        "radia-gpu",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "shared_abi",
+        "detail": "Shared HDiv numerical header exported in the CPU wheel SDK."
+      },
+      "selection": "all_owners"
+    },
+    {
       "pattern": "src/core/rad_planar_energy.h",
       "owners": [
         "radia",
@@ -2526,6 +2565,42 @@
       "selection": "all_owners"
     },
     {
+      "pattern": "packages/radia-gpu/native/hdiv/hdiv_hex_two_stage.cuh",
+      "owners": [
+        "radia-gpu",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "shared_abi",
+        "detail": "Single Radia-owned HDiv numerical/material implementation consumed by Python and MEX."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "packages/radia-gpu/native/hdiv/hdiv_patch_preconditioner.cuh",
+      "owners": [
+        "radia-gpu",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "shared_abi",
+        "detail": "Single Radia-owned HDiv numerical/material implementation consumed by Python and MEX."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "packages/radia-gpu/native/hdiv/hmatrix_tiles.cuh",
+      "owners": [
+        "radia-gpu",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "shared_abi",
+        "detail": "Single Radia-owned HDiv numerical/material implementation consumed by Python and MEX."
+      },
+      "selection": "all_owners"
+    },
+    {
       "pattern": "packages/radia-gpu/native/hdiv/hdiv_fmm_plan.hpp",
       "owners": [
         "radia-gpu",
@@ -3498,6 +3573,9 @@
         "src/core/hdiv_p1_diagonal_math.inc",
         "src/core/hdiv_typed_host_math.inc",
         "src/core/rad_hdiv_quadrature.h",
+        "src/core/rad_hdiv_hex_pair.h",
+        "src/core/rad_hdiv_hex_split.h",
+        "src/core/rad_hdiv_mapped_field.h",
         "src/core/rad_planar_energy.h",
         "src/core/rad_hdiv_inverse_material.h"
       ]

@@ -195,3 +195,25 @@ def test_fault_mex_stays_out_of_the_shipped_tree():
             if path.suffix in (".py", ".m", ".cpp", ".cu", ".txt", ".toml") and path.is_file()
             and "radia_hdiv_device_fault" in path.read_text(encoding="utf-8", errors="replace")]
     assert hits == [], hits
+
+
+def test_every_core_header_of_the_device_sources_ships_in_the_cpu_wheel():
+    """Guards: the CUDA build compiles against the CPU wheel's radia-sdk/core, so each src/core file it includes is shipped there.
+
+    Assumes: device sources reach src/core only through quoted includes."""
+    import re
+    import tomllib
+    data_files = tomllib.loads((ROOT/"pyproject.toml").read_text(encoding="utf-8"))["tool"]["setuptools"]["data-files"]
+    shipped = {Path(name).name for name in data_files["radia-sdk/core"]}
+    native = ROOT/"packages/radia-gpu/native"
+    pending = [path for path in native.rglob("*") if path.suffix in (".cu", ".cuh", ".cpp", ".hpp")]
+    needed = set()
+    while pending:
+        source = pending.pop()
+        for include in re.findall(r'^\s*#\s*include\s*"([^"]+)"', source.read_text(encoding="utf-8"), re.M):
+            header = ROOT/"src/core"/include
+            if header.is_file() and include not in needed:
+                needed.add(include)
+                pending.append(header)
+    assert "rad_hdiv_quadrature.h" in needed
+    assert not needed - shipped, f"missing from radia-sdk/core: {sorted(needed - shipped)}"
