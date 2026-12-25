@@ -650,6 +650,7 @@ def _validate_floating_conductors(stage):
     kind = "floating_conductor"
     boundaries = [(prim, _value(prim, "boundary:kind")) for prim in prims
                   if prim.HasAPI("BoundaryConditionAPI")]
+    studies = [prim for prim in prims if prim.HasAPI("StudyAPI")]
     formulations = FORMULATIONS_BY_PHYSICS["electrostatics"] + FORMULATIONS_BY_PHYSICS["piezoelectricity"]
     for prim, boundary_kind in boundaries:
         if boundary_kind != kind:
@@ -657,9 +658,9 @@ def _validate_floating_conductors(stage):
         fields = _require_fields(stage, prim, "boundary:field", formulations)
         if prim.GetPath() in defaults:
             _fail(prim, "boundary:kind", "floating conductor cannot be a default boundary")
-        faces = _boundary_supports(stage, prim, fields, defaults, flat_edges=False)
+        faces = _boundary_supports(stage, prim, fields, defaults)
         if any(face.HasAPI("RegionAPI") for face in faces):
-            _fail(prim, "boundary:supports", "requires existing support faces")
+            _fail(prim, "boundary:supports", "floating conductor requires a boundary support, not a region")
         supports = {face.GetPath() for face in faces}
         for name in ("boundary:electricPotential", "boundary:potentialTimeTable",
                      "boundary:current", "boundary:timeFunction",
@@ -667,8 +668,16 @@ def _validate_floating_conductors(stage):
             prop = prim.GetProperty(name)
             if prop and prop.IsAuthored():
                 _fail(prim, name, "floating conductor forbids prescribed potential, current or charge")
+        active = _boundary_study_fields(studies, prim)
+
+        def acts_together(other):
+            if not studies:
+                return bool(set(_targets(prim, "boundary:field")).intersection(_targets(other, "boundary:field")))
+            applied = _boundary_study_fields(studies, other)
+            return any(shared.intersection(applied.get(study, ())) for study, shared in active.items())
+
         if any(other != prim and other_kind in (kind, "prescribed_electric_potential")
-               and supports.intersection(_targets(other, "boundary:supports"))
+               and acts_together(other) and supports.intersection(_targets(other, "boundary:supports"))
                for other, other_kind in boundaries):
             _fail(prim, "boundary:supports", "floating conductor has shared support")
 

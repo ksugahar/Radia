@@ -5,6 +5,7 @@ Assumes: synthetic named face supports and SI electrical values.
 import pytest
 from pxr import Sdf
 
+from radia_mcp.modelir import usd_io  # Register the USD schemas before authoring records.
 from radia_mcp.modelir import BC_KINDS, BoundaryCondition
 from radia_mcp.modelir.laws import validate_laws
 from test_modelir_acoustic_laws import api, record, round_trip
@@ -20,7 +21,7 @@ from test_modelir_acoustic_laws import api, record, round_trip
     ("prescribed", "shared support"),
     ("ground", "shared support"),
     ("second_floating", "shared support"),
-    ("region", "requires existing support faces"),
+    ("region", "not a region"),
     ("vertex", "requires existing support faces"),
 ])
 def test_floating_conductor_usda(version, case, error):
@@ -57,6 +58,56 @@ def test_floating_conductor_usda(version, case, error):
         validate_laws(reopened)
 
 
+@pytest.mark.parametrize("space, kind, error", [
+    ("planar", "edge", None), ("axisymmetric", "edge", None), ("three_dimensional", "face", None),
+    ("planar", "face", "support edges"), ("three_dimensional", "edge", "support faces"),
+])
+def test_floating_conductor_support_dimension(space, kind, error):
+    stage = record()
+    model = stage.GetDefaultPrim()
+    model.GetAttribute("model:irVersion").Set("1.2.0")
+    model.AddAppliedSchema("ModelSpaceAPI")
+    model.GetAttribute("space:kind").Set(space)
+    field = api(stage, "Electric", "FieldAPI", [("field:formulation", "electrostatic")])
+    support = api(stage, "Surface", "SupportDescriptorAPI", [("support:kind", kind)])
+    api(stage, "Floating", "BoundaryConditionAPI", [("boundary:kind", "floating_conductor")],
+        [("boundary:field", [field.GetPath()]), ("boundary:supports", [support.GetPath()])])
+    if error:
+        with pytest.raises(ValueError, match=error):
+            validate_laws(round_trip(stage))
+    else:
+        validate_laws(round_trip(stage))
+
+
+@pytest.mark.parametrize("other_kind", ["prescribed_electric_potential", "floating_conductor"])
+@pytest.mark.parametrize("study, field, error", [
+    ("same", 0, "shared support"), ("other", 0, None), ("every", 0, "shared support"),
+    ("same", 1, None), ("none", 0, "shared support"), ("none", 1, None),
+])
+def test_shared_support_is_judged_per_study_and_field(other_kind, study, field, error):
+    stage = record()
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.2.0")
+    fields = [api(stage, f"Electric{i}", "FieldAPI", [("field:formulation", "electrostatic")]).GetPath()
+              for i in range(2)]
+    support = [api(stage, "Surface", "SupportDescriptorAPI", [("support:kind", "face")]).GetPath()]
+    studies = [] if study == "none" else [
+        api(stage, f"Study{i}", "StudyAPI", [("study:kind", "stationary")], [("study:fields", fields)]).GetPath()
+        for i in range(2)]
+    scope = {"same": studies[:1], "other": studies[1:]}.get(study, [])
+    api(stage, "Floating", "BoundaryConditionAPI", [("boundary:kind", "floating_conductor")],
+        [("boundary:field", fields[:1]), ("boundary:supports", support)]
+        + ([("boundary:studies", studies[:1])] if studies else []))
+    values = [("boundary:electricPotential", 1.0)] if other_kind == "prescribed_electric_potential" else []
+    api(stage, "Other", "BoundaryConditionAPI", [("boundary:kind", other_kind), *values],
+        [("boundary:field", [fields[field]]), ("boundary:supports", support)]
+        + ([("boundary:studies", scope)] if scope else []))
+    if error:
+        with pytest.raises(ValueError, match=error):
+            validate_laws(round_trip(stage))
+    else:
+        validate_laws(round_trip(stage))
+
+
 def test_electrical_boundary_python_records():
     assert "floating_conductor" in BC_KINDS
     assert BoundaryCondition("faces", "floating_conductor").value is None
@@ -69,6 +120,7 @@ def test_electrical_boundary_python_records():
 def test_terminal_current_requires_finite_value(value):
     with pytest.raises(ValueError, match="terminal_current value"):
         BoundaryCondition("faces", "terminal_current", value)
+
 
 @pytest.mark.parametrize("kind", ["floating_conductor", "prescribed_current"])
 def test_solve_refuses_typed_electrical_boundary(tmp_path, kind):

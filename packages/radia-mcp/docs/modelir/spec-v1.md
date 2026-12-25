@@ -1776,7 +1776,9 @@ In electrostatics and the electric field of piezoelectricity, each
 potential and zero total charge. Disconnected closed surfaces in one
 record share the potential and the charge balance. Its supports include
 all conductor faces bounding or lying inside the field region, including
-cavity faces. The Python record names that face set in `boundary`.
+cavity faces. In planar and axisymmetric models the supports are the edges
+of that surface, and the zero charge is per unit depth or per full
+revolution. The Python record names the support set in `boundary`.
 
 A meshed conductor interior is charge-free at the same potential. A
 reader that needs interior elements derives the body enclosed by the
@@ -1790,10 +1792,11 @@ potential, including ground. Another condition must fix the electric
 potential level. A reader refuses a floating conductor on an electric
 currents field.
 
-From 1.2.0, USD validation checks the field formulation, face supports,
+From 1.2.0, USD validation checks the field formulation, the supports,
 absence of prescribed data and shared support targets with another
-floating conductor or a prescribed electric potential. Ground is a
-prescribed electric potential of zero. Readers resolve physical contact
+floating conductor or a prescribed electric potential in a common study
+and field. One electrode may be driven in one study and floating in
+another. Ground is a prescribed electric potential of zero. Readers resolve physical contact
 and enclosure using the mesh. USD 1.0 and 1.1 retain their previous
 validation rules.
 
@@ -2505,7 +2508,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:ownerBodies` | relationship | — | Optional | — | — | Resolved geometry body prims that own this condition or its selected supports. |
 | `boundary:portNumber` | int | — | Optional | — | — | Port number |
 | `boundary:portType` | token | — | Optional | — | `power`, `current`, `voltage`, `waveguide` | Port type |
-| `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `asymptotic_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `floating_temperature`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_acoustic_pressure`, `electrode_kinetics`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_shell_rotation`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `fan_outlet`, `internal_fan`, `prescribed_normal_outlet_speed`, `prescribed_volume_flow_rate`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling`, `prescribed_scalar`, `inflow_scalar`, `prescribed_velocity_potential`, `moving_wall`, `rotating_wall`, `point_charge`, `point_load`, `joint_load` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. floating_conductor gives the entire face support one unknown electric potential with zero total charge. |
+| `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `asymptotic_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `floating_temperature`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_acoustic_pressure`, `electrode_kinetics`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_shell_rotation`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `fan_outlet`, `internal_fan`, `prescribed_normal_outlet_speed`, `prescribed_volume_flow_rate`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling`, `prescribed_scalar`, `inflow_scalar`, `prescribed_velocity_potential`, `moving_wall`, `rotating_wall`, `point_charge`, `point_load`, `joint_load` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. floating_conductor gives the entire support one unknown electric potential with zero total charge. |
 | `boundary:absorbingLaw` | token | — | Optional | — | `plane`, `outgoing_spherical`, `outgoing_cylindrical` | Absorbing law |
 | `boundary:absorbingOrder` | int | — | Optional | — | — | Absorbing order |
 | `boundary:absorbingOrigin` | double3 | m | Optional | — | — | Absorbing origin |

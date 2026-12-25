@@ -1776,7 +1776,9 @@ In electrostatics and the electric field of piezoelectricity, each
 potential and zero total charge. Disconnected closed surfaces in one
 record share the potential and the charge balance. Its supports include
 all conductor faces bounding or lying inside the field region, including
-cavity faces. The Python record names that face set in `boundary`.
+cavity faces. In planar and axisymmetric models the supports are the edges
+of that surface, and the zero charge is per unit depth or per full
+revolution. The Python record names the support set in `boundary`.
 
 A meshed conductor interior is charge-free at the same potential. A
 reader that needs interior elements derives the body enclosed by the
@@ -1790,10 +1792,11 @@ potential, including ground. Another condition must fix the electric
 potential level. A reader refuses a floating conductor on an electric
 currents field.
 
-From 1.2.0, USD validation checks the field formulation, face supports,
+From 1.2.0, USD validation checks the field formulation, the supports,
 absence of prescribed data and shared support targets with another
-floating conductor or a prescribed electric potential. Ground is a
-prescribed electric potential of zero. Readers resolve physical contact
+floating conductor or a prescribed electric potential in a common study
+and field. One electrode may be driven in one study and floating in
+another. Ground is a prescribed electric potential of zero. Readers resolve physical contact
 and enclosure using the mesh. USD 1.0 and 1.1 retain their previous
 validation rules.
 
