@@ -5,6 +5,7 @@ Assumes: synthetic small strains and isotropic elastic constants.
 import pytest
 from pxr import Gf
 
+from radia_mcp.modelir import usd_io  # Register the USD schemas before authoring records.
 from radia_mcp.modelir.laws import validate_laws
 from radia_mcp.modelir.region_mechanics import isotropic_initial_strain_stress
 from test_modelir_acoustic_laws import api, record, round_trip

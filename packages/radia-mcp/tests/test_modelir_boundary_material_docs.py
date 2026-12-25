@@ -4,6 +4,7 @@ Assumes: synthetic magnetic and electric fields and material constants.
 
 import pytest
 
+from radia_mcp.modelir import usd_io  # Register the USD schemas before authoring records.
 from radia_mcp.modelir.laws import validate_laws
 from test_modelir_acoustic_laws import api, record, round_trip
 

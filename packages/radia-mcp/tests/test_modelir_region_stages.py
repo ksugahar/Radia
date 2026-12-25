@@ -4,6 +4,7 @@ Assumes: each structural study supplies its own load step count.
 import pytest
 from pxr import Sdf, Usd
 
+from radia_mcp.modelir import usd_io  # Register the USD schemas before authoring records.
 from radia_mcp.modelir.names import require_known_names
 from radia_mcp.modelir.stage_laws import validate_stage_laws
 

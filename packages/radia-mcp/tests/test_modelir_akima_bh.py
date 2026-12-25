@@ -4,6 +4,7 @@ Assumes: the two abscissa choices represent the same ordered B-H rows.
 import pytest
 from pxr import Sdf, Usd
 
+from radia_mcp.modelir import usd_io  # Register the USD schemas before authoring records.
 from radia_mcp.modelir.bh_laws import akima_node_slopes, evaluate_akima_bh
 from radia_mcp.modelir.laws import validate_laws
 from radia_mcp.modelir.names import require_known_names

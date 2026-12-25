@@ -3,6 +3,7 @@ Assumes: synthetic piecewise linear temperature rows.
 """
 import pytest
 
+from radia_mcp.modelir import usd_io  # Register the USD schemas before authoring records.
 from radia_mcp.modelir.expansion_laws import linear_expansion_strain, validate_expansion_tables
 from test_modelir_acoustic_laws import api, record, round_trip
 

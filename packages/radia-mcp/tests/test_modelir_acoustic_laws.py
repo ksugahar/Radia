@@ -5,6 +5,7 @@ Assumes: synthetic pressure and material data in SI units.
 import pytest
 from pxr import Sdf, Usd
 
+from radia_mcp.modelir import usd_io  # Register the USD schemas before authoring records.
 from radia_mcp.modelir.acoustic_laws import (
     absorbing_coefficients, acoustic_wavenumber, incident_plane_pressure, validate_acoustic_laws,
 )

@@ -4,6 +4,7 @@ Assumes: the dynamic pressure uses the full velocity vector.
 import pytest
 from pxr import Sdf, Usd
 
+from radia_mcp.modelir import usd_io  # Register the USD schemas before authoring records.
 from radia_mcp.modelir.flow_laws import inlet_outlet_static_pressure, validate_flow_laws
 from radia_mcp.modelir.names import require_known_names
 
