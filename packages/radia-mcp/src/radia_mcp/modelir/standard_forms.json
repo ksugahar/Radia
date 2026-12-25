@@ -65,9 +65,10 @@
           "meaning": "electric conductivity",
           "attributes": [
             "material:electricConductivity",
-            "material:electricConductivityTensor"
+            "material:electricConductivityTensor",
+            "material:resistivity"
           ],
-          "relation": "sigma_tensor if supplied else sigma_scalar*identity(3)"
+          "relation": "sigma_tensor if supplied else (sigma_scalar if supplied else 1/resistivity)*identity(3)"
         },
         "V": {
           "rank": 0,
@@ -197,7 +198,8 @@
       "notes": [
         "The two Joule terms exclude each other. The phasor term is the time average over one period and takes the electric field as -grad(V) only: no induced part.",
         "V, Vr and Vi are solution fields. Convert RMS phasors to peak before using the phasor term.",
-        "Q denotes local volumetric heating; a uniform total heat input gives Q equal to power divided by support volume."
+        "Q denotes local volumetric heating; a uniform total heat input gives Q equal to power divided by support volume.",
+        "The convection term covers a constant heat transfer coefficient. Laws selected by boundary:convectionModel, radiation and contact are outside this record."
       ],
       "formulations": [
         "thermal",
@@ -332,9 +334,10 @@
           "meaning": "electric conductivity",
           "attributes": [
             "material:electricConductivity",
-            "material:electricConductivityTensor"
+            "material:electricConductivityTensor",
+            "material:resistivity"
           ],
-          "relation": "sigma_tensor if supplied else sigma_scalar*identity(3)"
+          "relation": "sigma_tensor if supplied else (sigma_scalar if supplied else 1/resistivity)*identity(3)"
         },
         "j": {
           "rank": 0,
@@ -447,9 +450,7 @@
           "closes": [],
           "words": {
             "study:kind": [
-              "transient",
-              "frequency",
-              "eigenfrequency"
+              "frequency"
             ]
           }
         },
@@ -471,7 +472,8 @@
         }
       ],
       "notes": [
-        "a is inward acceleration. For outward velocity phasor U, a = -i*w*U under exp(+jwt) and a = +i*w*U under exp(-jwt). Use the same peak or RMS convention for pressure and velocity."
+        "a is inward acceleration. For outward velocity phasor U, a = -i*w*U under exp(+jwt) and a = +i*w*U under exp(-jwt). Use the same peak or RMS convention for pressure and velocity.",
+        "Sound speed is real. Losses and moving media are outside this record."
       ],
       "formulations": [
         "acoustic"
@@ -527,8 +529,10 @@
           "unit": "N/m^2",
           "meaning": "force per area",
           "attributes": [
-            "boundary:traction"
-          ]
+            "boundary:traction",
+            "boundary:pressure"
+          ],
+          "relation": "traction - pressure*n"
         }
       },
       "terms": [
@@ -591,7 +595,9 @@
       ],
       "notes": [
         "Isotropic.",
-        "Anisotropic stiffness is outside this isotropic law."
+        "Anisotropic stiffness is outside this isotropic law.",
+        "This law applies to a linear elastic material when the record states no field:finiteStrainLaw and no other strain or material law. Initial strain, thermal strain and damping are outside this record.",
+        "The traction term integrates over the undeformed face. It excludes boundary:loadConfiguration = previous_step."
       ],
       "formulations": [
         "elastic"
@@ -642,8 +648,10 @@
           "unit": "N/m^2",
           "meaning": "force per undeformed area",
           "attributes": [
-            "boundary:traction"
-          ]
+            "boundary:traction",
+            "boundary:pressure"
+          ],
+          "relation": "traction - pressure*n"
         },
         "rho": {
           "rank": 0,
@@ -731,7 +739,8 @@
       "notes": [
         "All integrals, x and n belong to the undeformed body. Isotropic. The stress is linear in the strain E, the equation is nonlinear in u: this is the residual, not a linearised operator.",
         "Anisotropic stiffness is outside this isotropic law.",
-        "Eigenfrequencies about a deformed state use the tangent of this residual."
+        "Eigenfrequencies about a deformed state use the tangent of this residual.",
+        "The traction term integrates over the undeformed face. It excludes boundary:loadConfiguration = previous_step."
       ],
       "formulations": [
         "elastic"
@@ -757,9 +766,10 @@
           "meaning": "reluctivity",
           "attributes": [
             "material:relativePermeability",
-            "material:relativePermeabilityTensor"
+            "material:relativePermeabilityTensor",
+            "magnet:recoilRelativePermeability"
           ],
-          "relation": "inv(mu0*(relative_tensor if supplied else relative_scalar*identity(3)))"
+          "relation": "inv(mu0*relative), relative = recoilRelativePermeability*identity(3) in a magnet, else relative_tensor if supplied else relative_scalar*identity(3)"
         },
         "Br": {
           "rank": 1,
@@ -840,7 +850,8 @@
         "Solvable only if div J = 0 in every region, J . n is continuous across interfaces, and on natural faces J . n equals the surface divergence of K.",
         "A is fixed only up to a gradient. The gauge is not part of this record; the reader states it. Flux density and field strength do not depend on it.",
         "K flows on the outer face, n points outward and the field strength outside is zero: n x (0 - H) = K, so H x n = K.",
-        "The order-2 asymptotic open boundary has a surface curl operator and uses its separate specification."
+        "The order-2 asymptotic open boundary has a surface curl operator and uses its separate specification.",
+        "nu may depend on the magnitude of curl(A) through a material curve. The terms then are the residual of a nonlinear equation. Hysteresis and demagnetization models are outside this record."
       ],
       "formulations": [
         "magnetostatic",

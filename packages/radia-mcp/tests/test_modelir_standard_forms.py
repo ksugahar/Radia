@@ -413,6 +413,8 @@ def test_schema_links_and_expression_names(law):
         entry.get("selectors", {}),
         *(term["words"] for term in entry["terms"]),
     ]
+    for term in entry["terms"]:
+        assert set(term["words"].get("study:kind", ())) <= set(entry["study_kinds"]), (law, term["name"])
     for words in selectors:
         for attribute, tokens in words.items():
             assert set(tokens) <= set(properties[attribute].GetInfo("allowedTokens")), (

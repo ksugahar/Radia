@@ -2238,7 +2238,7 @@ Unknown `T` and test `v` have rank 0.
 | `q` | 0 | W/m^2 | Outward heat flux. Positive values remove heat. | `boundary:heatFlux` | — |
 | `h` | 0 | W/(m^2 K) | film coefficient | `boundary:heatTransferCoefficient` | — |
 | `Ta` | 0 | K | ambient temperature | `boundary:ambientTemperature` | — |
-| `sigma` | 2 | S/m | electric conductivity | `material:electricConductivity`, `material:electricConductivityTensor` | `sigma_tensor if supplied else sigma_scalar*identity(3)` |
+| `sigma` | 2 | S/m | electric conductivity | `material:electricConductivity`, `material:electricConductivityTensor`, `material:resistivity` | `sigma_tensor if supplied else (sigma_scalar if supplied else 1/resistivity)*identity(3)` |
 | `V` | 0 | V | electric potential of a steady current. No ModelIR attribute directly supplies this coefficient. | — | — |
 | `Vr` | 0 | V | real part of the peak phasor of the potential. No ModelIR attribute directly supplies this coefficient. | — | — |
 | `Vi` | 0 | V | imaginary part. No ModelIR attribute directly supplies this coefficient. | — | — |
@@ -2257,6 +2257,7 @@ Unknown `T` and test `v` have rank 0.
 - The two Joule terms exclude each other. The phasor term is the time average over one period and takes the electric field as -grad(V) only: no induced part.
 - V, Vr and Vi are solution fields. Convert RMS phasors to peak before using the phasor term.
 - Q denotes local volumetric heating; a uniform total heat input gives Q equal to power divided by support volume.
+- The convection term covers a constant heat transfer coefficient. Laws selected by boundary:convectionModel, radiation and contact are outside this record.
 
 ### electrostatic
 
@@ -2290,7 +2291,7 @@ Unknown `V` and test `v` have rank 0.
 
 | Coefficient | Rank | Unit | Meaning | Attributes | Relation |
 |---|---|---|---|---|---|
-| `sigma` | 2 | S/m | electric conductivity | `material:electricConductivity`, `material:electricConductivityTensor` | `sigma_tensor if supplied else sigma_scalar*identity(3)` |
+| `sigma` | 2 | S/m | electric conductivity | `material:electricConductivity`, `material:electricConductivityTensor`, `material:resistivity` | `sigma_tensor if supplied else (sigma_scalar if supplied else 1/resistivity)*identity(3)` |
 | `j` | 0 | A/m^2 | current density into the body. No ModelIR attribute directly supplies this coefficient. | — | — |
 
 
@@ -2318,10 +2319,11 @@ Unknown `p` and test `v` have rank 0.
 | Term | Domain | Strong | Weak | Flux | Conormal | Closes | Selection |
 |---|---|---|---|---|---|---|---|
 | `stiffness` | volume | `-div(grad(p)/rho)` | `dot(grad(p),grad(v))/rho` | `grad(p)/rho*v` | `dot(grad(p),n)/rho` | — | — |
-| `mass` | volume | `-w**2/K*p` | `-w**2/K*p*v` | — | — | — | `study:kind = transient`, `study:kind = frequency`, `study:kind = eigenfrequency` |
+| `mass` | volume | `-w**2/K*p` | `-w**2/K*p*v` | — | — | — | `study:kind = frequency` |
 | `normal_acceleration` | surface | `-a` | `-a*v` | — | — | `stiffness` | `boundary:kind = normal_particle_velocity` |
 
 - a is inward acceleration. For outward velocity phasor U, a = -i*w*U under exp(+jwt) and a = +i*w*U under exp(-jwt). Use the same peak or RMS convention for pressure and velocity.
+- Sound speed is real. Losses and moving media are outside this record.
 
 ### elastic_small
 
@@ -2334,7 +2336,7 @@ Unknown `u` and test `v` have rank 1.
 | `mu` | 0 | Pa | shear modulus | `elastic:youngModulus`, `elastic:poissonRatio` | `youngModulus/(2*(1+poissonRatio))` |
 | `rho` | 0 | kg/m^3 | density | `material:density` | — |
 | `f` | 1 | N/m^3 | force per volume | `distributedSource:bodyForceDensity` | — |
-| `t` | 1 | N/m^2 | force per area | `boundary:traction` | — |
+| `t` | 1 | N/m^2 | force per area | `boundary:traction`, `boundary:pressure` | `traction - pressure*n` |
 
 
 | Term | Domain | Strong | Weak | Flux | Conormal | Closes | Selection |
@@ -2346,6 +2348,8 @@ Unknown `u` and test `v` have rank 1.
 
 - Isotropic.
 - Anisotropic stiffness is outside this isotropic law.
+- This law applies to a linear elastic material when the record states no field:finiteStrainLaw and no other strain or material law. Initial strain, thermal strain and damping are outside this record.
+- The traction term integrates over the undeformed face. It excludes boundary:loadConfiguration = previous_step.
 
 ### elastic_green_lagrange_linear
 
@@ -2358,7 +2362,7 @@ Selection requires `field:finiteStrainLaw = green_lagrange_linear`.
 | `la` | 0 | Pa | first Lame constant | `elastic:youngModulus`, `elastic:poissonRatio` | `youngModulus*poissonRatio/((1+poissonRatio)*(1-2*poissonRatio))` |
 | `mu` | 0 | Pa | shear modulus | `elastic:youngModulus`, `elastic:poissonRatio` | `youngModulus/(2*(1+poissonRatio))` |
 | `f` | 1 | N/m^3 | force per undeformed volume | `distributedSource:bodyForceDensity` | — |
-| `t` | 1 | N/m^2 | force per undeformed area | `boundary:traction` | — |
+| `t` | 1 | N/m^2 | force per undeformed area | `boundary:traction`, `boundary:pressure` | `traction - pressure*n` |
 | `rho` | 0 | kg/m^3 | Density per undeformed volume. | `material:density` | — |
 
 - `F = identity(3) + grad(u)`
@@ -2376,6 +2380,7 @@ Selection requires `field:finiteStrainLaw = green_lagrange_linear`.
 - All integrals, x and n belong to the undeformed body. Isotropic. The stress is linear in the strain E, the equation is nonlinear in u: this is the residual, not a linearised operator.
 - Anisotropic stiffness is outside this isotropic law.
 - Eigenfrequencies about a deformed state use the tangent of this residual.
+- The traction term integrates over the undeformed face. It excludes boundary:loadConfiguration = previous_step.
 
 ### magnetostatic_A
 
@@ -2384,7 +2389,7 @@ Unknown `A` and test `v` have rank 1.
 
 | Coefficient | Rank | Unit | Meaning | Attributes | Relation |
 |---|---|---|---|---|---|
-| `nu` | 2 | m/H | reluctivity | `material:relativePermeability`, `material:relativePermeabilityTensor` | `inv(mu0*(relative_tensor if supplied else relative_scalar*identity(3)))` |
+| `nu` | 2 | m/H | reluctivity | `material:relativePermeability`, `material:relativePermeabilityTensor`, `magnet:recoilRelativePermeability` | `inv(mu0*relative), relative = recoilRelativePermeability*identity(3) in a magnet, else relative_tensor if supplied else relative_scalar*identity(3)` |
 | `Br` | 1 | T | remanence | `magnet:remanentFluxDensityNorm`, `magnet:directionLaw`, `magnet:directionCoefficients` | `remanentFluxDensityNorm*resolved_unit_direction` |
 | `J` | 1 | A/m^2 | current density | `distributedSource:currentDensity` | — |
 | `K` | 1 | A/m | surface current density. No ModelIR attribute directly supplies this coefficient. | — | — |
@@ -2401,6 +2406,7 @@ Unknown `A` and test `v` have rank 1.
 - A is fixed only up to a gradient. The gauge is not part of this record; the reader states it. Flux density and field strength do not depend on it.
 - K flows on the outer face, n points outward and the field strength outside is zero: n x (0 - H) = K, so H x n = K.
 - The order-2 asymptotic open boundary has a surface curl operator and uses its separate specification.
+- nu may depend on the magnitude of curl(A) through a material curve. The terms then are the residual of a nonlinear equation. Hysteresis and demagnetization models are outside this record.
 
 
 ## Typed USD schema
