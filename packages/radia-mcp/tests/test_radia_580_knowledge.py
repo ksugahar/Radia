@@ -35,3 +35,10 @@ def test_workpiece_methods_name_their_entries_and_limits():
                      "Pass `order=1` for a general mesh",
                      "does not act back on the coil current"):
         assert expected in text, expected
+
+
+def test_field_evaluation_warns_about_mixed_meshes():
+    from radia_mcp.radia_ngsolve.knowledge import hdiv_vim
+
+    text = " ".join(" ".join(value for value in vars(hdiv_vim).values() if isinstance(value, str)).split())
+    assert "Do not use fields of a mesh that mixes element types" in text

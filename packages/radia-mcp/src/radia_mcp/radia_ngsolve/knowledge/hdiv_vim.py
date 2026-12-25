@@ -431,6 +431,16 @@ Primary Python entry points:
   reduced/full roundoff contract.  `algorithm="direct"` is available on
   `radia.Field` for strict validation.
 
+**Do not use fields of a mesh that mixes element types.** In Radia 5.7.0 and
+5.8.0 on the CPU, `radia.Field` and `radia.FieldCoefficient` can return a wrong
+field, without an error, when hexahedra are combined with pyramids or
+tetrahedra. For one uniformly magnetized block of a hexahedron, pyramids and
+two tetrahedra, H outside was wrong by 67 to 157 %. The magnetization is not
+affected. Mesh the magnetic body with one element type. To use an existing
+magnetization `M` on a mixed mesh, integrate its charges in NGSolve
+(`M*n/(4*pi) * r/|r|**3` over the surface, plus the volume charge `-div(M)`
+where it is not zero), and raise the integration order near the surface.
+
 Core pieces:
 
 - `src/radia/vim/` declares NGSolve spaces/forms, handles dispatch and material

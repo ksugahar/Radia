@@ -2042,8 +2042,10 @@ with ng.TaskManager():
 ```
 
 - Pass `order=1` for a general mesh. In Radia 5.8.0 the default `order=2` and higher
-  orders stop there with "CalcLU: matrix singular". Order 1 needs a finer mesh:
-  refine until the loss settles. Meshes from `RevolveLayeredMesh` take another
+  orders stop there with "CalcLU: matrix singular". Order 1 is coarse in
+  magnetic steel: for a sphere of relative permeability 100 (10 mm radius,
+  50 Hz, 5e6 S/m) its loss was 39 % above the analytic value with 107 elements,
+  30 % with 215 and 3.3 % with 1677. Refine until the loss settles. Meshes from `RevolveLayeredMesh` take another
   path that does not use the failing step.
 - `coil_h` in A/m and `coil_a` in T m are peak phasors as CoefficientFunctions,
   evaluable on the whole surface. They must belong to the same closed current:
