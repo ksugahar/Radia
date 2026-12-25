@@ -396,6 +396,24 @@
       "pytest_node": "tests/test_classic_field_gpu_device.py::test_classic_snapshot_gpu_field_matches_cpu",
       "criterion": "FIELD_REL (1e-9) for fp64; 1e-5 sum of CPU source field norms for mixed and fp32",
       "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-mixed-image-aca",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.Solve",
+      "cpu_oracle": "radia.Solve on the explicit copies",
+      "pytest_node": "tests/test_hdiv_gpu_images_mixed_device.py::test_linear_solve_matches_the_explicit_copies[disjoint-2-aca-images1-applied1]",
+      "criterion": "ACA_SOLVE_REL + SPREAD_FACTOR * reference spread",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-curved-tet-field",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.Field",
+      "cpu_oracle": "radia.Field",
+      "pytest_node": "tests/test_hdiv_gpu_images_tet_device.py::test_field_of_the_cpu_state_matches_cpu[half_ball-1-2-images6]",
+      "criterion": "FIELD_REL",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
     }
   ]
 }
