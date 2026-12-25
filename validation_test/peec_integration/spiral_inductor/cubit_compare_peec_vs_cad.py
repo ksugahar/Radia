@@ -34,7 +34,7 @@ import cubit
 cubit.init(['cubit', '-nojournal', '-batch'])
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-model_path = os.path.join(SCRIPT_DIR, "provided_by_sato", "3Dmodel_14turns.x_t")
+model_path = os.path.join(SCRIPT_DIR, "measured_board", "3Dmodel_14turns.x_t")
 cubit.cmd(f'import parasolid "{model_path}"')
 
 M2MM = 1000.0

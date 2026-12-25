@@ -1,7 +1,7 @@
 """
 Visualize the PEEC two-layer spiral model in Cubit.
 
-Reads point data from point.xlsx (provided by Sato-sensei) and creates
+Reads point data from point.xlsx and creates
 curves in Cubit. Overlays the original Parasolid CAD model for comparison.
 
 Data:
@@ -29,8 +29,8 @@ cubit.init(['cubit', '-nojournal', '-batch'])
 
 # --- Paths ---
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-POINT_FILE = os.path.join(SCRIPT_DIR, "provided_by_sato", "point.xlsx")
-CAD_FILE = os.path.join(SCRIPT_DIR, "provided_by_sato", "3Dmodel_14turns.x_t")
+POINT_FILE = os.path.join(SCRIPT_DIR, "measured_board", "point.xlsx")
+CAD_FILE = os.path.join(SCRIPT_DIR, "measured_board", "3Dmodel_14turns.x_t")
 OUT_CUB5 = os.path.join(SCRIPT_DIR, "peec_visualization.cub5")
 
 # =============================================================

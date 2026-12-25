@@ -56,7 +56,7 @@ def make_dowell_Zs_func(n_loop, R_dc_per_edge, h, sigma, w, pitch, p=21):
 # Read point.xlsx geometry
 # ============================================================
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-df = pd.read_excel(os.path.join(SCRIPT_DIR, 'provided_by_sato', 'point.xlsx'), header=0)
+df = pd.read_excel(os.path.join(SCRIPT_DIR, 'measured_board', 'point.xlsx'), header=0)
 df3 = df.iloc[:, :3].apply(pd.to_numeric, errors='coerce').replace([np.inf, -np.inf], np.nan).dropna()
 x_mm = df3.iloc[:, 0].to_numpy()
 y_mm = df3.iloc[:, 1].to_numpy()
@@ -307,7 +307,7 @@ try:
 	import openpyxl
 
 	# Load measurement
-	wb = openpyxl.load_workbook(os.path.join(SCRIPT_DIR, 'provided_by_sato', '14tAir_周波数特性測定値.xlsx'), data_only=True)
+	wb = openpyxl.load_workbook(os.path.join(SCRIPT_DIR, 'measured_board', '14tAir_周波数特性測定値.xlsx'), data_only=True)
 	ws = wb['Sheet1']
 	m_freqs, m_Rs, m_Ls = [], [], []
 	for row in ws.iter_rows(min_row=4, values_only=True):

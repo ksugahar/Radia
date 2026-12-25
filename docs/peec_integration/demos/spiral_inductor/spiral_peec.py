@@ -33,7 +33,7 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 def load_geometry():
     """Load centerline waypoints from point.xlsx."""
     df = pd.read_excel(
-        os.path.join(SCRIPT_DIR, 'provided_by_sato', 'point.xlsx'), header=0)
+        os.path.join(SCRIPT_DIR, 'measured_board', 'point.xlsx'), header=0)
     df3 = df.iloc[:, :3].apply(
         pd.to_numeric, errors='coerce').replace(
         [np.inf, -np.inf], np.nan).dropna()
@@ -94,7 +94,7 @@ def load_measurements():
         return None
 
     xlsx_path = os.path.join(SCRIPT_DIR,
-                             'provided_by_sato', '14tAir_周波数特性測定値.xlsx')
+                             'measured_board', '14tAir_周波数特性測定値.xlsx')
     if not os.path.exists(xlsx_path):
         return None
 
