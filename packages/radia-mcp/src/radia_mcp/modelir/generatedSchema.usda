@@ -777,6 +777,9 @@ class "BoundaryConditionAPI"
             string unit = "1"
         }
     )
+    token boundary:loadConfiguration (
+        allowedTokens = ["previous_step"]
+    )
     double3 boundary:traction (
         doc = "Force per unit area in global model axes, applied on the boundary supports."
         customData = {

@@ -594,11 +594,11 @@ def electrode_current_density(law, exchange_density=None, slope=None, overpotent
     raise ValueError("unknown electrode kinetics law")
 
 
-def _boundary_study_fields(studies, boundary):
+def _boundary_study_fields(studies, boundary, *, default_fields=()):
     """Return the fields to which the condition applies in each study."""
     from .usd_io import _stage_version
 
-    fields = set(_targets(boundary, "boundary:field"))
+    fields = set(_targets(boundary, "boundary:field") or default_fields)
     version = _stage_version(boundary.GetStage(), optional=True)
     selected = (set(_targets(boundary, "boundary:studies"))
                 if version is None or version >= (1, 1, 0) else set())
@@ -761,6 +761,9 @@ def validate_laws(stage):
     require_schema_registration()
     validate_spatial_material_axes(stage)
     validate_interpolation_and_magnets(stage)
+    from .load_configuration import validate_load_configuration
+
+    validate_load_configuration(stage)
     validate_structural(stage)
     from .region_mechanics import validate_initial_strain, validate_sheets
 

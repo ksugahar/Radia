@@ -285,6 +285,7 @@ BoundaryConditionAPI.boundary:electricPotential
 BoundaryConditionAPI.boundary:displacement
 BoundaryConditionAPI.boundary:displacementComponentMask
 BoundaryConditionAPI.boundary:equalDisplacement
+BoundaryConditionAPI.boundary:loadConfiguration
 BoundaryConditionAPI.boundary:traction
 BoundaryConditionAPI.boundary:surfaceForceResultant
 BoundaryConditionAPI.boundary:surfaceMomentDensity

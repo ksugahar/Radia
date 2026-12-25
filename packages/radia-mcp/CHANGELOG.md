@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Define previous-step surface traction integration for prescribed transient steps in ModelIR 1.2.
+
 - Add a `skin_layers` meshing topic: skin-depth hexahedra on nested CAD shells, with a tested Cubit example.
 
 - Add an energy-based POD topic and Newton example for coupled eddy currents and saturating iron.

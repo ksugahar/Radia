@@ -2151,3 +2151,27 @@ Time-harmonic and nonlinear problems are outside the verified range.
 Units are free text checked by the unit rules, and `output:quantity`, `table:independentQuantity`, and `physical:classification` (including its plural form) use open vocabularies.
 
 The `custom_source` circuit kind preserves the authored source description. A reader must define how it handles the source before solving. The mesh element kind `triangle` preserves the existing mesh-cell selector spelling.
+
+### Previous-step surface traction
+
+From ModelIR 1.2.0, an absent `boundary:loadConfiguration` retains integration
+over the undeformed face. For `mechanical_surface_load`, `previous_step` gives
+\(F_a(t_n)=\int_{G_{n-1}}N_a\,t(X,t_n)\,dS\), where
+\(G_{n-1}=\{X+u_{n-1}(X)\}\). The first step uses the initial displacement
+\(u_0\). Traction is `boundary:traction` in fixed global axes per unit moved
+area. Its spatial variation follows the material point \(X\) and its time
+function is evaluated at \(t_n\).
+
+The moved face is \(x=X+u\), with \(dS/dS_0=|\operatorname{cof}(F)N|\),
+\(F=I+\nabla u\), and undeformed unit normal \(N\). A linearised rotation
+therefore stretches the face. The definition uses the exact integral. The
+reader states its quadrature rule and integrates the area factor as well.
+One centroid point is generally insufficient.
+
+Stiffness, damping and mass use the undeformed shape. The load is explicit
+in displacement, so each step is linear with respect to this load and the
+result depends on the step sequence. Contact and material iterations within
+the step keep \(G_{n-1}\) fixed. Each applicable study must be transient,
+state `study:geometricNonlinearity = false`, and supply prescribed
+`study:timeSteps`. Adaptive stepping, pressure, edge loads and body forces
+are excluded.
