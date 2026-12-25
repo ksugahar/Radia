@@ -332,6 +332,7 @@ CouplingAPI.coupling:lossComponents
 CouplingAPI.coupling:forceStress
 CouplingAPI.coupling:forceStressRegions
 CouplingAPI.coupling:forceQuadrature
+CouplingAPI.coupling:heatQuadrature
 CouplingAPI.coupling:forceRepresentation
 CouplingAPI.coupling:sourceField
 CouplingAPI.coupling:targetField

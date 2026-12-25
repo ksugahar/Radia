@@ -340,3 +340,43 @@ def test_four_point_moments_and_nodal_force():
               for grad in gradients]
     assert forces[1] == pytest.approx((-.5, 0, 0))
     assert list(map(sum, zip(*forces))) == pytest.approx((0, 0, 0))
+
+
+@pytest.mark.parametrize("quantity,source,rule,components,error", [
+    ("electromagnetic_loss", "magnetostatic", "four_point", None, None),
+    ("electromagnetic_loss", "magnetostatic", "four_point", ["hysteresis"], None),
+    ("electromagnetic_loss", "magnetostatic", "four_point", ["dielectric"], "dielectric.*expected core-loss"),
+    ("joule_heating", "electric_currents", "edge_midpoints", None, None),
+    ("joule_heating", "magnetostatic", "edge_midpoints", None, "magnetostatic.*expected electric currents"),
+    ("joule_heating", "electric_currents", "four_point", None, "joule_heating requires electromagnetic_loss"),
+    ("electromagnetic_loss", "magnetostatic", "edge_midpoints", None, "electromagnetic_loss requires joule_heating"),
+])
+def test_heat_quadrature_conformance(quantity, source, rule, components, error):
+    stage = record()
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.2.0")
+    options = {"heatQuadrature": rule}
+    if components is not None:
+        options["lossComponents"] = components
+    coupling(stage, quantity, *fields(stage, source, "thermal"), **options)
+    stage = round_trip(stage)
+    if error:
+        with pytest.raises(ValueError, match=error):
+            validate_laws(stage)
+    else:
+        validate_laws(stage)
+
+
+def test_edge_midpoint_quadratic_rule():
+    from fractions import Fraction
+    from math import factorial
+
+    half = Fraction(1, 2)
+    points = ((half, 0), (half, half), (0, half))
+    assert sum([Fraction(1, 3)] * len(points)) == 1
+    assert sum([Fraction(1, 4)] * 4) == 1
+    for i, j in ((0, 0), (1, 0), (0, 1), (2, 0), (1, 1), (0, 2)):
+        actual = sum(Fraction(x) ** i * Fraction(y) ** j for x, y in points) / 3
+        expected = Fraction(2 * factorial(i) * factorial(j), factorial(i + j + 2))
+        assert actual == expected, (i, j, actual, expected)
+    for x, y in points:
+        assert tuple(v * (2 * v - 1) for v in (x, y, 1 - x - y)) == (0, 0, 0)

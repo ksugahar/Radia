@@ -1871,6 +1871,36 @@ Total heat power, point loads, and floating-temperature heat flow can use
 the field depth. Couplings transfer the total in newtons or watts across
 fields of different thickness. A thinner receiver carries the full total.
 
+From ModelIR 1.2.0, `coupling:heatQuadrature` states the coupled heat
+integration rule. When the word is absent, the reader states its rule.
+
+- `four_point` requires `electromagnetic_loss` on straight tetrahedra with
+  both fields on the same mesh. Use the points `(a,b,b,b)` and their
+  permutations as in `coupling:forceQuadrature`, each with weight 1/4.
+  The load on each thermal shape function sums weight times element volume
+  times loss density times the shape function at each point. Evaluate
+  loss density directly from the source field at each point. Nodal and
+  element-mean loss interpolation do not implement this rule.
+  The loss components can be `hysteresis`, `lamination_eddy`, `excess`,
+  or `total_core_loss`. The validator refuses lists containing
+  `conduction` or `dielectric`. The reader requires an explicit list.
+- `edge_midpoints` requires `joule_heating` from an electric-current
+  field on straight six-node triangular faces on the same mesh as the
+  target field. Each edge midpoint contributes face area divided by three,
+  times `region:thickness`, times J·E, times the thermal shape function.
+  Evaluate E as the negative in-surface gradient of the potential at
+  each midpoint. Nodal interpolation of E does not implement this rule.
+  The entire load falls on mid-edge nodes. Total heat is exact for a
+  straight triangle with quadratic potential and constant conductivity
+  and thickness over the face. With temperature-dependent conductivity,
+  the reader states the temperature used. The validator refuses volume
+  supports and magnetic source fields. The reader requires thickness.
+
+The reader refuses other element shapes, curved elements or different
+meshes for either rule.
+
+Coupled heat uses only `coupling:heatQuadrature` to state its quadrature.
+
 With `field:surfaceQuadrature = edge_midpoints`, integrate boundary loads
 and sources on triangular faces at the three reference edge midpoints.
 Use a weight of 1/6 times the local surface Jacobian at each point on

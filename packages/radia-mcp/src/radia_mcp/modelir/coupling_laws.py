@@ -113,6 +113,30 @@ def _validate_force_stress(stage, prims, coupling, quantity, source):
                 _fail(coupling, stress, "source field uses a nonlinear magnetic B-H law")
 
 
+def _validate_heat_quadrature(stage, coupling, quantity, source):
+    name = "coupling:heatQuadrature"
+    if _value(coupling, name) is None:
+        return
+    rule = _token(coupling, name, ("four_point", "edge_midpoints"))
+    expected = "electromagnetic_loss" if rule == "four_point" else "joule_heating"
+    if quantity != expected:
+        _fail(coupling, name, f"{rule} with {quantity} requires {expected}")
+    if rule == "four_point":
+        components = _value(coupling, "coupling:lossComponents") or ()
+        if set(components).intersection(("conduction", "dielectric")):
+            _fail(coupling, name, f"got {list(components)}, expected core-loss components")
+        return
+    formulation = _value(_prim(stage, source), "field:formulation")
+    if formulation not in _CONDUCTION:
+        _fail(coupling, name, f"got {formulation}, expected electric currents")
+    for path in _targets(coupling, "coupling:supports"):
+        support = _prim(stage, path)
+        if _value(support, "support:dimension") == 3 or _value(
+            support, "geometry:elementKind"
+        ) in ("tet4", "tet10", "prism6", "prism15", "pyr5", "hex8", "hex20"):
+            _fail(coupling, name, f"got volume support {path}, expected a face")
+
+
 def validate_coupling_laws(stage):
     """Check the field coupling vocabulary for ModelIR 1.1 and later."""
     require_schema_registration()
@@ -141,6 +165,7 @@ def validate_coupling_laws(stage):
             _fail(prim, "coupling:targetField", "requires a field different from the source")
         _validate_options(prim, quantity, source, frequency_studies)
         _validate_force_stress(stage, prims, prim, quantity, source)
+        _validate_heat_quadrature(stage, prim, quantity, source)
         if _value(prim, name) is not None:
             if quantity == "thermoelastic_damping":
                 _fail(prim, name, "not used with thermoelastic_damping")
