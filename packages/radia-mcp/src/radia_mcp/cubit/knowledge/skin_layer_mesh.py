@@ -147,6 +147,10 @@ cone and plane cuts are needed on either route.
 - `radia.ih_fembem.VolumeFEMBEMSource` takes this mesh with `planes=None`. It uses
   every boundary element of the mesh, so remove the faces between shells from the
   boundary list first, and check that the curved points do not move.
+- Close the coil current before computing its incident field. A path that stops
+  at the two terminals gives an H with nonzero circulation on the workpiece, and
+  the solver refuses it. Join the ends along the feed, or straight if the feed
+  is far away, and measure how much the field on the workpiece changes.
 - Its dense boundary matrices grow with the square of the number of surface
   elements. Coarsen the surface where the field is weak. The layer count adds
   no boundary unknowns.
