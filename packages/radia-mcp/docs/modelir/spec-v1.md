@@ -2225,6 +2225,14 @@ Here n is the outward unit normal and x is the position in metres.
 For a vector u, grad(u)[i,j] is the derivative of u[i] in direction j.
 Divergence contracts the last index. The product * requires a scalar operand.
 
+A quadrature word applies to the stated part of the weak integrand, within the scope of that word.
+A term without a word has no authored rule, and the reader states its own.
+
+Constants used by the coefficient relations. A reader using other values states them.
+
+- `eps0 = 8.8541878128e-12` F/m
+- `mu0 = 4*pi*1e-7` H/m
+
 ### heat
 
 Formulations `thermal`, `heat_transfer`. Studies `stationary`, `transient`.
@@ -2254,6 +2262,13 @@ Unknown `T` and test `v` have rank 0.
 | `convection` | surface | `h*(T-Ta)` | `h*(T-Ta)*v` | — | — | `conduction` | `boundary:kind = convection` |
 | `heat_flux` | surface | `q` | `q*v` | — | — | `conduction` | `boundary:kind = prescribed_flux` |
 
+| Term | Quadrature word | Integrand |
+|---|---|---|
+| `conduction` | `field:stiffnessQuadrature` | `dot(matmul(k,grad(T)),grad(v))` |
+| `convection` | `field:boundaryMatrixQuadrature` | `h*T*v` |
+| `convection` | `field:surfaceQuadrature` | `-h*Ta*v` |
+| `heat_flux` | `field:surfaceQuadrature` | `q*v` |
+
 - The two Joule terms exclude each other. The phasor term is the time average over one period and takes the electric field as -grad(V) only: no induced part.
 - V, Vr and Vi are solution fields. Convert RMS phasors to peak before using the phasor term.
 - Q denotes local volumetric heating; a uniform total heat input gives Q equal to power divided by support volume.
@@ -2269,7 +2284,7 @@ Unknown `phi` and test `v` have rank 0.
 | `eps` | 2 | F/m | permittivity | `material:relativePermittivity`, `material:relativePermittivityTensor` | `eps0*(relative_tensor if supplied else relative_scalar*identity(3))` |
 | `rho` | 0 | C/m^3 | charge per volume | `distributedSource:volumeChargeDensity` | — |
 | `s` | 0 | C/m^2 | charge per area on the face | `boundary:surfaceChargeDensity` | — |
-| `e` | 0 | F/m | permittivity of the homogeneous medium at the open boundary | `material:relativePermittivity` | `eps0*relativePermittivity` |
+| `e` | 0 | F/m | permittivity of the region adjoining the open boundary face | `material:relativePermittivity` | `eps0*relativePermittivity` |
 | `o` | 1 | m | centre of the open boundary | `boundary:asymptoticOrigin` | — |
 
 
@@ -2279,6 +2294,16 @@ Unknown `phi` and test `v` have rank 0.
 | `volume_charge` | volume | `-rho` | `-rho*v` | — | — | — | — |
 | `surface_charge` | surface | `-s` | `-s*v` | — | — | `permittivity` | — |
 | `asymptotic_open_1` | surface | `e*dot(n,x-o)/dot(x-o,x-o)*phi` | `e*dot(n,x-o)/dot(x-o,x-o)*phi*v` | — | — | `permittivity` | `boundary:kind = asymptotic_open` |
+
+| Term | Quadrature word | Integrand |
+|---|---|---|
+| `permittivity` | `field:stiffnessQuadrature` | `dot(matmul(eps,grad(phi)),grad(v))` |
+| `surface_charge` | `field:surfaceQuadrature` | `-s*v` |
+| `asymptotic_open_1` | `field:boundaryMatrixQuadrature` | `e*dot(n,x-o)/dot(x-o,x-o)*phi*v` |
+
+| Constraint | Selection | Equal over the support | Integral over the support | Value | Meaning |
+|---|---|---|---|---|---|
+| `floating_conductor` | `boundary:kind = floating_conductor` | `phi` | `dot(matmul(eps,grad(phi)),n)` | `0` | Each record has one unknown potential, shared by disconnected closed surfaces. The total is the charge of the conductor. |
 
 - asymptotic_open_1 is exact for a point charge at o; eps at the face is e times the identity.
 - The surface charge term uses the outward electric displacement on the modeled side with zero exterior field.
@@ -2292,16 +2317,24 @@ Unknown `V` and test `v` have rank 0.
 | Coefficient | Rank | Unit | Meaning | Attributes | Relation |
 |---|---|---|---|---|---|
 | `sigma` | 2 | S/m | electric conductivity | `material:electricConductivity`, `material:electricConductivityTensor`, `material:resistivity` | `sigma_tensor if supplied else (sigma_scalar if supplied else 1/resistivity)*identity(3)` |
-| `j` | 0 | A/m^2 | current density into the body. No ModelIR attribute directly supplies this coefficient. | — | — |
+| `j` | 0 | A/m^2 | Given local current density into the body. No ModelIR attribute directly supplies this coefficient. | — | — |
 
 
 | Term | Domain | Strong | Weak | Flux | Conormal | Closes | Selection |
 |---|---|---|---|---|---|---|---|
 | `conduction` | volume | `-div(matmul(sigma,grad(V)))` | `dot(matmul(sigma,grad(V)),grad(v))` | `matmul(sigma,grad(V))*v` | `dot(matmul(sigma,grad(V)),n)` | — | — |
-| `current_in` | surface | `-j` | `-j*v` | — | — | `conduction` | `boundary:kind = prescribed_current` |
+| `current_in` | surface | `-j` | `-j*v` | — | — | `conduction` | — |
+
+| Term | Quadrature word | Integrand |
+|---|---|---|
+| `current_in` | `field:surfaceQuadrature` | `-j*v` |
+
+| Constraint | Selection | Equal over the support | Integral over the support | Value | Meaning |
+|---|---|---|---|---|---|
+| `current_electrode` | `boundary:kind = prescribed_current` | `V` | `dot(matmul(sigma,grad(V)),n)` | `boundary:current` | Each record has one unknown potential. The total is the current entering the field region. |
 
 - No net current may enter a body whose potential is nowhere given.
-- For prescribed_current the support is equipotential and its integrated inward current is prescribed. The local j is determined by the solution.
+- The current_in term needs a known local density. prescribed_current gives only the total and is a constraint.
 
 ### acoustic_frequency
 
@@ -2321,6 +2354,10 @@ Unknown `p` and test `v` have rank 0.
 | `stiffness` | volume | `-div(grad(p)/rho)` | `dot(grad(p),grad(v))/rho` | `grad(p)/rho*v` | `dot(grad(p),n)/rho` | — | — |
 | `mass` | volume | `-w**2/K*p` | `-w**2/K*p*v` | — | — | — | `study:kind = frequency` |
 | `normal_acceleration` | surface | `-a` | `-a*v` | — | — | `stiffness` | `boundary:kind = normal_particle_velocity` |
+
+| Term | Quadrature word | Integrand |
+|---|---|---|
+| `normal_acceleration` | `field:surfaceQuadrature` | `-a*v` |
 
 - a is inward acceleration. For outward velocity phasor U, a = -i*w*U under exp(+jwt) and a = +i*w*U under exp(-jwt). Use the same peak or RMS convention for pressure and velocity.
 - Sound speed is real. Losses and moving media are outside this record.
@@ -2345,6 +2382,13 @@ Unknown `u` and test `v` have rank 1.
 | `stiffness` | volume | `-div(la*div(u)*identity(3) + 2*mu*sym(grad(u)))` | `inner(la*div(u)*identity(3) + 2*mu*sym(grad(u)),sym(grad(v)))` | `matmul(la*div(u)*identity(3) + 2*mu*sym(grad(u)),v)` | `matmul(la*div(u)*identity(3) + 2*mu*sym(grad(u)),n)` | — | — |
 | `body_force` | volume | `-f` | `-dot(f,v)` | — | — | — | `source:kind = body_force` |
 | `traction` | surface | `-t` | `-dot(t,v)` | — | — | `stiffness` | `boundary:kind = mechanical_surface_load` |
+
+| Term | Quadrature word | Integrand |
+|---|---|---|
+| `mass` | `field:massQuadrature` | `rho*dot(dt(dt(u)),v)` |
+| `stiffness` | `field:stiffnessQuadrature` | `inner(la*div(u)*identity(3) + 2*mu*sym(grad(u)),sym(grad(v)))` |
+| `body_force` | `field:bodyForceQuadrature` | `-dot(f,v)` |
+| `traction` | `field:surfaceQuadrature` | `-dot(t,v)` |
 
 - Isotropic.
 - Anisotropic stiffness is outside this isotropic law.
@@ -2377,6 +2421,12 @@ Selection requires `field:finiteStrainLaw = green_lagrange_linear`.
 | `body_force` | volume | `-f` | `-dot(f,v)` | — | — | — | `source:kind = body_force` |
 | `traction` | surface | `-t` | `-dot(t,v)` | — | — | `stiffness` | `boundary:kind = mechanical_surface_load` |
 
+| Term | Quadrature word | Integrand |
+|---|---|---|
+| `stiffness` | `field:stiffnessQuadrature` | `inner(P,grad(v))` |
+| `body_force` | `field:bodyForceQuadrature` | `-dot(f,v)` |
+| `traction` | `field:surfaceQuadrature` | `-dot(t,v)` |
+
 - All integrals, x and n belong to the undeformed body. Isotropic. The stress is linear in the strain E, the equation is nonlinear in u: this is the residual, not a linearised operator.
 - Anisotropic stiffness is outside this isotropic law.
 - Eigenfrequencies about a deformed state use the tangent of this residual.
@@ -2402,11 +2452,18 @@ Unknown `A` and test `v` have rank 1.
 | `source_current` | volume | `-J` | `-dot(J,v)` | — | — | — | `source:kind = current_density` |
 | `surface_current` | surface | `-K` | `-dot(K,v)` | — | — | `curl_curl`, `remanence` | — |
 
+| Term | Quadrature word | Integrand |
+|---|---|---|
+| `curl_curl` | `field:magneticQuadrature` | `dot(matmul(nu,curl(A)),curl(v))` |
+| `remanence` | `field:magneticQuadrature` | `-dot(matmul(nu,Br),curl(v))` |
+| `surface_current` | `field:surfaceQuadrature` | `-dot(K,v)` |
+
 - Solvable only if div J = 0 in every region, J . n is continuous across interfaces, and on natural faces J . n equals the surface divergence of K.
 - A is fixed only up to a gradient. The gauge is not part of this record; the reader states it. Flux density and field strength do not depend on it.
 - K flows on the outer face, n points outward and the field strength outside is zero: n x (0 - H) = K, so H x n = K.
 - The order-2 asymptotic open boundary has a surface curl operator and uses its separate specification.
 - nu may depend on the magnitude of curl(A) through a material curve. The terms then are the residual of a nonlinear equation. Hysteresis and demagnetization models are outside this record.
+- field:magneticQuadrature integrates H(B) . curl(v), the sum of the curl_curl and remanence terms, and has no effect when every material is linear.
 
 
 ## Typed USD schema

@@ -145,6 +145,9 @@ def test_strong_weak_identity(law):
     volume_fluxes = {term["name"] for term in entry["terms"] if term["flux"]}
     for term in entry["terms"]:
         assert set(term["closes"]) <= volume_fluxes, (law, term["name"])
+        if term["quadrature"]:
+            parts = sum(evaluate(part["integrand"]) for part in term["quadrature"])
+            assert sp.expand(parts - evaluate(term["weak"])) == 0, (law, term["name"], "quadrature")
         errors = identity_errors(entry, term, evaluate, values)
         assert not errors, (law, term["name"], errors)
         test = entry["test"] if not entry["rank"] else f"{entry['test']}[1]"
@@ -412,7 +415,12 @@ def test_schema_links_and_expression_names(law):
         {"field:formulation": entry["formulations"], "study:kind": entry["study_kinds"]},
         entry.get("selectors", {}),
         *(term["words"] for term in entry["terms"]),
+        *(item["words"] for item in entry["constraints"]),
     ]
+    rules = {part["attribute"] for term in entry["terms"] for part in term["quadrature"]}
+    assert rules <= properties.keys(), (law, rules)
+    for item in entry["constraints"]:
+        assert item["value"] == 0 or item["value"] in properties, (law, item)
     for term in entry["terms"]:
         assert set(term["words"].get("study:kind", ())) <= set(entry["study_kinds"]), (law, term["name"])
     for words in selectors:
@@ -434,6 +442,30 @@ def test_schema_links_and_expression_names(law):
                 assert dependencies <= available, (law, term["name"], key, dependencies - available)
                 used.update(dependencies)
     assert set(declarations) <= used, (law, set(declarations) - used)
+
+
+def test_constants_match_the_package():
+    from radia_mcp.modelir import laws, machine_laws
+
+    constants = forms.standard_forms()["constants"]
+    actual = {name: forms.value(item["value"], {"pi": float(pi)}, {}, lambda a, b: a * b)
+              for name, item in constants.items()}
+    expected = {"eps0": laws._EPSILON_0, "mu0": machine_laws._MU0}
+    assert actual == pytest.approx(expected, rel=1e-14, abs=0)
+
+
+def test_integral_constraints():
+    """Uniform total through a bar end and flux out of a charged ball fix the signs."""
+    bar, ball = (CATALOGUE[law]["constraints"][0] for law in ("steady_current", "electrostatic"))
+    sigma, eps, area, total, radius = R(3), R(5), R(2), R(7), R(4)
+    bar_value = evaluator(CATALOGUE["steady_current"], dict(
+        sigma=sigma * I3, V=total * x / (sigma * area), n=ex))(bar["total"])
+    assert sp.simplify(bar_value * area) == total  # the current enters at the higher potential
+    normal = vec(-1, 0, 0)  # outward from the field region, into the conductor
+    potential = total / (4 * pi * eps * sp.sqrt(r2))
+    charge = evaluator(CATALOGUE["electrostatic"], dict(
+        eps=eps * I3, phi=potential, n=normal))(ball["total"]).subs({x: radius, y: 0, z: 0})
+    assert sp.simplify(charge * 4 * pi * radius**2) == total  # positive charge on the conductor
 
 
 REFUSED = [

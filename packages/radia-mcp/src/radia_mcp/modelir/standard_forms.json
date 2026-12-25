@@ -1,5 +1,15 @@
 {
   "space": "Three-dimensional Cartesian models only.",
+  "constants": {
+    "eps0": {
+      "unit": "F/m",
+      "value": "8.8541878128e-12"
+    },
+    "mu0": {
+      "unit": "H/m",
+      "value": "4*pi*1e-7"
+    }
+  },
   "interfaces": "The strong form holds inside each region. At a material interface without a source on it and without given values the weak form gives continuity of flux . n of the volume terms together: normal flux (scalar), traction (elastic), tangential field strength (magnetic).",
   "forms": {
     "heat": {
@@ -102,7 +112,8 @@
             "study:kind": [
               "transient"
             ]
-          }
+          },
+          "quadrature": []
         },
         {
           "name": "conduction",
@@ -112,7 +123,13 @@
           "flux": "matmul(k,grad(T))*v",
           "conormal": "dot(matmul(k,grad(T)),n)",
           "closes": [],
-          "words": {}
+          "words": {},
+          "quadrature": [
+            {
+              "attribute": "field:stiffnessQuadrature",
+              "integrand": "dot(matmul(k,grad(T)),grad(v))"
+            }
+          ]
         },
         {
           "name": "volume_heat",
@@ -126,7 +143,8 @@
             "source:kind": [
               "heat_source"
             ]
-          }
+          },
+          "quadrature": []
         },
         {
           "name": "joule_heat_steady",
@@ -143,7 +161,8 @@
             "coupling:temporalMode": [
               "stationary"
             ]
-          }
+          },
+          "quadrature": []
         },
         {
           "name": "joule_heat_peak_phasor",
@@ -160,7 +179,8 @@
             "coupling:temporalMode": [
               "period_average"
             ]
-          }
+          },
+          "quadrature": []
         },
         {
           "name": "convection",
@@ -176,7 +196,17 @@
             "boundary:kind": [
               "convection"
             ]
-          }
+          },
+          "quadrature": [
+            {
+              "attribute": "field:boundaryMatrixQuadrature",
+              "integrand": "h*T*v"
+            },
+            {
+              "attribute": "field:surfaceQuadrature",
+              "integrand": "-h*Ta*v"
+            }
+          ]
         },
         {
           "name": "heat_flux",
@@ -192,7 +222,13 @@
             "boundary:kind": [
               "prescribed_flux"
             ]
-          }
+          },
+          "quadrature": [
+            {
+              "attribute": "field:surfaceQuadrature",
+              "integrand": "q*v"
+            }
+          ]
         }
       ],
       "notes": [
@@ -209,7 +245,8 @@
         "stationary",
         "transient"
       ],
-      "definitions": []
+      "definitions": [],
+      "constraints": []
     },
     "electrostatic": {
       "unknown": "phi",
@@ -245,7 +282,7 @@
         "e": {
           "rank": 0,
           "unit": "F/m",
-          "meaning": "permittivity of the homogeneous medium at the open boundary",
+          "meaning": "permittivity of the region adjoining the open boundary face",
           "attributes": [
             "material:relativePermittivity"
           ],
@@ -269,7 +306,13 @@
           "flux": "matmul(eps,grad(phi))*v",
           "conormal": "dot(matmul(eps,grad(phi)),n)",
           "closes": [],
-          "words": {}
+          "words": {},
+          "quadrature": [
+            {
+              "attribute": "field:stiffnessQuadrature",
+              "integrand": "dot(matmul(eps,grad(phi)),grad(v))"
+            }
+          ]
         },
         {
           "name": "volume_charge",
@@ -279,7 +322,8 @@
           "flux": null,
           "conormal": null,
           "closes": [],
-          "words": {}
+          "words": {},
+          "quadrature": []
         },
         {
           "name": "surface_charge",
@@ -291,7 +335,13 @@
           "weak": "-s*v",
           "flux": null,
           "conormal": null,
-          "words": {}
+          "words": {},
+          "quadrature": [
+            {
+              "attribute": "field:surfaceQuadrature",
+              "integrand": "-s*v"
+            }
+          ]
         },
         {
           "name": "asymptotic_open_1",
@@ -307,7 +357,13 @@
             "boundary:kind": [
               "asymptotic_open"
             ]
-          }
+          },
+          "quadrature": [
+            {
+              "attribute": "field:boundaryMatrixQuadrature",
+              "integrand": "e*dot(n,x-o)/dot(x-o,x-o)*phi*v"
+            }
+          ]
         }
       ],
       "notes": [
@@ -321,7 +377,21 @@
       "study_kinds": [
         "stationary"
       ],
-      "definitions": []
+      "definitions": [],
+      "constraints": [
+        {
+          "name": "floating_conductor",
+          "words": {
+            "boundary:kind": [
+              "floating_conductor"
+            ]
+          },
+          "equal": "phi",
+          "total": "dot(matmul(eps,grad(phi)),n)",
+          "value": 0,
+          "meaning": "Each record has one unknown potential, shared by disconnected closed surfaces. The total is the charge of the conductor."
+        }
+      ]
     },
     "steady_current": {
       "unknown": "V",
@@ -342,7 +412,7 @@
         "j": {
           "rank": 0,
           "unit": "A/m^2",
-          "meaning": "current density into the body. No ModelIR attribute directly supplies this coefficient.",
+          "meaning": "Given local current density into the body. No ModelIR attribute directly supplies this coefficient.",
           "attributes": []
         }
       },
@@ -355,7 +425,8 @@
           "flux": "matmul(sigma,grad(V))*v",
           "conormal": "dot(matmul(sigma,grad(V)),n)",
           "closes": [],
-          "words": {}
+          "words": {},
+          "quadrature": []
         },
         {
           "name": "current_in",
@@ -367,16 +438,18 @@
           "weak": "-j*v",
           "flux": null,
           "conormal": null,
-          "words": {
-            "boundary:kind": [
-              "prescribed_current"
-            ]
-          }
+          "words": {},
+          "quadrature": [
+            {
+              "attribute": "field:surfaceQuadrature",
+              "integrand": "-j*v"
+            }
+          ]
         }
       ],
       "notes": [
         "No net current may enter a body whose potential is nowhere given.",
-        "For prescribed_current the support is equipotential and its integrated inward current is prescribed. The local j is determined by the solution."
+        "The current_in term needs a known local density. prescribed_current gives only the total and is a constraint."
       ],
       "formulations": [
         "electric_currents"
@@ -384,7 +457,21 @@
       "study_kinds": [
         "stationary"
       ],
-      "definitions": []
+      "definitions": [],
+      "constraints": [
+        {
+          "name": "current_electrode",
+          "words": {
+            "boundary:kind": [
+              "prescribed_current"
+            ]
+          },
+          "equal": "V",
+          "total": "dot(matmul(sigma,grad(V)),n)",
+          "value": "boundary:current",
+          "meaning": "Each record has one unknown potential. The total is the current entering the field region."
+        }
+      ]
     },
     "acoustic_frequency": {
       "unknown": "p",
@@ -438,7 +525,8 @@
           "flux": "grad(p)/rho*v",
           "conormal": "dot(grad(p),n)/rho",
           "closes": [],
-          "words": {}
+          "words": {},
+          "quadrature": []
         },
         {
           "name": "mass",
@@ -452,7 +540,8 @@
             "study:kind": [
               "frequency"
             ]
-          }
+          },
+          "quadrature": []
         },
         {
           "name": "normal_acceleration",
@@ -468,7 +557,13 @@
             "boundary:kind": [
               "normal_particle_velocity"
             ]
-          }
+          },
+          "quadrature": [
+            {
+              "attribute": "field:surfaceQuadrature",
+              "integrand": "-a*v"
+            }
+          ]
         }
       ],
       "notes": [
@@ -481,7 +576,8 @@
       "study_kinds": [
         "frequency"
       ],
-      "definitions": []
+      "definitions": [],
+      "constraints": []
     },
     "elastic_small": {
       "unknown": "u",
@@ -550,7 +646,13 @@
               "frequency",
               "eigenfrequency"
             ]
-          }
+          },
+          "quadrature": [
+            {
+              "attribute": "field:massQuadrature",
+              "integrand": "rho*dot(dt(dt(u)),v)"
+            }
+          ]
         },
         {
           "name": "stiffness",
@@ -560,7 +662,13 @@
           "flux": "matmul(la*div(u)*identity(3) + 2*mu*sym(grad(u)),v)",
           "conormal": "matmul(la*div(u)*identity(3) + 2*mu*sym(grad(u)),n)",
           "closes": [],
-          "words": {}
+          "words": {},
+          "quadrature": [
+            {
+              "attribute": "field:stiffnessQuadrature",
+              "integrand": "inner(la*div(u)*identity(3) + 2*mu*sym(grad(u)),sym(grad(v)))"
+            }
+          ]
         },
         {
           "name": "body_force",
@@ -574,7 +682,13 @@
             "source:kind": [
               "body_force"
             ]
-          }
+          },
+          "quadrature": [
+            {
+              "attribute": "field:bodyForceQuadrature",
+              "integrand": "-dot(f,v)"
+            }
+          ]
         },
         {
           "name": "traction",
@@ -590,7 +704,13 @@
             "boundary:kind": [
               "mechanical_surface_load"
             ]
-          }
+          },
+          "quadrature": [
+            {
+              "attribute": "field:surfaceQuadrature",
+              "integrand": "-dot(t,v)"
+            }
+          ]
         }
       ],
       "notes": [
@@ -608,7 +728,8 @@
         "frequency",
         "eigenfrequency"
       ],
-      "definitions": []
+      "definitions": [],
+      "constraints": []
     },
     "elastic_green_lagrange_linear": {
       "unknown": "u",
@@ -693,7 +814,8 @@
             "study:kind": [
               "transient"
             ]
-          }
+          },
+          "quadrature": []
         },
         {
           "name": "stiffness",
@@ -703,7 +825,13 @@
           "flux": "matmul(transpose(P),v)",
           "conormal": "matmul(P,n)",
           "closes": [],
-          "words": {}
+          "words": {},
+          "quadrature": [
+            {
+              "attribute": "field:stiffnessQuadrature",
+              "integrand": "inner(P,grad(v))"
+            }
+          ]
         },
         {
           "name": "body_force",
@@ -717,7 +845,13 @@
             "source:kind": [
               "body_force"
             ]
-          }
+          },
+          "quadrature": [
+            {
+              "attribute": "field:bodyForceQuadrature",
+              "integrand": "-dot(f,v)"
+            }
+          ]
         },
         {
           "name": "traction",
@@ -733,7 +867,13 @@
             "boundary:kind": [
               "mechanical_surface_load"
             ]
-          }
+          },
+          "quadrature": [
+            {
+              "attribute": "field:surfaceQuadrature",
+              "integrand": "-dot(t,v)"
+            }
+          ]
         }
       ],
       "notes": [
@@ -753,7 +893,8 @@
         "field:finiteStrainLaw": [
           "green_lagrange_linear"
         ]
-      }
+      },
+      "constraints": []
     },
     "magnetostatic_A": {
       "unknown": "A",
@@ -806,7 +947,13 @@
           "flux": "cross(v,matmul(nu,curl(A)))",
           "conormal": "cross(matmul(nu,curl(A)),n)",
           "closes": [],
-          "words": {}
+          "words": {},
+          "quadrature": [
+            {
+              "attribute": "field:magneticQuadrature",
+              "integrand": "dot(matmul(nu,curl(A)),curl(v))"
+            }
+          ]
         },
         {
           "name": "remanence",
@@ -816,7 +963,13 @@
           "flux": "-cross(v,matmul(nu,Br))",
           "conormal": "-cross(matmul(nu,Br),n)",
           "closes": [],
-          "words": {}
+          "words": {},
+          "quadrature": [
+            {
+              "attribute": "field:magneticQuadrature",
+              "integrand": "-dot(matmul(nu,Br),curl(v))"
+            }
+          ]
         },
         {
           "name": "source_current",
@@ -830,7 +983,8 @@
             "source:kind": [
               "current_density"
             ]
-          }
+          },
+          "quadrature": []
         },
         {
           "name": "surface_current",
@@ -843,7 +997,13 @@
           "weak": "-dot(K,v)",
           "flux": null,
           "conormal": null,
-          "words": {}
+          "words": {},
+          "quadrature": [
+            {
+              "attribute": "field:surfaceQuadrature",
+              "integrand": "-dot(K,v)"
+            }
+          ]
         }
       ],
       "notes": [
@@ -851,7 +1011,8 @@
         "A is fixed only up to a gradient. The gauge is not part of this record; the reader states it. Flux density and field strength do not depend on it.",
         "K flows on the outer face, n points outward and the field strength outside is zero: n x (0 - H) = K, so H x n = K.",
         "The order-2 asymptotic open boundary has a surface curl operator and uses its separate specification.",
-        "nu may depend on the magnitude of curl(A) through a material curve. The terms then are the residual of a nonlinear equation. Hysteresis and demagnetization models are outside this record."
+        "nu may depend on the magnitude of curl(A) through a material curve. The terms then are the residual of a nonlinear equation. Hysteresis and demagnetization models are outside this record.",
+        "field:magneticQuadrature integrates H(B) . curl(v), the sum of the curl_curl and remanence terms, and has no effect when every material is linear."
       ],
       "formulations": [
         "magnetostatic",
@@ -860,7 +1021,8 @@
       "study_kinds": [
         "stationary"
       ],
-      "definitions": []
+      "definitions": [],
+      "constraints": []
     }
   }
 }

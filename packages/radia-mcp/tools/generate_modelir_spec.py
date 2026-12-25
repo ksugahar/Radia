@@ -175,7 +175,13 @@ def standard_forms_chapter():
     lines = ["", catalogue["space"], "", catalogue["interfaces"], "",
              "Here n is the outward unit normal and x is the position in metres.",
              "For a vector u, grad(u)[i,j] is the derivative of u[i] in direction j.",
-             "Divergence contracts the last index. The product * requires a scalar operand.", ""]
+             "Divergence contracts the last index. The product * requires a scalar operand.", "",
+             "A quadrature word applies to the stated part of the weak integrand, within the scope of that word.",
+             "A term without a word has no authored rule, and the reader states its own.", "",
+             "Constants used by the coefficient relations. A reader using other values states them.", ""]
+    lines.extend(f"- `{symbol} = {constant['value']}` {constant['unit']}"
+                 for symbol, constant in catalogue["constants"].items())
+    lines.append("")
     for name, form in catalogue["forms"].items():
         formulations = ", ".join(f"`{item}`" for item in form["formulations"])
         studies = ", ".join(f"`{item}`" for item in form["study_kinds"])
@@ -205,6 +211,19 @@ def standard_forms_chapter():
                               for token in tokens) or "—"
             cells = [f"`{term['name']}`", term["domain"], *expressions, closes, words]
             lines.append("| " + " | ".join(cells) + " |")
+        parts = [(term["name"], part) for term in form["terms"] for part in term["quadrature"]]
+        if parts:
+            lines.extend(["", "| Term | Quadrature word | Integrand |", "|---|---|---|"])
+            lines.extend(f"| `{name}` | `{part['attribute']}` | `{part['integrand']}` |"
+                         for name, part in parts)
+        if form["constraints"]:
+            lines.extend(["", "| Constraint | Selection | Equal over the support | Integral over the support | Value | Meaning |",
+                          "|---|---|---|---|---|---|"])
+        for item in form["constraints"]:
+            words = ", ".join(f"`{key} = {token}`" for key, tokens in item["words"].items()
+                              for token in tokens)
+            lines.append(f"| `{item['name']}` | {words} | `{item['equal']}` | `{item['total']}` | "
+                         f"`{item['value']}` | {item['meaning']} |")
         lines.extend(["", *(f"- {note}" for note in form["notes"]), ""])
     return lines
 
