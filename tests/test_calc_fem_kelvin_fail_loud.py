@@ -115,3 +115,28 @@ def test_periodic_kelvin_dc_peec_checks_all_free_rows(tmp_path, monkeypatch):
     assert residual <= solver.LINEAR_TRUE_RESIDUAL_LIMIT, residual
     expected = float(np.sum(circuit.L))
     assert result["L_peec"] == pytest.approx(expected), (result["L_peec"], expected)
+
+
+def test_unconverged_cocr_names_the_other_solvers():
+    """Guards: a COCR failure reaches the user with the solvers to try instead.
+
+    Assumes: one iteration cannot reach 1e-12 on this mesh.
+    """
+    import ngsolve as ng
+    from netgen.geom2d import unit_square
+    from radia.ams import COCRSolver
+
+    space = ng.H1(ng.Mesh(unit_square.GenerateMesh(maxh=0.3)), order=1, dirichlet=".*", complex=True)
+    u, v = space.TnT()
+    matrix = ng.BilinearForm((ng.grad(u) * ng.grad(v) + 1j * u * v) * ng.dx).Assemble().mat
+    rhs = ng.LinearForm((1 + ng.x) * v * ng.dx).Assemble().vec
+    solution = rhs.CreateVector()
+    projector = ng.Projector(space.FreeDofs(), True)
+
+    def run(maxiter):
+        cocr = COCRSolver(matrix, projector, freedofs=space.FreeDofs(), maxiter=maxiter, tol=1e-12)
+        return solver._ApplyCocr(cocr, rhs, solution, "ams", "--solver bddc_ams or --solver sparsecholesky")
+
+    assert run(300) is None
+    message = run(1)
+    assert "did not converge" in message and "--solver sparsecholesky" in message, message

@@ -6473,7 +6473,7 @@ def _solve_native_reduced_operator(
         solution = native.CreateColVector()
         solution.FV().NumPy()[:] = 0.0
         residual = native.CreateRowVector()
-        denominator = max(float(np.linalg.norm(source.FV().NumPy())), 1.0)
+        denominator = float(np.linalg.norm(source.FV().NumPy())) or 1.0
         total_iterations = 0
         relative_residual = np.inf
         refinement_count = 0

@@ -85,6 +85,17 @@ def _accepted_karl_impedance(iteration, max_iter, relative_change,
     return converged, (complex(impedance_used_for_solve) if converged else None)
 
 
+def _ApplyCocr(cocr, rhs, solution, solver, alternatives):
+    """Write the COCR solution; return an error that names other solvers, or None."""
+    try:
+        solution.data = cocr * rhs
+    except Exception as exc:
+        if "COCRSolver" not in str(exc):
+            raise
+        return f"solver={solver}: {exc}. Re-run with {alternatives}."
+    return None
+
+
 def _kelvin_gradient_gauge(fes, mesh):
     """Fix interior Kelvin gradient freedom by a boundary-rooted edge forest.
 
@@ -930,7 +941,11 @@ def SolveFiniteElement(vol_file="", fes_order=1,
                                        freedofs=fes.FreeDofs(),
                                        maxiter=krylov_maxiter, tol=1e-8,
                                        printrates=False)
-                gfu.vec.data = cocr * rhs_vec
+                cocr_error = _ApplyCocr(
+                    cocr, rhs_vec, gfu.vec, "ams",
+                    "--solver bddc_ams or --solver sparsecholesky")
+            if cocr_error:
+                return {"error": cocr_error}
             krylov_iterations.append(int(cocr.iterations))
             _log(f"AMS:COCR iters={cocr.iterations}")
 
@@ -983,7 +998,10 @@ def SolveFiniteElement(vol_file="", fes_order=1,
                                      freedofs=fes.FreeDofs(),
                                      maxiter=krylov_maxiter, tol=1e-10,
                                      printrates=False)
-                gfu.vec.data = cocr * rhs_vec
+                cocr_error = _ApplyCocr(
+                    cocr, rhs_vec, gfu.vec, "bddc_ams", "--solver sparsecholesky")
+            if cocr_error:
+                return {"error": cocr_error}
             krylov_iterations.append(int(cocr.iterations))
             _log(f"BDDC+AMS:COCR iters={cocr.iterations}")
         else:

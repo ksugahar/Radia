@@ -255,6 +255,35 @@ def test_matrix_free_inductance_uses_native_ngsolve_krylov(solver):
     assert info["passive_blocks"] is True
 
 
+@pytest.mark.parametrize("solver", ["gmres", "cocr"])
+@pytest.mark.parametrize("scale", [1.0, 1.0e-14])
+def test_reduced_solve_accuracy_does_not_depend_on_the_rhs_scale(solver, scale):
+    """Guards: small right-hand sides are solved to the same relative accuracy.
+
+    Assumes: one GMRES iteration per pass leaves work for the defect correction.
+    """
+    ng = pytest.importorskip("ngsolve")
+    points = np.array([[float(i), 0.3 * i * i, 0.0] for i in range(6)])
+    modes = np.zeros((6, 6, 3))
+    for i in range(6):
+        modes[i, i, 0] = 1.0 + 0.2 * i
+        modes[i, (i + 1) % 6, 0] = 0.5
+    system = vim.AssembleHybridVIM(
+        vim.VolumeCurrentBasis(points=points, weights=np.ones(6), current_modes=modes,
+                               names=[f"bulk{i}" for i in range(6)]),
+        sigma=2.0,
+        interaction=vim.HACApKSampledInteraction(
+            dimension=3, kernel_epsilon=0.2, cross_only=False, leaf_size=2),
+    )
+    s = 1j * 7.0
+    rhs = scale * np.arange(1.0, 7.0) * (1.0 + 0.5j)
+    expected = np.linalg.solve(system.resistance + s * system.inductance.to_dense(), rhs)
+    with ng.TaskManager():
+        actual = system.solve(s, rhs, solver=solver, max_iterations=3 if solver == "gmres" else None)
+    error = np.linalg.norm(actual - expected) / np.linalg.norm(expected)
+    assert error < 1.0e-8, f"{solver}, scale {scale}: relative error {error}"
+
+
 def test_sampled_planar_log_hacapk_matches_dense_reference():
     basis = vim.VolumeCurrentBasis(
         points=np.array(
