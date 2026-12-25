@@ -231,6 +231,7 @@ def test_solve_refuses_source_time_evaluation_before_route(tmp_path, mode):
 @pytest.mark.parametrize("word,token,form,kind,error", [
     ("timeIntegrationScheme", "backward_euler", "thermal", "transient", None),
     ("timeIntegrationScheme", "backward_euler", "elastic", "transient", "second-order.*Field"),
+    ("timeIntegrationScheme", "backward_euler", "acoustic", "transient", "second-order.*Field"),
     ("timeIntegrationScheme", "backward_euler", "electric_currents", "transient", "thermal"),
     ("timeIntegrationScheme", "backward_euler", "thermal", "stationary", "transient"),
     ("initialPrescribedValues", "prescribed", "thermal", "transient", None),

@@ -2090,8 +2090,9 @@ of v. Evaluate temperature and all temperature-dependent coefficients at
 those points.
 
 For stationary electric currents, `field:stiffnessQuadrature = four_point`
-integrates grad v · σ grad V on straight ten-node tetrahedra. The reader
-refuses temperature-dependent conductivity. Surface terms and Joule heat
+integrates grad v · σ grad V on ten-node tetrahedra. The elements may be
+curved; evaluate the element geometry at each point. The reader refuses
+temperature-dependent conductivity. Surface terms and Joule heat
 use separate integration rules.
 
 `field:massQuadrature = four_point | eleven_point` integrates mass on
@@ -2457,7 +2458,7 @@ Unknown `V` and test `v` have rank 0.
 |---|---|---|---|---|---|
 | `current_electrode` | `boundary:kind = prescribed_current` | `V` | `dot(matmul(sigma,grad(V)),n)` | `boundary:current` | Each record has one unknown potential. The total is the current entering the field region. |
 
-- Four-point stiffness quadrature applies only to stationary studies on straight ten-node tetrahedra with temperature-independent conductivity.
+- Four-point stiffness quadrature applies only to stationary studies on ten-node tetrahedra, straight or curved, with temperature-independent conductivity.
 - No net current may enter a body whose potential is nowhere given.
 - The current_in term needs a known local density. prescribed_current gives only the total and is a constraint.
 - In a transient study the same equation holds at each time with the values of that time. Charge accumulation is outside this record.

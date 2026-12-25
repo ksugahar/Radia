@@ -2090,8 +2090,9 @@ of v. Evaluate temperature and all temperature-dependent coefficients at
 those points.
 
 For stationary electric currents, `field:stiffnessQuadrature = four_point`
-integrates grad v · σ grad V on straight ten-node tetrahedra. The reader
-refuses temperature-dependent conductivity. Surface terms and Joule heat
+integrates grad v · σ grad V on ten-node tetrahedra. The elements may be
+curved; evaluate the element geometry at each point. The reader refuses
+temperature-dependent conductivity. Surface terms and Joule heat
 use separate integration rules.
 
 `field:massQuadrature = four_point | eleven_point` integrates mass on

@@ -52,6 +52,7 @@ def validate_field_geometry(stage):
 _STRUCTURAL = FORMULATIONS_BY_PHYSICS["elasticity"] + FORMULATIONS_BY_PHYSICS["piezoelectricity"]
 _THERMAL = FORMULATIONS_BY_PHYSICS["heat transfer"]
 _CURRENT = FORMULATIONS_BY_PHYSICS["electric currents"]
+_SECOND_ORDER_TIME = _STRUCTURAL + FORMULATIONS_BY_PHYSICS["acoustics"]
 _STIFFNESS = ("acoustic",) + _STRUCTURAL + FORMULATIONS_BY_PHYSICS["electrostatics"] + _THERMAL + _CURRENT
 _STUDY_KINDS = {"stationary", "transient", "frequency", "eigenfrequency", "linearized_buckling"}
 
@@ -94,7 +95,7 @@ def _validate_thermal_time_options(study):
               else [prim for prim in stage.Traverse() if prim.HasAPI("FieldAPI")])
     formulations = [(field.GetPath(), _value(field, "field:formulation")) for field in fields]
     if backward:
-        second_order = [str(path) for path, form in formulations if form in _STRUCTURAL]
+        second_order = [str(path) for path, form in formulations if form in _SECOND_ORDER_TIME]
         if second_order:
             _fail(study, scheme, f"second-order time fields: {', '.join(second_order)}")
         for parameter in ("newmarkBeta", "newmarkGamma", "timeIntegrationParameterMode"):

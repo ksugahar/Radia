@@ -466,7 +466,7 @@
         }
       ],
       "notes": [
-        "Four-point stiffness quadrature applies only to stationary studies on straight ten-node tetrahedra with temperature-independent conductivity.",
+        "Four-point stiffness quadrature applies only to stationary studies on ten-node tetrahedra, straight or curved, with temperature-independent conductivity.",
         "No net current may enter a body whose potential is nowhere given.",
         "The current_in term needs a known local density. prescribed_current gives only the total and is a constraint.",
         "In a transient study the same equation holds at each time with the values of that time. Charge accumulation is outside this record."
