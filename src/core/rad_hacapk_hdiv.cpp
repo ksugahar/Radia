@@ -5434,7 +5434,8 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHexDirectionalDerivative(
                 +", kind "+std::to_string(kindS)+" host "+std::to_string(hS)+") has length-scale ratio "
                 +std::to_string(ratio)+" > "+std::to_string(HexExponentialRuleMaxAnisotropy())
                 +", so its Gram block was integrated on the graded near tensor rule, which has no consistent "
-                "directional derivative.  Flat (thin-shell) hexes are solvable but not yet shape-differentiable.");
+                "directional derivative.  BDM1 (order 1) shape derivatives need HEX elements, and gaps between them, within "
+                "that length ratio; flatter elements can be solved, not shape-differentiated.");
     }
     if(kindT==kindS&&hT==hS)return kindT==0?HexVolumeSelfBlockDirectionalDerivative(hT,std::vector<double>(velocityT,velocityT+81)):HexFaceSelfBlockDirectionalDerivative(hT,std::vector<double>(velocityT,velocityT+27));
     // TOUCHING pairs take the same pair-domain Duffy rule the primal block
@@ -6482,7 +6483,7 @@ std::vector<double> RadHACApKChargeGram::HexVolumeSelfBlockDirectionalDerivative
                 + " has axis anisotropy " + std::to_string(ratio) + " > "
                 + std::to_string(HexExponentialRuleMaxAnisotropy())
                 + ", so its Gram block was integrated on the graded near tensor rule, which has no "
-                "consistent directional derivative.");
+                "consistent directional derivative.  BDM1 (order 1) shape derivatives need HEX elements within that length ratio.");
     }
     if (m_hexAffineOrder == 1 && HexPairDuffyEnabled())
         return QuadBlockHexPairDuffy(0, host, 0, host, 0,
@@ -6650,7 +6651,7 @@ std::vector<double> RadHACApKChargeGram::HexFaceSelfBlockDirectionalDerivative(
                 + " has axis anisotropy " + std::to_string(ratio) + " > "
                 + std::to_string(HexExponentialRuleMaxAnisotropy())
                 + ", so its Gram block was integrated on the graded near tensor rule, which has no "
-                "consistent directional derivative.");
+                "consistent directional derivative.  BDM1 (order 1) shape derivatives need HEX elements within that length ratio.");
     }
     if (m_hexAffineOrder == 1 && HexPairDuffyEnabled())
         return QuadBlockHexPairDuffy(1, host, 1, host, 0,

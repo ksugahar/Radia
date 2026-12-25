@@ -137,7 +137,7 @@ def test_a_routed_pair_refuses_its_shape_derivative():
     cells = np.asarray(cb["cell_nodes"]).reshape(-1, 27, 3)
     faces = np.asarray(cb["face_nodes"]).reshape(-1, 9, 3)
     velocity = np.array([0.021, -0.017, 0.013])
-    with pytest.raises(RuntimeError, match="length-scale ratio"):
+    with pytest.raises(RuntimeError, match=r"length-scale ratio .* > 5\.0.*BDM1 \(order 1\)"):
         gram.hex_charge_gram_directional_derivative(
             np.zeros_like(cells) + velocity, np.zeros_like(faces) + velocity)
 
