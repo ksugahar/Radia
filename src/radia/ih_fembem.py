@@ -1640,6 +1640,8 @@ class VolumeFEMBEMSource:
                 return split(preconditioner(combined(y)))
 
             target = 1e-7 if linear else max(1e-6, min(1e-2, 0.1 * error / rhs_norm))
+            if not linear:  # Solve no further than half of the remaining Newton tolerance.
+                target = max(target, min(.5, .5 * tolerance * rhs_norm / error))
             if general:
                 solver = ng.krylovspace.GMRESSolver(
                     mat=_RealKrylovOperator(len(x), lambda y: apply(precondition(y))),

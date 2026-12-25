@@ -438,3 +438,35 @@ def test_general_source_updates_conductivity_with_temperature():
         source.Update(600.)
     assert first > 0
     assert source.power / first == pytest.approx(2., rel=1e-3)
+
+
+def test_linear_solves_stop_at_the_remaining_newton_tolerance():
+    """Guards: the last linear solve reaches only what the Newton stop still needs.
+
+    Solving each step to a tenth of its residual hit the iteration limit on fine meshes.
+    """
+    from netgen.occ import OCCGeometry, Pnt, Sphere
+
+    class SaturatingMaterial:
+        def Conductivity(self, temperature):
+            return 5e6
+
+        def Reluctivity(self, temperature, amplitude):
+            scale, growth = 1 / (200 * 4e-7 * np.pi), 4 * amplitude**2
+            return scale * (1 + growth), scale * (1 + 3 * growth)
+
+    LimitThreads(2)
+    results = []
+    with ng.TaskManager():
+        mesh = ng.Mesh(OCCGeometry(Sphere(Pnt(0, 0, 0), .02)).GenerateMesh(maxh=.02))
+        h = ng.CF((0., 0., 2e5))
+        a = 2e-7 * np.pi * 2e5 * ng.CF((-ng.y, ng.x, 0.))
+        for tolerance in (1e-3, 1e-6):
+            source = VolumeFEMBEMSource(mesh, SaturatingMaterial(), 60., h, a, order=1,
+                                        nonlinear_tolerance=tolerance)
+            source.Update(293.)
+            assert source.update_work["relative_residuals"][-1] <= tolerance
+            results.append((source.power, source.update_work["krylov_steps"]))
+    (power, steps), (reference, strict) = results
+    assert power == pytest.approx(reference, rel=1e-3)
+    assert steps[-1] < strict[len(steps) - 1], (steps, strict)
