@@ -434,15 +434,6 @@ a += eps_reg * u * v * dx   # regularization (all domains) - distorts solution
 
 - Uniform sigma (all conducting): No regularization needed (COCR: 13 iters)
 
-### COCRSolver API
-
-```python
-# COCRSolver returns iterations via .iterations attribute (not .last_result)
-solver = COCRSolver(a.mat, pre, maxiter=500, tol=1e-10)
-gfu.vec.data = solver * f.vec
-print(f"Iterations: {solver.iterations}")  # Direct attribute, not .last_result
-```
-
 ### AMGPreconditioner: pybind11 Registration (Fixed in v3.1.1)
 
 **Symptom**: `NGException: Mult or MultAdd must be implemented for BaseMatrix!`
@@ -473,11 +464,18 @@ Use `AMSPreconditioner` from ams as a working replacement.
 ### COCRSolver API
 
 ```python
-# COCRSolver returns iterations via .iterations attribute (not .last_result)
-solver = COCRSolver(a.mat, pre, maxiter=500, tol=1e-10)
+# Pass freedofs whenever the space has constrained DOFs.
+solver = COCRSolver(a.mat, pre, freedofs=fes.FreeDofs(), maxiter=500, tol=1e-8)
 gfu.vec.data = solver * f.vec
 print(f"Iterations: {solver.iterations}")  # Direct attribute, not .last_result
 ```
+
+From Radia 5.8.0 the solver raises when it does not reach `tol` within `maxiter`
+or when the recurrence breaks down. Before that it returned the unconverged
+vector without an error, and a right-hand side with small values could stop
+early (relative residual 6e-4 for a requested 1e-9 in one eddy-current case).
+Without `freedofs` the residual on constrained rows cannot fall, so the solve
+raises. `tol` is relative; ask for a value the preconditioner can reach.
 
 ## Historical iron-core eddy-current benchmark
 
@@ -509,7 +507,7 @@ Iron-core eddy current (mu_r=1000, sigma=1e6, 30 kHz):
 ## Python API
 
 ```python
-from radia.ams import AMSPreconditioner, COCRSolver
+import radia.ams as ssn
 
 # Real Compact AMS (for real SPD HCurl magnetostatics)
 pre_real = ssn.AMSPreconditioner(
@@ -531,7 +529,7 @@ pre_complex = ssn.ComplexAMSPreconditioner(
     print_level=0)
 
 # COCR solver (complex-symmetric, short recurrence)
-solver = ssn.COCRSolver(a.mat, pre_complex, maxiter=500, tol=1e-10,
+solver = ssn.COCRSolver(a.mat, pre_complex, maxiter=500, tol=1e-8,
                         freedofs=fes.FreeDofs())
 gfu = GridFunction(fes)
 with TaskManager():
@@ -556,7 +554,7 @@ COCR (Sogabe-Zhang 2007) is optimal: short recurrence, minimizes ||A*r||.
 
 ```python
 # Standalone COCR
-solver = ssn.COCRSolver(a.mat, pre, maxiter=500, tol=1e-10)
+solver = ssn.COCRSolver(a.mat, pre, freedofs=fes.FreeDofs(), maxiter=500, tol=1e-8)
 gfu.vec.data = solver * f.vec
 
 # Via AMSSolver dispatch
@@ -885,14 +883,14 @@ pre = ComplexAMSPreconditioner(
     ndof_complex=fes.ndof)
 
 # --- Solve with COCR (Compact AMS is symmetric -> COCR optimal) ---
-solver = COCRSolver(a.mat, pre, maxiter=500, tol=1e-10,
+solver = COCRSolver(a.mat, pre, maxiter=500, tol=1e-8,
                         freedofs=fes.FreeDofs())
 gfu = GridFunction(fes)
 with TaskManager():
     gfu.vec.data = solver * f_vec.vec
 
 print(f"COCR converged in {solver.iterations} iterations")
-# Expected: ~117 iterations for conductor-in-air with eps=0.05*nu
+# 164 iterations with Radia 5.8.0. tol=1e-10 is not reached within 500: it raises.
 # For uniform sigma (Case A): ~13 iterations, no regularization needed
 ```"""
 

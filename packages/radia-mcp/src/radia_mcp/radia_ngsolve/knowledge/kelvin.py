@@ -2402,7 +2402,7 @@ B_cf = result["B_cf"]
   replace an unspecified pole piece by vacuum. P1 returned H, mu and B refer
   to the same assembled iterate; check both constitutive and iteration change.
 - The interface multiplier makes the assembled system symmetric indefinite:
-  use the direct solver on Radia 5.7.0. In a Radia release after 5.7.0, with
+  use the direct solver on Radia 5.7.0. From Radia 5.8.0, with
   `linear_solver="cg"` the solver first eliminates the matching trace
   constraints; the remaining primal system is SPD and is solved by
   AMG-preconditioned CG with a true-residual check. Only the small interface
@@ -2424,7 +2424,7 @@ materials beside B-H iron must be declared in `linear_mu_r_by_material`.
 
 ## Recommended route: total potential in the iron, AMG-CG
 
-A Radia release after 5.7.0 is required for the AMG-CG default, for
+Radia 5.8.0 or newer is required for the AMG-CG default, for
 `H = -grad(phi_total)` in linear iron, and for the strict source-trace
 gate with the simplified load API shown below. On 5.7.0 use the direct
 solver. For B-H iron set `source_potential_contract="total_hodge"`,
@@ -2432,7 +2432,7 @@ solver. For B-H iron set `source_potential_contract="total_hodge"`,
 to require the surface route. The 5.7.0 linear route retains the source
 remainder. For linked coils use the vector-potential formulation.
 
-Example for a Radia release after 5.7.0.
+Example for Radia 5.8.0 or newer.
 
 ```python
 import radia

@@ -221,9 +221,12 @@ import radia.ams as ssn
 from radia.ams import COCRSolver, ComplexAMSPreconditioner
 
 prec = ComplexAMSPreconditioner(a.mat, ...)
-solver = COCRSolver(a.mat, prec, tol=1e-10, maxiter=500)
-u_vec = solver.Solve(f.vec)
+solver = COCRSolver(a.mat, prec, freedofs=fes.FreeDofs(), tol=1e-8, maxiter=500)
+gfu.vec.data = solver * f.vec
 ```
+
+`freedofs` is required for a space with constrained DOFs. From Radia 5.8.0 the
+solver raises when it does not converge.
 
 See `radia_ngsolve` MCP tool `ams('ams')` for the full
 code recipe.

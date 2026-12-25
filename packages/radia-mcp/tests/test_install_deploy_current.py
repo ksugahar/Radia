@@ -13,9 +13,9 @@ from radia_mcp.radia_ngsolve.knowledge.release_workflow import (
 
 # The standalone MCP package test suite cannot import the monorepo controller.
 EXPECTED_RELEASE_LANES = {
-    "Windows CPU": ("github-hosted-windows", "hosted Windows"),
+    "Windows": ("github-hosted-windows", "hosted Windows"),
     "Linux CPU": ("github-hosted-linux", "hosted Linux"),
-    "radia-gpu": ("build host", "build-host workstation GPU"),
+    "Windows GPU modules": ("build host", "build-host workstation GPU"),
 }
 
 
@@ -65,10 +65,9 @@ def test_build_release_manual_matches_current_pipeline():
     release = text.split("## Release Checklist", 1)[1].split("## Wheel Build Details", 1)[0]
     assert "run_adopted_validation=true" in release
     assert "Windows" in release and "manylinux x86_64" in release
-    assert "CPU/GPU agreement on the build-host workstation GPU" in release
-    assert "passes at the GPU package SHA" in release
+    assert "exact wheel must pass CPU/GPU agreement on the build-host workstation GPU" in release
     assert "Once access is approved, Wisteria-A (A100) runs provide optional release evidence" in release
-    assert "exclude CUDA" in release
+    assert "bundles the\nCUDA modules" in release
     assert "CUDA MEX build is paused" in text
     assert "mkl>=2026,<2027" in text
     assert "NGSolve must be copied" not in text
@@ -134,9 +133,10 @@ def test_release_workflow_does_not_restore_coupled_mcp_policy():
     }
     assert documented_lanes == EXPECTED_RELEASE_LANES
     solver = get_install_deploy_documentation("release")
-    assert "Hosted Windows and manylinux x86_64 CPU wheels" in solver
-    assert "Release radia-gpu separately after radia" in solver
-    assert "agreement on the build-host workstation GPU at its own SHA" in solver
+    assert "Hosted Windows and manylinux x86_64 wheels" in solver
+    assert "The Windows wheel bundles the CUDA modules" in solver
+    assert "CPU/GPU agreement tests on the build-host\nworkstation GPU" in solver
+    assert 'pip install "radia[gpu]"' in solver
     assert "16 CPU cores on the same" in RELEASE_WORKFLOW
     assert "with the same input in the same job" in RELEASE_WORKFLOW
     assert "toolchain is confirmed at first use" in RELEASE_WORKFLOW
@@ -144,10 +144,8 @@ def test_release_workflow_does_not_restore_coupled_mcp_policy():
     assert "Once access is approved, Wisteria-A (A100) runs provide optional release evidence" in solver
     for text in (INSTALL_DEPLOY, RADIA_BUILD_AND_RELEASE, RELEASE_WORKFLOW):
         assert "gb200" not in text.casefold()
-        assert "compute capability 7.5 to 12.0 plus PTX" in RELEASE_WORKFLOW
+        assert "radia" + "-gpu" not in text
     assert "Release radia-simulink (CPU) after radia" in solver
-    assert "after radia-gpu" not in solver
-    assert "after radia-gpu" not in RELEASE_WORKFLOW
     for retired in (r"\bLAB\b", "md" + "x", "(?i)hi" + "bino", "QUAD", "four-machine", "simulink-candidate --"):
         assert not re.search(retired, RELEASE_WORKFLOW), retired
     assert "## version_pairs" in get_release_workflow_documentation("version_pairs")

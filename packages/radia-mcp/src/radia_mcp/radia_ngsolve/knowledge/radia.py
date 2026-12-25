@@ -2731,9 +2731,9 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File Build.ps1 -AxiFemOnly
 
 On the Windows build host, use MATLAB-bundled nvcc 12.8 for CUDA compile checks
 and run small Python CPU/GPU agreement on the workstation GPU in an isolated
-environment. The optional GPU agreement CI lane runs on that host, and the
-same CPU/GPU agreement at the package SHA qualifies a radia-gpu release. New
-CUDA work is only the radia.Field route: opt-in FP32 with
+environment. The GPU agreement CI lane runs on that host, and the exact
+Windows wheel must pass the same CPU/GPU agreement before release. Opt-in FP32
+for radia.Field is checked with
 |H_gpu - H_ref| <= 1e-5 sum_s |H_s| against the CPU FP64 oracle. Run Linux
 x86 CPU checks on the x86 partition. Simulink CPU MEX work follows in its own
 phase on the build host. The CUDA MEX build is paused for releases.
@@ -2770,13 +2770,12 @@ Run the impact preflight before pushing. Dispatch the hosted Windows and Linux
 CPU wheel lanes at the same main SHA with `run_adopted_validation=true`.
 `release.yml` verifies the two run receipts without uploading in dry-run mode.
 
-Freeze the candidate SHA and dependencies. Both hosted CPU wheels, Windows
+Freeze the candidate SHA and dependencies. Both hosted wheels, Windows
 and manylinux x86_64, must pass their suites and every adopted case.
-Use `release.yml` to verify both run IDs and SHA-256 digests. The CPU wheels exclude CUDA.
-Release radia-gpu after radia once CPU/GPU agreement on the build-host workstation GPU
-passes at the GPU package SHA. Once access is approved, Wisteria-A (A100) runs provide optional release evidence.
-radia-simulink (CPU) follows radia and does
-not wait for radia-gpu. The manifest binds submitted
+Use `release.yml` to verify both run IDs and SHA-256 digests. The Windows wheel bundles the
+CUDA modules, and that exact wheel must pass CPU/GPU agreement on the build-host workstation GPU.
+The Linux wheel is CPU-only. Once access is approved, Wisteria-A (A100) runs provide optional release evidence.
+radia-simulink (CPU) follows radia. The manifest binds submitted
 receipts to that SHA and the verified artifacts. The independent release owner
 checks the evidence before publication. Simulink follows its own package gate.
 

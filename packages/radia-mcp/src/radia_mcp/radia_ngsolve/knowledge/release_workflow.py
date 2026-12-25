@@ -44,14 +44,15 @@ The Radia publication workflow verifies both hosted receipts and wheel hashes fo
 
 | Lane | Build role | Validation role | Scope |
 |---|---|---|---|
-| Windows CPU | github-hosted-windows | hosted Windows | Required. The `windows-2022` wheel must pass its suite and every adopted case. |
+| Windows | github-hosted-windows | hosted Windows | Required. The `windows-2022` wheel must pass its suite and every adopted case. |
 | Linux CPU | github-hosted-linux | hosted Linux | Required. The manylinux x86_64 wheel must pass its suite and every adopted case. |
-| radia-gpu | build host | build-host workstation GPU | Separate from CPU, released after radia with passing CPU/GPU agreement at its SHA. Once access is approved, Wisteria-A (A100) runs provide optional release evidence. Windows x86_64 wheels target compute capability 7.5 to 12.0 plus PTX; only 7.5 is tested, and the release notes say so. |
+| Windows GPU modules | build host | build-host workstation GPU | Required. The exact Windows wheel with the bundled CUDA modules must pass CPU/GPU agreement. It carries native code for compute capability 7.5 and PTX for newer GPUs; only 7.5 is tested. Once access is approved, Wisteria-A (A100) runs provide optional release evidence. |
 
 The build host handles CPU development, pre-push checks, GPU agreement CI and
-the radia-gpu release check on its workstation GPU (compute capability 7.5). MATLAB-bundled
-nvcc 12.8 builds the GPU wheels for compute capability 7.5 to 12.0 plus PTX. New CUDA work is only the radia.Field route with opt-in FP32
-(|H_gpu - H_ref| <= 1e-5 sum_s |H_s| against the CPU FP64 oracle). Linux x86
+the GPU release check on its workstation GPU (compute capability 7.5). MATLAB-bundled
+nvcc 12.8 builds the CUDA modules at the candidate SHA. Newer GPUs compile the PTX
+on first use, which can take many minutes. Opt-in FP32 for radia.Field is checked with
+|H_gpu - H_ref| <= 1e-5 sum_s |H_s| against the CPU FP64 oracle. Linux x86
 CPU checks use the x86 partition.
 Wisteria-A (A100) is the planned GPU development host, pending access approval.
 Until then, GPU work is limited to small CPU/GPU agreement checks and GPU-only
@@ -62,11 +63,9 @@ Once access is approved, GPU speed comparisons use 16 CPU cores on the same
 Wisteria-A (A100) node, with the same input in the same job. The Wisteria-A
 toolchain is confirmed at first use.
 
-Publication uses both accepted CPU wheels unchanged. Changed bytes require new
-receipts. Release radia-simulink (CPU) after radia; it does not wait for
-radia-gpu. Publish radia-gpu through GitHub Releases
-and the lab folder. GPU builds use the published CPU
-extension interface. Release prerequisite CPU changes through radia first.
+Publication uses both accepted wheels unchanged. Changed bytes require new
+receipts. Release radia-simulink (CPU) after radia. The GPU modules ship inside
+the Windows radia wheel; `radia[gpu]` adds the pinned NVIDIA runtime.
 Use the CPU route as the GPU agreement oracle. After a runtime failure,
 diagnose the verified wheel and fix forward. For a later deployment, never restore an older tree.
 Topics: overview, mcp_release, phases, simulink_candidate, preflight_gates, mcp_quality_review,
@@ -82,7 +81,7 @@ to PyPI. Each distribution follows its own declared verification targets:
 
 | Package           | Tag prefix              | What it ships                                     |
 |-------------------|-------------------------|---------------------------------------------------|
-| radia             | `v`                     | Windows and manylinux x86_64 CPU wheels |
+| radia             | `v`                     | Windows wheel with CUDA modules, manylinux x86_64 CPU wheel |
 | radia-mcp         | `radia-mcp-v`           | MCP guidance and workflows, including mixed omega;|
 |                   |                         | Cubit MCP and the curved .vol worker              |
 | radia-simulink | `radia-simulink-v` | Independently released CPU MEX, MATLAB and Simulink support |

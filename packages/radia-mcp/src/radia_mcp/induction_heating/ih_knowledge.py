@@ -631,13 +631,14 @@ independently selected inner/outer convection coefficients are not supported.
 For a rotating workpiece of revolution, the regular ESIM heating entry is
 ``python -m radia.panels.calc_ih case.json`` or
 ``radia.ih_workflow.SolveIHESIMHeat(case)``. Supply label contracts
-for the source 3D and target 2D workpiece meshes and a complex ESIM table
-from ``calc_em_table.py``. Python also accepts an ESIM cell factory
-that takes temperature in °C and frequency in Hz. The solver freezes
+for the source 3D and target 2D workpiece meshes and the material as
+``esim_material`` (see topic "workpiece_methods"). A scalar ESIM table is
+refused from Radia 5.8.0. The solver freezes
 the circumferentially averaged coil phasor and iterates the workpiece
 reaction, ESIM impedance, and thermal state. The approach assumes rotation
-justifies modelling axisymmetric temperature and reaction. For a single
-bore, it carries coil-linked flux into the meridian Faraday equation.
+justifies modelling axisymmetric temperature and reaction. This route takes a
+solid uniform round bar; for a bored or stepped workpiece use
+``SolveIHESIMHeat(case, route="fem-bem")``.
 The geometry check rejects non-axisymmetric workpieces and names the
 explicit ``--route 3d`` option.
 
@@ -1979,6 +1980,85 @@ production path. No modulation of surface panels needed.
 """
 
 
+INDUCTION_HEATING_WORKPIECE_METHODS = """
+# Workpiece methods in Radia 5.8.0
+
+The coil is solved first and its field drives the workpiece. In all three
+methods below the workpiece does not act back on the coil current, so they give
+workpiece loss, not the loaded coil impedance.
+
+| Method | Use it for | Entry | Material |
+|---|---|---|---|
+| ESIM-T | solid uniform round bar, rotating | `radia.ih_workflow.SolveIHESIMHeat(case)` or `python -m radia.panels.calc_ih case.json` | `CurieScaledBH` |
+| Axisymmetric FEM-BEM | any body of revolution: bored, stepped, short | `SolveIHESIMHeat(case, route="fem-bem")`, Python only | `CurieScaledBH` |
+| 3D FEM-BEM (experimental) | any closed body, any coil position | `radia.ih_fembem.VolumeFEMBEMSource` | object with `Conductivity` and `Reluctivity`, for example `CurieScaledBH` |
+
+A non-axisymmetric workpiece with a surface impedance uses `--route 3d`.
+
+## Which one
+
+- **ESIM-T** solves one radial line per axial panel, with B-H saturation and the
+  radial temperature profile. It omits axial diffusion inside the steel, so
+  expect errors at bar ends, corners and wherever the field changes along the
+  axis within a skin depth or a radius.
+- **Axisymmetric FEM-BEM** resolves the current in the meridian plane, so ends and
+  corners are included. No air mesh. The mesh must be straight-sided.
+- **3D FEM-BEM** resolves the current in the volume, also without an air mesh.
+  The skin depth must be meshed. The general boundary matrix is dense: memory
+  grows with the square of the surface unknowns, and `dense_bytes_limit`
+  (1 GiB by default) refuses a larger one. For a revolved mesh from
+  `RevolveLayeredMesh`, pass `planes` to use the rotation.
+- One-way coupling is a modelling choice to check. In one 7 kHz comparison,
+  leaving out the workpiece feedback changed the loss by about 1 % at an
+  18 mm gap, 3 % at 10 mm and 7 % at 5 mm.
+
+## Material
+
+The meridian routes take `esim_material` in the case, or a `CurieScaledBH`
+object in Python. They refuse `esim_table` and `esim_cells`.
+
+```python
+from radia.em_material import CurieScaledBH, EMMaterial
+
+material = CurieScaledBH(
+    EMMaterial("steel", sigma=5e6, mu_r=1.0, bh_curve=[[0, 0], [200, 0.4], [1000, 1.2], [20000, 1.8]]),
+    conductivity=[(20, 5e6), (700, 1.2e6), (1000, 0.9e6)],   # deg C, S/m
+    magnetic_factor=[(20, 1.0), (600, 0.8), (770, 0.0)])     # vacuum above the last knot
+```
+
+The numbers are placeholders, not a real steel. `temperature_range=(low, high)`
+makes evaluation outside the measured range an error.
+
+## 3D FEM-BEM call
+
+```python
+import ngsolve as ng
+from radia.ih_fembem import VolumeFEMBEMSource
+
+with ng.TaskManager():
+    source = VolumeFEMBEMSource(mesh, material, frequency, coil_h, coil_a, order=1)
+    source.Update(20.0)          # workpiece temperature in deg C
+    print(source.power)          # time-average loss in W
+```
+
+- Pass `order=1` for a general mesh. In Radia 5.8.0 the default `order=2` and higher
+  orders stop there with "CalcLU: matrix singular". Order 1 needs a finer mesh:
+  refine until the loss settles. Meshes from `RevolveLayeredMesh` take another
+  path that does not use the failing step.
+- `coil_h` in A/m and `coil_a` in T m are peak phasors as CoefficientFunctions,
+  evaluable on the whole surface. They must belong to the same closed current:
+  the solver checks circulation and refuses an open coil path.
+- Every through-hole needs one auxiliary (H, A) pair in `loops`.
+- A thin skin on a long body can stop with "linearized solve failed the true
+  residual check". Nothing is returned then; do not loosen the check.
+- `source.Reaction(points)` gives the workpiece field outside the steel. Close
+  to the surface it is inaccurate, so do not build two-way coupling on it
+  without a convergence study.
+
+Layered CAD and meshes for a thin skin: `netgen_workflow_guide("skin_layers")`.
+"""
+
+
 INDUCTION_HEATING_SOLVER_CAPACITY = """
 # IH solver selection and capacity
 
@@ -2002,6 +2082,7 @@ def get_induction_heating_documentation(topic: str = "all") -> str:
         "pitfalls": INDUCTION_HEATING_PITFALLS,
         "esim_kelvin": INDUCTION_HEATING_ESIM_KELVIN,
         "av_coil_sigma": INDUCTION_HEATING_AV_COIL_SIGMA,
+        "workpiece_methods": INDUCTION_HEATING_WORKPIECE_METHODS,
         "failed_approaches": INDUCTION_HEATING_FAILED_APPROACHES,
     }
 

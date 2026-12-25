@@ -32,7 +32,7 @@ Available extras are `blender`, `build123d`, `cad-mesh`, `cubit`, `full`, `gmsh`
 
 ## ModelIR
 
-ModelIR supports circular loops and finite solenoids with exact arc geometry on Radia 5.7.0. See the [ModelIR v1 specification](docs/modelir/spec-v1.md).
+ModelIR supports circular loops and finite solenoids with exact arc geometry on Radia 5.8.0. See the [ModelIR v1 specification](docs/modelir/spec-v1.md).
 
 Install `radia-mcp[cad-mesh]` to read and write the CAD mesh format.
 

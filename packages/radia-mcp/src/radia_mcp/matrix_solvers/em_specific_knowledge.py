@@ -166,7 +166,7 @@ a_shifted += eps * ν * u * v * dx       # eps = 1e-6 * ν
 
 # Compact AMS on shifted; COCR on original
 prec = ComplexAMSPreconditioner(a_shifted.mat, fes, ...)
-solver = COCRSolver(a.mat, prec, tol=1e-10)
+solver = COCRSolver(a.mat, prec, freedofs=fes.FreeDofs(), tol=1e-8)
 ```
 
 This is the **production lab configuration** for IH workpiece SIBC,

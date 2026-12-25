@@ -59,13 +59,16 @@ and clean job scratch.
 ## release
 
 For the Radia solver, use `release.yml` and the `release-quad` skill.
-Hosted Windows and manylinux x86_64 CPU wheels must share the candidate SHA.
+Hosted Windows and manylinux x86_64 wheels must share the candidate SHA.
 Both wheels must pass their suites and every adopted validation case.
-The CPU wheels exclude CUDA. Release radia-simulink (CPU) after radia; it does not
-wait for radia-gpu. Release radia-gpu separately after radia, with passing CPU/GPU
-agreement on the build-host workstation GPU at its own SHA.
+The Windows wheel bundles the CUDA modules, built at the same SHA. That exact
+wheel must also pass the small CPU/GPU agreement tests on the build-host
+workstation GPU. The Linux wheel is CPU-only. There is no separate GPU
+distribution: `pip install "radia[gpu]"` adds the pinned NVIDIA runtime on
+Windows, and CPU use needs no NVIDIA package.
+Release radia-simulink (CPU) after radia.
 Once access is approved, Wisteria-A (A100) runs provide optional release evidence.
-The release workflow publishes both accepted CPU wheels unchanged.
+The release workflow publishes both accepted wheels unchanged.
 
 This is not the radia-mcp release lane; use topic `mcp_release` for that package.
 After an interrupted release, inspect the selected source and fix forward;

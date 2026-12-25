@@ -5165,7 +5165,7 @@ ams = ComplexAMSPreconditioner(
     freedofs=fes.FreeDofs(), coord_x=X, coord_y=Y, coord_z=Z,
     ndof_complex=fes.ndof,
 )
-cocr = COCRSolver(a.mat, ams, tol=1e-12, maxiter=200)
+cocr = COCRSolver(a.mat, ams, freedofs=fes.FreeDofs(), tol=1e-8, maxiter=500)
 A.vec.data = cocr * f.vec
 ```
 

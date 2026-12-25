@@ -74,6 +74,8 @@ def induction_heating(topic: str = "all") -> str:
             "esim_kelvin"   - ESIM + Kelvin for IH
             "av_coil_sigma" - Volume coil A-V with resolved skin (FEM truth
                               for checking PEEC)
+            "workpiece_methods" - ESIM-T, axisymmetric FEM-BEM or 3D FEM-BEM:
+                              which to use, material and calls
             "failed_approaches" - Approaches tried and rejected
             "memory"        - Solver capacity, actual IH chain and diagnostic reporting
                               (aliases solvers, capacity, diagnostics, bddc)
@@ -224,7 +226,9 @@ def new_ih_simulation(
         "Use the induction_heating_peec, induction_heating_esim and induction_heating_sibc tools.\n"
         "For a rotating workpiece of revolution, the regular CPU path is:\n"
         "    python -m radia.panels.calc_ih case.json\n"
-        "Use checked 3D and meridian .vol meshes, a PEEC coil, and the complex ESIM table.\n"
+        "Use checked 3D and meridian .vol meshes, a PEEC coil, and esim_material (a solid uniform round bar).\n"
+        "For a bored or stepped body of revolution use SolveIHESIMHeat(case, route=\"fem-bem\").\n"
+        "See induction_heating(topic=\"workpiece_methods\").\n"
         "The coil field is evaluated once. The meridian solve updates the workpiece reaction and heat.\n"
         "For a non-axisymmetric workpiece, explicitly select:\n"
         "    python -m radia.panels.calc_ih case.json --route 3d\n"
