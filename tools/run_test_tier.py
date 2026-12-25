@@ -22,6 +22,7 @@ CPU_RELEASE_TIERS = ("native-smoke", "solver-numerics", "native-field")
 
 
 def pytest_addoption(parser):
+    parser.addoption("--radia-release-inventory", type=Path)
     parser.addoption("--radia-core-phase", choices=("xdist", "serial"))
 
 
@@ -61,6 +62,36 @@ def pytest_collection_modifyitems(config, items):
             config.hook.pytest_deselected(items=deselected)
     if hasattr(config, "_radia_tier_order"):
         items.sort(key=lambda item: config._radia_tier_order[item.path])
+
+
+def pytest_collection_finish(session):
+    output = session.config.getoption("--radia-release-inventory")
+    if output is not None:
+        output.write_text(json.dumps([item.nodeid for item in session.items]), encoding="utf-8")
+
+
+# The expensive modules from the release timing sample are distributed by
+# estimated cost. Use the sample mean for other modules, breaking ties
+# in manifest order.
+NUMERICS_COST = dict(zip(
+    ("kelvin_mixed_omega", "mixed_omega_source_load", "isochronous_topopt",
+     "curve_order_contract", "peec_tet", "ngsbem_eddy_direct"),
+    (571, 347, 262, 252, 242, 228),
+))
+
+
+def numerics_partition(paths, part):
+    def cost(path):
+        return NUMERICS_COST.get(PurePosixPath(path).stem.removeprefix("test_"), 25)
+
+    totals = [0, 0]
+    groups = [set(), set()]
+    for path in sorted(paths, key=cost, reverse=True):
+        index = min(range(2), key=totals.__getitem__)
+        totals[index] += cost(path)
+        groups[index].add(path)
+    return [path for path in paths if path in groups["ab".index(part)]]
+
 
 
 def read_tier_data(path):
@@ -221,7 +252,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--since", help="Add affected lightweight contracts since this commit; empty means all registered impacts")
     parser.add_argument("--numerical-plan", type=Path, help="Recompute and verify exact-source per-case selection")
     parser.add_argument("--exclude-path", action="append", default=[])
+    parser.add_argument("--numerics-part", choices=("a", "b"))
+    parser.add_argument("--release-inventory", type=Path)
     args = parser.parse_args(argv)
+    if args.numerics_part and (args.profile != "solver-numerics" or args.numerical_plan
+                               or args.since is not None or args.exclude_path):
+        parser.error("numerics partition requires the full solver-numerics profile")
+    if args.release_inventory and not args.collect_only:
+        parser.error("release inventory requires collect-only")
 
     prune_solver_pr = False
     ignore_paths = []
@@ -277,8 +315,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"test-tier configuration error: {exc}", file=sys.stderr)
         return 2
 
+    if args.numerics_part:
+        paths = numerics_partition(paths, args.numerics_part)
     parallel = args.workers > 1 and not args.collect_only
-    discover = (parallel and args.profile in (*CPU_RELEASE_TIERS, "cpu-release")
+    discover = ((parallel or args.release_inventory) and args.profile in (*CPU_RELEASE_TIERS, "cpu-release")
                 and all(PurePosixPath(path).match("test_*.py") for path in paths))
     if discover:
         # On Windows, pytest checks each explicit path against every sibling.
@@ -289,6 +329,10 @@ def main(argv: list[str] | None = None) -> int:
         command = [sys.executable, "-m", "pytest", *paths]
         if parallel:
             command.extend(("-p", "run_test_tier"))
+    if args.release_inventory:
+        if not discover:
+            command.extend(("-p", "run_test_tier"))
+        command.extend(("--radia-release-inventory", str(args.release_inventory)))
     command.extend(f"--ignore={path}" for path in ignore_paths)
     if args.profile == "repo-contracts":
         command.extend(("-p", "repository_contract_scratch"))
@@ -319,7 +363,7 @@ def main(argv: list[str] | None = None) -> int:
         command.extend(("-p", "solver_pr_selection"))
     if discover:
         environment[TIER_FILES_ENV] = json.dumps(paths, separators=(",", ":"))
-    if parallel or prune_solver_pr or args.profile == "repo-contracts":
+    if parallel or args.release_inventory or prune_solver_pr or args.profile == "repo-contracts":
         environment["PYTHONPATH"] = str(ROOT / "tools") + os.pathsep + environment.get("PYTHONPATH", "")
     if parallel:
         returncode = run_parallel(command, environment, args.workers, args.distribution, args.junitxml)

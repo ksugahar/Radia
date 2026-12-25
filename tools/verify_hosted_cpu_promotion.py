@@ -1,5 +1,10 @@
 """Revalidate two hosted CPU wheel artifacts immediately before publication."""
 import argparse
+import json
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+from collections import Counter
 import os
 import shutil
 import tomllib
@@ -63,6 +68,159 @@ def verify_lane(api, lane, run_id, source, version, expected_hash, candidate, ca
     return wheel
 
 
+PARTS = {
+    "numerics-a": ("solver-numerics",),
+    "numerics-b": ("solver-numerics",),
+    "native-field": ("native-field",),
+    "smoke": ("native-smoke", "solver-heavy"),
+}
+REPORTS = {
+    "solver-numerics": "solver-numerics.xml",
+    "native-field": "native-field.xml",
+    "native-smoke": "test-results.xml",
+    "solver-heavy": "solver-heavy-validation/solver-heavy.xml",
+}
+HEAVY_EXCLUSION = "validation_test/induction_heating/test_ih_operator_physics_golden.py"
+
+
+def write_json(path, data):
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+def junit_cases(path):
+    return list(ET.parse(path).iter("testcase"))
+
+
+def junit_key(case):
+    return case.get("classname", ""), case.attrib["name"]
+
+
+def collect_release_inventory(output):
+    # Use the same JUnit name encoding as the test runner. Collection skips
+    # have no node ID and are preserved as their existing JUnit entries.
+    from _pytest.junitxml import mangle_test_address, bin_xml_escape
+
+    inventories = output / "release-inventory"
+    inventories.mkdir()
+    for profile in REPORTS:
+        nodes = inventories / f"{profile}-nodes.json"
+        xml = inventories / f"{profile}-collection.xml"
+        command = [sys.executable, "tools/run_test_tier.py", "--profile", profile,
+                   "--collect-only", "--release-inventory", str(nodes),
+                   "--junitxml", str(xml)]
+        if profile == "solver-heavy":
+            command.extend(("--exclude-path", HEAVY_EXCLUSION))
+        env = dict(os.environ)
+        if profile in {"solver-heavy", "solver-numerics"}:
+            env["RADIA_TESTS_ALLOW_PARTIAL"] = "0"
+        subprocess.run(command, env=env, check=True)
+        entries = []
+        for node in strict_json(nodes.read_bytes()):
+            *classes, name = mangle_test_address(node)
+            entries.append((bin_xml_escape(".".join(classes)), bin_xml_escape(name)))
+        entries.extend(junit_key(case) for case in junit_cases(xml))
+        require(entries and len(entries) == len(set(entries)), f"Ambiguous JUnit identity in {profile}")
+        write_json(inventories / f"{profile}-expected.json", entries)
+
+
+def release_identity():
+    return {"source_sha": os.environ["GITHUB_SHA"], "wheel_sha256": os.environ["WHEEL_SHA256"],
+            "run_id": os.environ["GITHUB_RUN_ID"], "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"]}
+
+
+def bind_release_part(output):
+    wheels = list(Path("dist").glob("radia-*.whl"))
+    identity = release_identity()
+    require(len(wheels) == 1 and digest(wheels[0]) == identity["wheel_sha256"], "Wheel SHA-256 mismatch")
+    require(subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+            == identity["source_sha"], "Test checkout differs from the release source")
+    write_json(output / "part.json", {**identity, "part": os.environ["RELEASE_PART"]})
+
+
+def combine_release_results(inputs, output, identity, adopted_required):
+    from run_test_tier import merge_junit
+
+    build = inputs / "windows-release-build-evidence"
+    shutil.copytree(build, output)
+    actual = {profile: Counter() for profile in REPORTS}
+    numerics = []
+    for part, profiles in PARTS.items():
+        folder = inputs / f"windows-release-part-{part}"
+        require(folder.is_dir(), f"Missing Windows release part: {part}")
+        require(strict_json((folder / "part.json").read_bytes()) == {**identity, "part": part},
+                f"Release part identity mismatch: {part}")
+        contents = strict_json((folder / "suite-wheel-contents.json").read_bytes())
+        require(contents.get("runtime_qualified") is True
+                and contents.get("wheel_sha256") == identity["wheel_sha256"],
+                f"Exact wheel runtime receipt mismatch: {part}")
+        shutil.copytree(folder, output / "release-parts" / part)
+        for profile in profiles:
+            report = folder / REPORTS[profile]
+            cases = junit_cases(report)
+            forbidden = ("error", "failure") if profile in {"native-field", "native-smoke"} else (
+                "error", "failure", "skipped")
+            require(cases and all(case.find(tag) is None for case in cases for tag in forbidden),
+                    f"Unsuccessful test evidence in {part}/{profile}")
+            actual[profile].update(map(junit_key, cases))
+            if profile == "solver-numerics":
+                numerics.append(report)
+        if part in {"native-field", "smoke"}:
+            for child in folder.iterdir():
+                if child.name in {"part.json", "suite-wheel-contents.json"}:
+                    continue
+                if child.is_dir():
+                    shutil.copytree(child, output / child.name)
+                else:
+                    shutil.copy2(child, output / child.name)
+    for profile, observed in actual.items():
+        expected = Counter(map(tuple, strict_json(
+            (build / "release-inventory" / f"{profile}-expected.json").read_bytes())))
+        require(expected and all(count == 1 for count in expected.values()) and observed == expected,
+                f"{profile}: missing {list((expected - observed).items())[:10]}, "
+                f"unexpected/repeated {list((observed - expected).items())[:10]}")
+    merge_junit(numerics, output / REPORTS["solver-numerics"])
+    if adopted_required:
+        report = strict_json((output / "adopted-cases.json").read_bytes())
+        require(report.get("passed") is True and report.get("sha256") == identity["wheel_sha256"]
+                and all(report.get(key) == identity[key] for key in ("source_sha", "run_id", "run_attempt")),
+                "Adopted cases receipt missing or mismatched")
+    write_json(output / "windows-release-parts.json", {**identity, "parts": list(PARTS)})
+
+
+def stage_release_build_inputs(output):
+    from validation_source_gate import validated_native_inputs
+
+    root = Path.cwd()
+    build = root / "build-msvc"
+    inputs = [root / path for path in sorted(validated_native_inputs(root))
+              if path.startswith("build-msvc/")]
+    inputs.extend([build / "CMakeCache.txt", build / "mkl_rt.3.dll",
+                   *build.glob("CMakeFiles/*/CMakeCXXCompiler.cmake")])
+    for source in inputs:
+        target = output / source.relative_to(build)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
+
+
+
+def release_job_cli():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("verb", choices=("inventory", "bind", "combine", "stage-build-inputs"))
+    parser.add_argument("path", type=Path)
+    parser.add_argument("output", type=Path, nargs="?")
+    args = parser.parse_args()
+    if args.verb == "inventory":
+        collect_release_inventory(args.path)
+    elif args.verb == "bind":
+        bind_release_part(args.path)
+    elif args.verb == "stage-build-inputs":
+        stage_release_build_inputs(args.path)
+    else:
+        combine_release_results(args.path, args.output, release_identity(),
+                                os.environ["ADOPTED_REQUIRED"] == "true")
+
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true")
@@ -104,4 +262,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) > 1 and sys.argv[1] in {"inventory", "bind", "combine", "stage-build-inputs"}:
+        release_job_cli()
+    else:
+        main()

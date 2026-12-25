@@ -99,8 +99,67 @@ def test_record_requires_a_clean_core_receipt_and_required_members(tmp_path, def
 def test_native_release_uses_the_recorded_handoff_on_both_sides():
     jobs = yaml.safe_load((ROOT / ".github/workflows/build-test.yml").read_text(encoding="utf-8"))["jobs"]
     cpu = "\n".join(step.get("run", "") for step in jobs["build-test"]["steps"])
-    assert set(jobs) == {"build-test"}
+    assert set(jobs) == {"build-test", "release-tests", "release-results"}
+    assert jobs["release-results"]["needs"] == ["build-test", "release-tests"]
     assert "ci_cpu_natives.py record" in cpu
     upload = next(step for step in jobs["build-test"]["steps"]
                   if step.get("with", {}).get("name") == "radia-cpu-pyd")
     assert upload["with"]["path"] == "${{ env.RADIA_CPU_NATIVES_DIR }}"
+
+
+@pytest.mark.parametrize("mutation", [None, "lost-module", "duplicate-module", "wheel", "missing-part"])
+def test_windows_release_part_evidence(tmp_path, mutation):
+    import xml.etree.ElementTree as ET
+
+    from verify_hosted_cpu_promotion import PARTS, REPORTS, combine_release_results, write_json
+
+    identity = {"source_sha": "a" * 40, "wheel_sha256": "b" * 64,
+                "run_id": "123", "run_attempt": "1"}
+    inputs = tmp_path / "inputs"
+    inventory = inputs / "windows-release-build-evidence" / "release-inventory"
+    inventory.mkdir(parents=True)
+    expected = {profile: [] for profile in REPORTS}
+    for part, profiles in PARTS.items():
+        if mutation == "missing-part" and part == "native-field":
+            continue
+        folder = inputs / f"windows-release-part-{part}"
+        folder.mkdir()
+        receipt = {**identity, "part": part}
+        if mutation == "wheel" and part == "numerics-a":
+            receipt["wheel_sha256"] = "c" * 64
+        write_json(folder / "part.json", receipt)
+        write_json(folder / "suite-wheel-contents.json",
+                   {**identity, "runtime_qualified": True})
+        for profile in profiles:
+            name = "test_" + part.replace("-", "_")
+            expected[profile].append((name, "test_case"))
+            report = folder / REPORTS[profile]
+            report.parent.mkdir(exist_ok=True)
+            root = ET.Element("testsuites")
+            suite = ET.SubElement(root, "testsuite", tests="1", failures="0", errors="0",
+                                  skipped="0", time="0")
+            if part == "numerics-a" and mutation == "duplicate-module":
+                name = "test_numerics_b"
+            ET.SubElement(suite, "testcase", classname=name, name="test_case")
+            if part == "numerics-a":
+                expected[profile].append(("test_another_module", "test_case"))
+                if mutation != "lost-module":
+                    ET.SubElement(suite, "testcase", classname="test_another_module", name="test_case")
+                    suite.set("tests", "2")
+            ET.ElementTree(root).write(report)
+    for profile, cases in expected.items():
+        write_json(inventory / f"{profile}-expected.json", cases)
+    output = tmp_path / "combined"
+    if mutation:
+        with pytest.raises((RuntimeError, ValueError), match={
+            "lost-module": "missing .*test_another_module",
+            "duplicate-module": "unexpected/repeated",
+            "wheel": "identity mismatch",
+            "missing-part": "Missing Windows release part",
+        }[mutation]):
+            combine_release_results(inputs, output, identity, False)
+    else:
+        combine_release_results(inputs, output, identity, False)
+        assert len(list(ET.parse(output / "solver-numerics.xml").iter("testcase"))) == 3
+        assert json.loads((output / "windows-release-parts.json").read_bytes()) == {
+            **identity, "parts": list(PARTS)}

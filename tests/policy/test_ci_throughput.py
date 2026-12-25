@@ -197,7 +197,10 @@ def test_numerical_tests_are_retained_and_full_release_is_mandatory():
     assert "github.event_name" not in full['if']
     native = (ROOT / '.github/workflows/build-test.yml').read_text()
     assert '--profile solver-numerics' in native
-    assert 'Run full release numerical contracts\n        if:' not in native
+    native_jobs = yaml.load(native, Loader=yaml.BaseLoader)['jobs']
+    matrix = native_jobs['release-tests']['strategy']['matrix']['part']
+    assert set(matrix) == {'numerics-a', 'numerics-b', 'native-field', 'smoke'}
+    assert native_jobs['release-results']['needs'] == ['build-test', 'release-tests']
 
 
 def test_evidence_changes_do_not_build_gpu_but_executable_helpers_do():

@@ -31,9 +31,11 @@ concurrency:
 
 jobs:
   build-test:
-    name: radia-native-release-build
+    name: Build Windows release wheel
     runs-on: windows-2022
     timeout-minutes: 360
+    outputs:
+      wheel-sha256: ${{ steps.wheel-hash.outputs.sha256 }}
 
     env:
       RADIA_STANDALONE_TESTS: '1'
@@ -503,10 +505,192 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           'RADIA_TEST_INSTALLED_WHEEL=1' | Out-File $env:GITHUB_ENV -Append -Encoding utf8
 
-      # ----------------------------------------------------------------
-      # Test: Run the bounded native Windows smoke tier.
-      # ----------------------------------------------------------------
+      - name: Record resolved test dependency versions
+        shell: pwsh
+        run: |
+          python -m pip list --format=freeze |
+            Where-Object { $_ -notmatch '^radia==' } |
+            Set-Content -Encoding utf8 (Join-Path $env:RADIA_CI_OUTPUT_DIR 'test-dependencies.txt')
+          exit $LASTEXITCODE
+
+      - name: Collect full release profiles
+        shell: pwsh
+        run: |
+          python tools/verify_hosted_cpu_promotion.py inventory "$env:RADIA_CI_OUTPUT_DIR"
+          exit $LASTEXITCODE
+
+      - name: Record the CPU natives with their hashes
+        if: success()
+        shell: pwsh
+        run: |
+          $natives = Join-Path $env:RUNNER_TEMP "radia-cpu-natives-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          python tools/ci_cpu_natives.py record --source-dir src/radia --out $natives --sha $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "RADIA_CPU_NATIVES_DIR=$natives" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Upload native binary artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: radia-cpu-pyd
+          path: ${{ env.RADIA_CPU_NATIVES_DIR }}
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Record wheel hash
+        id: wheel-hash
+        shell: pwsh
+        run: |
+          $wheels = @(Get-ChildItem dist -Filter radia-*.whl)
+          if ($wheels.Count -ne 1) { throw 'Expected one exact release wheel' }
+          $sha = (Get-FileHash -LiteralPath $wheels[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "sha256=$sha" >> $env:GITHUB_OUTPUT
+
+      - name: Upload wheel artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ github.ref_type == 'tag' && 'radia-cpu-wheel' || 'radia-cpu-check-wheel' }}
+          path: dist/*.whl
+          retention-days: 7
+
+      - name: Upload build evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-release-build-evidence
+          path: ${{ env.RADIA_CI_OUTPUT_DIR }}
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload source-tree native inputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-release-native-inputs
+          path: |
+            src/radia/*.pyd
+            src/radia/*.dll
+            src/radia/*.build.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Stage solver-heavy build provenance inputs
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'release-build-inputs'
+          python tools/verify_hosted_cpu_promotion.py stage-build-inputs $out
+          exit $LASTEXITCODE
+
+      - name: Upload solver-heavy build provenance inputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-release-build-inputs
+          path: ${{ runner.temp }}/release-build-inputs
+          if-no-files-found: error
+          retention-days: 7
+  release-tests:
+    name: Windows release tests (${{ matrix.part }})
+    needs: build-test
+    runs-on: windows-2022
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [numerics-a, numerics-b, native-field, smoke]
+    env:
+      RADIA_STANDALONE_TESTS: '1'
+      RADIA_VALIDATION_HOST_ROLE: cpu_validation
+      # Heavy validation tests are an explicit manual gate. Release-tag CI
+      # does not spend hours revalidating numerical evidence by default.
+      RUN_SLOW_TESTS: ${{ github.event_name == 'workflow_dispatch' && inputs.full_slow == true }}
+      RUN_VALIDATION_TESTS: ${{ github.event_name == 'workflow_dispatch' && (inputs.run_validation_test == true || inputs.full_slow == true) }}
+      # This CI lane (including opt-in tests) is not a scaling benchmark.
+      # Bound nested pools; use dedicated validation runs for performance claims.
+      OMP_NUM_THREADS: '8'
+      NGS_NUM_THREADS: '8'
+      OPENBLAS_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+
+    steps:
+      - name: Initialize runner-owned CI scratch
+        shell: pwsh
+        run: |
+          if (-not $env:RUNNER_TEMP -or -not (Test-Path -LiteralPath $env:RUNNER_TEMP -PathType Container)) { throw 'RUNNER_TEMP is required for CI scratch.' }
+          foreach ($key in @('TMP','TEMP','TMPDIR')) {
+            "$key=$env:RUNNER_TEMP" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          }
+          $output = Join-Path $env:RUNNER_TEMP "radia-ci-output-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          New-Item -ItemType Directory -Force -Path $output | Out-Null
+          "RADIA_CI_OUTPUT_DIR=$output" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ github.ref_type == 'tag' && 'radia-cpu-wheel' || 'radia-cpu-check-wheel' }}
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-release-native-inputs
+          path: src/radia
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-release-build-evidence
+          path: ${{ runner.temp }}/release-build-evidence
+      - uses: actions/download-artifact@v4
+        if: matrix.part == 'smoke'
+        with:
+          name: windows-release-build-inputs
+          path: build-msvc
+      - name: Verify downloaded wheel and create isolated environment
+        shell: pwsh
+        env:
+          WHEEL_SHA256: ${{ needs.build-test.outputs.wheel-sha256 }}
+          RELEASE_PART: ${{ matrix.part }}
+        run: |
+          python tools/verify_hosted_cpu_promotion.py bind "$env:RADIA_CI_OUTPUT_DIR"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $venv = Join-Path $env:RUNNER_TEMP "radia-ci-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          python -m venv $venv
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $ciPython = Join-Path $venv 'Scripts/python.exe'
+          & $ciPython -I tools/verify_public_fe_sdk.py install
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $gitDir = Split-Path -Parent (Get-Command git -ErrorAction Stop).Source
+          $gitDir >> $env:GITHUB_PATH
+          (Join-Path $venv 'Scripts') >> $env:GITHUB_PATH
+          "RADIA_CI_GIT_DIR=$gitDir" >> $env:GITHUB_ENV
+          "RADIA_CI_VENV=$venv" >> $env:GITHUB_ENV
+
+      - name: Install the resolved test dependencies
+        shell: pwsh
+        run: |
+          $ciPython = Join-Path $env:RADIA_CI_VENV 'Scripts/python.exe'
+          & $ciPython -m pip install --only-binary=:all: -r "$env:RUNNER_TEMP/release-build-evidence/test-dependencies.txt"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $ciPython -I tools/verify_public_fe_sdk.py verify
+          exit $LASTEXITCODE
+
+      - name: Install the exact wheel into the suite environment
+        id: suite-wheel
+        shell: pwsh
+        run: |
+          $wheels = @(Get-ChildItem dist -Filter radia-*.whl)
+          if ($wheels.Count -ne 1) { throw 'Expected one exact release wheel' }
+          python -m pip install --force-reinstall --only-binary=:all: $wheels[0].FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pip check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -I -c "import pathlib, radia, sys; p=pathlib.Path(radia.__file__).resolve(); assert p.is_relative_to(pathlib.Path(sys.prefix).resolve()), p"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/verify_cpu_wheel.py $wheels[0].FullName --bundled-gpu --verify-import |
+            Set-Content -Encoding utf8 (Join-Path $env:RADIA_CI_OUTPUT_DIR 'suite-wheel-contents.json')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          'RADIA_TEST_INSTALLED_WHEEL=1' | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
       - name: Run native smoke tests
+        if: matrix.part == 'smoke'
         shell: pwsh
         working-directory: ${{ github.workspace }}
         run: |
@@ -541,18 +725,20 @@ jobs:
           }
 
       - name: Run full release numerical contracts
+        if: startsWith(matrix.part, 'numerics-')
         shell: pwsh
         env:
           RADIA_TESTS_ALLOW_PARTIAL: '0'
           RADIA_TEST_NGSOLVE_THREADS: '1'
+          RELEASE_PART: ${{ matrix.part }}
         run: |
-          python tools/run_test_tier.py --profile solver-numerics --workers 4 --junitxml "$env:RADIA_CI_OUTPUT_DIR/solver-numerics.xml"
+          python tools/run_test_tier.py --profile solver-numerics --numerics-part $($env:RELEASE_PART[-1]) --workers 4 --junitxml "$env:RADIA_CI_OUTPUT_DIR/solver-numerics.xml"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -c "import os,pathlib,xml.etree.ElementTree as E; cases=list(E.parse(pathlib.Path(os.environ['RADIA_CI_OUTPUT_DIR'])/'solver-numerics.xml').iter('testcase')); assert cases and all(c.find('skipped') is None for c in cases)"
           exit $LASTEXITCODE
 
       - name: Run additional installed CPU wheel tests
-        if: ${{ !cancelled() && steps.suite-wheel.outcome == 'success' }}
+        if: matrix.part == 'native-field'
         shell: pwsh
         env:
           RADIA_TEST_NGSOLVE_THREADS: '1'
@@ -561,7 +747,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Execute full release solver-heavy contracts
-        if: ${{ !cancelled() && steps.suite-wheel.outcome == 'success' }}
+        if: ${{ matrix.part == 'smoke' && success() }}
         shell: pwsh
         env:
           RADIA_TESTS_ALLOW_PARTIAL: '0'
@@ -574,7 +760,7 @@ jobs:
           exit $LASTEXITCODE
 
       - name: Run adopted cases on the exact wheel
-        if: ${{ !cancelled() && steps.suite-wheel.outcome == 'success' && inputs.run_adopted_validation }}
+        if: ${{ matrix.part == 'smoke' && success() && inputs.run_adopted_validation }}
         shell: pwsh
         run: |
           $wheels = @(Get-ChildItem dist -Filter radia-*.whl)
@@ -583,7 +769,7 @@ jobs:
           exit $LASTEXITCODE
 
       - name: Capture memory after native smoke
-        if: always()
+        if: always() && matrix.part == 'smoke'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path $env:RADIA_CI_OUTPUT_DIR | Out-Null
@@ -592,7 +778,7 @@ jobs:
             ConvertTo-Json | Set-Content (Join-Path $env:RADIA_CI_OUTPUT_DIR 'memory-after-native-smoke.json')
 
       - name: Upload native smoke memory diagnostics
-        if: always()
+        if: always() && matrix.part == 'smoke'
         uses: actions/upload-artifact@v4
         with:
           name: native-smoke-memory-${{ github.sha }}
@@ -600,7 +786,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
       - name: Run validation tests
-        if: success() && env.RUN_VALIDATION_TESTS == 'true'
+        if: success() && matrix.part == 'smoke' && env.RUN_VALIDATION_TESTS == 'true'
         shell: pwsh
         working-directory: ${{ github.workspace }}
         run: |
@@ -645,7 +831,7 @@ jobs:
       #   ::error::pytest crashed without writing junit XML -- see stdout log
       # ----------------------------------------------------------------
       - name: Annotate test failures
-        if: always()
+        if: always() && matrix.part == 'smoke'
         shell: pwsh
         working-directory: ${{ github.workspace }}
         run: |
@@ -697,38 +883,55 @@ jobs:
       # ----------------------------------------------------------------
       # Upload test results for GitHub Actions summary
       # ----------------------------------------------------------------
-      - name: Upload test results
+      - name: Upload release part
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-results
+          name: windows-release-part-${{ matrix.part }}
           path: ${{ env.RADIA_CI_OUTPUT_DIR }}
+          if-no-files-found: error
           retention-days: 30
 
-      - name: Record the CPU natives with their hashes
-        if: success()
+  release-results:
+    name: radia-native-release-build
+    if: always()
+    needs: [build-test, release-tests]
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - name: Require successful build and all test parts
         shell: pwsh
+        env:
+          BUILD_RESULT: ${{ needs.build-test.result }}
+          TEST_RESULT: ${{ needs.release-tests.result }}
         run: |
-          $natives = Join-Path $env:RUNNER_TEMP "radia-cpu-natives-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
-          python tools/ci_cpu_natives.py record --source-dir src/radia --out $natives --sha $env:GITHUB_SHA
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          "RADIA_CPU_NATIVES_DIR=$natives" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
-      - name: Upload native binary artifact
-        if: success()
+          if ($env:BUILD_RESULT -ne 'success' -or $env:TEST_RESULT -ne 'success') {
+            throw "Release build or test matrix did not pass."
+          }
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: windows-release-part-*
+          path: ${{ runner.temp }}/release-parts
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-release-build-evidence
+          path: ${{ runner.temp }}/release-parts/windows-release-build-evidence
+      - name: Verify and combine release evidence
+        shell: pwsh
+        env:
+          WHEEL_SHA256: ${{ needs.build-test.outputs.wheel-sha256 }}
+          ADOPTED_REQUIRED: ${{ inputs.run_adopted_validation }}
+        run: |
+          python tools/verify_hosted_cpu_promotion.py combine "$env:RUNNER_TEMP/release-parts" "$env:RUNNER_TEMP/test-results"
+          exit $LASTEXITCODE
+      - name: Upload test results
         uses: actions/upload-artifact@v4
         with:
-          name: radia-cpu-pyd
-          path: ${{ env.RADIA_CPU_NATIVES_DIR }}
+          name: test-results
+          path: ${{ runner.temp }}/test-results
           if-no-files-found: error
-          retention-days: 7
-
-      # ----------------------------------------------------------------
-      # Upload wheel as artifact for PyPI publishing
-      # ----------------------------------------------------------------
-      - name: Upload wheel artifact
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ github.ref_type == 'tag' && 'radia-cpu-wheel' || 'radia-cpu-check-wheel' }}
-          path: dist/*.whl
-          retention-days: 7
+          retention-days: 30
