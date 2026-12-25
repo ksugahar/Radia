@@ -548,18 +548,20 @@ not part of the public docs surface.
 QuadBlockHex/QuadBlockWedge remain production routes for general cells. Box closed forms are axis-aligned local oracles, not replacements for warped/curved/swept cells; removable singularities require real limits and quadrants. Average directed AB/BA FAR quadrature for HEX, WEDGE and high-order TET: upper-triangle mirroring alone does not ensure reflection invariance. One-sided switches are diagnostic only.
 
 Thin flat BDM2 HEX elements: if one flat element of the mesh is more elongated than 5, every near pair of flat elements takes
-the closed-form source potential with a numerical outer rule, on the CPU and on the device. One rule for all of them keeps
-the equation definite. On 2x2x1 plates of aspect 10, 25 and 100 (relative permeability 1000, magnetized across the plate) the
+the closed-form source potential with a numerical outer rule, on the CPU and on the device. One rule for all of them kept
+the equation definite on the plates tested. On 2x2x1 plates of aspect 10, 25 and 100 (relative permeability 1000, magnetized across the plate) the
 magnetization was within 0.2 % of the divided integrals.
 
 Narrow gaps between BDM2 HEX elements: a pair of flat elements that needs more than 8 parts takes the same closed form. For two
 unit cubes (one element each, relative permeability 1000, meshes shifted by 0.247) the magnetization is low by 0.1 % at a gap
 of 10 % of the element size, 0.3 % at 5 %, 0.9 % at 2 % and 1.4 % at 1 %, compared with the resolved integrals on the same
-mesh; with aligned meshes the difference stays within 0.2 %. Both backends warn below 5 %. Curved and distorted pairs are
+mesh; with aligned meshes the difference stays within 0.2 %. Both backends warn below 5 %, except for
+elements more elongated than 5: two 6x1x1 bars at a gap of 1 % were within 0.03 %. Curved and distorted pairs are
 divided into at most 2048 parts on the CPU and 65536 on the device, and raise beyond.
 
 BDM1 HEX elements across a gap below one sixth of their size: the magnetization of the same cubes is high by up to about 2 %
-(gap 1 %, shifted). Both backends warn; elongated elements are not checked. Use order 2, or refine the elements at the gap.
+(gap 1 %, shifted). Both backends warn, except for elements more elongated than 5, whose error at
+such a gap has not been measured. Use order 2, or refine the elements at the gap.
 BDM1 elements more elongated than 5 leave the exponentially convergent pair rules and have no shape derivative.
 
 ## Topology optimization solver contract

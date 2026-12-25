@@ -1003,10 +1003,14 @@ def _checked_device_assembly(assembly, arguments):
             raise RuntimeError("HDiv pair precision counts rejected: %r" % (pairs,))
     optional = (set(_TWO_STAGE_OPTIONAL_ROWS) if two_stage else set(_ACA_OPTIONAL_ROWS) if arguments["compression"] == "aca"
                 else set(_ACA_OPTIONAL_ROWS + _HCA_OPTIONAL_ROWS) if arguments["compression"] == _GRAM_EXPANSION else set())
+    masks = arguments.get("image_masks")
+    closed_maps = _IMAGE_ROW_BYTES*(1 + (0 if masks is None else masks.size))   # the identity and the images
     seen = {}
     for row in assembly["transfer_ledger"]:
         key, size = (row["payload"], row["direction"]), row["bytes"]
         if key in optional and key not in seen and type(size) is int and size > 0:
+            if key[0] == "closed_form_maps" and size != closed_maps:
+                raise RuntimeError("HDiv device Gram ledger bytes for %r: actual %r, expected %r" % (key, size, closed_maps))
             seen[key] = size
             continue
         if key in seen or key not in expected or type(size) is not int or size < 0:

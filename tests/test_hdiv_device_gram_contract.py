@@ -102,7 +102,7 @@ def charge_budget(compression, **change):
 def ledger(arguments, *extra, drop=()):
     rows = [dict(payload=p, direction=d, bytes=8 if b is None else b)
             for (p, d), b in hdiv_gpu._expected_device_ledger(arguments).items() if p not in drop]
-    return dict(route="device-flat-tet", charges=int(arguments["charge_host"].size),
+    return dict(route=hdiv_gpu._gram_route(arguments["family"]), charges=int(arguments["charge_host"].size),
                 compression=arguments["compression"], hmatrix={k: 0 for k in hdiv_gpu._ACA_COUNTERS},
                 charge_budget=charge_budget(arguments["compression"]),
                 transfer_ledger=rows + [dict(payload=p, direction=d, bytes=b) for p, d, b in extra])
@@ -542,6 +542,18 @@ def test_order_two_hex_uploads_the_pair_kernel_inputs_instead_of_rule_bands():
     ledger = hdiv_gpu._expected_device_ledger(dict(arguments, compression="dense"))
     assert ledger["host_nodes", "H2D"] == 2*648, ledger   # one cell and one face, 27 nodes each
     assert not {p for p, _ in ledger} & {"cell_q2_nodes_m", "hex_invalid_flag", "tet_rule"}, ledger
+
+
+@pytest.mark.parametrize("masks,size", [(None, 72), ([1], 144)])
+def test_the_closed_form_images_are_optional_with_one_exact_size(masks, size):
+    inputs, charge, geometry = hex_staged()
+    arguments = dict(hdiv_gpu._device_gram_arguments(charge, inputs, geometry, None), compression="dense")
+    if masks:
+        arguments["image_masks"] = np.array(masks, np.int32)
+    hdiv_gpu._checked_device_assembly(ledger(arguments), arguments)
+    hdiv_gpu._checked_device_assembly(ledger(arguments, ("closed_form_maps", "H2D", size)), arguments)
+    with pytest.raises(RuntimeError, match="closed_form_maps"):
+        hdiv_gpu._checked_device_assembly(ledger(arguments, ("closed_form_maps", "H2D", size + 72)), arguments)
 
 
 @pytest.mark.parametrize("cell,face,ok", [

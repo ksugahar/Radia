@@ -24,8 +24,9 @@
 - Refine mapped HEX exterior field quadrature and evaluate curved TET fields from Piola-weighted HDiv charges.
   Both backends take the same charges; on a coarse curved half ball the field changes by 0.4 % from 5.7.0.
 - BDM2 HEX charge Grams use sum-factorized pair rules and two-stage ACA on the CPU and the GPU. The default `gram_eps` is `1e-7`.
-  Fields near and inside HEX elements are integrated by bisection towards the point. Thin flat elements and narrow gaps take a
-  closed form on both backends, and gaps that are too narrow give a warning.
+  Fields near and inside HEX elements are integrated by bisection towards the point where whole-element rules do not converge. Thin
+  flat elements and narrow gaps between flat elements take a closed form on both backends. Gaps that are too narrow give a
+  warning, except between elements more elongated than 5.
 - BDM1 HEX elements more elongated than 5 (12 before) leave the exponentially convergent pair rules, whose magnetization error
   reached 14 % at 10. They have no shape derivative: it raises beyond a length ratio of 5.
 - Add depth-temperature ESIM for induction heating of solid round bars. The axisymmetric workflow accepts a temperature-dependent electromagnetic material and deposits the calculated loss in the workpiece volume.
