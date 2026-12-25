@@ -159,7 +159,8 @@
               "joule_heating"
             ],
             "coupling:temporalMode": [
-              "stationary"
+              "stationary",
+              "instantaneous"
             ]
           },
           "quadrature": []
@@ -235,7 +236,8 @@
         "The two Joule terms exclude each other. The phasor term is the time average over one period and takes the electric field as -grad(V) only: no induced part.",
         "V, Vr and Vi are solution fields. Convert RMS phasors to peak before using the phasor term.",
         "Q denotes local volumetric heating; a uniform total heat input gives Q equal to power divided by support volume.",
-        "The convection term covers a constant heat transfer coefficient. Laws selected by boundary:convectionModel, radiation and contact are outside this record."
+        "The convection term covers a constant heat transfer coefficient. Laws selected by boundary:convectionModel, radiation and contact are outside this record.",
+        "For the instantaneous mode, V is the potential at that time."
       ],
       "formulations": [
         "thermal",
@@ -449,13 +451,15 @@
       ],
       "notes": [
         "No net current may enter a body whose potential is nowhere given.",
-        "The current_in term needs a known local density. prescribed_current gives only the total and is a constraint."
+        "The current_in term needs a known local density. prescribed_current gives only the total and is a constraint.",
+        "In a transient study the same equation holds at each time with the values of that time. Charge accumulation is outside this record."
       ],
       "formulations": [
         "electric_currents"
       ],
       "study_kinds": [
-        "stationary"
+        "stationary",
+        "transient"
       ],
       "definitions": [],
       "constraints": [
@@ -568,7 +572,8 @@
       ],
       "notes": [
         "a is inward acceleration. For outward velocity phasor U, a = -i*w*U under exp(+jwt) and a = +i*w*U under exp(-jwt). Use the same peak or RMS convention for pressure and velocity.",
-        "Sound speed is real. Losses and moving media are outside this record."
+        "Sound speed is real. Losses and moving media are outside this record.",
+        "boundary:normalParticleVelocityMagnitude states no direction along the normal, so it does not determine a. Use boundary:normalParticleVelocity."
       ],
       "formulations": [
         "acoustic"

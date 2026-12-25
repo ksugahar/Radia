@@ -2257,7 +2257,7 @@ Unknown `T` and test `v` have rank 0.
 | `heat_capacity` | volume | `c*dt(T)` | `c*dt(T)*v` | — | — | — | `study:kind = transient` |
 | `conduction` | volume | `-div(matmul(k,grad(T)))` | `dot(matmul(k,grad(T)),grad(v))` | `matmul(k,grad(T))*v` | `dot(matmul(k,grad(T)),n)` | — | — |
 | `volume_heat` | volume | `-Q` | `-Q*v` | — | — | — | `source:kind = heat_source` |
-| `joule_heat_steady` | volume | `-dot(matmul(sigma,grad(V)),grad(V))` | `-dot(matmul(sigma,grad(V)),grad(V))*v` | — | — | — | `coupling:quantity = joule_heating`, `coupling:temporalMode = stationary` |
+| `joule_heat_steady` | volume | `-dot(matmul(sigma,grad(V)),grad(V))` | `-dot(matmul(sigma,grad(V)),grad(V))*v` | — | — | — | `coupling:quantity = joule_heating`, `coupling:temporalMode = stationary`, `coupling:temporalMode = instantaneous` |
 | `joule_heat_peak_phasor` | volume | `-(dot(matmul(sigma,grad(Vr)),grad(Vr)) + dot(matmul(sigma,grad(Vi)),grad(Vi)))/2` | `-(dot(matmul(sigma,grad(Vr)),grad(Vr)) + dot(matmul(sigma,grad(Vi)),grad(Vi)))/2*v` | — | — | — | `coupling:quantity = joule_heating`, `coupling:temporalMode = period_average` |
 | `convection` | surface | `h*(T-Ta)` | `h*(T-Ta)*v` | — | — | `conduction` | `boundary:kind = convection` |
 | `heat_flux` | surface | `q` | `q*v` | — | — | `conduction` | `boundary:kind = prescribed_flux` |
@@ -2273,6 +2273,7 @@ Unknown `T` and test `v` have rank 0.
 - V, Vr and Vi are solution fields. Convert RMS phasors to peak before using the phasor term.
 - Q denotes local volumetric heating; a uniform total heat input gives Q equal to power divided by support volume.
 - The convection term covers a constant heat transfer coefficient. Laws selected by boundary:convectionModel, radiation and contact are outside this record.
+- For the instantaneous mode, V is the potential at that time.
 
 ### electrostatic
 
@@ -2311,7 +2312,7 @@ Unknown `phi` and test `v` have rank 0.
 
 ### steady_current
 
-Formulations `electric_currents`. Studies `stationary`.
+Formulations `electric_currents`. Studies `stationary`, `transient`.
 Unknown `V` and test `v` have rank 0.
 
 | Coefficient | Rank | Unit | Meaning | Attributes | Relation |
@@ -2335,6 +2336,7 @@ Unknown `V` and test `v` have rank 0.
 
 - No net current may enter a body whose potential is nowhere given.
 - The current_in term needs a known local density. prescribed_current gives only the total and is a constraint.
+- In a transient study the same equation holds at each time with the values of that time. Charge accumulation is outside this record.
 
 ### acoustic_frequency
 
@@ -2361,6 +2363,7 @@ Unknown `p` and test `v` have rank 0.
 
 - a is inward acceleration. For outward velocity phasor U, a = -i*w*U under exp(+jwt) and a = +i*w*U under exp(-jwt). Use the same peak or RMS convention for pressure and velocity.
 - Sound speed is real. Losses and moving media are outside this record.
+- boundary:normalParticleVelocityMagnitude states no direction along the normal, so it does not determine a. Use boundary:normalParticleVelocity.
 
 ### elastic_small
 
