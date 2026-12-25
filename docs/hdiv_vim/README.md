@@ -365,7 +365,12 @@ Every supported 3D solve also materializes one immutable C++ field evaluator.
 TET and affine HEX sources use analytic volume/triangle kernels.  Warped HEX,
 WEDGE and mixed sources integrate every element with rules of rising order and
 bisect it towards near targets, outside and inside the iron; a target on a
-charged surface, or nearer to it than about 1e-9 of the size of its element, raises.  Curved TET sources integrate their elements at
+charged surface, or nearer to it than about 1e-12 of the size of its element (or about 2e-15 of its distance from the origin), raises.
+In mixed meshes the CPU takes closed forms on flat TRI faces and returns the mean
+of both sides there; the device raises.
+The evaluator's gradient dH_i/dx_j covers flat TET, HEX, WEDGE and mixed meshes,
+also inside the iron.  It raises on the surface of the iron, on a face where the
+charge density jumps by more than the tolerance of 1e-7, and for curved TET sources.  Curved TET sources integrate their elements at
 observation time.  Repeated `radia.Field` calls pass contiguous NumPy target
 arrays directly to that evaluator, with no repeated source packing.  IMA terms
 are accumulated inside the same TaskManager region.  Ordinary batches use the

@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 #include "rad_field_cloud_kernel.h"
+#include "rad_hdiv_mapped_field.h"
 
 namespace rad_hdiv {
 
@@ -92,15 +93,22 @@ public:
         std::vector<double> image_signs,
         const FieldEvaluatorOptions& options = {});
 
+    // A host integrated at every target (rad_hdiv_mapped_field.h). xyz and strength are samples for the tree moments.
     struct MappedTensorHost {
         double support[2][3]{};
         std::vector<double> xyz, strength;
-        std::function<void(const double*, const double*, double*)> field;
+        std::function<bool(const double* target, MappedPart<3>& part)> field;      // both return whether the
+        std::function<bool(const double* target, MappedPart<6>& part)> gradient;   // cell holds the target
     };
     // host_moments: the tree uses the moments of single far hosts instead of integrating the hosts of a leaf.
+    // volume and surface hold the straight TET and TRI hosts of a mixed mesh in the layout of FromPolynomialTet.
     static std::shared_ptr<HDivFieldEvaluator> FromMappedTensor(
         std::vector<MappedTensorHost> hosts, std::vector<int> image_masks,
-        std::vector<double> image_signs, const FieldEvaluatorOptions& options, bool host_moments);
+        std::vector<double> image_signs, const FieldEvaluatorOptions& options, bool host_moments,
+        std::vector<double> volume = {}, std::vector<double> surface = {},
+        std::vector<double> volume_origins = {}, std::vector<double> surface_origins = {});
+    // Hosts that hold all charges for the gradient, where the field takes closed forms (affine HEX bodies, mixed meshes).
+    void SetGradientHosts(std::vector<MappedTensorHost> hosts);
 
     // Curved P2 tetrahedra retain their geometry and BDM1/BDM2 reference-charge
     // polynomials.  Direct leaves integrate the actual element instead of a
@@ -135,11 +143,9 @@ public:
     void EvaluateSerial(const double* observations, std::size_t n_observations,
                         double* output, Algorithm algorithm = Algorithm::Auto) const;
 
-    // Exact spatial Jacobian dH_i/dx_j of the flat analytic TET/TRI or point
-    // source representation.  The result is row-major (n,3,3).  Curved and
-    // retained-cloud element representations fail loudly: their gradient
-    // kernel is not yet an optimizer contract.  The direct analytic source
-    // sum is always used; ``algorithm`` is intentionally absent.
+    // Spatial Jacobian dH_i/dx_j, row-major (n,3,3): exact for flat TET meshes and point sources, integrated to 1e-7 on
+    // HEX and mixed meshes, inside and outside.  It raises where the gradient does not exist (the density jumps:
+    // on the surface of the iron, or on a face between two densities) and for curved TET/TRI sources.  Always the direct sum.
     void EvaluateGradient(const double* observations,
                           std::size_t n_observations,
                           double* gradient_out) const;

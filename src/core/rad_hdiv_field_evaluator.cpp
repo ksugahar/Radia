@@ -12,6 +12,7 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstdint>
 #include <iomanip>
 #include <limits>
@@ -339,6 +340,11 @@ SourceAtom MakeCurvedTriAtom(const CurvedTriSource& source, std::size_t index, b
     return atom;
 }
 
+void CopyOrigin(const std::vector<double>& origins, std::size_t record, double origin[3]) {
+    for (int k = 0; k < 3; ++k)
+        origin[k] = origins.empty() ? 0.0 : origins[3*record+k];
+}
+
 } // namespace
 
 struct HDivFieldEvaluator::Impl {
@@ -352,6 +358,7 @@ struct HDivFieldEvaluator::Impl {
     std::vector<PointSource> points;
     std::vector<MappedTensorHost> mapped_hosts;
     bool host_moments = false;
+    std::vector<MappedTensorHost> gradient_hosts;   // replace every atom in the gradient
     bool reference_charge = false;
     std::vector<double> gauss_points;
     std::vector<double> gauss_weights;
@@ -550,6 +557,34 @@ struct HDivFieldEvaluator::Impl {
         return index;
     }
 
+    void AppendPolynomialTets(const std::vector<double>& volume, const std::vector<double>& surface,
+                              const std::vector<double>& volume_origins, const std::vector<double>& surface_origins) {
+        tets.resize(volume.size()/32);
+        for (std::size_t e = 0; e < tets.size(); ++e) {
+            TetSource& source = tets[e];
+            source.degree = 3;
+            const double* block = volume.data()+32*e;
+            for (int i = 0; i < 4; ++i) for (int k = 0; k < 3; ++k)
+                source.v[i][k] = block[3*i+k];
+            std::copy_n(block+12,20,source.coefficient);
+            CopyOrigin(volume_origins, e, source.origin);
+            atoms.push_back(MakeTetAtom(source,e));
+        }
+        triangles.resize(surface.size()/22);
+        for (std::size_t e = 0; e < triangles.size(); ++e) {
+            TriSource& source = triangles[e];
+            const double* block = surface.data()+22*e;
+            for (int i = 0; i < 3; ++i) for (int k = 0; k < 3; ++k)
+                source.v[i][k] = block[3*i+k];
+            source.sigma0 = block[9];
+            for (int k = 0; k < 3; ++k) source.slope[k] = block[10+k];
+            for (int i = 0; i < 3; ++i) for (int k = 0; k < 3; ++k)
+                source.hessian[i][k] = block[13+3*i+k];
+            CopyOrigin(surface_origins, e, source.origin);
+            atoms.push_back(MakeTriAtom(source,e));
+        }
+    }
+
     void BuildTree() {
         triangle_charge_floor = TriangleChargeFloor(FieldTriangleSurfaces{triangles,triangles.size()});
         if (atoms.empty()) throw std::invalid_argument("HDivFieldEvaluator: at least one source is required");
@@ -574,7 +609,11 @@ struct HDivFieldEvaluator::Impl {
     void AddExact(const SourceAtom& atom, const double r[3], double out[3],
                   std::size_t* offending = nullptr) const {
         if (atom.kind == SourceKind::MappedTensor) {
-            mapped_hosts[atom.index].field(r, nullptr, out);
+            MappedPart<3> part;
+            mapped_hosts[atom.index].field(r, part);
+            if (part.failed || !MappedConverged(part))
+                throw std::runtime_error("Mapped field quadrature failed to converge: the target lies on the surface of a source host, or nearer to it than about 1e-12 of its size");
+            for (int k = 0; k < 3; ++k) out[k] += part.fine[k];
             return;
         }
         if (atom.kind == SourceKind::Point) {
@@ -614,10 +653,6 @@ struct HDivFieldEvaluator::Impl {
     void AddExactDirectional(const SourceAtom& atom, const double r[3],
                              const double direction[3],
                              double derivative[3]) const {
-        if (atom.kind == SourceKind::MappedTensor) {
-            mapped_hosts[atom.index].field(r, direction, derivative);
-            return;
-        }
         const double zero_v4[4][3]{};
         const double zero_v3[3][3]{};
         if (atom.kind == SourceKind::Tet) {
@@ -706,7 +741,123 @@ struct HDivFieldEvaluator::Impl {
         }
     }
 
+    // Gradient of mapped hosts that hold all charges, with all images.
+    void EvaluateMappedGradient(const std::vector<MappedTensorHost>& hosts, const double r[3], double gradient[9]) const {
+        MappedTotal<6> total;
+        for (std::size_t index = 0; index <= images.size(); ++index) {
+            double seen[3] = {r[0], r[1], r[2]};
+            MappedImage image;
+            if (index) {
+                const ImageTerm& term = images[index-1];
+                ImageInversePoint(term, r, seen);
+                image = {term.mask, term.sign, std::cos(term.angle), std::sin(term.angle)};
+            }
+            for (const MappedTensorHost& host : hosts) {
+                MappedPart<6> part;
+                const bool held = host.gradient(seen, part);
+                total.Add(part, image, held);
+            }
+        }
+        if (!total.Finish()) ThrowNoGradient(r);
+        constexpr int row[6] = {0, 4, 8, 1, 2, 5}, mirrored[6] = {0, 4, 8, 3, 6, 7};
+        for (int k = 0; k < 6; ++k) gradient[row[k]] = gradient[mirrored[k]] = total.value[k];
+    }
+
+    [[noreturn]] static void ThrowNoGradient(const double r[3]) {
+        char text[320];
+        std::snprintf(text, sizeof(text), "HDivFieldEvaluator.field_gradient: no gradient at target (%.12g, %.12g, %.12g): it lies on the "
+                      "surface of the iron, on a face where the charge density jumps, or too near to an edge", r[0], r[1], r[2]);
+        throw std::runtime_error(text);
+    }
+
+    // The closed forms of flat TET and TRI sources return the mean of both sides at a target on a face. Refuse it where the sides
+    // differ: a charged face, or a jump of the volume density, which is zero where the TETs do not fill the space around the target.
+    void CheckFlatGradientExists(const double r[3], const double gradient[9]) const {
+        double low = 0.0, high = 0.0, solid = 0.0, surface = 0.0, charged = 0.0, normal[3] = {};
+        bool held = false, on_face = false, bent = false;
+        for (std::size_t index = 0; index <= images.size(); ++index) {
+            const ImageTerm* image = index ? &images[index-1] : nullptr;
+            const double sign = image ? image->sign : 1.0;
+            double seen[3] = {r[0], r[1], r[2]};
+            if (image) ImageInversePoint(*image, r, seen);
+            const Vec x{seen[0], seen[1], seen[2]};
+            // Signed distance to the plane of a, b, c, positive on the side of `inner`.
+            const auto distance = [&](const double* a, const double* b, const double* c, const double* inner, double* unit) {
+                const double u[3] = {b[0]-a[0], b[1]-a[1], b[2]-a[2]}, v[3] = {c[0]-a[0], c[1]-a[1], c[2]-a[2]};
+                unit[0] = u[1]*v[2]-u[2]*v[1]; unit[1] = u[2]*v[0]-u[0]*v[2]; unit[2] = u[0]*v[1]-u[1]*v[0];
+                const double size = std::sqrt(unit[0]*unit[0]+unit[1]*unit[1]+unit[2]*unit[2]);
+                double here = 0.0, side = 0.0;
+                for (int k = 0; k < 3; ++k) {
+                    unit[k] /= size;
+                    here += unit[k]*(seen[k]-a[k]);
+                    side += unit[k]*(inner[k]-a[k]);
+                }
+                return side < 0.0 ? -here : here;
+            };
+            const auto slack = [&](const double* a, const double* b) {
+                double size = 0.0;
+                for (int k = 0; k < 3; ++k) size = std::max({size, std::fabs(a[k]), std::fabs(b[k]), std::fabs(a[k]-b[k])});
+                return 1e-15*size;
+            };
+            for (const TetSource& tet : tets) {
+                const double tolerance = slack(tet.v[0], tet.v[1]);
+                bool touched[4] = {}, outside = false;
+                for (int f = 0; f < 4 && !outside; ++f) {
+                    double unit[3];
+                    const double d = distance(tet.v[(f+1)%4], tet.v[(f+2)%4], tet.v[(f+3)%4], tet.v[f], unit);
+                    outside = !(d >= -tolerance);
+                    touched[f] = d <= tolerance;
+                }
+                if (outside) continue;
+                const double density = sign*TetDensity(tet, x);
+                low = held ? std::min(low, density) : density;
+                high = held ? std::max(high, density) : density;
+                held = true;
+                for (int f = 0; f < 4; ++f) {
+                    if (touched[f]) { on_face = true; continue; }   // a touched face subtends no angle
+                    double e[3][3], l[3];
+                    for (int i = 0; i < 3; ++i) {
+                        for (int k = 0; k < 3; ++k) e[i][k] = tet.v[(f+1+i)%4][k]-seen[k];
+                        l[i] = std::sqrt(e[i][0]*e[i][0]+e[i][1]*e[i][1]+e[i][2]*e[i][2]);
+                    }
+                    const auto dot = [&](int i, int j) { return e[i][0]*e[j][0]+e[i][1]*e[j][1]+e[i][2]*e[j][2]; };
+                    const double triple = e[0][0]*(e[1][1]*e[2][2]-e[1][2]*e[2][1]) - e[0][1]*(e[1][0]*e[2][2]-e[1][2]*e[2][0])
+                                        + e[0][2]*(e[1][0]*e[2][1]-e[1][1]*e[2][0]);
+                    solid += 2.0*std::atan2(std::fabs(triple), l[0]*l[1]*l[2]+dot(0, 1)*l[2]+dot(1, 2)*l[0]+dot(2, 0)*l[1]);
+                }
+            }
+            for (const TriSource& face : triangles) {
+                const double tolerance = slack(face.v[0], face.v[1]);
+                double unit[3], edge_normal[3], tip[3];
+                if (std::fabs(distance(face.v[0], face.v[1], face.v[2], face.v[0], unit)) > tolerance) continue;
+                bool outside = false;
+                for (int i = 0; i < 3 && !outside; ++i) {
+                    for (int k = 0; k < 3; ++k) tip[k] = face.v[i][k]+unit[k];   // the plane through the edge and the normal
+                    outside = !(distance(face.v[i], face.v[(i+1)%3], tip, face.v[(i+2)%3], edge_normal) >= -tolerance);
+                }
+                if (outside) continue;
+                const double charge = sign*TrianglePolynomialCharge(face.sigma0, face.slope, face.hessian, face.origin, seen);
+                double turned[3] = {unit[0], unit[1], unit[2]};
+                if (image) ImageForwardVector(*image, unit, turned);
+                const double along = turned[0]*normal[0]+turned[1]*normal[1]+turned[2]*normal[2];
+                if (on_face && charged > 0.0 && std::fabs(along) < 1.0-1e-9) bent = true;
+                std::copy_n(turned, 3, normal);
+                on_face = true;
+                surface += charge;                       // the two sides of a mirror plane cancel
+                charged = std::max(charged, std::fabs(charge));
+            }
+        }
+        if (!on_face) return;
+        if (held && solid < 4.0*mappedPi*(1.0-1e-5)) { low = std::min(low, 0.0); high = std::max(high, 0.0); }
+        double size = 0.0;
+        for (int k = 0; k < 9; ++k) size += gradient[k]*gradient[k];
+        if (std::fabs(surface) > triangle_charge_floor || (bent && charged > triangle_charge_floor)
+            || !(4.0*mappedPi/3.0*(high-low) <= mappedTolerance*std::sqrt(size))) ThrowNoGradient(r);
+    }
+
     void EvaluatePhysicalGradient(const double r[3], double gradient[9]) const {
+        const auto& hosts = gradient_hosts.empty() ? mapped_hosts : gradient_hosts;
+        if (!hosts.empty()) { EvaluateMappedGradient(hosts, r, gradient); return; }
         EvaluateBaseGradient(r, gradient);
         for (const ImageTerm& image : images) {
             double reflected[3];
@@ -727,6 +878,7 @@ struct HDivFieldEvaluator::Impl {
                         image.sign*mapped[output];
             }
         }
+        if (!tets.empty()) CheckFlatGradientExists(r, gradient);
     }
 
     void AddMultipole(const TreeNode& node, const double r[3], double out[3]) const {
@@ -953,10 +1105,6 @@ void CheckOrigins(const std::vector<double>& origins, std::size_t records,
             throw std::invalid_argument(std::string(name) + ": origins must be finite");
 }
 
-void CopyOrigin(const std::vector<double>& origins, std::size_t record, double origin[3]) {
-    for (int k = 0; k < 3; ++k)
-        origin[k] = origins.empty() ? 0.0 : origins[3*record+k];
-}
 }
 
 std::shared_ptr<HDivFieldEvaluator> HDivFieldEvaluator::FromTet(
@@ -1015,30 +1163,7 @@ std::shared_ptr<HDivFieldEvaluator> HDivFieldEvaluator::FromPolynomialTet(
     impl->options = options;
     impl->ValidateOptions();
     impl->SetImages(std::move(image_masks), std::move(image_signs));
-    impl->tets.resize(volume.size()/32);
-    for (std::size_t e = 0; e < impl->tets.size(); ++e) {
-        TetSource& source = impl->tets[e];
-        source.degree = 3;
-        const double* block = volume.data()+32*e;
-        for (int i = 0; i < 4; ++i) for (int k = 0; k < 3; ++k)
-            source.v[i][k] = block[3*i+k];
-        std::copy_n(block+12,20,source.coefficient);
-        CopyOrigin(volume_origins, e, source.origin);
-        impl->atoms.push_back(MakeTetAtom(source,e));
-    }
-    impl->triangles.resize(surface.size()/22);
-    for (std::size_t e = 0; e < impl->triangles.size(); ++e) {
-        TriSource& source = impl->triangles[e];
-        const double* block = surface.data()+22*e;
-        for (int i = 0; i < 3; ++i) for (int k = 0; k < 3; ++k)
-            source.v[i][k] = block[3*i+k];
-        source.sigma0 = block[9];
-        for (int k = 0; k < 3; ++k) source.slope[k] = block[10+k];
-        for (int i = 0; i < 3; ++i) for (int k = 0; k < 3; ++k)
-            source.hessian[i][k] = block[13+3*i+k];
-        CopyOrigin(surface_origins, e, source.origin);
-        impl->atoms.push_back(MakeTriAtom(source,e));
-    }
+    impl->AppendPolynomialTets(volume, surface, volume_origins, surface_origins);
     impl->BuildFarHosts(6,2);
     impl->BuildTree();
     return std::shared_ptr<HDivFieldEvaluator>(new HDivFieldEvaluator(std::move(impl)));
@@ -1153,12 +1278,19 @@ std::shared_ptr<HDivFieldEvaluator> HDivFieldEvaluator::FromCloud(
 
 std::shared_ptr<HDivFieldEvaluator> HDivFieldEvaluator::FromMappedTensor(
     std::vector<MappedTensorHost> hosts, std::vector<int> image_masks,
-    std::vector<double> image_signs, const FieldEvaluatorOptions& options, bool host_moments) {
+    std::vector<double> image_signs, const FieldEvaluatorOptions& options, bool host_moments,
+    std::vector<double> volume, std::vector<double> surface,
+    std::vector<double> volume_origins, std::vector<double> surface_origins) {
+    if (volume.size()%32 != 0 || surface.size()%22 != 0)
+        throw std::invalid_argument("HDivFieldEvaluator.from_mapped_tensor: volume/surface shape mismatch");
+    CheckOrigins(volume_origins, volume.size()/32, "HDivFieldEvaluator.from_mapped_tensor");
+    CheckOrigins(surface_origins, surface.size()/22, "HDivFieldEvaluator.from_mapped_tensor");
     auto impl = std::make_unique<Impl>();
     impl->options = options;
     impl->ValidateOptions();
     impl->SetImages(std::move(image_masks), std::move(image_signs));
     impl->host_moments = host_moments;
+    impl->AppendPolynomialTets(volume, surface, volume_origins, surface_origins);
     impl->mapped_hosts = std::move(hosts);
     for (std::size_t i = 0; i < impl->mapped_hosts.size(); ++i) {
         auto& host = impl->mapped_hosts[i];
@@ -1176,6 +1308,11 @@ std::shared_ptr<HDivFieldEvaluator> HDivFieldEvaluator::FromMappedTensor(
     }
     impl->BuildTree();
     return std::shared_ptr<HDivFieldEvaluator>(new HDivFieldEvaluator(std::move(impl)));
+}
+
+void HDivFieldEvaluator::SetGradientHosts(std::vector<MappedTensorHost> hosts) {
+    for (MappedTensorHost& host : hosts) { host.xyz = {}; host.strength = {}; }   // samples serve the field only
+    m_impl->gradient_hosts = std::move(hosts);
 }
 
 std::shared_ptr<HDivFieldEvaluator> HDivFieldEvaluator::FromCurvedTet(

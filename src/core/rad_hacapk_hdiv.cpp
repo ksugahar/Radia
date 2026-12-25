@@ -14204,6 +14204,22 @@ void RadHACApKChargeGram::ConfigureFieldChargeMap(
     m_fieldChargeData = std::move(data);
 }
 
+// Physical quadratic polynomial in graded monomial order to a surface record: constant, slope and symmetric Hessian form.
+static void QuadraticSurfaceRecord(const double* polynomial, double* record)
+{
+    const auto at = [&](int a, int b) {
+        int exponent[3] = {};
+        if (a >= 0) ++exponent[a];
+        if (b >= 0) ++exponent[b];
+        return polynomial[HexPolyIdx(exponent[0], exponent[1], exponent[2])];
+    };
+    record[0] = polynomial[0];
+    for (int row = 0; row < 3; ++row) {
+        record[1+row] = at(row, -1);
+        for (int col = 0; col < 3; ++col) record[4+3*row+col] = (row == col ? 1.0 : 0.5)*at(row, col);
+    }
+}
+
 std::shared_ptr<rad_hdiv::HDivFieldEvaluator>
 RadHACApKChargeGram::CreateConfiguredFieldEvaluator(
     const std::vector<double>& magnetization,
@@ -14423,6 +14439,199 @@ RadHACApKChargeGram::CreateConfiguredFieldEvaluator(
         return evaluator;
     }
 
+    // HEX, QUAD and pyramid hosts integrated at every target.  Cells without charge stay for the gradient: they fill the space
+    // around a target in the iron.
+    using MappedHosts = std::vector<rad_hdiv::HDivFieldEvaluator::MappedTensorHost>;
+    const auto append_mapped = [&](MappedHosts& hosts, auto geometry, const double* nodes, int shape, int turn, const std::vector<int>& group) {
+        static const auto rules = rad_hdiv::MakeMappedRules();
+        std::vector<rad_hdiv::MappedImage> images(1);
+        for (size_t i = 0; i < m_image_masks.size(); ++i) {
+            const double angle = m_image_rot_angle.empty() ? 0.0 : m_image_rot_angle[i];
+            images.push_back({m_image_masks[i], m_image_signs[i], std::cos(angle), std::sin(angle)});
+        }
+        const int dimension = geometry.dimension;
+        for (int id : group)
+            if (!rad_hdiv::AddTurnedHostCharge(geometry, shape, turn, &m_expo[static_cast<size_t>(id)*3], charge[static_cast<size_t>(id)]))
+                throw std::runtime_error("CreateConfiguredFieldEvaluator: the degree of a reference charge is too high for its host");
+        if (dimension == 2 && (!rad_hdiv::MappedHostCharged(geometry)
+                               || rad_hdiv::MappedFaceCancels(nodes, images.data(), static_cast<int>(images.size())))) return;
+        rad_hdiv::HDivFieldEvaluator::MappedTensorHost host;
+        rad_hdiv::MappedPolynomial control = rad_hdiv::MappedGeometry(geometry);
+        rad_hdiv::MappedControlPoints(control, rad_hdiv::MappedBox{});
+        for (int axis = 0; axis < 3; ++axis) {
+            host.support[0][axis] = host.support[1][axis] = control.c[0][axis];
+            for (int m = 1; m < 27; ++m) {
+                host.support[0][axis] = std::min(host.support[0][axis], control.c[m][axis]);
+                host.support[1][axis] = std::max(host.support[1][axis], control.c[m][axis]);
+            }
+        }
+        const int order = rad_hdiv::MappedRuleOrder(0);
+        for (int k = 0; k < (dimension == 3 ? order : 1); ++k)
+            for (int j = 0; j < order; ++j)
+                for (int i = 0; i < order; ++i) {
+                    const double at[3] = {rules.x[i], rules.x[j], dimension == 3 ? rules.x[k] : 0.0};
+                    const auto local = rad_hdiv::MappedHostAbout(geometry, at);
+                    host.xyz.insert(host.xyz.end(), local.c[0], local.c[0]+3);
+                    host.strength.push_back(local.c[0][3]*rules.w[i]*rules.w[j]*(dimension == 3 ? rules.w[k] : 1.0));
+                }
+        const auto shared = std::make_shared<const decltype(geometry)>(geometry);
+        host.field = [shared](const double* target, rad_hdiv::MappedPart<3>& part) {
+            return rad_hdiv::EvaluateMappedHost(*shared, rules, target, part);
+        };
+        host.gradient = [shared](const double* target, rad_hdiv::MappedPart<6>& part) {
+            return rad_hdiv::EvaluateMappedHost(*shared, rules, target, part);
+        };
+        hosts.push_back(std::move(host));
+    };
+    // `simplices` adds the TET and TRI hosts of a mixed mesh, which take closed forms in the field.
+    const auto mapped_hosts = [&](bool simplices) {
+        MappedHosts hosts;
+        const auto type = [&](size_t host) { return m_hostType.empty() ? -1 : m_hostType[host]; };
+        for (int i = 0; i < m_n_el; ++i) {
+            const double* nodes = &m_hexNodes[static_cast<size_t>(i)*81];
+            const int kind = type(static_cast<size_t>(i));
+            if (kind == radia_hdiv_typed::tetHost && !simplices) continue;
+            if (kind == radia_hdiv_typed::pyramidHost || kind == radia_hdiv_typed::tetHost) {
+                rad_hdiv::MappedHost<4> host;
+                rad_hdiv::SetMappedHostGeometry(host, nodes, 3);
+                append_mapped(hosts, host, nodes, kind, 0, m_cellCharges[i]);
+            } else {
+                rad_hdiv::MappedHost<3> host;
+                rad_hdiv::SetMappedHostGeometry(host, nodes, 3);
+                append_mapped(hosts, host, nodes, rad_hdiv::mappedHex, 0, m_cellCharges[i]);
+            }
+        }
+        for (int i = 0; i < m_hex_n_bf; ++i) {
+            const double* nodes = &m_quadNodes[static_cast<size_t>(i)*27];
+            if (type(static_cast<size_t>(m_n_el)+i) == radia_hdiv_typed::triHost) {
+                if (!simplices) continue;
+                rad_hdiv::MappedHost<4> host;
+                rad_hdiv::SetMappedHostGeometry(host, nodes, 2);
+                append_mapped(hosts, host, nodes, rad_hdiv::mappedTri, 0, m_faceCharges[i]);
+            } else {
+                rad_hdiv::MappedHost<3> host;
+                rad_hdiv::SetMappedHostGeometry(host, nodes, 2);
+                append_mapped(hosts, host, nodes, rad_hdiv::mappedQuad, 0, m_faceCharges[i]);
+            }
+        }
+        return hosts;
+    };
+
+    // A prism is the cube collapsed by x = u(1-v), y = v, z = w, like a TRI at every height. The corner of the collapse is the one
+    // opposite the shortest edge: the coordinate lines of another corner of a thin triangle are nearly parallel, and the bisection
+    // towards a near target then needs ten times as many boxes.
+    const auto prism_hosts = [&]() {
+        MappedHosts hosts;
+        for (int i = 0; i < m_n_el + m_wedge_n_bf; ++i) {
+            const bool cell = i < m_n_el;
+            const int face = i - m_n_el;
+            const bool quad = !cell && m_wFaceType[static_cast<size_t>(face)] != 0;
+            const double* source = cell ? &m_wCellNodes[static_cast<size_t>(i)*54] : &m_wFaceNodes[static_cast<size_t>(face)*27];
+            const auto map = [&](const double xi[3], double* x) {
+                if (cell) WedgeQ2MapX(source, xi, x);
+                else if (quad) QuadQ2MapX(source, xi, x);
+                else TriSurfMap(source, xi, x);
+            };
+            int turn = 0;
+            if (!quad) {
+                double corner[3][3], shortest = 0.0;
+                for (int k = 0; k < 3; ++k) {
+                    const double xi[3] = {k == 0 ? 1.0 : 0.0, k == 1 ? 1.0 : 0.0, 0.5};
+                    map(xi, corner[k]);
+                }
+                for (int k = 0; k < 3; ++k) {
+                    // The collapse is at corner k+1, opposite the edge from k+2 to k.
+                    const double *a = corner[(k+2)%3], *b = corner[k];
+                    const double edge = std::hypot(a[0]-b[0], a[1]-b[1], a[2]-b[2]);
+                    if (k == 0 || edge < shortest*(1.0 - 1e-9)) { shortest = edge; turn = k; }
+                }
+            }
+            double nodes[81] = {};
+            for (int k = 0; k < (cell ? 27 : 9); ++k) {
+                double xi[3] = {0.5*(k%3), 0.5*(k/3%3), 0.5*(k/9)};
+                if (!quad) {
+                    const double share[3] = {xi[0]*(1.0 - xi[1]), xi[1], (1.0 - xi[0])*(1.0 - xi[1])};
+                    xi[0] = share[(3 - turn)%3];
+                    xi[1] = share[(4 - turn)%3];
+                }
+                map(xi, nodes+3*k);
+            }
+            rad_hdiv::MappedHost<4> host;
+            rad_hdiv::SetMappedHostGeometry(host, nodes, cell ? 3 : 2);
+            append_mapped(hosts, host, nodes, quad ? rad_hdiv::mappedQuad : cell ? rad_hdiv::mappedPrism : rad_hdiv::mappedTri, turn,
+                          cell ? m_cellCharges[static_cast<size_t>(i)] : m_faceCharges[static_cast<size_t>(face)]);
+        }
+        return hosts;
+    };
+
+    // A mixed mesh: in the field, straight TET and TRI hosts take their closed forms; HEX, QUAD and pyramid hosts are integrated.
+    if (!m_hostType.empty()) {
+        std::vector<double> volume, surface, volume_origins, surface_origins;
+        // Physical polynomial of a host about its centroid. The vertices sit at fixed places of the collapsed Q2 lattice.
+        const auto polynomial = [&](const double (*vertex)[3], int dimension, const std::vector<int>& group, double* center, double* out) {
+            double edge[3][3], forms[3][4], normal[3];
+            for (int k = 0; k < 3; ++k) {
+                center[k] = 0.0;
+                for (int i = 0; i <= dimension; ++i) center[k] += vertex[i][k]/(dimension+1);
+                for (int i = 0; i < dimension; ++i) edge[i][k] = vertex[i][k]-vertex[dimension][k];
+            }
+            const auto cross = [](const double* a, const double* b, double* c) {
+                c[0] = a[1]*b[2]-a[2]*b[1]; c[1] = a[2]*b[0]-a[0]*b[2]; c[2] = a[0]*b[1]-a[1]*b[0];
+            };
+            cross(edge[0], edge[1], normal);
+            if (dimension == 2) std::copy_n(normal, 3, edge[2]);
+            const double det = edge[2][0]*normal[0]+edge[2][1]*normal[1]+edge[2][2]*normal[2];
+            if (!(std::fabs(det) > 0.0))
+                throw std::runtime_error("CreateConfiguredFieldEvaluator: degenerate TET or TRI host");
+            for (int a = 0; a < dimension; ++a) {
+                double gradient[3];
+                cross(edge[(a+1)%3], edge[(a+2)%3], gradient);
+                forms[a][0] = 0.0;
+                for (int k = 0; k < 3; ++k) {
+                    forms[a][k+1] = gradient[k]/det;
+                    forms[a][0] += forms[a][k+1]*(center[k]-vertex[dimension][k]);
+                }
+            }
+            const double measure = dimension == 3 ? std::fabs(det) : std::sqrt(det);
+            for (int id : group) {
+                double mode[84] = {};
+                mode[0] = charge[static_cast<size_t>(id)]/measure;
+                int degree = 0;
+                for (int axis = 0; axis < dimension; ++axis)
+                    for (int power = 0; power < m_expo[static_cast<size_t>(id)*3+axis]; ++power)
+                        HexPolyMulLinear(mode, degree, forms[axis], 84);
+                for (int i = 0; i < 84; ++i) out[i] += mode[i];
+            }
+        };
+        for (int i = 0; i < m_n_el; ++i) {
+            if (m_hostType[static_cast<size_t>(i)] != radia_hdiv_typed::tetHost) continue;
+            const double* nodes = &m_hexNodes[static_cast<size_t>(i)*81];
+            double vertex[4][3], center[3], out[84] = {};
+            for (int v = 0; v < 4; ++v) std::copy_n(nodes+3*std::array<int, 4>{2, 6, 18, 0}[v], 3, vertex[v]);
+            polynomial(vertex, 3, m_cellCharges[i], center, out);
+            for (const auto& row : vertex) volume.insert(volume.end(), row, row+3);
+            volume.insert(volume.end(), out, out+20);
+            volume_origins.insert(volume_origins.end(), center, center+3);
+        }
+        for (int i = 0; i < m_hex_n_bf; ++i) {
+            if (m_hostType[static_cast<size_t>(m_n_el)+i] != radia_hdiv_typed::triHost) continue;
+            const double* nodes = &m_quadNodes[static_cast<size_t>(i)*27];
+            double vertex[3][3], center[3], out[84] = {};
+            for (int v = 0; v < 3; ++v) std::copy_n(nodes+3*std::array<int, 3>{2, 6, 0}[v], 3, vertex[v]);
+            polynomial(vertex, 2, m_faceCharges[i], center, out);
+            for (const auto& row : vertex) surface.insert(surface.end(), row, row+3);
+            const size_t offset = surface.size();
+            surface.resize(offset+13);
+            QuadraticSurfaceRecord(out, surface.data()+offset);
+            surface_origins.insert(surface_origins.end(), center, center+3);
+        }
+        auto evaluator = rad_hdiv::HDivFieldEvaluator::FromMappedTensor(mapped_hosts(false), m_image_masks, m_image_signs, options, false,
+            std::move(volume), std::move(surface), std::move(volume_origins), std::move(surface_origins));
+        evaluator->SetImageRotations(m_image_rot_angle);
+        evaluator->SetGradientHosts(mapped_hosts(true));   // one rule decides whether a target on a face has a gradient
+        return evaluator;
+    }
+
     // Straight affine HEX BDM1/BDM2: retain an exact near-field representation.
     // The tensor Q1/Q2 reference charges become physical total-degree 3/6
     // volume and 2/4 facet polynomials.  Split the hosts into the canonical
@@ -14538,23 +14747,7 @@ RadHACApKChargeGram::CreateConfiguredFieldEvaluator(
                 if (high_order_hex) {
                     std::copy_n(polynomial,35,surface.data()+offset+9);
                 } else {
-                    surface[offset+9] = polynomial[0];
-                    for (int axis = 0; axis < 3; ++axis) {
-                        int exponent[3] = {};
-                        exponent[axis] = 1;
-                        surface[offset+10+axis] = polynomial[HexPolyIdx(
-                            exponent[0],exponent[1],exponent[2])];
-                    }
-                    for (int row = 0; row < 3; ++row)
-                        for (int col = 0; col < 3; ++col) {
-                            int exponent[3] = {};
-                            ++exponent[row];
-                            ++exponent[col];
-                            const double coefficient = polynomial[HexPolyIdx(
-                                exponent[0],exponent[1],exponent[2])];
-                            surface[offset+13+3*row+col] = row == col
-                                ?coefficient:0.5*coefficient;
-                        }
+                    QuadraticSurfaceRecord(polynomial, surface.data()+offset+9);
                 }
                 surface_origins.insert(surface_origins.end(), center, center+3);
             }
@@ -14571,6 +14764,7 @@ RadHACApKChargeGram::CreateConfiguredFieldEvaluator(
                         m_image_signs,options,std::move(volume_origins),
                         std::move(surface_origins));
                 evaluator->SetImageRotations(m_image_rot_angle);
+                evaluator->SetGradientHosts(mapped_hosts(false));
                 return evaluator;
             }
             auto empty_evaluator = rad_hdiv::HDivFieldEvaluator::FromCloud(
@@ -14586,191 +14780,11 @@ RadHACApKChargeGram::CreateConfiguredFieldEvaluator(
             "an affine Q1 geometry; non-affine/warped HEX must be refined or "
             "promoted to the body-fitted BDM field stage");
 
-    // Keep symmetric tensor quadrature on both cells and faces, so reference
-    // axis permutations commute with image reflection.
     if (m_hexmode || m_wedgemode) {
-        using Host = rad_hdiv::HDivFieldEvaluator::MappedTensorHost;
-        struct Mode { std::array<int, 3> exponent; double coefficient; };
-        struct Rule { std::vector<double> points, weights; };
-        static const auto rules = [] {
-            std::vector<Rule> result;
-            for (int order : rad_hdiv::mappedFieldOrders) {
-                result.emplace_back();
-                GaussLegendre01(order, result.back().points, result.back().weights);
-            }
-            return result;
-        }();
-        // Reference x, y of the collapsed coordinates of a triangle whose corners are turned by `turn`.
-        const auto triangle = [](int turn, double u, double v, double* xi) {
-            const double corner[3] = {u*(1.0 - v), v, (1.0 - u)*(1.0 - v)};
-            xi[0] = corner[(3 - turn)%3];
-            xi[1] = corner[(4 - turn)%3];
-        };
-        std::vector<Host> hosts;
-        auto append = [&](const double* nodes, int dimension, int type, const std::vector<int>& group, int turn = 0) {
-            std::vector<Mode> modes;
-            for (int id : group) {
-                const double coefficient = charge[static_cast<size_t>(id)];
-                const int* e = &m_expo[static_cast<size_t>(id)*3];
-                if (coefficient != 0.0)
-                    modes.push_back({{e[0], e[1], e[2]}, coefficient});
-            }
-            if (modes.empty()) return;
-            const int node_count = dimension == 3 ? 27 : 9;
-            const auto geometry = std::vector<double>(nodes, nodes+3*node_count);
-            // A TET, TRI or pyramid is the cube collapsed by x = u(1-v)(1-w), y = v(1-w), z = w (TRI: w = 0; pyramid: x = u(1-w)).
-            const bool simplex = type == radia_hdiv_typed::tetHost || type == radia_hdiv_typed::triHost;
-            const bool apex = type == radia_hdiv_typed::tetHost || type == radia_hdiv_typed::pyramidHost;
-            auto integrate = [geometry, modes = std::move(modes), dimension, simplex, apex, turn, triangle](
-                const Rule& rule, const rad_hdiv::MappedBox& box, const double* anchor, auto&& sample) {
-                auto charge_point = [&](const double* xi, const double* x, double weight) {
-                    double density = 0.0, local[3] = {xi[0], xi[1], xi[2]};
-                    if (turn) triangle(turn, xi[0], xi[1], local);
-                    for (const auto& mode : modes) {
-                        double value = mode.coefficient;
-                        for (int axis = 0; axis < dimension; ++axis)
-                            for (int power = 0; power < mode.exponent[axis]; ++power)
-                                value *= local[axis];
-                        // The collapsed coordinates of the monomial and the measure of the map. A z exponent of -1 is the
-                        // pyramid charge xy/(1-z).
-                        const int side = simplex ? 1 + (turn ? 0 : mode.exponent[0]) : 0;
-                        const int top = apex ? 2 + mode.exponent[0] + mode.exponent[1] - (mode.exponent[2] < 0 ? 1 : 0) : 0;
-                        for (int power = 0; power < side; ++power) value *= 1.0 - xi[1];
-                        for (int power = 0; power < top; ++power) value *= 1.0 - xi[2];
-                        density += value;
-                    }
-                    sample(x, density * weight);
-                };
-                const int count = static_cast<int>(rule.points.size());
-                if (anchor) {
-                    rad_hdiv::MappedHostRule(rule.points.data(), rule.weights.data(), count, dimension, box, anchor,
-                        [&](const double* xi, double weight) {
-                            double x[3];
-                            HexQ2MapX(geometry.data(), xi, x);
-                            charge_point(xi, x, weight);
-                        });
-                    return;
-                }
-                // The same tensor rule without an anchor: the map is contracted axis by axis.
-                constexpr int most = rad_hdiv::mappedFieldOrders[rad_hdiv::mappedFieldLevels-1];
-                double at[3][most], shape[3][most][3];
-                for (int axis = 0; axis < dimension; ++axis)
-                    for (int i = 0; i < count; ++i) {
-                        const double t = at[axis][i] = box.lo[axis] + box.len[axis]*rule.points[static_cast<size_t>(i)];
-                        shape[axis][i][0] = (1.0 - t)*(1.0 - 2.0*t);
-                        shape[axis][i][1] = 4.0*t*(1.0 - t);
-                        shape[axis][i][2] = t*(2.0*t - 1.0);
-                    }
-                const double volume = box.len[0]*box.len[1]*(dimension == 3 ? box.len[2] : 1.0);
-                for (int k = 0; k < (dimension == 3 ? count : 1); ++k) {
-                    double plane[27];
-                    for (int m = 0; m < 27; ++m)
-                        plane[m] = dimension == 2 ? geometry[static_cast<size_t>(m)] : shape[2][k][0]*geometry[static_cast<size_t>(m)]
-                            + shape[2][k][1]*geometry[static_cast<size_t>(27+m)] + shape[2][k][2]*geometry[static_cast<size_t>(54+m)];
-                    for (int j = 0; j < count; ++j) {
-                        double line[9];
-                        for (int m = 0; m < 9; ++m)
-                            line[m] = shape[1][j][0]*plane[m] + shape[1][j][1]*plane[9+m] + shape[1][j][2]*plane[18+m];
-                        const double weight = volume*rule.weights[static_cast<size_t>(j)]*(dimension == 3 ? rule.weights[static_cast<size_t>(k)] : 1.0);
-                        for (int i = 0; i < count; ++i) {
-                            const double xi[3] = {at[0][i], at[1][j], dimension == 3 ? at[2][k] : 0.0};
-                            double x[3];
-                            for (int m = 0; m < 3; ++m)
-                                x[m] = shape[0][i][0]*line[m] + shape[0][i][1]*line[3+m] + shape[0][i][2]*line[6+m];
-                            charge_point(xi, x, weight*rule.weights[static_cast<size_t>(i)]);
-                        }
-                    }
-                }
-            };
-            Host host;
-            std::vector<double> controls;
-            rad_hdiv::MappedHostBounds(nodes, dimension, host.support[0], host.support[1], controls);
-            using Sample = std::array<double, 4>;
-            std::array<std::vector<Sample>, 3> cached;
-            for (size_t level = 0; level < cached.size(); ++level)
-                integrate(rules[level], rad_hdiv::MappedBox{}, nullptr, [&](const double* x, double q) {
-                    cached[level].push_back({x[0], x[1], x[2], q});
-                    if (level == 0) {
-                        host.xyz.insert(host.xyz.end(), x, x+3);
-                        host.strength.push_back(q);
-                    }
-                });
-            const std::array<double, 3> low = {host.support[0][0], host.support[0][1], host.support[0][2]};
-            const std::array<double, 3> high = {host.support[1][0], host.support[1][1], host.support[1][2]};
-            const size_t more = simplex || apex ? 1 : 0;   // the measure of the collapse raises the degree
-            host.field = [integrate = std::move(integrate), cached = std::move(cached),
-                          geometry, dimension, low, high, more](const double* target,
-                              const double* direction, double* out) {
-                double reference[3];
-                const double* anchor = dimension == 3 && rad_hdiv::MappedHostAnchor(
-                    geometry.data(), low.data(), high.data(), target, reference, HexQ2Map) ? reference : nullptr;
-                if (anchor && direction)
-                    throw std::runtime_error("Mapped field gradient inside a source host is unsupported");
-                const auto point = [&](const double* xi, double* x) {
-                    if (dimension == 3) HexQ2MapX(geometry.data(), xi, x);
-                    else QuadQ2MapX(geometry.data(), xi, x);
-                };
-                const bool converged = (!rad_hdiv::MappedHostClose(target, low.data(), high.data()) && rad_hdiv::MappedHostField(target, direction, out, [&](int level, auto&& accumulate) {
-                    if (static_cast<size_t>(level) < cached.size()) {
-                        for (const auto& sample : cached[static_cast<size_t>(level)]) accumulate(sample.data(), sample[3]);
-                    } else {
-                        integrate(rules[static_cast<size_t>(level)], rad_hdiv::MappedBox{}, nullptr, accumulate);
-                    }
-                })) || rad_hdiv::MappedHostNearField(target, direction, dimension, anchor, out,
-                    point,
-                    [&](int level, const rad_hdiv::MappedBox& box, const double* local, auto&& accumulate) {
-                        integrate(rules[static_cast<size_t>(level)+more], box, local, accumulate);
-                    });
-                if (!converged)
-                    throw std::runtime_error("Mapped field quadrature failed to converge: the target lies on the surface of a source host, or nearer to it than about 1e-9 of its size");
-            };
-            hosts.push_back(std::move(host));
-        };
-        const auto type = [&](int host, int other) { return m_hostType.empty() ? other : m_hostType[static_cast<size_t>(host)]; };
-        for (int i = 0; m_hexmode && i < m_n_el; ++i)
-            append(&m_hexNodes[static_cast<size_t>(i)*81], 3, type(i, radia_hdiv_typed::hexHost), m_cellCharges[i]);
-        for (int i = 0; m_hexmode && i < m_hex_n_bf; ++i)
-            append(&m_quadNodes[static_cast<size_t>(i)*27], 2, type(m_n_el+i, radia_hdiv_typed::quadHost), m_faceCharges[i]);
-        // A prism is the cube collapsed by x = u(1-v), y = v, z = w, like a TRI at every height. The corner of the collapse is the
-        // one opposite the shortest edge: the coordinate lines of another corner of a thin triangle are nearly parallel, and the
-        // bisection towards a near target then needs ten times as many boxes.
-        for (int i = 0; m_wedgemode && i < m_n_el + m_wedge_n_bf; ++i) {
-            const bool cell = i < m_n_el;
-            const int face = i - m_n_el;
-            const bool quad = !cell && m_wFaceType[static_cast<size_t>(face)] != 0;
-            const double* source = cell ? &m_wCellNodes[static_cast<size_t>(i)*54] : &m_wFaceNodes[static_cast<size_t>(face)*27];
-            const auto map = [&](const double xi[3], double* x) {
-                if (cell) WedgeQ2MapX(source, xi, x);
-                else if (quad) QuadQ2MapX(source, xi, x);
-                else TriSurfMap(source, xi, x);
-            };
-            int turn = 0;
-            if (!quad) {
-                double corner[3][3], shortest = 0.0;
-                for (int k = 0; k < 3; ++k) {
-                    const double xi[3] = {k == 0 ? 1.0 : 0.0, k == 1 ? 1.0 : 0.0, 0.5};
-                    map(xi, corner[k]);
-                }
-                for (int k = 0; k < 3; ++k) {
-                    // The collapse is at corner k+1, opposite the edge from k+2 to k.
-                    const double *a = corner[(k+2)%3], *b = corner[k];
-                    const double edge = std::hypot(a[0]-b[0], a[1]-b[1], a[2]-b[2]);
-                    if (k == 0 || edge < shortest*(1.0 - 1e-9)) { shortest = edge; turn = k; }
-                }
-            }
-            double nodes[81];
-            for (int k = 0; k < (cell ? 27 : 9); ++k) {
-                double xi[3] = {0.5*(k%3), 0.5*(k/3%3), 0.5*(k/9)};
-                if (!quad) triangle(turn, xi[0], xi[1], xi);
-                map(xi, nodes+3*k);
-            }
-            append(nodes, cell ? 3 : 2, quad ? radia_hdiv_typed::quadHost : radia_hdiv_typed::triHost,
-                   cell ? m_cellCharges[static_cast<size_t>(i)] : m_faceCharges[static_cast<size_t>(face)], turn);
-        }
+        auto hosts = m_wedgemode ? prism_hosts() : mapped_hosts(false);
         auto evaluator = hosts.empty()
             ? rad_hdiv::HDivFieldEvaluator::FromCloud({0,0,0}, {0}, m_image_masks, m_image_signs, options)
-            : rad_hdiv::HDivFieldEvaluator::FromMappedTensor(std::move(hosts), m_image_masks,
-                                                           m_image_signs, options, m_wedgemode);
+            : rad_hdiv::HDivFieldEvaluator::FromMappedTensor(std::move(hosts), m_image_masks, m_image_signs, options, m_wedgemode);
         evaluator->SetImageRotations(m_image_rot_angle);
         return evaluator;
     }

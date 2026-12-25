@@ -181,21 +181,75 @@ def test_images_of_prisms(image):
     assert error.max() < 1e-6, error
 
 
-def test_the_gradient_outside_and_the_refused_targets():
+def test_the_gradient_inside_and_outside():
+    # The last three targets are near a side of the iron. The affine meshes hold the same magnetization.
+    points = np.array([[1.3, .4, .6], [.3, .2, .4], [.62, .71, .83], [.37, .24, .9999], [-1e-4, .3, .2], [.41, .33, 1.001]])
+    values, slanted = [], _SHAPES["slanted"]
+    with ng.TaskManager():
+        for prism in (False, True):
+            source = radia.MagnetizationSource(_mesh(prism, 2, slanted), _given(2), order=2)
+            values.append(np.asarray(source._field_evaluator.field_gradient(np.array([slanted(*q) for q in points]))))
+    size = np.linalg.norm(values[0], axis=(1, 2))
+    error = np.linalg.norm(values[1] - values[0], axis=(1, 2)) / size
+    assert error.max() < 1e-6, error
+    # Differences of the field, which take no gradient integral.
+    step = 1e-4
+    with ng.TaskManager():
+        at = np.array([slanted(*q) for q in points[:3]])
+        moved = np.array([[q + sign * step * axis for sign in (1, -1)] for q in at for axis in np.eye(3)]).reshape(-1, 3)
+        field = 4 * np.pi * np.asarray(radia.Field(source, "h", moved, algorithm="direct")).reshape(3, 3, 2, 3)
+    difference = np.swapaxes(field[:, :, 0] - field[:, :, 1], 1, 2) / (2 * step)
+    error = np.linalg.norm(values[1][:3] - difference, axis=(1, 2)) / size[:3]
+    assert error.max() < 1e-5, error
+    # The field has no curl, and its divergence is -div M in the iron and zero outside.
+    assert (np.abs(values[1] - values[1].transpose(0, 2, 1)).max(axis=(1, 2)) < 1e-9 * size).all()
+    trace = np.trace(values[1], axis1=1, axis2=2)
+    assert (np.abs(trace[[0, 4, 5]]) < 1e-6 * size[[0, 4, 5]]).all(), trace
+
+
+@pytest.mark.parametrize("prism", [False, True])
+@pytest.mark.filterwarnings("ignore:.*may be closer than:RuntimeWarning")
+def test_a_face_near_a_mirror_plane_is_not_dropped(prism):
+    # A face on the plane carries no field and is left out. This one is 4e-9 off it: the gap between the face and its image is too
+    # narrow to resolve so far from the origin, so a target in it is refused; without the face a wrong value came back.
+    shift = 2.0**23
+    with ng.TaskManager():
+        mesh = _mesh(prism, 1, lambda x, y, z: (2.0**-28 + x + .125 * x * y, y, z + shift))
+        source = radia.MagnetizationSource(mesh, ng.CF((1e5, 0, 0)), order=1, image="-x")
+        with pytest.raises(RuntimeError, match="surface of a source host"):
+            radia.Field(source, "h", [[0, .5, .5 + shift]], algorithm="direct")
+
+
+@pytest.mark.parametrize("prism", [False, True])
+def test_vertices_and_edges_on_the_surface_are_refused(prism):
+    # The coordinates are not exact here: a target at a vertex lies about one rounding error off the faces.
+    mesh = _mesh(prism, 2, lambda x, y, z: (.02 * x, .02 * y - .01 + .002 * x * x, .02 * z - .01 + .05 * x * (z - .5)))
+    at = np.array([v.point for v in mesh.vertices])
+    ends = [[v.nr for v in edge.vertices] for face in mesh.Elements(ng.BND) for edge in [mesh[e] for e in face.edges]]
+    middle = np.unique([(at[a] + at[b]) / 2 for a, b in ends], axis=0)
+    inside = np.linalg.norm(at - at.mean(axis=0), axis=1) < 1e-3
+    returned = []
+    with ng.TaskManager():
+        source = radia.MagnetizationSource(mesh, _given(1), order=1)
+        for q in np.vstack((at[~inside], middle)):
+            for name, call in (("field", lambda: radia.Field(source, "h", [q], algorithm="direct")),
+                               ("gradient", lambda: source._field_evaluator.field_gradient(q[None]))):
+                try:
+                    returned.append((name, q.tolist(), np.linalg.norm(call())))
+                except RuntimeError as error:
+                    assert "surface of" in str(error), error
+    assert not returned
+
+
+def test_targets_on_the_surface_are_refused():
     with ng.TaskManager():
         source = radia.MagnetizationSource(_mesh(True), _given(1), order=1)
-        evaluator, step = source._field_evaluator, 1e-3
-        point = np.array([1.3, .4, .6])
-        gradient = np.asarray(evaluator.field_gradient(point[None]))[0]
-        difference = np.array([(np.asarray(evaluator.field(np.array([point + d, point - d]), "direct")) * [[1], [-1]]).sum(0) / (2 * step)
-                               for d in step * np.eye(3)]).T
-        assert np.linalg.norm(gradient - difference) < 1e-4 * np.linalg.norm(difference), (gradient, difference)
-        with pytest.raises(RuntimeError, match="gradient inside a source host"):
-            evaluator.field_gradient(np.array([[.3, .2, .4]]))
         for on_surface in ([.3, .2, 1.0], [0, .5, .5], [1, .5, .5], [.5, 0, .5], [1, 1, .5]):
             # At the middle of a face the rules agree by symmetry although the field jumps there.
             with pytest.raises(RuntimeError, match="surface of a source host"):
                 radia.Field(source, "h", [on_surface], algorithm="direct")
+            with pytest.raises(RuntimeError, match="no gradient at target"):
+                source._field_evaluator.field_gradient(np.array([on_surface]))
 
 
 def test_a_coupled_body_sees_the_field_of_the_prisms():
