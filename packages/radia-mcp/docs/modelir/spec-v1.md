@@ -2176,6 +2176,38 @@ state `study:geometricNonlinearity = false`, and supply prescribed
 `study:timeSteps`. Adaptive stepping, pressure, edge loads and body forces
 are excluded.
 
+### Green–Lagrange linear elastic law
+
+From ModelIR 1.2.0, an elastic field with
+`field:finiteStrainLaw = green_lagrange_linear` uses \(F=I+\nabla_X u\),
+\(E=(F^T F-I)/2\), and \(W(E)=E:C:E/2\) per undeformed volume.
+\(S=C:E\) is the second Piola–Kirchhoff stress. \(C\) is the stated
+small-strain stiffness, with anisotropic axes fixed in the undeformed material.
+
+Equilibrium equates the integral of \(S : \delta E\) over the undeformed
+volume to external virtual work. Transient inertia uses undeformed density
+and volume. Load definitions independently specify whether traction or
+pressure follows deformation. When stated, `field:stiffnessQuadrature`
+selects the internal-work integration points on the undeformed element.
+
+The law applies in three dimensions, plane strain and axisymmetry without
+swirl. In axisymmetry \(F_\theta=1+u_r/r\) and
+\(E_\theta=u_r/r+(u_r/r)^2/2\), with weight \(2\pi r\) for undeformed
+radius \(r\). On the axis \(u_r=0\) and \(u_r/r\) tends to \(du_r/dr\).
+Thermal strain and plane stress with this law are undefined. Shells, plates,
+initial stress and combinations with hyperelasticity, plasticity, creep or
+viscoelasticity are excluded.
+
+A study using the field must state `study:geometricNonlinearity = true`.
+For eigenfrequency analysis about a deformed state, this requirement
+applies to its base study. The eigenfrequency study must state
+`study:linearizationStrainMeasure = green_lagrange`, which uses the same
+energy. `small_strain_deformed_geometry` is incompatible.
+
+A reader requires \(\det F>0\) at its evaluation points. The law softens
+in compression. Under uniaxial strain the force has zero slope at stretch
+\(1/\sqrt{3}\), a property of the law.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -2417,6 +2449,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `field:wallKarmanConstant` | double | — | Optional | — | — | Wall karman constant |
 | `field:thickness` | double | m | Optional | — | — | Thickness |
 | `field:incrementalPermeabilityEvaluation` | token | — | Optional | — | `element_centroid` | Incremental permeability evaluation |
+| `field:finiteStrainLaw` | token | — | Optional | — | `green_lagrange_linear` | Finite strain law |
 | `field:stiffnessQuadrature` | token | — | Optional | — | `four_point` | Stiffness quadrature |
 | `field:massQuadrature` | token | — | Optional | — | `four_point`, `eleven_point` | Mass quadrature |
 | `field:bodyForceQuadrature` | token | — | Optional | — | `four_point` | Body force quadrature |

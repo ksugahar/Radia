@@ -764,6 +764,9 @@ def validate_laws(stage):
     from .load_configuration import validate_load_configuration
 
     validate_load_configuration(stage)
+    from .finite_strain import validate_finite_strain
+
+    validate_finite_strain(stage)
     validate_structural(stage)
     from .region_mechanics import validate_initial_strain, validate_sheets
 

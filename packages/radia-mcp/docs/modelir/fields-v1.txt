@@ -147,6 +147,7 @@ FieldAPI.field:wallLogConstant
 FieldAPI.field:wallKarmanConstant
 FieldAPI.field:thickness
 FieldAPI.field:incrementalPermeabilityEvaluation
+FieldAPI.field:finiteStrainLaw
 FieldAPI.field:stiffnessQuadrature
 FieldAPI.field:massQuadrature
 FieldAPI.field:bodyForceQuadrature

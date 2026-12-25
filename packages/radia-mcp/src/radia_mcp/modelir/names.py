@@ -5,6 +5,7 @@ from .registration import require_schema_registration
 
 _INTRODUCED_IN = {
     "boundary:loadConfiguration": (1, 2, 0),
+    "field:finiteStrainLaw": (1, 2, 0),
     "coupling:temperatureEvaluation": (1, 2, 0),
     "coupling:heatQuadrature": (1, 2, 0),
     "field:incrementalPermeabilityEvaluation": (1, 2, 0),

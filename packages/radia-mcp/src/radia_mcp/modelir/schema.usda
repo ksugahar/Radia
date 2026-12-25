@@ -501,6 +501,7 @@ class "FieldAPI" (
     double field:wallKarmanConstant
     double field:thickness (customData = { string unit = "m" })
     token field:incrementalPermeabilityEvaluation (allowedTokens = ["element_centroid"])
+    token field:finiteStrainLaw (allowedTokens = ["green_lagrange_linear"])
     token field:stiffnessQuadrature (allowedTokens = ["four_point"])
     token field:massQuadrature (allowedTokens = ["four_point", "eleven_point"])
     token field:bodyForceQuadrature (allowedTokens = ["four_point"])
