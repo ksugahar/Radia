@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Define acoustic volume quadrature and transient structural mass quadrature in ModelIR 1.2.
+
 - Publish the standard three-dimensional ModelIR laws as paired strong and weak forms.
 
 - Define previous-step surface traction integration for prescribed transient steps in ModelIR 1.2.

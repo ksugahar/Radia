@@ -503,7 +503,7 @@ class "FieldAPI" (
     token field:incrementalPermeabilityEvaluation (allowedTokens = ["element_centroid"])
     token field:finiteStrainLaw (allowedTokens = ["green_lagrange_linear"])
     token field:stiffnessQuadrature (allowedTokens = ["four_point"])
-    token field:massQuadrature (allowedTokens = ["four_point", "eleven_point"])
+    token field:massQuadrature (allowedTokens = ["four_point", "eleven_point", "five_point"])
     token field:bodyForceQuadrature (allowedTokens = ["four_point"])
     token field:plateCoefficientEvaluation (allowedTokens = ["nodal_maximum"])
     token field:boundaryMatrixQuadrature (allowedTokens = ["edge_midpoints"])

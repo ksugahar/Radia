@@ -23,6 +23,20 @@ from pxr import Sdf, Usd
      ("fluid", None, None), "fluid.*expected.*thermal"),
     ("field:stiffnessQuadrature", "four_point", ("heat_transfer", None, None),
      ("fluid", None, None), "fluid.*expected.*heat_transfer"),
+    ("field:massQuadrature", "four_point", ("elastic", None, "transient"),
+     ("acoustic", "three_dimensional", "frequency"), "acoustic.*expected.*elastic"),
+    ("field:massQuadrature", "eleven_point", ("piezoelectric", None, "transient"),
+     ("acoustic", "three_dimensional", "frequency"), "acoustic.*expected.*elastic"),
+    ("field:massQuadrature", "five_point", ("acoustic", "three_dimensional", "frequency"),
+     ("acoustic", "three_dimensional", "transient"), "requires frequency"),
+    ("field:massQuadrature", "five_point", ("acoustic", "three_dimensional", "frequency"),
+     ("acoustic", "three_dimensional", "eigenfrequency"), "requires frequency"),
+    ("field:massQuadrature", "five_point", ("acoustic", "three_dimensional", "frequency"),
+     ("piezoelectric", "three_dimensional", "frequency"), "piezoelectric.*expected acoustic"),
+    ("field:massQuadrature", "five_point", ("acoustic", "three_dimensional", "frequency"),
+     ("acoustic", "planar", "frequency"), "planar.*expected three_dimensional"),
+    ("field:stiffnessQuadrature", "four_point", ("acoustic", "three_dimensional", "frequency"),
+     ("acoustic", "axisymmetric", "frequency"), "axisymmetric.*expected three_dimensional"),
     ("field:massQuadrature", "eleven_point", ("piezoelectric", None, "eigenfrequency"),
      ("piezoelectric", None, "stationary"), "stationary.*expected a frequency or eigenfrequency"),
     ("field:bodyForceQuadrature", "four_point", ("elastic", None, None),
@@ -74,6 +88,10 @@ def test_integration_conformance(word, token, context, invalid, diagnostic):
         subject = stage.GetPrimAtPath("/Model/Subject")
         subject.GetAttribute("field:formulation").Clear()
         validator(stage)  # A missing formulation is unknown and stays readable.
+    subject = stage.GetPrimAtPath("/Model/Subject")
+    subject.GetAttribute(word).Clear()
+    validator(stage)
+    subject.GetAttribute(word).Set(token)
     version.Set("1.1.0")
     assert any(word in name and "requires ModelIR 1.2.0" in name
                for _, name in scan_names(stage)["rejected"])
@@ -85,7 +103,7 @@ def test_integration_conformance(word, token, context, invalid, diagnostic):
 
 
 @pytest.mark.parametrize("rule,degree", [
-    ("four_point", 2), ("eleven_point", 4),
+    ("five_point", 3), ("four_point", 2), ("eleven_point", 4),
     ("vertices_and_face_centers", 3), ("edge_midpoints", 2),
 ])
 def test_quadrature_precision_from_specification(rule, degree):
@@ -113,6 +131,15 @@ def test_quadrature_precision_from_specification(rule, degree):
         for powers in combinations_with_replacement(range(order + 1), dimension + 1):
             if sum(powers) == order:
                 assert error(powers) == 0, powers
+    if rule == "five_point":
+        samples = sympy.Matrix([
+            [x * (2*x - 1) for x in point]
+            + [4*x*y for x, y in combinations(point, 2)]
+            for point in points
+        ])
+        mass = samples.T * sympy.diag(*points.values()) * samples
+        assert sum(count for value, count in mass.eigenvals().items() if value.is_negative) == 1
+        assert list(mass * sympy.ones(10, 1)) == [sympy.Rational(-1, 20)] * 4 + [sympy.Rational(1, 5)] * 6
     assert any(error(powers) != 0 for powers in combinations_with_replacement(
         range(degree + 2), dimension + 1) if sum(powers) == degree + 1)
 

@@ -50,7 +50,7 @@ def validate_field_geometry(stage):
 
 _STRUCTURAL = FORMULATIONS_BY_PHYSICS["elasticity"] + FORMULATIONS_BY_PHYSICS["piezoelectricity"]
 _THERMAL = FORMULATIONS_BY_PHYSICS["heat transfer"]
-_STIFFNESS = _STRUCTURAL + FORMULATIONS_BY_PHYSICS["electrostatics"] + _THERMAL
+_STIFFNESS = ("acoustic",) + _STRUCTURAL + FORMULATIONS_BY_PHYSICS["electrostatics"] + _THERMAL
 _STUDY_KINDS = {"stationary", "transient", "frequency", "eigenfrequency", "linearized_buckling"}
 
 
@@ -75,7 +75,7 @@ def _validate_source_time_evaluation(study):
 
 _RULES = {
     "field:stiffnessQuadrature": ("four_point",),
-    "field:massQuadrature": ("four_point", "eleven_point"),
+    "field:massQuadrature": ("four_point", "eleven_point", "five_point"),
     "field:bodyForceQuadrature": ("four_point",),
     "field:boundaryMatrixQuadrature": ("edge_midpoints",),
     "field:magneticQuadrature": ("vertices_and_face_centers",),
@@ -102,13 +102,25 @@ def _validate_quadrature(field, study_kinds):
             _fail(field, name, f"got {rule!r}; expected one of {', '.join(choices)}")
         if name == "field:stiffnessQuadrature" and formulation not in (None, *_STIFFNESS):
             _fail(field, name, f"got formulation {formulation!r}; expected one of {', '.join(_STIFFNESS)}")
+        acoustic_volume = (name == "field:stiffnessQuadrature" and formulation == "acoustic"
+                           or name == "field:massQuadrature" and rule == "five_point")
+        if acoustic_volume:
+            space = _value(_model_space(field), "space:kind")
+            if space not in (None, "three_dimensional"):
+                _fail(field, name, f"got space {space!r}; expected three_dimensional")
         if name == "field:massQuadrature":
-            if formulation not in (None, *_STRUCTURAL):
-                _fail(field, name, f"got formulation {formulation!r}; expected one of {', '.join(_STRUCTURAL)}")
-            if (study_kinds is not None and None not in study_kinds
-                    and not study_kinds & {"frequency", "eigenfrequency"}):
-                actual = sorted(study_kinds) if study_kinds else "no study using this field"
-                _fail(field, name, f"got {actual}; expected a frequency or eigenfrequency study using this field")
+            if rule == "five_point":
+                if formulation not in (None, "acoustic"):
+                    _fail(field, name, f"got formulation {formulation!r}; expected acoustic")
+                if study_kinds is not None and (not study_kinds or study_kinds - {None, "frequency"}):
+                    _fail(field, name, "five_point requires frequency studies only")
+            else:
+                if formulation not in (None, *_STRUCTURAL):
+                    _fail(field, name, f"got formulation {formulation!r}; expected one of {', '.join(_STRUCTURAL)}")
+                if (study_kinds is not None and None not in study_kinds
+                        and not study_kinds & {"frequency", "eigenfrequency", "transient"}):
+                    actual = sorted(study_kinds) if study_kinds else "no study using this field"
+                    _fail(field, name, f"got {actual}; expected a frequency or eigenfrequency or transient study using this field")
         if name == "field:magneticQuadrature":
             if formulation not in (None, "magnetostatic", "magnetostatic_A"):
                 _fail(field, name, f"got formulation {formulation!r}; expected magnetostatic or magnetostatic_A")

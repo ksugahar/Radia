@@ -531,7 +531,12 @@
           "conormal": "dot(grad(p),n)/rho",
           "closes": [],
           "words": {},
-          "quadrature": []
+          "quadrature": [
+            {
+              "attribute": "field:stiffnessQuadrature",
+              "integrand": "dot(grad(p),grad(v))/rho"
+            }
+          ]
         },
         {
           "name": "mass",
@@ -546,7 +551,12 @@
               "frequency"
             ]
           },
-          "quadrature": []
+          "quadrature": [
+            {
+              "attribute": "field:massQuadrature",
+              "integrand": "-w**2/K*p*v"
+            }
+          ]
         },
         {
           "name": "normal_acceleration",
@@ -821,7 +831,12 @@
               "transient"
             ]
           },
-          "quadrature": []
+          "quadrature": [
+            {
+              "attribute": "field:massQuadrature",
+              "integrand": "rho*dot(dt(dt(u)),v)"
+            }
+          ]
         },
         {
           "name": "stiffness",

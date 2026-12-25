@@ -1985,6 +1985,8 @@ all distinct permutations, each with the stated weight fraction.
 | Rule | Barycentric point | Weight fraction |
 |---|---|---|
 | four_point | (a,b,b,b) | 1/4 |
+| five_point | (1/4,1/4,1/4,1/4) | -4/5 |
+| five_point | (1/2,1/6,1/6,1/6) | 9/20 |
 | eleven_point | (1/4,1/4,1/4,1/4) | -444/5625 |
 | eleven_point | (11/14,1/14,1/14,1/14) | 2058/45000 |
 | eleven_point | (c,c,d,d) | 336/2250 |
@@ -2009,12 +2011,29 @@ of that point. The reader states its own rule for heat capacity, volume
 heat, advection, and boundary terms.
 
 `field:massQuadrature = four_point | eleven_point` integrates mass on
-structural and piezoelectric fields used by a frequency or eigenfrequency
-study. The eleven-point rule is exact through degree 4. Its centre weight
+structural and piezoelectric fields used by a frequency, eigenfrequency or
+transient study. The element rule is independent of the time scheme and is
+compatible with `study:massMatrix = consistent`. A field used only by
+stationary studies refuses this rule. The eleven-point rule is exact through degree 4. Its centre weight
 is negative, so positive definiteness on strongly curved elements is not
 guaranteed. The four-point rule is reduced for quadratic shape functions.
 Element mass rank is at most 4 per displacement component with 10 shape
 functions.
+
+For three-dimensional acoustic fields on ten-node tetrahedra,
+`field:stiffnessQuadrature = four_point` integrates grad p . grad q / rho.
+`field:massQuadrature = five_point` integrates only the volume mass term
+p q/(rho c^2), including complex material. The rule is exact through degree
+3 and the element mass has one negative eigenvalue even on a straight
+element, making it indefinite for positive real material. It is defined
+only for frequency studies. Eigenfrequency and transient studies refuse it.
+Acoustic mass refuses four_point and eleven_point, and structural and
+piezoelectric mass refuse five_point. Planar and axisymmetric acoustic
+fields refuse both volume quadrature words.
+
+On an acoustic field, boundaryMatrixQuadrature covers absorbing and impedance
+terms containing p. surfaceQuadrature covers prescribed velocity or
+acceleration and the incident part.
 
 `field:bodyForceQuadrature = four_point` integrates body forces, including
 forces linear in position such as centrifugal load. The rule is exact
