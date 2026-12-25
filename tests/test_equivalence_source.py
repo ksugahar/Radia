@@ -45,7 +45,7 @@ def test_solution_from_another_space_is_rejected(tmp_path):
     import sys
 
     import numpy as np
-    from ngsolve import CF, GridFunction, HDiv, VectorH1, x, y, z
+    from ngsolve import CF, GridFunction, HDiv, TaskManager, VectorH1, x, y, z
     from ngsolve.meshes import MakeStructured3DMesh
 
     from radia.gmsh_post_export import ConvertNetgenVolumeMeshToGmshMesh, LoadGridFunction
@@ -54,7 +54,8 @@ def test_solution_from_another_space_is_rejected(tmp_path):
     vol, sol, msh = (str(tmp_path / name) for name in ("m.vol", "m.sol", "m.msh"))
     mesh.ngmesh.Save(vol)
     saved = GridFunction(HDiv(mesh, order=2))
-    saved.Set(CF((x * y, z, x)))
+    with TaskManager():
+        saved.Set(CF((x * y, z, x)))
     saved.Save(sol)
     loaded = GridFunction(HDiv(mesh, order=2))
     LoadGridFunction(loaded, sol)
