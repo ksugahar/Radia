@@ -164,7 +164,12 @@
               "instantaneous"
             ]
           },
-          "quadrature": []
+          "quadrature": [
+            {
+              "attribute": "coupling:heatQuadrature",
+              "integrand": "-dot(matmul(sigma,grad(V)),grad(V))*v"
+            }
+          ]
         },
         {
           "name": "joule_heat_peak_phasor",
@@ -182,7 +187,12 @@
               "period_average"
             ]
           },
-          "quadrature": []
+          "quadrature": [
+            {
+              "attribute": "coupling:heatQuadrature",
+              "integrand": "-(dot(matmul(sigma,grad(Vr)),grad(Vr)) + dot(matmul(sigma,grad(Vi)),grad(Vi)))/2*v"
+            }
+          ]
         },
         {
           "name": "convection",
@@ -429,7 +439,12 @@
           "conormal": "dot(matmul(sigma,grad(V)),n)",
           "closes": [],
           "words": {},
-          "quadrature": []
+          "quadrature": [
+            {
+              "attribute": "field:stiffnessQuadrature",
+              "integrand": "dot(matmul(sigma,grad(V)),grad(v))"
+            }
+          ]
         },
         {
           "name": "current_in",
@@ -451,6 +466,7 @@
         }
       ],
       "notes": [
+        "Four-point stiffness quadrature applies only to stationary studies on straight ten-node tetrahedra with temperature-independent conductivity.",
         "No net current may enter a body whose potential is nowhere given.",
         "The current_in term needs a known local density. prescribed_current gives only the total and is a constraint.",
         "In a transient study the same equation holds at each time with the values of that time. Charge accumulation is outside this record."

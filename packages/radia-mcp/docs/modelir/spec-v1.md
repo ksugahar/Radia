@@ -1959,14 +1959,18 @@ fields of different thickness. A thinner receiver carries the full total.
 From ModelIR 1.2.0, `coupling:heatQuadrature` states the coupled heat
 integration rule. When the word is absent, the reader states its rule.
 
-- `four_point` requires `electromagnetic_loss` on straight tetrahedra with
-  both fields on the same mesh. Use the points `(a,b,b,b)` and their
+- `four_point` requires `electromagnetic_loss` or electric-current
+  `joule_heating` on straight volume tetrahedra with both fields on the
+  same mesh. For Joule heat, evaluate σ |grad V|² from the source field
+  at the four points. The coupling's temporal mode supplies the average
+  for a harmonic source. The validator refuses magnetic Joule sources
+  and face or shell supports. Use the points `(a,b,b,b)` and their
   permutations as in `coupling:forceQuadrature`, each with weight 1/4.
   The load on each thermal shape function sums weight times element volume
   times loss density times the shape function at each point. Evaluate
   loss density directly from the source field at each point. Nodal and
   element-mean loss interpolation do not implement this rule.
-  The loss components can be `hysteresis`, `lamination_eddy`, `excess`,
+  For electromagnetic loss, the loss components can be `hysteresis`, `lamination_eddy`, `excess`,
   or `total_core_loss`. The validator refuses lists containing
   `conduction` or `dielectric`. The reader requires an explicit list.
 - `edge_midpoints` requires `joule_heating` from an electric-current
@@ -2080,7 +2084,15 @@ From ModelIR 1.2.0, thermal formulations also use this rule for the
 conductive term grad v · k grad T. At each of the four points, a
 temperature-dependent scalar or tensor k is evaluated at the temperature
 of that point. The reader states its own rule for heat capacity, volume
-heat, advection, and boundary terms.
+heat, advection, and boundary terms. On a structural field, the same four
+points integrate the thermal strain load C : ε_th tested against the strain
+of v. Evaluate temperature and all temperature-dependent coefficients at
+those points.
+
+For stationary electric currents, `field:stiffnessQuadrature = four_point`
+integrates grad v · σ grad V on straight ten-node tetrahedra. The reader
+refuses temperature-dependent conductivity. Surface terms and Joule heat
+use separate integration rules.
 
 `field:massQuadrature = four_point | eleven_point` integrates mass on
 structural and piezoelectric fields used by a frequency, eigenfrequency or
@@ -2373,6 +2385,8 @@ Unknown `T` and test `v` have rank 0.
 | Term | Quadrature word | Integrand |
 |---|---|---|
 | `conduction` | `field:stiffnessQuadrature` | `dot(matmul(k,grad(T)),grad(v))` |
+| `joule_heat_steady` | `coupling:heatQuadrature` | `-dot(matmul(sigma,grad(V)),grad(V))*v` |
+| `joule_heat_peak_phasor` | `coupling:heatQuadrature` | `-(dot(matmul(sigma,grad(Vr)),grad(Vr)) + dot(matmul(sigma,grad(Vi)),grad(Vi)))/2*v` |
 | `convection` | `field:boundaryMatrixQuadrature` | `h*T*v` |
 | `convection` | `field:surfaceQuadrature` | `-h*Ta*v` |
 | `heat_flux` | `field:surfaceQuadrature` | `q*v` |
@@ -2436,12 +2450,14 @@ Unknown `V` and test `v` have rank 0.
 
 | Term | Quadrature word | Integrand |
 |---|---|---|
+| `conduction` | `field:stiffnessQuadrature` | `dot(matmul(sigma,grad(V)),grad(v))` |
 | `current_in` | `field:surfaceQuadrature` | `-j*v` |
 
 | Constraint | Selection | Equal over the support | Integral over the support | Value | Meaning |
 |---|---|---|---|---|---|
 | `current_electrode` | `boundary:kind = prescribed_current` | `V` | `dot(matmul(sigma,grad(V)),n)` | `boundary:current` | Each record has one unknown potential. The total is the current entering the field region. |
 
+- Four-point stiffness quadrature applies only to stationary studies on straight ten-node tetrahedra with temperature-independent conductivity.
 - No net current may enter a body whose potential is nowhere given.
 - The current_in term needs a known local density. prescribed_current gives only the total and is a constraint.
 - In a transient study the same equation holds at each time with the values of that time. Charge accumulation is outside this record.

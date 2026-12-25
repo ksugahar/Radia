@@ -17,6 +17,10 @@ from pxr import Sdf, Usd
 
 
 @pytest.mark.parametrize("word,token,context,invalid,diagnostic", [
+    ("field:stiffnessQuadrature", "four_point", ("electric_currents", None, "stationary"),
+     ("electric_currents", None, "transient"), "transient.*expected stationary"),
+    ("field:stiffnessQuadrature", "four_point", ("electric_currents", None, None),
+     ("electric_currents", "planar", None), "planar.*expected three_dimensional"),
     ("field:stiffnessQuadrature", "four_point", ("elastic", None, None),
      ("fluid", None, None), "fluid.*expected.*elastic"),
     ("field:stiffnessQuadrature", "four_point", ("thermal", None, None),
@@ -293,3 +297,27 @@ def test_quadratic_triangle_mass_and_stiffness():
             return stiffness(x, y, coordinates)
 
         assert np.allclose(rule_integral(integrand, stiffness_rule), reference(integrand)) == exact
+
+
+def test_four_point_thermal_strain_and_volume_joule_loads():
+    import sympy as sp
+
+    x = sp.Symbol("x")
+    basis = x * (2*x - 1)
+    temperature = 1 + x
+    potential = x**2
+    a = (5 + 3*sp.sqrt(5)) / 20
+    b = (5 - sp.sqrt(5)) / 20
+
+    def exact(integrand):
+        return sp.integrate(integrand * (1 - x)**2 / 2, (x, 0, 1))
+
+    def quadrature(integrand):
+        return sp.simplify((integrand.subs(x, a) + 3*integrand.subs(x, b)) / 24)
+
+    # Unit elastic modulus and expansion coefficient, x-directed virtual strain.
+    thermal_strain_load = temperature * basis.diff(x)
+    assert quadrature(thermal_strain_load) == exact(thermal_strain_load)
+    joule_load = potential.diff(x)**2 * basis
+    assert sp.Poly(joule_load, x).degree() == 4
+    assert quadrature(joule_load) != exact(joule_load)

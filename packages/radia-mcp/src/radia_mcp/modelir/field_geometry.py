@@ -51,7 +51,8 @@ def validate_field_geometry(stage):
 
 _STRUCTURAL = FORMULATIONS_BY_PHYSICS["elasticity"] + FORMULATIONS_BY_PHYSICS["piezoelectricity"]
 _THERMAL = FORMULATIONS_BY_PHYSICS["heat transfer"]
-_STIFFNESS = ("acoustic",) + _STRUCTURAL + FORMULATIONS_BY_PHYSICS["electrostatics"] + _THERMAL
+_CURRENT = FORMULATIONS_BY_PHYSICS["electric currents"]
+_STIFFNESS = ("acoustic",) + _STRUCTURAL + FORMULATIONS_BY_PHYSICS["electrostatics"] + _THERMAL + _CURRENT
 _STUDY_KINDS = {"stationary", "transient", "frequency", "eigenfrequency", "linearized_buckling"}
 
 
@@ -140,6 +141,13 @@ def _validate_quadrature(field, study_kinds):
             if space not in (None, "planar"):
                 _fail(field, name, f"got space {space!r}; expected planar")
             continue
+        if name == "field:stiffnessQuadrature" and formulation in _CURRENT:
+            space = _value(_model_space(field), "space:kind")
+            if space not in (None, "three_dimensional"):
+                _fail(field, name, f"got space {space!r}; expected three_dimensional")
+            unsupported = (study_kinds or set()) - {None, "stationary"}
+            if unsupported:
+                _fail(field, name, f"got study kinds {sorted(unsupported)}; expected stationary")
         acoustic_volume = (name == "field:stiffnessQuadrature" and formulation == "acoustic"
                            or name == "field:massQuadrature" and rule == "five_point")
         if acoustic_volume:

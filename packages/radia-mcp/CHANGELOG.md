@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Define four-point quadrature for thermal strain, volume Joule heat, and stationary electric currents in ModelIR 1.2.
+
 - Define backward Euler and initial boundary and capacity options for transient heat in ModelIR 1.2.
 
 - Define planar and axisymmetric acoustic quadrature, planar structural mass quadrature, and planar incident-pressure interpolation in ModelIR 1.2.

@@ -44,7 +44,13 @@ _DIRECTIONS = ("one_way", "two_way")
 _TEMPORAL_MODES = ("stationary", "instantaneous", *_PHASOR_MODES)
 
 
-def _endpoint(stage, prim, name, formulations):
+def _endpoint(stage, prim, name, formulations, *, allow_unknown=False):
+    if allow_unknown:
+        paths = _targets(prim, name)
+        if len(paths) == 1:
+            field = _prim(stage, paths[0])
+            if field and field.HasAPI("FieldAPI") and _value(field, "field:formulation") is None:
+                return paths[0]
     fields = _require_fields(stage, prim, name, formulations)
     if len(fields) != 1:
         _fail(prim, name, "requires exactly one field")
@@ -115,22 +121,39 @@ def _validate_force_stress(stage, prims, coupling, quantity, source):
                 _fail(coupling, stress, "source field uses a nonlinear magnetic B-H law")
 
 
-def _validate_heat_quadrature(stage, coupling, quantity, source):
+def _validate_heat_quadrature(stage, coupling, quantity, source, *, volume_joule):
     name = "coupling:heatQuadrature"
     if _value(coupling, name) is None:
         return
     rule = _token(coupling, name, ("four_point", "edge_midpoints"))
-    expected = "electromagnetic_loss" if rule == "four_point" else "joule_heating"
-    if quantity != expected:
-        _fail(coupling, name, f"{rule} with {quantity} requires {expected}")
-    if rule == "four_point":
+    if rule == "edge_midpoints" and quantity != "joule_heating":
+        _fail(coupling, name, f"{rule} with {quantity} requires joule_heating")
+    if rule == "four_point" and quantity != "electromagnetic_loss" and not volume_joule:
+        _fail(coupling, name, f"{rule} with {quantity} requires electromagnetic_loss or eligible volume joule_heating")
+    if quantity == "electromagnetic_loss":
         components = _value(coupling, "coupling:lossComponents") or ()
         if set(components).intersection(("conduction", "dielectric")):
             _fail(coupling, name, f"got {list(components)}, expected core-loss components")
         return
     formulation = _value(_prim(stage, source), "field:formulation")
-    if formulation not in _CONDUCTION:
+    sources = (None, *_CONDUCTION) if rule == "four_point" else _CONDUCTION
+    if formulation not in sources:
         _fail(coupling, name, f"got {formulation}, expected electric currents")
+    if rule == "four_point":
+        for path in _targets(coupling, "coupling:supports"):
+            support = _prim(stage, path)
+            members = _targets(support, "region:supports")
+            for member in [path, *members]:
+                prim = _prim(stage, member)
+                dimension = _value(prim, "support:dimension")
+                kind = _value(prim, "geometry:elementKind")
+                if (_value(prim, "region:sheetModel") is not None
+                        or _value(prim, "support:kind") in ("face", "edge", "vertex")
+                        or dimension in (0, 1, 2) or kind in (
+                            "face", "shell", "tri3", "tri6", "triangle", "quad4", "quad8",
+                        )):
+                    _fail(coupling, name, f"got surface or lower-dimensional support {member}, expected volume")
+        return
     for path in _targets(coupling, "coupling:supports"):
         support = _prim(stage, path)
         if _value(support, "support:dimension") == 3 or _value(
@@ -227,14 +250,17 @@ def validate_coupling_laws(stage):
             continue
         quantity = _token(prim, "coupling:quantity", _ENDPOINTS)
         source_forms, target_forms = _ENDPOINTS[quantity]
-        source = _endpoint(stage, prim, "coupling:sourceField", source_forms)
-        target = _endpoint(stage, prim, "coupling:targetField", target_forms)
+        volume_joule = ((version is None or version >= (1, 2, 0))
+                        and quantity == "joule_heating"
+                        and _value(prim, "coupling:heatQuadrature") == "four_point")
+        source = _endpoint(stage, prim, "coupling:sourceField", source_forms, allow_unknown=volume_joule)
+        target = _endpoint(stage, prim, "coupling:targetField", target_forms, allow_unknown=volume_joule)
         if source == target:
             _fail(prim, "coupling:targetField", "requires a field different from the source")
         _validate_options(prim, quantity, source, frequency_studies)
         _validate_force_stress(stage, prims, prim, quantity, source)
         _validate_temperature_evaluation(stage, prim, quantity, source, target)
-        _validate_heat_quadrature(stage, prim, quantity, source)
+        _validate_heat_quadrature(stage, prim, quantity, source, volume_joule=volume_joule)
         if version is None or version >= (1, 2, 0):
             _validate_interface_quadrature(stage, prim, quantity, target)
         if _value(prim, name) is not None:

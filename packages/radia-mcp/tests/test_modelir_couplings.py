@@ -348,7 +348,8 @@ def test_four_point_moments_and_nodal_force():
     ("electromagnetic_loss", "magnetostatic", "four_point", ["dielectric"], "dielectric.*expected core-loss"),
     ("joule_heating", "electric_currents", "edge_midpoints", None, None),
     ("joule_heating", "magnetostatic", "edge_midpoints", None, "magnetostatic.*expected electric currents"),
-    ("joule_heating", "electric_currents", "four_point", None, "joule_heating requires electromagnetic_loss"),
+    ("joule_heating", "electric_currents", "four_point", None, None),
+    ("joule_heating", "magnetostatic", "four_point", None, "magnetostatic.*expected electric currents"),
     ("electromagnetic_loss", "magnetostatic", "edge_midpoints", None, "electromagnetic_loss requires joule_heating"),
 ])
 def test_heat_quadrature_conformance(quantity, source, rule, components, error):
@@ -364,6 +365,40 @@ def test_heat_quadrature_conformance(quantity, source, rule, components, error):
             validate_laws(stage)
     else:
         validate_laws(stage)
+
+
+@pytest.mark.parametrize("support_api,key,value", [
+    ("GeometryBindingAPI", "geometry:elementKind", "tri6"),
+    ("SupportDescriptorAPI", "support:kind", "face"),
+    ("RegionAPI", "region:sheetModel", "shell"),
+])
+def test_volume_joule_refuses_surface_support(support_api, key, value):
+    stage = record()
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.2.0")
+    api(stage, "Space", "ModelSpaceAPI", [("space:kind", "three_dimensional")])
+    support = api(stage, "Space/Surface", support_api, [(key, value)])
+    if support_api == "RegionAPI":
+        support.GetAttribute("region:thickness").Set(.01)
+    transfer = coupling(stage, "joule_heating", *fields(stage, "electric_currents", "thermal"),
+                        heatQuadrature="four_point")
+    transfer.GetRelationship("coupling:supports").SetTargets([support.GetPath()])
+    with pytest.raises(ValueError, match="expected volume"):
+        validate_laws(round_trip(stage))
+
+
+def test_volume_joule_accepts_unknown_formulation_and_requires_current_version():
+    from radia_mcp.modelir.names import scan_names
+
+    stage = record()
+    version = stage.GetDefaultPrim().GetAttribute("model:irVersion")
+    version.Set("1.2.0")
+    endpoints = fields(stage, "electric_currents", "thermal")
+    stage.GetPrimAtPath(endpoints[0]).GetAttribute("field:formulation").Clear()
+    coupling(stage, "joule_heating", *endpoints, heatQuadrature="four_point")
+    validate_laws(round_trip(stage))
+    version.Set("1.1.0")
+    assert any("coupling:heatQuadrature" in name and "requires ModelIR 1.2.0" in name
+               for _, name in scan_names(stage)["rejected"])
 
 
 def test_edge_midpoint_quadratic_rule():
