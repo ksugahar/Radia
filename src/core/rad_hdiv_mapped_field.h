@@ -20,7 +20,7 @@ namespace rad_hdiv {
 constexpr double mappedPi = 3.14159265358979323846;
 constexpr double mappedTolerance = 1e-7;
 
-// ---- Quadrature ladder: each rung compares a coarse and a fine Gauss rule. Rung 0 serves hosts far from the target.
+// ---- Gauss rules. A rung compares a coarse and a fine one, rules 2r and 2r+1; the first four are also tried in turn on a whole host.
 constexpr int mappedRungs = 3, mappedRulePoints = 60;
 RAD_HDIV_MAPPED_HD constexpr int MappedRuleOrder(int rule) { return rule < 4 ? 4 + 2*rule : rule == 4 ? 14 : 18; }
 RAD_HDIV_MAPPED_HD constexpr int MappedRuleFirst(int rule) { return rule < 4 ? rule*(rule + 3) : rule == 4 ? 28 : 42; }
@@ -489,7 +489,7 @@ RAD_HDIV_MAPPED_HD inline void AddMappedCones(const MappedHost<D>& host, const M
 }
 
 // ---- One host at one target.
-// First rung: far hosts start at rung 0 on the whole host.
+// A far host is integrated whole at every rung.
 template<int D> RAD_HDIV_MAPPED_HD inline bool MappedHostFar(const MappedHost<D>& host, const double* target)
 {
     double distance2 = 0.0;
@@ -583,6 +583,43 @@ RAD_HDIV_MAPPED_HD inline void MappedImageValue(const MappedImage& image, const 
     out[5] = image.sign*b*d*(s*v[4]+c*v[5]);
 }
 
+// Outside its bounding sphere the whole host is tried with orders 4, 6, 8 and 10. From order 8 on, the error of the newest value is
+// its last change times the ratio of the last two changes, and it is held to a tenth of the tolerance. Halving costs several boxes
+// of the higher orders, so it is left to the targets whose changes do not fall fast enough to converge by order 10.
+template<int N, int D>
+RAD_HDIV_MAPPED_HD inline bool MappedWholeLadder(const MappedHost<D>& host, const MappedRules& rules, const double* target, MappedPart<N>& part)
+{
+    double distance2 = 0.0, before = 0.0, last[N] = {};
+    for (int k = 0; k < 3; ++k) distance2 += (target[k]-host.centre[k])*(target[k]-host.centre[k]);
+    if (distance2 <= host.radius*host.radius) return false;
+    for (int rule = 0; rule < 4; ++rule) {
+        MappedSum<N> sum;
+        AddMappedBox(host, MappedBox{}, rules, rule, target, sum, 0, 1);
+        part = MappedPart<N>();
+        KeepMappedSum(part, sum, true);
+        for (int k = 0; k < N; ++k) { part.coarse[k] = last[k]; last[k] = part.fine[k]; }
+        if (rule == 0) continue;
+        if (MappedConverged(part)) return true;
+        const double change = MappedError(part), limit = 0.1*mappedTolerance*(N == 3 ? part.scale : MappedSize<N>(part.fine));
+        if (rule > 1) {
+            if (!(change < before)) return false;
+            const double ratio = change/before;
+            if (change*ratio <= limit) {
+                for (int k = 0; k < N; ++k) part.coarse[k] = part.fine[k] + ratio*(part.coarse[k]-part.fine[k]);
+                return true;
+            }
+            if (change*ratio*ratio*ratio > limit) return false;
+        }
+        before = change;
+    }
+    return false;
+}
+// The rung that follows the ladder: a far host is not halved and has used up orders 8 and 10.
+template<int D> RAD_HDIV_MAPPED_HD inline int MappedFirstRung(const MappedHost<D>& host, const double* target, bool held)
+{
+    return !held && MappedHostFar(host, target) ? 2 : 1;
+}
+
 // ---- Sum over hosts and images at one target, on the CPU or reduced over device threads.
 template<int N>
 struct MappedTotal {
@@ -635,14 +672,14 @@ template<int N, int D> inline bool EvaluateMappedHost(const MappedHost<D>& host,
     const bool held = MappedHostHolds(host, target, reference);
     part = MappedPart<N>();
     if (!MappedHostCharged(host) && !(N == 6 && held)) return held;
-    for (int rung = !held && MappedHostFar(host, target) ? 0 : 1; rung < mappedRungs; ++rung) {
+    if (!held && MappedWholeLadder(host, rules, target, part)) return held;
+    for (int rung = MappedFirstRung(host, target, held); rung < mappedRungs; ++rung) {
         part = MappedPart<N>();
         IntegrateMappedHost(host, rules, rung, target, held ? reference : nullptr, part);
         if (part.failed || MappedConverged(part)) break;
     }
     return held;
 }
-
 // A face on a mirror plane coincides with its own image. When every image has the partner T mirror(axis) of opposite sign, all its
 // terms cancel in pairs, and the face carries no field; its integral would be singular at a target on the plane.
 inline bool MappedFaceCancels(const double* nodes, const MappedImage* images, int count)   // images[0] is the identity
