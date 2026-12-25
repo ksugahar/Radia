@@ -132,7 +132,7 @@ def bind_release_part(output):
     wheels = list(Path("dist").glob("radia-*.whl"))
     identity = release_identity()
     require(len(wheels) == 1 and digest(wheels[0]) == identity["wheel_sha256"], "Wheel SHA-256 mismatch")
-    require(subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    require(subprocess.check_output(["git", "rev-parse", "HEAD"], text=True, encoding="utf-8").strip()
             == identity["source_sha"], "Test checkout differs from the release source")
     write_json(output / "part.json", {**identity, "part": os.environ["RELEASE_PART"]})
 

@@ -19,6 +19,7 @@ radia / ngsolve / netgen are unavailable.
 """
 import importlib.util
 import os
+import sys
 
 import pytest
 
@@ -28,6 +29,8 @@ pytest.importorskip("netgen.occ")
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _SCRIPT = os.path.join(_HERE, "..", "docs", "maglev", "demos", "rotating_magnet_eddy.py")
+# The demo imports its sibling _validation_output; do not rely on another test for the path.
+sys.path.insert(0, os.path.dirname(_SCRIPT))
 
 
 @pytest.fixture(scope="module")
