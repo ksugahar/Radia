@@ -31,7 +31,7 @@ _CASES = {
     "hex": {"kwargs": {"hexes": True, "nx": 7, "ny": 7, "nz": 7},
             "vertices": 8, "expected_dofs": 29106},
     "wedge": {"kwargs": {"prism": True, "nx": 6, "ny": 6, "nz": 7},
-              "vertices": 6, "expected_dofs": 29160},
+              "vertices": 6, "expected_dofs": 26136},
 }
 
 
