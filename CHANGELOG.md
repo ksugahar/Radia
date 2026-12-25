@@ -20,6 +20,7 @@ Release 5.7.0 gave no error or warning in these cases. Recalculate results that 
 - Two-way coupling between the coil and the workpiece is not included in 3D FEM-BEM.
 - BDM1 HEX shape derivatives raise for elements more elongated than 5.
 - Small HEX problems can take longer on the CPU than in 5.7.0.
+- Fields inside the iron of distorted HEX meshes are much slower on the GPU than on the CPU. Use the CPU for them.
 
 ### Changes
 
