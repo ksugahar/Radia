@@ -2010,7 +2010,7 @@ private:
         // Fused residual
         auto& res1 = *lev.residual;
         auto& res2 = *lev.residual2;
-        if (!lev.gs.empty() && num_smooth_ == 1) LevelResidualAfterForward(lev, x1, res1, x2, res2);
+        if (!lev.gs.empty() && num_smooth_ == 1 && (level != 0 || line_blocks_.empty())) LevelResidualAfterForward(lev, x1, res1, x2, res2);
         else DualResidual(*lev.A, b1, x1, res1, b2, x2, res2, lev.ndof);
 
         // Fused restrict

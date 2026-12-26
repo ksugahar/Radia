@@ -152,8 +152,10 @@ public:
             x_re[i] = x_im[i] = 0.0;
         });
         Tock(0);
-        GSForwardFromZero(b_re.Data(), x_re.Data(), b_im.Data(), x_im.Data());
-        GSBackwardInto(b_re.Data(), x_re.Data(), b_im.Data(), x_im.Data(), nullptr, false, true);
+        if (num_smooth_ > 0) {
+            GSForwardFromZero(b_re.Data(), x_re.Data(), b_im.Data(), x_im.Data());
+            GSBackwardInto(b_re.Data(), x_re.Data(), b_im.Data(), x_im.Data(), nullptr, false, true);
+        }
         for (int sweep = 1; sweep < num_smooth_; ++sweep)
             SymmetricSmooth(b_re, x_re, b_im, x_im);
         Tock(9);
@@ -170,7 +172,10 @@ public:
         Tick();
         for (int sweep = 1; sweep < num_smooth_; ++sweep)
             SymmetricSmooth(b_re, x_re, b_im, x_im);
-        SymmetricSmooth(b_re, x_re, b_im, x_im, uo.Data());
+        if (num_smooth_ > 0)
+            SymmetricSmooth(b_re, x_re, b_im, x_im, uo.Data());
+        else
+            ParallelFor(ndof_hc_, [&](size_t i) { uo[i] = Complex(x_re[i], x_im[i]); });
         if (fd) ParallelFor(ndof_hc_, [&](size_t i) { if (!fd->Test(i)) uo[i] = Complex(0.0, 0.0); });
         Tock(9);
         cycles_run_++;
@@ -205,17 +210,18 @@ private:
         auto& owner = gs_owner_; owner.assign(nd, -1); std::vector<char> used(nv, 0);
         gs_.resize(1); size_t have = 0;
         std::vector<int> queue;
-        auto take = [&](int v) {
-            for (int e : Gt.GetRowIndices(v)) if (owner[e] < 0 && (!fd || fd->Test(e))) {
-                if (have >= target) { gs_.emplace_back(); have = 0; }
-                owner[e] = int(gs_.size()) - 1; gs_.back().row.push_back(e); have += A.GetRowIndices(e).Size();
-            }
+        auto add_edge = [&](int e) {
+            if (owner[e] >= 0 || (fd && !fd->Test(e))) return;
+            if (have >= target) { gs_.emplace_back(); have = 0; }
+            owner[e] = int(gs_.size()) - 1;
+            gs_.back().row.push_back(e);
+            have += A.GetRowIndices(e).Size();
         };
         for (int s = 0; s < nv; s++) {
             if (used[s]) continue;
             queue.assign(1, s); used[s] = 1; size_t block = gs_.size();
             for (size_t h = 0; h < queue.size(); h++) {
-                take(queue[h]);
+                for (int e : Gt.GetRowIndices(queue[h])) add_edge(e);
                 if (gs_.size() != block) {   // block full: grow the next one compactly from here
                     for (size_t k = h + 1; k < queue.size(); k++) used[queue[k]] = 0;
                     const int v = queue[h]; queue.assign(1, v); h = 0; block = gs_.size();
@@ -223,6 +229,8 @@ private:
                 for (int e : Gt.GetRowIndices(queue[h])) for (int w : G.GetRowIndices(e)) if (!used[w]) { used[w] = 1; queue.push_back(w); }
             }
         }
+        // Some free unknowns (for example face wirebasket modes) have no gradient incidence.
+        for (int e = 0; e < nd; ++e) add_edge(e);
     }
     // Balance edge sweeps by stored entries across the target blocks.
     static constexpr int kTargetEdgeBlocks = 64;
