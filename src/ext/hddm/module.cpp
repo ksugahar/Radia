@@ -1,8 +1,20 @@
 #include <chrono>
 #include <limits>
 #include <sstream>
-#include <comp.hpp>
+#ifdef _WIN32
+// The SDK's nanobind headers mark inline exception types for export.
+// Keep those definitions local to this consumer and restore NB_EXPORT
+// before NB_MODULE emits the Python initialization symbol.
+#include <nanobind/nb_defs.h>
+#pragma push_macro("NB_EXPORT")
+#undef NB_EXPORT
+#define NB_EXPORT
 #include <nanobind/nanobind.h>
+#pragma pop_macro("NB_EXPORT")
+#else
+#include <nanobind/nanobind.h>
+#endif
+#include <comp.hpp>
 #include <nanobind/stl/complex.h>
 #include <nanobind/stl/vector.h>
 #include <nanobind/stl/shared_ptr.h>

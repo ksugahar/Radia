@@ -80,6 +80,7 @@ def test_heat_and_partition(order):
         assert solver.TrueResidual <= 1e-8, report
         partition()
         repeated = solver.Solve(rhs.vec)
+        assert solver.Report["seconds"]["setup"] == report["seconds"]["setup"]
         difference = repeated.CreateVector()
         difference.data = repeated - actual.vec
         assert ng.Norm(difference) <= 1e-12 * ng.Norm(actual.vec)
