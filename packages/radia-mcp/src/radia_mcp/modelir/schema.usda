@@ -1461,7 +1461,11 @@ class "ContactAPI" (
     double contact:thermalTotalResistance (
         customData = { string unit = "K/W" }
     )
-    token contact:discretization (allowedTokens = ["node_to_flat_facet"])
+    token contact:discretization (allowedTokens = ["node_to_flat_facet", "matched_face_penalty"])
+    double[] contact:normalStiffnessPerArea (
+        customData = { string unit = "N/m^3" }
+        doc = "Positive penalty stiffness per primary face in geometry:elementIndices order."
+    )
     rel contact:primarySupport
     rel contact:secondarySupport
     double contact:penetrationTolerance (

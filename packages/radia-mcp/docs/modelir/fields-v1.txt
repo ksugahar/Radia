@@ -493,6 +493,7 @@ ContactAPI.contact:thermalResistanceBasis
 ContactAPI.contact:thermalArealResistance
 ContactAPI.contact:thermalTotalResistance
 ContactAPI.contact:discretization
+ContactAPI.contact:normalStiffnessPerArea
 ContactAPI.contact:primarySupport
 ContactAPI.contact:secondarySupport
 ContactAPI.contact:penetrationTolerance

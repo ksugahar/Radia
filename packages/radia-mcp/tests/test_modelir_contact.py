@@ -161,3 +161,105 @@ def test_contact_requires_v12(contact):
     stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.1.0")
     with pytest.raises(ValueError, match=OPTION):
         require_known_names(stage)
+
+@pytest.mark.parametrize("issue,diagnostic", [
+    (None, None), ("unknown", None), ("length", "normalStiffnessPerArea.*length"),
+    ("negative", "normalStiffnessPerArea.*positive"), ("infinite", "normalStiffnessPerArea.*finite"),
+    ("planar", "space"), ("axisymmetric", "space"), ("legacy", "normalStiffnessPerArea"),
+    ("no_method", "normalStiffnessPerArea"), ("friction", FRICTION),
+    ("tolerance", "penetrationTolerance"), ("kind", SECONDARY),
+    ("two_supports", PRIMARY), ("overlap", SECONDARY), ("field", "elastic"),
+    ("transient", "study:kind"), ("nonlinear", "geometricNonlinearity"),
+])
+def test_matched_contact_validation(contact, issue, diagnostic):
+    """Guards: matched contact metadata and incompatibilities.
+
+    Assumes: coincident elastic supports described by primary mesh indices.
+    """
+    from test_modelir_acoustic_laws import api
+
+    stage, boundary = contact
+    boundary.GetAttribute(OPTION).Set("node_to_flat_facet" if issue == "legacy" else "matched_face_penalty")
+    stiffness = boundary.GetAttribute("contact:normalStiffnessPerArea")
+    if issue != "unknown":
+        stiffness.Set({"length": [2], "negative": [2, -3], "infinite": [2, float("inf")]}.get(issue, [2, 3]))
+        stage.GetPrimAtPath("/Model/Primary").GetAttribute("geometry:elementIndices").Set([4, 7])
+    if issue in ("planar", "axisymmetric"):
+        stage.GetDefaultPrim().GetAttribute("space:kind").Set(issue)
+    if issue == "no_method":
+        boundary.GetAttribute(OPTION).Clear()
+    if issue == "friction":
+        boundary.GetAttribute(FRICTION).Set(0.1)
+    if issue == "tolerance":
+        boundary.GetAttribute("contact:penetrationTolerance").Set(0.01)
+    if issue == "kind":
+        stage.GetPrimAtPath("/Model/Secondary").GetAttribute("geometry:elementKind").Set("tri3")
+    if issue == "two_supports":
+        stage.DefinePrim("/Model/Extra")
+        boundary.GetRelationship(PRIMARY).AddTarget("/Model/Extra")
+    if issue == "overlap":
+        boundary.GetRelationship(SECONDARY).SetTargets(["/Model/Primary"])
+    if issue == "field":
+        stage.GetPrimAtPath("/Model/Field").GetAttribute("field:formulation").Set("electrostatic")
+    if issue in ("transient", "nonlinear"):
+        api(stage, "Study", "StudyAPI", [
+            ("study:kind", "transient" if issue == "transient" else "stationary"),
+            ("study:geometricNonlinearity", issue == "nonlinear"),
+        ], [("study:fields", ["/Model/Field"])])
+    require_known_names(stage)
+    if diagnostic:
+        with pytest.raises(ValueError, match=diagnostic):
+            validate_laws(stage)
+    else:
+        validate_laws(stage)
+
+
+def test_matched_face_uniform_and_tangential_displacements():
+    """Guards: zero traction for opening or slip and opposing compressive resultants.
+
+    Assumes: a flat triangle of area one with matched nodes and unit normal.
+    """
+    from radia_mcp.modelir.mechanical_contact import matched_face_nodal_forces
+
+    vertices = [(0, 0, 0), (2, 0, 0), (0, 1, 0)]
+    primary = np.zeros((6, 3))
+    for shift, resultant in [((0, 0, -0.2), 3), ((0, 0, 0.2), 0), ((0.3, 0.4, 0), 0)]:
+        first, second = matched_face_nodal_forces(
+            vertices, primary, primary + shift, (0, 0, 1), 15)
+        assert second.sum(axis=0) == pytest.approx((0, 0, resultant))
+        assert first == pytest.approx(-second)
+        assert second[:, :2] == pytest.approx(np.zeros((6, 2)))
+
+
+def test_matched_face_force_is_negative_energy_gradient():
+    """Guards: the force derivative for partial contact under the seven-point rule.
+
+    Assumes: unit surface Jacobian and a mixed opening and closing displacement.
+    """
+    from radia_mcp.modelir.mechanical_contact import matched_face_gap, matched_face_nodal_forces
+
+    vertices = [(0, 0, 0), (1, 0, 0), (0, 1, 0)]
+    primary = np.zeros((6, 3))
+    secondary = primary.copy()
+    secondary[:, 2] = [-0.3, 0.5, 0.5, 0.1, 0.5, 0.1]
+    normal = (0, 0, 1)
+    stiffness = 9
+    points = [((1 / 3,) * 3, 0.225)]
+    for unique, repeated, weight in [(0.059715871789770, 0.470142064105115, 0.132394152788506),
+                                     (0.797426985353087, 0.101286507323456, 0.125939180544827)]:
+        for i in range(3):
+            points.append((tuple(unique if i == j else repeated for j in range(3)), weight))
+
+    assert 0 < sum(matched_face_gap(point, primary, secondary, normal) < 0
+                   for point, _ in points) < len(points)
+
+    def energy(displacements):
+        return sum(weight * min(matched_face_gap(point, primary, displacements, normal), 0)**2
+                   for point, weight in points) * stiffness / 4
+
+    _, force = matched_face_nodal_forces(vertices, primary, secondary, normal, stiffness)
+    for i in range(6):
+        step = np.zeros((6, 3))
+        step[i, 2] = 1e-6
+        gradient = (energy(secondary + step) - energy(secondary - step)) / 2e-6
+        assert force[i, 2] == pytest.approx(-gradient, abs=1e-9)

@@ -554,6 +554,31 @@ evaluation below the offset or with the opposite overpotential sign.
 Pressure requires existing support faces or an exclusive field default.
 Electrode kinetics requires existing electrode faces and cannot be a field default.
 
+
+From ModelIR 1.2.0, `contact:discretization = matched_face_penalty` uses
+one primary and one disjoint secondary support on elastic fields in three
+dimensions. The reader requires flat six-node triangular faces, matched
+one to one by all six node coordinates within 1e-9 times the shortest
+triangle edge. The two sides may number nodes separately. The initial gap
+is zero. Shared nodes are allowed and their gap remains zero.
+
+The reader requires one positive finite `contact:normalStiffnessPerArea`
+value k in N/m^3 per primary face, in the order of that support's required
+`geometry:elementIndices`. The reader requires zero
+`contact:frictionCoefficient`. Penetration tolerance is inapplicable.
+
+Use the `seven_point` triangle rule with the local surface Jacobian.
+Interpolate both displacements with quadratic shape functions. At each
+point the gap is g = (u_secondary - u_primary) dot n, where n is the
+undeformed unit normal from primary to secondary. With pressure
+p = k max(-g, 0), apply +p n to the secondary and -p n to the primary.
+There is no tangential traction. Penetration remains under compressive load.
+
+The penalty energy is the integral of k min(g, 0)^2 / 2. It is convex and
+path independent. The reader owns the solution strategy, including any
+continuation in k. The reader requires stationary studies with geometric
+nonlinearity disabled.
+
 ### Extruded electrode film
 
 With `boundary:electrodeFilmModel = extruded_flat_facet`, use six-node
