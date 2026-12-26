@@ -503,6 +503,30 @@ Impact and velocity conditions are unspecified. The discrete solution
 depends on the mesh and the primary side. Stiffness integration is set
 separately by `field:stiffnessQuadrature`.
 
+From ModelIR 1.2.0, `contact:discretization = matched_face_penalty` uses
+one primary and one disjoint secondary support on elastic fields in three
+dimensions. The reader requires flat six-node triangular faces, matched
+one to one by all six node coordinates within 1e-9 times the shortest
+triangle edge. The two sides may number nodes separately. The initial gap
+is zero. Shared nodes are allowed and their gap remains zero.
+
+The reader requires one positive finite `contact:normalStiffnessPerArea`
+value k in N/m^3 per primary face, in the order of that support's required
+`geometry:elementIndices`. The reader requires zero
+`contact:frictionCoefficient`. Penetration tolerance is inapplicable.
+
+Use the `seven_point` triangle rule with the local surface Jacobian.
+Interpolate both displacements with quadratic shape functions. At each
+point the gap is g = (u_secondary - u_primary) dot n, where n is the
+undeformed unit normal from primary to secondary. With pressure
+p = k max(-g, 0), apply +p n to the secondary and -p n to the primary.
+There is no tangential traction. Penetration remains under compressive load.
+
+The penalty energy is the integral of k min(g, 0)^2 / 2. It is convex and
+path independent. The reader owns the solution strategy, including any
+continuation in k. The reader requires stationary studies with geometric
+nonlinearity disabled.
+
 ## Acoustic boundaries and electrode kinetics
 
 Prescribed acoustic pressure is total, compression-positive pressure.
@@ -553,31 +577,6 @@ and slope only for Tafel kinetics. Readers must refuse linear branch
 evaluation below the offset or with the opposite overpotential sign.
 Pressure requires existing support faces or an exclusive field default.
 Electrode kinetics requires existing electrode faces and cannot be a field default.
-
-
-From ModelIR 1.2.0, `contact:discretization = matched_face_penalty` uses
-one primary and one disjoint secondary support on elastic fields in three
-dimensions. The reader requires flat six-node triangular faces, matched
-one to one by all six node coordinates within 1e-9 times the shortest
-triangle edge. The two sides may number nodes separately. The initial gap
-is zero. Shared nodes are allowed and their gap remains zero.
-
-The reader requires one positive finite `contact:normalStiffnessPerArea`
-value k in N/m^3 per primary face, in the order of that support's required
-`geometry:elementIndices`. The reader requires zero
-`contact:frictionCoefficient`. Penetration tolerance is inapplicable.
-
-Use the `seven_point` triangle rule with the local surface Jacobian.
-Interpolate both displacements with quadratic shape functions. At each
-point the gap is g = (u_secondary - u_primary) dot n, where n is the
-undeformed unit normal from primary to secondary. With pressure
-p = k max(-g, 0), apply +p n to the secondary and -p n to the primary.
-There is no tangential traction. Penetration remains under compressive load.
-
-The penalty energy is the integral of k min(g, 0)^2 / 2. It is convex and
-path independent. The reader owns the solution strategy, including any
-continuation in k. The reader requires stationary studies with geometric
-nonlinearity disabled.
 
 ### Extruded electrode film
 
@@ -1522,6 +1521,22 @@ support centroids. A positive force pulls the supports together. With
 geometric nonlinearity, the line follows the centroids. A reader refuses
 coincident centroids. The required lateral constraint flag holds relative
 motion transverse to this line when true.
+
+From ModelIR 1.2.0, `boundary:jointForceDistribution = uniform_over_area`
+applies only to a `joint_load` in three dimensions on the undeformed mesh.
+A reader refuses curved faces and requires flat faces with straight edges.
+Compute both centroids from the area integrals of the mesh faces on their
+respective supports. For signed force F and unit vector e from the primary
+centroid to the secondary centroid, apply uniform traction (F / A_h) e on
+the primary and (-F / A_h) e on the secondary. Each side uses its own
+integrated mesh area A_h irrespective of `support:area`. The resultants
+are exactly F e and -F e. Multiply the traction by the integral of each
+shape function to obtain its nodal force. Any rule exact for quadratics gives
+the same integral for quadratic shape functions on these faces.
+
+The reactions from `boundary:jointLateralConstraint` add to the applied
+load. This distribution excludes geometric nonlinearity for the boundary's
+field. When the distribution word is absent, the reader states its choice.
 
 A `thermoelastic_damping` coupling joins one elastic and one thermal field in
 a frequency or eigenfrequency study. It requires a positive absolute

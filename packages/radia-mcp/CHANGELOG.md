@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Define ModelIR 1.2 joint loads with uniform traction over the mesh area.
+
 - Define ModelIR 1.2 frictionless penalty contact for matched triangular faces.
 
 - Define ModelIR 1.2 dielectric nodal force for stationary electrostatic coupling.

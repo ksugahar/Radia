@@ -166,3 +166,64 @@ def test_initial_acceleration_law(kind, formulation, law, error):
             validate_solid_laws(round_trip(stage))
     else:
         validate_solid_laws(round_trip(stage))
+
+@pytest.mark.parametrize("issue,error", [
+    (None, None), ("planar", "jointForceDistribution.*three-dimensional"),
+    ("axisymmetric", "jointForceDistribution.*three-dimensional"),
+    ("kind", "jointForceDistribution.*joint_load"),
+    ("nonlinear", "geometricNonlinearity"), ("version", "jointForceDistribution.*1.2.0"),
+])
+def test_uniform_joint_distribution(issue, error):
+    """Guards: uniform joint distribution scope and its version gate.
+
+    Assumes: elastic supports on an undeformed mesh.
+    """
+    stage = record()
+    model = stage.GetDefaultPrim()
+    model.GetAttribute("model:irVersion").Set("1.1.0" if issue == "version" else "1.2.0")
+    model.ApplyAPI("ModelSpaceAPI")
+    model.GetAttribute("space:kind").Set(issue if issue in ("planar", "axisymmetric") else "three_dimensional")
+    field = api(stage, "Elastic", "FieldAPI", [("field:formulation", "elastic")])
+    for path in ("/Model/A", "/Model/B"):
+        stage.DefinePrim(path)
+    values = [("boundary:jointForceDistribution", "uniform_over_area")]
+    if issue != "kind":
+        values += [("boundary:jointForce", 10), ("boundary:jointLateralConstraint", True)]
+    values.append(("boundary:kind", "fixed_displacement" if issue == "kind" else "joint_load"))
+    api(stage, "Joint", "BoundaryConditionAPI", values, [
+        ("boundary:field", [field.GetPath()]), ("boundary:supports", ["/Model/A"]),
+        ("boundary:pairedSupport", ["/Model/B"]),
+    ])
+    if issue == "nonlinear":
+        api(stage, "Study", "StudyAPI", [("study:geometricNonlinearity", True)],
+            [("study:fields", [field.GetPath()])])
+    if error:
+        with pytest.raises(ValueError, match=error):
+            validate_solid_laws(round_trip(stage))
+    else:
+        validate_solid_laws(round_trip(stage))
+
+
+def test_uniform_joint_nodal_resultants():
+    """Guards: consistent tri6 forces and normalization by each side's mesh area.
+
+    Assumes: a rectangle of area two and a triangle of area one half.
+    """
+    import numpy as np
+
+    from radia_mcp.modelir.solid_laws import uniform_joint_nodal_forces
+
+    def face(corners):
+        corners = np.asarray(corners, dtype=float)
+        return np.vstack((corners, (corners + corners[[1, 2, 0]]) / 2))
+
+    primary = [face([(0, 0, 0), (2, 0, 0), (2, 1, 0)]),
+               face([(0, 0, 0), (2, 1, 0), (0, 1, 0)])]
+    secondary = [face([(2/3, 1/6, 3), (5/3, 1/6, 3), (2/3, 7/6, 3)])]
+    first, second = uniform_joint_nodal_forces(primary, secondary, 12)
+    assert first.sum(axis=(0, 1)) == pytest.approx([0, 0, 12])
+    assert second.sum(axis=(0, 1)) == pytest.approx([0, 0, -12])
+    assert first[:, :3] == pytest.approx(np.zeros((2, 3, 3)))
+    assert first[:, 3:, 2] == pytest.approx(np.full((2, 3), 2))
+    assert second[0, :3] == pytest.approx(np.zeros((3, 3)))
+    assert second[0, 3:, 2] == pytest.approx([-4, -4, -4])

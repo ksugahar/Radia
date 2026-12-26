@@ -283,6 +283,7 @@ BoundaryConditionAPI.boundary:radiationAmbientTemperature
 BoundaryConditionAPI.boundary:radiationGroup
 BoundaryConditionAPI.boundary:supports
 BoundaryConditionAPI.boundary:jointForce
+BoundaryConditionAPI.boundary:jointForceDistribution
 BoundaryConditionAPI.boundary:jointLateralConstraint
 BoundaryConditionAPI.boundary:shellRotation
 BoundaryConditionAPI.boundary:shellRotationActive

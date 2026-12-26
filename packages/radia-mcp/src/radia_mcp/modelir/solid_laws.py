@@ -63,6 +63,37 @@ def joint_load_forces(primary, secondary, force):
     return pull, tuple(-component for component in pull)
 
 
+def _tri6_joint_geometry(faces):
+    faces = np.asarray(faces, dtype=float)
+    if faces.ndim != 3 or faces.shape[1:] != (6, 3) or not len(faces) or not np.isfinite(faces).all():
+        raise ValueError("requires one or more finite tri6 faces")
+    corners = faces[:, :3]
+    edges = corners[:, [1, 2, 0]] - corners
+    areas = np.linalg.norm(np.cross(edges[:, 0], -edges[:, 2]), axis=1) / 2
+    if np.any(areas <= 0):
+        raise ValueError("requires nondegenerate faces")
+    midsides = corners + edges / 2
+    deviation = np.linalg.norm(faces[:, 3:] - midsides, axis=2)
+    tolerance = 1e-9 * np.linalg.norm(edges, axis=2).min(axis=1)
+    if np.any(deviation > tolerance[:, None]):
+        raise ValueError("requires straight faces with midside nodes at the edge midpoints")
+    centroid = np.average(corners.mean(axis=1), axis=0, weights=areas)
+    return areas, centroid
+
+
+def uniform_joint_nodal_forces(primary_faces, secondary_faces, force):
+    """Return per-face nodal forces for supports represented by straight tri6 faces."""
+    primary_areas, primary_center = _tri6_joint_geometry(primary_faces)
+    secondary_areas, secondary_center = _tri6_joint_geometry(secondary_faces)
+    resultants = joint_load_forces(primary_center, secondary_center, force)
+    forces = []
+    for areas, resultant in zip((primary_areas, secondary_areas), resultants, strict=True):
+        nodal = np.zeros((len(areas), 6, 3))
+        nodal[:, 3:] = (areas / (3 * areas.sum()))[:, None, None] * np.asarray(resultant)
+        forces.append(nodal)
+    return tuple(forces)
+
+
 def thermoelastic_heat_source(temperature, expansion, lame_lambda, shear_modulus, dilation_rate):
     """Return the isotropic thermoelastic heat source in W/m^3."""
     if (not all(map(isfinite, (temperature, expansion, lame_lambda, shear_modulus, dilation_rate)))
@@ -88,8 +119,8 @@ def _paired_spring(stage, boundary):
         _fail(boundary, "boundary:pairedSpringStiffness", "requires (K, 0, 0) with finite K > 0")
 
 
-def _joint_load(stage, boundary):
-    _require_fields(stage, boundary, "boundary:field", FORMULATIONS_BY_PHYSICS["elasticity"])
+def _joint_load(stage, boundary, studies):
+    fields = _require_fields(stage, boundary, "boundary:field", FORMULATIONS_BY_PHYSICS["elasticity"])
     primary = _targets(boundary, "boundary:supports")
     secondary = _targets(boundary, "boundary:pairedSupport")
     if (not primary or not secondary or set(primary).intersection(secondary)
@@ -98,6 +129,18 @@ def _joint_load(stage, boundary):
     _attribute_number(boundary, "boundary:jointForce")
     if _value(boundary, "boundary:jointLateralConstraint") is None:
         _fail(boundary, "boundary:jointLateralConstraint", "requires an authored boolean")
+
+    name = "boundary:jointForceDistribution"
+    if _value(boundary, name) is not None:
+        _token(boundary, name, ("uniform_over_area",))
+        for host in (boundary, *fields):
+            if _value(_model_space(host), "space:kind") in ("planar", "axisymmetric"):
+                _fail(boundary, name, "uniform_over_area requires three-dimensional space")
+        paths = {field.GetPath() for field in fields}
+        for study in studies:
+            if (paths.intersection(_targets(study, "study:fields"))
+                    and _value(study, "study:geometricNonlinearity") is True):
+                _fail(study, "study:geometricNonlinearity", "uniform_over_area uses the undeformed mesh")
 
 
 def _thermoelastic(stage, coupling, studies, regions):
@@ -343,9 +386,9 @@ def validate_solid_laws(stage):
         if current_rules and _value(prim, "boundary:equalDisplacement") is True:
             _equal_displacement(prim)
         if _value(prim, "boundary:kind") == "joint_load":
-            _joint_load(stage, prim)
+            _joint_load(stage, prim, studies)
         else:
-            for name in ("boundary:jointForce", "boundary:jointLateralConstraint"):
+            for name in ("boundary:jointForceDistribution", "boundary:jointForce", "boundary:jointLateralConstraint"):
                 if _value(prim, name) is not None:
                     _fail(prim, name, "requires boundary:kind joint_load")
         if prim.HasAPI("CouplingAPI") and _value(prim, "coupling:quantity") == "thermoelastic_damping":

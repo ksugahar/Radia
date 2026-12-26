@@ -767,6 +767,10 @@ class "BoundaryConditionAPI"
     int boundary:radiationGroup
     rel boundary:supports
     double boundary:jointForce (customData = { string unit = "N" })
+    token boundary:jointForceDistribution (
+        allowedTokens = ["uniform_over_area"]
+        doc = "Uniform traction normalized by each side's integrated mesh area."
+    )
     bool boundary:jointLateralConstraint
     double3 boundary:shellRotation (
         doc = "Right-handed shell rotation vector in global axes."
