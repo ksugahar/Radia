@@ -71,6 +71,18 @@ def test_force_moment_virtual_work_and_overlap(piece, outward):
     assert 2.3 * (plus - minus) / (2 * step) == pytest.approx(np.sum(forces * motion))
 
 
+@pytest.mark.parametrize("piece", [[[0, 0], [1, 0]], [[0, 0, 0], [1, 0, 0], [0, 1, 0]]])
+def test_outward_direction_sets_the_sign_for_either_vertex_order(piece):
+    vertices = np.array(piece, dtype=float)
+    up = np.eye(vertices.shape[1])[-1]
+    point = np.mean(vertices, axis=0) + 0.2 * up
+    for ordered in (vertices, vertices[::-1]):
+        for sign in (1, -1):
+            gap, _, normal = node_piece_gap(point, ordered, sign * up)
+            assert gap == pytest.approx(sign * 0.2)
+            assert normal == pytest.approx(sign * up)
+
+
 @pytest.fixture
 def contact():
     stage = Usd.Stage.CreateInMemory()
