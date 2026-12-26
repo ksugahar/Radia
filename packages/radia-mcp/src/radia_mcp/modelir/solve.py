@@ -201,9 +201,6 @@ def _solve_modelir(path, out_path, handles):
         scheme = prim.GetAttribute("study:timeIntegrationScheme")
         if scheme and scheme.Get() == "backward_euler":
             unsupported.add("study:timeIntegrationScheme=backward_euler")
-        quadrature = prim.GetAttribute("coil:sheetCurrentQuadrature")
-        if current_rules and quadrature and quadrature.HasAuthoredValueOpinion():
-            unsupported.add("coil:sheetCurrentQuadrature")
         for name in ("field:inertia", "study:initialPrescribedValues", "study:boundaryCoefficientTime",
                      "study:sourceTimeEvaluation", "coupling:heatQuadrature", "coupling:sourceTimeEvaluation",
                      "coupling:temperatureEvaluation", "coupling:interfaceQuadrature"):
