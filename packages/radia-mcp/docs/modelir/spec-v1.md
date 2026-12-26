@@ -556,7 +556,7 @@ supports. `boundary:current` gives the total current I entering the
 electrolyte. I must be nonzero and have the sign of the electrode law.
 The local current density follows from the field solution and may differ
 from I/A or change sign, because only its integral is prescribed. Use
-the [prescribed current electrode](#electric-current-boundary-conditions)
+the [prescribed current electrode](#prescribed-current-electrode)
 discrete equation for this common support value and total current.
 Another condition must fix the potential level. Readers refuse the model
 when that level is free.
@@ -2710,7 +2710,9 @@ Equilibrium equates the integral of \(S : \delta E\) over the undeformed
 volume to external virtual work. Transient inertia uses undeformed density
 and volume. Load definitions independently specify whether traction or
 pressure follows deformation. When stated, `field:stiffnessQuadrature`
-selects the internal-work integration points on the undeformed element.
+selects the points on the undeformed element for both S : δE and its
+consistent tangent. The small-strain rules `edge_midpoints` and
+`fourteen_point` are refused with this finite-strain law.
 
 The law applies in three dimensions, plane strain and axisymmetry without
 swirl. In axisymmetry \(F_\theta=1+u_r/r\) and

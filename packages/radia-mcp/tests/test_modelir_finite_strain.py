@@ -180,3 +180,17 @@ def test_reference_energy():
     s = np.array([inflection - step, inflection + step])
     force = (lam / 2 + mu) * s * (s**2 - 1)
     assert (force[1] - force[0]) / (2 * step) == pytest.approx(0., abs=1e-8)
+
+@pytest.mark.parametrize("rule,space", [
+    ("edge_midpoints", "planar"), ("fourteen_point", "three_dimensional"),
+])
+def test_small_strain_quadrature_is_incompatible(rule, space):
+    stage, field, _ = strain_record()
+    model = stage.GetDefaultPrim()
+    model.ApplyAPI("ModelSpaceAPI")
+    model.GetAttribute("space:kind").Set(space)
+    if space == "planar":
+        model.GetAttribute("space:planeFormulation").Set("plane_strain")
+    field.GetAttribute("field:stiffnessQuadrature").Set(rule)
+    with pytest.raises(ValueError, match="field:stiffnessQuadrature.*small-strain"):
+        validate_laws(round_trip(stage))

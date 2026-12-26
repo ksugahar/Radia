@@ -20,6 +20,10 @@ def validate_finite_strain(stage):
         if not field.HasAPI("FieldAPI") or formulation not in (None, "elastic"):
             _fail(field, name, f"got formulation {formulation!r}, expected elastic on FieldAPI")
 
+        quadrature = "field:stiffnessQuadrature"
+        if _value(field, quadrature) in ("edge_midpoints", "fourteen_point"):
+            _fail(field, quadrature, f"small-strain rule is incompatible with {name}")
+
         space = _model_space(field)
         kind = _value(space, "space:kind")
         if kind not in (None, "three_dimensional", "planar", "axisymmetric"):
