@@ -11,6 +11,8 @@ import pytest
 pytest.importorskip("ngsolve")
 
 import ngsolve as ng  # noqa: E402
+from netgen.meshing import Element2D, Element3D, FaceDescriptor, MeshPoint, Pnt  # noqa: E402
+from netgen.meshing import Mesh as NetgenMesh  # noqa: E402
 from netgen.occ import Cylinder, IdentificationType, OCCGeometry, Z  # noqa: E402
 from ngsolve.meshes import MakeStructured3DMesh  # noqa: E402
 
@@ -250,6 +252,38 @@ def test_targets_on_the_surface_are_refused():
                 radia.Field(source, "h", [on_surface], algorithm="direct")
             with pytest.raises(RuntimeError, match="no gradient at target"):
                 source._field_evaluator.field_gradient(np.array([on_surface]))
+
+
+@pytest.mark.parametrize("c, x", [
+    ((-.16704115894514276, .6209292701233707, -.5800926258334232, .11823011148170467, -.362758194084197, -.32321010437032405), .71),
+    ((0.26006318031371833, 0.2858942829781655, -0.6554501317595776, 0.6371290820735424, -0.09473303102316706, -0.07815952655406995), 1.06)], ids=("orders-6-8", "orders-4-6"))
+def test_a_change_that_is_small_by_accident_is_not_convergence(c, x):
+    # The charge of the lower face of the box makes two orders of the rule agree at the target although both are wrong.
+    # The second cell is warped, so the box takes the rules too.
+    vertices = [(a, b, z) for z in (0., 1.) for a, b in ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5))]
+    vertices += [(9 + a + .2 * a * b * z, b, z) for a, b, z in vertices]
+    netgen = NetgenMesh(dim=3)
+    points = [netgen.Add(MeshPoint(Pnt(*v))) for v in vertices]
+    netgen.Add(FaceDescriptor(surfnr=1, domin=1, domout=0, bc=1))
+    for cell in (points[:8], points[8:]):
+        netgen.Add(Element3D(1, cell))
+        for face in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)):
+            netgen.Add(Element2D(1, [cell[k] for k in face]))
+    mesh = ng.Mesh(netgen)
+    charge = c[0] + c[1] * ng.x + c[2] * ng.x ** 2 + c[3] * ng.y ** 2 + c[4] * ng.x * ng.y ** 2 + c[5] * ng.x ** 2 * ng.y ** 2
+    m = ng.IfPos(ng.x - 5, 0, 1) * ng.CF((0, 0, -charge))
+    target = np.array([[x, 0., -.002]])
+    nodes, weights = np.polynomial.legendre.leggauss(96)
+    u, v = np.meshgrid(nodes / 2, nodes / 2, indexing="ij")
+    density = (c[0] + c[1] * u + c[2] * u * u + c[3] * v * v + c[4] * u * v * v + c[5] * u * u * v * v) * np.outer(weights, weights) / 4
+    reference = np.zeros(3)
+    for z, sign in ((0., 1.), (1., -1.)):
+        r = target[0][:, None, None] - np.stack((u, v, np.full_like(u, z)))
+        reference += sign * (density * r / (r * r).sum(axis=0) ** 1.5).sum(axis=(1, 2)) / (4 * np.pi)
+    with ng.TaskManager():
+        field = np.asarray(radia.Field(radia.MagnetizationSource(mesh, m, order=2), "h", target, algorithm="direct"))
+    error = np.linalg.norm(field[0] - reference) / np.linalg.norm(reference)
+    assert error < 1e-6, (error, field, reference)
 
 
 def test_a_coupled_body_sees_the_field_of_the_prisms():

@@ -583,15 +583,22 @@ RAD_HDIV_MAPPED_HD inline void MappedImageValue(const MappedImage& image, const 
     out[5] = image.sign*b*d*(s*v[4]+c*v[5]);
 }
 
-// Outside its bounding sphere the whole host is tried with orders 4, 6, 8 and 10. From order 8 on, the error of the newest value is
-// its last change times the ratio of the last two changes, and it is held to a tenth of the tolerance. Halving costs several boxes
-// of the higher orders, so it is left to the targets whose changes do not fall fast enough to converge by order 10.
+// Away from its bounding sphere the whole host is tried with orders 4, 6, 8 and 10. Halving costs several boxes of the higher orders, so
+// it is left to the near targets and to those whose changes do not fall fast enough to converge by order 10.
+// A small change alone proves nothing: two orders can agree by accident. Every change is therefore held to the least it can be trusted for.
+// A line of half length a inside the sphere of radius R sees the target at a complex parameter on or outside the ellipse with
+// rho = x + sqrt(x^2 - 1), x = sqrt((d/R)^2 - 1), so two more orders divide the error of a Gauss rule by rho^4. The error of order 2 is
+// taken as the size of the integral over rho^2 (the density has degree two). The rate is asymptotic and derived for straight lines: this is
+// a safeguard checked by constructed densities on straight and warped hosts, not a bound.
+// The error of the newest value is its change times the ratio of the last two, held to a tenth of the tolerance.
 template<int N, int D>
 RAD_HDIV_MAPPED_HD inline bool MappedWholeLadder(const MappedHost<D>& host, const MappedRules& rules, const double* target, MappedPart<N>& part)
 {
     double distance2 = 0.0, before = 0.0, last[N] = {};
     for (int k = 0; k < 3; ++k) distance2 += (target[k]-host.centre[k])*(target[k]-host.centre[k]);
-    if (distance2 <= host.radius*host.radius) return false;
+    const double radius2 = host.radius*host.radius;
+    if (!(distance2 > 3.5*radius2)) return false;   // nearer targets do not converge by order 10
+    const double rho = std::sqrt(distance2/radius2 - 1.0) + std::sqrt(distance2/radius2 - 2.0), slowest = 1.0/(rho*rho*rho*rho);
     for (int rule = 0; rule < 4; ++rule) {
         MappedSum<N> sum;
         AddMappedBox(host, MappedBox{}, rules, rule, target, sum, 0, 1);
@@ -599,17 +606,16 @@ RAD_HDIV_MAPPED_HD inline bool MappedWholeLadder(const MappedHost<D>& host, cons
         KeepMappedSum(part, sum, true);
         for (int k = 0; k < N; ++k) { part.coarse[k] = last[k]; last[k] = part.fine[k]; }
         if (rule == 0) continue;
-        if (MappedConverged(part)) return true;
-        const double change = MappedError(part), limit = 0.1*mappedTolerance*(N == 3 ? part.scale : MappedSize<N>(part.fine));
-        if (rule > 1) {
-            if (!(change < before)) return false;
-            const double ratio = change/before;
-            if (change*ratio <= limit) {
-                for (int k = 0; k < N; ++k) part.coarse[k] = part.fine[k] + ratio*(part.coarse[k]-part.fine[k]);
-                return true;
-            }
-            if (change*ratio*ratio*ratio > limit) return false;
+        if (rule == 1) before = (N == 3 ? 1.0 : 2.4494897427831781)*part.scale/(rho*rho);   // sqrt(6): norm of the gradient of a point charge
+        const double latest = MappedError(part), limit = 0.1*mappedTolerance*(N == 3 ? part.scale : MappedSize<N>(part.fine));
+        if (rule > 1 && !(latest < before)) return false;
+        const double change = std::fmax(latest, before*slowest), ratio = rule == 1 || before == 0.0 ? slowest : change/before;
+        if (change <= 10.0*limit || change*ratio <= limit) {
+            for (int k = 0; k < N; ++k) part.coarse[k] = part.fine[k];
+            part.coarse[0] += change*ratio <= limit ? change*ratio : change;   // the error, for MappedError
+            return true;
         }
+        if (rule > 1 && change*ratio*ratio*ratio > limit) return false;
         before = change;
     }
     return false;
