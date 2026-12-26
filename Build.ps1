@@ -596,7 +596,7 @@ try {
     }
 
     $modules = @(
-        @{ src = "_radia_pybind.cp312-win_amd64.pyd"; dst = "_radia_pybind.pyd"; required = $true }
+        @{ src = "_radia_pybind.pyd"; dst = "_radia_pybind.pyd"; required = $true }
     )
     if (-not $RadiaOnly) {
         $modules += @(

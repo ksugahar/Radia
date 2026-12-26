@@ -763,6 +763,7 @@ set_target_properties(radia_core PROPERTIES
 	CXX_VISIBILITY_PRESET hidden
 )
 add_library(_radia_pybind MODULE ${RADIA_PYBIND_SOURCES})
+set_target_properties(_radia_pybind PROPERTIES PREFIX "" SUFFIX "${RADIA_PYMOD_SUFFIX}")
 if(WIN32)
     find_package(Python3 3.12 REQUIRED COMPONENTS Development.SABIModule)
     target_link_libraries(_radia_pybind PRIVATE Python3::SABIModule)
