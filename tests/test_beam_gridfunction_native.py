@@ -463,27 +463,36 @@ def test_python_binding_matches_the_matlab_fixture_contract():
         field_representation="magnetic_flux_density",
     )
 
-    generator = np.zeros((6, 6))
-    generator[0, 1] = 1.0
-    generator[1, 0] = -(0.1**2)
-    generator[1, 5] = 0.1
-    generator[2, 3] = 1.0
-    generator[4, 0] = 0.1
+    # Quadratic Hamiltonian by hand: curvature h, skew gradient g and
+    # solenoid strength b = Bs / rigidity, with canonical py.
+    h, g = 0.1, 0.5
+    generators = np.zeros((2, 6, 6))
+    for generator, b in zip(generators, (0.125, 0.375)):
+        generator[0, 1] = generator[2, 3] = 1.0
+        generator[1, 0] = -(h**2) - b**2
+        generator[1, 2] = -g
+        generator[1, 3] = b
+        generator[1, 5] = h
+        generator[2, 0] = -b
+        generator[3, 0] = -g
+        generator[4, 0] = h
     np.testing.assert_allclose(result["curvature_per_m"], 0.1, atol=1e-12)
     np.testing.assert_allclose(
         result["normal_gradient_per_m2"], 0.0, atol=1e-12
     )
     np.testing.assert_allclose(
-        result["skew_gradient_per_m2"], 0.0, atol=1e-12
+        result["skew_gradient_per_m2"], 0.5, atol=1e-12
     )
     np.testing.assert_allclose(
         result["transverse_divergence_t_per_m"], 2.0, atol=1e-11
     )
     np.testing.assert_allclose(
-        result["local_A_per_m"], np.tile(generator, (2, 1, 1)), atol=1e-12
+        result["local_A_per_m"], generators, atol=1e-12
     )
     np.testing.assert_allclose(
-        result["R"], expm(generator * lengths.sum()), atol=2e-11
+        result["R"],
+        expm(generators[1] * lengths[1]) @ expm(generators[0] * lengths[0]),
+        atol=2e-11,
     )
 
 

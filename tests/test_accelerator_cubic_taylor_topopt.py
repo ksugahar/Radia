@@ -92,7 +92,7 @@ def test_third_order_R_T_U_forward_ad_matches_centered_difference():
     )
 
     for parameter in range(raw.size):
-        step = 1.0e-6 * max(1.0, abs(raw[parameter]))
+        step = 1.0e-5 * max(1.0, abs(raw[parameter]))
         direction = np.zeros_like(raw)
         direction[parameter] = step
         plus = ThirdOrderTaylorMapFromMultipoles(
