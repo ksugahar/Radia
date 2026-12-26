@@ -6,8 +6,10 @@
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/vector.h>
 #include <cstdint>
+#include <memory>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace py = nanobind;
@@ -15,7 +17,8 @@ using namespace radia_fem;
 
 namespace {
 
-// Holds a reference to every accepted array for the duration of one call.
+// Holds every imported array for the duration of one call. The import can own
+// the data (DLPack), so a reference to the Python argument is not enough.
 class Arrays {
 public:
     template <class T> const T* get(py::handle value, long long expected, const char* name) {
@@ -25,18 +28,19 @@ public:
             throw std::invalid_argument(std::string(name) + " must be a C-contiguous array of the exact dtype");
         if (array.size() != expected)
             throw std::invalid_argument(std::string(name) + " holds " + std::to_string(array.size()) + " values, expected " + std::to_string(expected));
-        held_.push_back(py::borrow<py::object>(value));
-        return static_cast<const T*>(array.data());
+        const T* data = array.data();
+        held_.push_back(std::make_shared<radia::ConstNumpyArray<T>>(std::move(array)));
+        return data;
     }
 
 private:
-    std::vector<py::object> held_;
+    std::vector<std::shared_ptr<void>> held_;
 };
 
 FormInput form_input(Arrays& arrays, py::handle value, const GroupInput& group, const char* name) {
     FormInput form;
     if (value.is_none()) return form;
-    py::dict d = py::borrow<py::dict>(value);
+    py::dict d = radia::CheckedContainer<py::dict>(value, "a form must be a dict");
     form.law = py::cast<int>(d["law"]);
     form.nq = py::cast<int>(d["nq"]);
     form.affine = py::cast<bool>(d["affine"]);
@@ -52,7 +56,7 @@ FormInput form_input(Arrays& arrays, py::handle value, const GroupInput& group, 
 std::vector<GroupInput> group_inputs(Arrays& arrays, const py::list& groups) {
     std::vector<GroupInput> inputs;
     for (py::handle item : groups) {
-        py::dict d = py::borrow<py::dict>(item);
+        py::dict d = radia::CheckedContainer<py::dict>(item, "a group must be a dict");
         GroupInput group;
         group.dim = py::cast<int>(d["dim"]);
         group.ne = py::cast<int>(d["ne"]);
@@ -121,7 +125,7 @@ public:
         Arrays arrays;
         std::vector<BddcGroupInput> inputs;
         for (py::handle item : split) {
-            py::dict d = py::borrow<py::dict>(item);
+            py::dict d = radia::CheckedContainer<py::dict>(item, "a group must be a dict");
             BddcGroupInput input;
             input.nw = py::cast<int>(d["nw"]);
             input.ni = py::cast<int>(d["ni"]);
@@ -253,9 +257,9 @@ NB_MODULE(_fem_cuda, m) {
     m.attr("LAW_COVARIANT") = int(LAW_COVARIANT);
     py::class_<PySystem>(m, "System")
         .def(py::init<int, bool, const py::list&, const py::object&, int, const py::object&>(), py::arg("ndof"), py::arg("complex_values"), py::arg("groups"),
-             py::arg("free_dofs"), py::arg("nv"), py::arg("coordinates").none())
+             py::arg("free_dofs").none(), py::arg("nv"), py::arg("coordinates").none())
         .def("setup_amg", &PySystem::setup_amg)
-        .def("setup_ams", &PySystem::setup_ams, py::arg("nedge"), py::arg("edges"), py::arg("min_coarse"), py::arg("theta"), py::arg("beta_zero") = false)
+        .def("setup_ams", &PySystem::setup_ams, py::arg("nedge"), py::arg("edges").none(), py::arg("min_coarse"), py::arg("theta"), py::arg("beta_zero") = false)
         .def("setup_bddc", &PySystem::setup_bddc, py::arg("split"), py::arg("wb_of_dof"),
              py::arg("nw"), py::arg("nedge"), py::arg("edges").none(), py::arg("cycles"),
              py::arg("min_coarse"), py::arg("theta"))

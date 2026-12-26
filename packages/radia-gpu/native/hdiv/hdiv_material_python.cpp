@@ -5,6 +5,8 @@
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/vector.h>
 #include <mutex>
+#include <stdexcept>
+#include <string>
 namespace py=nanobind;
 namespace {
 using namespace radia::hdiv_cuda;
@@ -44,7 +46,14 @@ public:
 };
 template<class T> auto ownedArray(const std::vector<T>& values,std::initializer_list<std::size_t> shape){
     py::list dimensions;
-    for (auto dim : shape) dimensions.append(dim);
+    std::size_t size=1;
+    for (auto dim : shape) {
+        dimensions.append(dim);
+        if (dim && size>values.max_size()/dim) throw std::length_error("HDiv staging table is too large");
+        size*=dim;
+    }
+    if (size!=values.size())
+        throw std::logic_error("HDiv staging table holds "+std::to_string(values.size())+" values, its shape needs "+std::to_string(size));
     const char* dtype=std::is_same_v<T,std::size_t>?"uintp":std::is_same_v<T,double>?"float64":"int32";
     auto array=py::module_::import_("numpy").attr("empty")(py::tuple(dimensions),py::arg("dtype")=dtype);
     auto result=py::cast<radia::MutableNumpyArray<T>>(array,false);

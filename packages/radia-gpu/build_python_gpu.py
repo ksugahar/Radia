@@ -422,7 +422,7 @@ def main():
         cuda_command = [nvcc, "-c", "-std=c++17", "-O2", "-ccbin", args.host_compiler,
                         "-I" + str(CORE), "-I" + str(sdk), "-o", obj, CORE / cu]
         if cpp is None:
-            cuda_command += ["-DRAD_MATLAB_HOST", "-I" + sysconfig.get_path("include"),
+            cuda_command += ["-DRAD_MATLAB_HOST", "-DNDEBUG", "-I" + sysconfig.get_path("include"),
                              "-I" + str(ROOT / "src/lib")]
             cuda_command.extend("-I" + str(path) for path in nb_includes)
         cuda_command += cuda_sdk_flags
@@ -444,7 +444,7 @@ def main():
         if module == "_hdiv_cuda":
             hdiv_artifacts = build_hdiv_host(args, binary, obj, cuda, out, commands)
         elif windows:
-            command = [args.host_compiler, "/nologo", "/LD", "/EHsc", "/MD", "/O2", "/fp:precise", "/std:c++20", "/utf-8",
+            command = [args.host_compiler, "/nologo", "/LD", "/EHsc", "/MD", "/O2", "/fp:precise", "/std:c++20", "/utf-8", "/DNDEBUG",
                        "/I" + str(sdk), "/I" + sysconfig.get_path("include"),
                        "/Fo" + str(out / (module + "-host.obj")), CORE / cpp, obj,
                        "/link", "/OUT:" + str(binary), "/IMPLIB:" + str(out / (module + ".lib")),
@@ -463,7 +463,7 @@ def main():
             runtime = spec.module_from_spec(runtime_spec)
             runtime_spec.loader.exec_module(runtime)
             libraries = runtime._library_paths(runtime._pins(companion_dependencies()))
-            command = [args.host_compiler, "-shared", "-fPIC", "-O2", "-std=c++20", "-I" + str(sdk),
+            command = [args.host_compiler, "-shared", "-fPIC", "-O2", "-std=c++20", "-DNDEBUG", "-I" + str(sdk),
                        "-I" + sysconfig.get_path("include")]
             if cpp is not None:
                 command.append(CORE / cpp)

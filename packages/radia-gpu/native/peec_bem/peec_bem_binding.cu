@@ -91,7 +91,7 @@ py::dict solve_weak_genus_zero(py::handle vertices_input,py::handle faces_input,
     if (!loop_data.is_none()) {
         if (vertices.shape(0)>10000 || faces.shape(0)>20000)
             throw std::invalid_argument("GPU weak genus-1 retains its 10000-node and 20000-face limits");
-        const auto parameters=py::cast<py::dict>(loop_data);
+        const auto parameters=radia::CheckedContainer<py::dict>(loop_data,"loop_data must be a dict");
         const auto open_vertices=radia::ContiguousNumpyInput<double>(parameters["vertices"]);
         const auto open_faces=radia::ContiguousNumpyInput<int64_t>(parameters["triangles"]);
         const auto tree=radia::ContiguousNumpyInput<int>(parameters["parent"]);
@@ -123,7 +123,7 @@ py::dict solve_weak_genus_zero(py::handle vertices_input,py::handle faces_input,
     py::object table_provider;
     std::unique_ptr<weak::PanelMaterial> material;
     if (!esim_data.is_none()) {
-        const auto settings=py::cast<py::dict>(esim_data);
+        const auto settings=radia::CheckedContainer<py::dict>(esim_data,"esim_data must be a dict");
         material=std::make_unique<weak::PanelMaterial>();
         material->max_iterations=py::cast<int>(settings["max_iterations"]);
         material->relaxation=py::cast<double>(settings["relaxation"]);
@@ -134,7 +134,8 @@ py::dict solve_weak_genus_zero(py::handle vertices_input,py::handle faces_input,
         // The synchronous solve may copy this callback while the GIL is released.
         material->prepare_table=[&table_provider](double minimum,double maximum) {
             py::gil_scoped_acquire acquire;
-            const auto payload=py::cast<py::tuple>(table_provider(minimum,maximum));
+            const auto payload=radia::CheckedContainer<py::tuple>(
+                table_provider(minimum,maximum),"ESIM provider must return a tuple of fields and impedances");
             if (py::len(payload)!=2) throw std::invalid_argument("ESIM provider must return fields and impedances");
             const auto fields=radia::ContiguousNumpyInput<double>(payload[0]);
             const auto values=radia::ContiguousNumpyInput<std::complex<double>>(payload[1]);

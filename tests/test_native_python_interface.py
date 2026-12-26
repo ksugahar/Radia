@@ -1,6 +1,10 @@
 """Guards: Python argument conversion and array ownership at native bindings."""
 from __future__ import annotations
 
+from importlib.machinery import EXTENSION_SUFFIXES
+import importlib.metadata
+from pathlib import Path
+
 import ngsolve as ng
 import numpy as np
 import pytest
@@ -88,29 +92,33 @@ def test_ngsolve_coupled_interfaces():
     np.testing.assert_array_equal(single, batch[0])
 
 def cuda_binding(name):
+    """Skip only when this installation has no GPU parts or no CUDA runtime."""
+    gpu = pytest.importorskip("radia._gpu.gpu", exc_type=ModuleNotFoundError)
+    if not list(Path(gpu.__file__).parent.glob(f"{name}.*{EXTENSION_SUFFIXES[-1]}")):
+        pytest.skip(f"this radia build does not contain {name}")
     try:
-        from radia._gpu.gpu import _native
+        importlib.metadata.version("nvidia-cuda-runtime-cu12")
+    except importlib.metadata.PackageNotFoundError:
+        pytest.skip("the pinned CUDA runtime packages are not installed")
+    # A present module that does not load is a defect, not a missing option.
+    return gpu._native(name)
 
-        return _native(name)
-    except ImportError as exc:
-        pytest.skip(f"Optional CUDA binding unavailable: {exc}")
 
-
-@pytest.mark.parametrize(("convert", "error"), [
-    (lambda _: None, TypeError),
-    (lambda _: "invalid", TypeError),
-    (lambda a: a.reshape(1, -1), ValueError),
-    (lambda a: a.astype(np.int32), TypeError),
-    (lambda a: a.astype(np.float32), TypeError),
-    (lambda a: a.astype(np.complex128), TypeError),
-    (lambda a: np.repeat(a, 2)[::2], TypeError),
-    (readonly, ValueError),
+@pytest.mark.parametrize(("convert", "error", "message"), [
+    (lambda _: None, TypeError, "incompatible"),
+    (lambda _: "invalid", TypeError, "incompatible"),
+    (lambda a: a.reshape(1, -1), ValueError, "one-dimensional"),
+    (lambda a: a.astype(np.int32), TypeError, "incompatible"),
+    (lambda a: a.astype(np.float32), TypeError, "incompatible"),
+    (lambda a: a.astype(np.complex128), TypeError, "incompatible"),
+    (lambda a: np.repeat(a, 2)[::2], TypeError, "incompatible"),
+    (readonly, ValueError, "lengths disagree"),
 ])
-def test_cuda_csr_argument_contract(convert, error):
+def test_cuda_csr_argument_contract(convert, error, message):
     csr = cuda_binding('_gpu_csr')
     # The intentionally short row pointer array makes every accepted RHS
     # fail host validation before device allocation.
-    with pytest.raises(error):
+    with pytest.raises(error, match=message):
         csr.solve(np.array([0], dtype=np.int32), np.array([0], dtype=np.int32),
                   np.array([1.0]), convert(np.array([1.0, 2.0])),
                   np.array([1.0, 1.0]), 1e-8, 5)
@@ -170,3 +178,19 @@ def test_cuda_fem_optional_and_scalar_arguments(ndof, complex_values, nv):
     binding = cuda_binding("_fem_cuda")
     with pytest.raises(ValueError, match="invalid mesh coordinates"):
         binding.System(ndof, complex_values, [], np.ones(1, np.int32), nv, None)
+
+
+def test_cuda_fem_accepts_no_mask_and_names_a_wrong_container():
+    system = cuda_binding("_fem_cuda").System
+    with pytest.raises(ValueError, match="invalid mesh coordinates"):
+        system(1, False, [], None, 1, None)
+    with pytest.raises(TypeError, match="a group must be a dict"):
+        system(1, False, [[]], None, 0, None)
+
+
+def test_cuda_hdiv_refuses_borrowed_foreign_tensors():
+    """Guards: the evaluation groups keep pointers, so only NumPy owners are accepted."""
+    material = cuda_binding("_hdiv_cuda")._ResidentBHMaterial
+    tables = {"rule": np.ones((1, 4)).__dlpack__()}
+    with pytest.raises(ValueError, match="contiguous array rule"):
+        material.validate_flat_tables([tables], 1)

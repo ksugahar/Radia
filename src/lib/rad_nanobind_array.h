@@ -64,6 +64,13 @@ MutableNumpyArray<T> NumpyOutput(std::initializer_list<std::ptrdiff_t> shape) {
         nb::module_::import_("numpy").attr("empty")(nb::tuple(dims), nb::arg("dtype") = dtype), false);
 }
 
+// Checked view of a Python container: a wrong type raises TypeError with its name.
+template <typename Container>
+Container CheckedContainer(nanobind::handle value, const char* message) {
+    if (!nanobind::isinstance<Container>(value)) throw nanobind::type_error(message);
+    return nanobind::borrow<Container>(value);
+}
+
 template <std::size_t Rank, typename... Args>
 auto CheckedNumpyView(const nanobind::ndarray<Args...>& array) {
     if (array.ndim() != Rank)

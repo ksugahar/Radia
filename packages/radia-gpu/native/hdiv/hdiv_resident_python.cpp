@@ -61,8 +61,10 @@ radia_hdiv_bh::FlatEvaluationInput flatEvaluationInput(Array<double> rule,Array<
 // Groups of one mesh: every entry takes the from_flat_tables arrays, and every group's points is the mesh total.
 radia_hdiv_bh::FlatEvaluationGroups flatEvaluationGroups(py::list tables,std::size_t dofs){
     radia_hdiv_bh::FlatEvaluationGroups groups;std::size_t points=0;
-    for(py::handle item:tables){const auto d=py::borrow<py::dict>(item);
-        auto field=[&](const char* name,auto tag){using T=decltype(tag);if(!d.contains(name)||!py::isinstance<Array<T>>(d[name]))throw std::invalid_argument(std::string("Evaluation group requires a contiguous array ")+name);return py::cast<Array<T>>(d[name]);};
+    // The groups borrow the data. Only a NumPy array in the caller's dict keeps it alive; an imported DLPack tensor would not.
+    const py::object numpyArray=py::module_::import_("numpy").attr("ndarray");
+    for(py::handle item:tables){const auto d=radia::CheckedContainer<py::dict>(item,"evaluation tables must be dicts");
+        auto field=[&](const char* name,auto tag){using T=decltype(tag);if(!d.contains(name)||!py::isinstance(d[name],numpyArray)||!py::isinstance<Array<T>>(d[name]))throw std::invalid_argument(std::string("Evaluation group requires a contiguous array ")+name);return py::cast<Array<T>>(d[name]);};
         groups.push_back(flatEvaluationInput(field("rule",double{}),field("reference_shapes",double{}),field("vertices",double{}),
             field("element_class",std::int32_t{}),field("element_dofs",std::int32_t{}),field("element_points",std::int32_t{}),dofs));
         groups.back().periodicTrace=d.contains("periodic_trace")&&py::cast<bool>(d["periodic_trace"]);
@@ -160,7 +162,7 @@ std::shared_ptr<DeviceOperator> constructFlat(Array<double> cells,Array<double> 
     else if(!imageRotations.is_none())throw py::value_error("image_rotations requires image_masks");
     if(compression!="dense"){
         if(!py::isinstance<py::dict>(aca))throw py::value_error("aca must be a dictionary");
-        auto d=py::borrow<py::dict>(aca);
+        auto d=radia::CheckedContainer<py::dict>(aca,"aca must be a dict");
         if(py::len(d)!=(compression=="hca"?6u:5u))throw py::value_error("ACA schema requires eps,eta,leaf_size,max_rank,rank_cap, and expansion_order for 'hca'");
         if(compression=="hca"){if(!d.contains("expansion_order"))throw py::value_error("Missing expansion_order");input.acaExpansionOrder=int(integer(d,"expansion_order"));}
         for(const char* key:{"eps","eta","leaf_size","max_rank","rank_cap"})if(!d.contains(key))throw py::value_error("Missing ACA parameter");
@@ -174,7 +176,7 @@ std::shared_ptr<DeviceOperator> constructFlat(Array<double> cells,Array<double> 
     if ((compression=="aca") == acaPartition.is_none())
         throw py::value_error("CPU HACApK geometry is required for ACA and rejected for other storage");
     if (!acaPartition.is_none()) {
-        const auto plan=py::cast<py::tuple>(acaPartition);
+        const auto plan=radia::CheckedContainer<py::tuple>(acaPartition,"aca_partition must be a tuple");
         if (py::len(plan)!=5 || py::cast<std::size_t>(plan[0])!=input.acaLeafSize ||
             py::cast<double>(plan[1])!=input.acaEta)
             throw py::value_error("ACA geometry settings differ from the requested partition");
@@ -197,7 +199,7 @@ std::shared_ptr<DeviceOperator> constructFlat(Array<double> cells,Array<double> 
     charges.cellDofs=table(cellDofs,"cell_dofs");charges.faceDofs=table(faceDofs,"face_dofs");
     charges.cellExponents=table(cellExponents,"cell_exponents");charges.faceExponents=table(faceExponents,"face_exponents");
     charges.hex=hex&&!mixed;charges.mixed=mixed;
-    if(mixed){const auto d=py::cast<py::dict>(mixedCharges);
+    if(mixed){const auto d=radia::CheckedContainer<py::dict>(mixedCharges,"mixed_charges must be a dict");
         charges.hostClass=integers(typed(d["host_class"],"host_class",std::int32_t{}));charges.classInfo=table(typed(d["class_info"],"class_info",std::int32_t{}),"class_info");
         charges.hostDofs=integers(typed(d["host_dofs"],"host_dofs",std::int32_t{}));charges.classTables=flat(typed(d["class_tables"],"class_tables",double{}));}
     if(curved){charges.curved=true;
@@ -206,7 +208,7 @@ std::shared_ptr<DeviceOperator> constructFlat(Array<double> cells,Array<double> 
         charges.cellRule=rule(cellMassRule,"cell_mass_rule");charges.faceRule=rule(faceMassRule,"face_mass_rule");}
     PointFmmActionInput spec;
     if(!pointFmm.is_none()){
-        const auto d=py::cast<py::dict>(pointFmm);
+        const auto d=radia::CheckedContainer<py::dict>(pointFmm,"point_fmm must be a dict");
         auto handle=d["plan"];
         if(!PyCapsule_IsValid(handle.ptr(),pointFmmCapsuleName))throw py::value_error("Invalid native point FMM capsule");
         auto* ptr=static_cast<std::shared_ptr<PointFmmPlan>*>(PyCapsule_GetPointer(handle.ptr(),pointFmmCapsuleName));
