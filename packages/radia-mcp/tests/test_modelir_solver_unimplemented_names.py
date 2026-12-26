@@ -19,7 +19,7 @@ RECORD = Path(__file__).parents[1] / "docs/modelir/conformance/circular_loop.usd
 def owner_and_value(name):
     registry = Usd.SchemaRegistry()
     for api in ("FieldAPI", "StudyAPI", "CoilAPI", "CouplingAPI", "BoundaryConditionAPI",
-                "IncidentWaveAPI", "GeometryBindingAPI"):
+                "IncidentWaveAPI", "GeometryBindingAPI", "ContactAPI"):
         definition = registry.FindAppliedAPIPrimDefinition(api)
         attribute = definition and definition.GetSchemaAttributeSpec(name)
         if attribute:

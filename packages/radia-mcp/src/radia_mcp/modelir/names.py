@@ -29,6 +29,7 @@ _INTRODUCED_IN = {
     "field:plateCoefficientEvaluation": (1, 2, 0),
     "study:stefanBoltzmannConstant": (1, 2, 0),
     "study:inertiaReliefAccelerations": (1, 2, 0),
+    "contact:discretization": (1, 2, 0),
     "field:stiffnessQuadrature": (1, 2, 0),
     "field:massQuadrature": (1, 2, 0),
     "field:edgeSpace": (1, 2, 0),

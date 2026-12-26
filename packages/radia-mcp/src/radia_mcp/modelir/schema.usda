@@ -1456,6 +1456,7 @@ class "ContactAPI" (
     double contact:thermalTotalResistance (
         customData = { string unit = "K/W" }
     )
+    token contact:discretization (allowedTokens = ["node_to_flat_facet"])
     rel contact:primarySupport
     rel contact:secondarySupport
     double contact:penetrationTolerance (

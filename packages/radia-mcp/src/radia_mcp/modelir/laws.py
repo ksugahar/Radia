@@ -791,6 +791,9 @@ def validate_laws(stage):
     validate_initial_strain(stage)
     validate_sheets(stage)
     validate_contact_resistance(stage)
+    from .mechanical_contact import validate_mechanical_contact
+
+    validate_mechanical_contact(stage)
     _validate_boundary_studies(stage)
     validate_boundary_laws(stage)
     _validate_floating_conductors(stage)

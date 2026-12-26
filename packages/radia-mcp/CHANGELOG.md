@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Define ModelIR 1.2 frictionless node-to-flat-facet mechanical contact.
+
 - State that soft inactive ModelIR regions have no thermal strain, and that no other condition acts on a face with an electrode film.
 
 - Specify the ModelIR 1.2 equal-node restraint reactions for unbalanced loads and allow the restraint with full inertia relief.

@@ -459,6 +459,45 @@ The `total_uniform` basis spreads the resistance over the primary support.
 For primary area S, use R_areal = R_total × S in the pointwise law.
 A layer of thickness t and conductivity k has areal resistance t/k.
 
+## Mechanical contact
+
+From ModelIR 1.2.0, author `contact:discretization = node_to_flat_facet`
+on a ContactAPI with disjoint `contact:primarySupport` and
+`contact:secondarySupport` on elastic fields. Author
+`contact:frictionCoefficient = 0`. The validator accepts an omitted
+coefficient as unknown, and a reader requires it. Without the discretization
+word, the reader states its own discretization.
+
+Use three-node edges in planar models and six-node triangles in
+three-dimensional models on both sides. Split the secondary edge into
+(0, 2) and (2, 1), with midpoint 2. Split the secondary triangle into
+(a, ab, ca), (ab, b, bc), (ca, bc, c), and (ab, bc, ca), with midside
+nodes ab, bc and ca. Use current positions y = X + u even when geometric
+nonlinearity is disabled. Test every primary face node once, including
+midside nodes. Axisymmetric models and linear or quadrilateral faces
+are outside this discretization.
+
+For each primary node, take the nearest piece with outward unit normal n.
+The perpendicular foot y_c = Σ_k w_k y_k uses linear weights that sum to
+one. The gap g = n · (y_p − y_c) is positive when open. Each solved state
+satisfies g ≥ 0, λ ≥ 0 and λg = 0. Apply λn to the primary node and
+−w_k λn to each piece vertex k. The resultant and moment vanish because
+the foot lies on the line of action. The multiplier λ is a nodal force
+in newtons, integrated over the positive authored thickness in planar
+models. The law uses neither area weights, penalties nor smoothed normals.
+
+Use the authored initial positions. The solution removes initial overlap,
+and an initial gap closes before force develops. An authored
+`contact:penetrationTolerance` is a solver setting. The discrete solution
+requires zero gap at nodes carrying force. The word does not define which
+normal applies when the nearest point lies on the border of two pieces, or
+what applies to a node beyond the outer edge of the whole secondary support.
+The reader states its choice there, and results can differ between
+implementations.
+Impact and velocity conditions are unspecified. The discrete solution
+depends on the mesh and the primary side. Stiffness integration is set
+separately by `field:stiffnessQuadrature`.
+
 ## Acoustic boundaries and electrode kinetics
 
 Prescribed acoustic pressure is total, compression-positive pressure.
@@ -2459,7 +2498,9 @@ strain unchanged. Compare displacements after removing the best-fit rigid motion
 
 From ModelIR 1.2.0, in a stationary elastic study of one connected body
 with all rigid motions free, every node has equal weight, including midside
-nodes. Volume and mass weights are excluded. A three-dimensional body has
+nodes. Volume and mass weights are excluded. Parts that share their nodes
+across faces, or across edges in a planar model, count as one connected
+body. A three-dimensional body has
 six rigid motions. A planar model has two in-plane translations and the
 in-plane rotation. Let the columns of \(O\) be these rigid motions at the
 nodes, orthonormal under the plain nodal sum. For the nodal load vector
