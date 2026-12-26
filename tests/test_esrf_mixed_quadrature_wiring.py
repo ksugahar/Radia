@@ -98,7 +98,7 @@ def test_actual_adapter_arguments_and_diagnostics(exact, source_order, bonus, mi
             ns["solve_omega"](None, 7, None, nonlinear=True, order=2,
                 nonlinear_tolerance=2e-5, nonlinear_maximum_iterations=80,
                 nonlinear_verbose=False, kelvin_center=(0, 0, 0), kelvin_radius=.16,
-                points=None, source_trace_tolerance=.05, exact_exterior_source=True)
+                points=None, source_trace_tolerance=.05)     # exact is the default
         assert "solver" not in calls
         return
     _, diag = ns["solve_omega"](SimpleNamespace(ne=2, nv=8), 7, "BH", nonlinear=True,
@@ -175,8 +175,8 @@ def test_actual_runner_call_and_checkpoint_settings():
     assert settings["bonus_intorder"] == 12 and settings["exact_exterior_source"] is True
 
 
-@pytest.mark.parametrize("extra,expected", [([], (None, 4, False)),
-    (["--mixed-source-order", "3", "--mixed-bonus", "12", "--mixed-exact-exterior-source"], (3, 12, True))])
+@pytest.mark.parametrize("extra,expected", [([], (None, 4, True)),
+    (["--mixed-source-order", "3", "--mixed-bonus", "12", "--no-mixed-exact-exterior-source"], (3, 12, False))])
 def test_actual_cli_defaults_and_explicit_settings(monkeypatch, extra, expected):
     tree = ast.parse(RUNNER.read_text(encoding="utf-8"))
     main = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "main")

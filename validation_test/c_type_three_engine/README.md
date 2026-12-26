@@ -386,7 +386,17 @@ U = int mu0 H_s^2 / 2 the energy of the coil alone:
 - width = int_iron (w(B_A) + w*(H_Omega) - B_A . H_Omega) + int_{air, exterior} (b - mu0 h)^2 / (2 mu0), never negative
 - upper = lower + width
 
-The width needs no reference solution. As a check, the scale meshes also integrate w*(H_Omega) directly; it differs from
+H_Omega is equilibrated first, because the upper value is a bound only if H_Omega - H_s is one global gradient. The solved
+-grad phi_t meets the coil field at the iron faces only up to the projection of the source potential. The iron potential
+becomes phi_t - Phi_p, with Phi_p the coil field potential projected in the iron at order `--source-order` (default 3), and a
+harmonic lift carries the remaining jump into the air. The solved fields and the lower bound do not change.
+
+The recorded goldens below predate this step: their upper values used the solved -grad phi_t and are not strict bounds.
+Recomputed from the same fields, the 1 mm mesh gives 0.0616 % (nonlinear) and 0.0577 % (linear), so the recorded finest
+widths stand. On that mesh the quadrature orders 6 and 8 agree within 1e-7 J, the seam of the Kelvin sphere contributes about
+1e-7 J, and U agrees within 1e-7 J with int r . (J x B_s) over the winding (virial theorem).
+
+The width needs no reference solution. As a check of the recorded values, the scale meshes also integrate w*(H_Omega) directly; it differs from
 the upper bound by at most 1.3 % of the width. The bounds hold up to quadrature, the geometry of the mesh and the solver
 tolerance. U moves both bounds together and does not enter the width in joules. Its value, 0.118630 J, comes from the
 372,614-tetrahedra mesh at quadrature order 10; other meshes and orders of 10 and above agree within 0.00005 J.

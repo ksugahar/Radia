@@ -54,6 +54,7 @@ def main() -> None:
     p.add_argument("--mu-r", type=float, default=1000.0)
     p.add_argument("--fem-order", type=int, default=2)
     p.add_argument("--energy-quadrature-order", type=int, default=6)
+    p.add_argument("--source-order", type=int, default=3, help="order of the coil field projection that equilibrates the upper bound")
     p.add_argument("--reduced-a-solver", default="bddc_ams")
     p.add_argument("--reduced-a-method", choices=("newton", "picard"), default="newton")
     p.add_argument("--reduced-a-relax", type=float, default=0.1)
@@ -89,7 +90,7 @@ def main() -> None:
 
     energy = _load_energy()
     observer = energy.CoenergyBracket(mesh, material, o.energy_quadrature_order,
-                                      kelvin_center=kelvin_center, kelvin_radius=kelvin_radius)
+                                      kelvin_center=kelvin_center, kelvin_radius=kelvin_radius, source_order=o.source_order)
 
     common = dict(nonlinear=nonlinear, order=o.fem_order, nonlinear_tolerance=o.nonlinear_tolerance,
                   nonlinear_maximum_iterations=o.nonlinear_maximum_iterations, nonlinear_verbose=False,
@@ -104,7 +105,7 @@ def main() -> None:
     print("reduced_a", diag["runtime_s"], "s, energy", diag["energy_evaluation_s"], "s", flush=True)
     rte.progress("engine_start", engine="mixed_total_reduced_omega", mesh_elements=int(mesh.ne))
     field, diag = rte.solve_omega(mesh, coil, material, source_trace_tolerance=o.source_trace_tolerance,
-                                  exact_exterior_source=True, **common)
+                                  **common)
     rows["mixed_total_reduced_omega"] = (field, diag)
     lower, width = (rows[k][1]["energy_observables"] for k in rows)
     print("mixed_total_reduced_omega", diag["runtime_s"], "s, energy", diag["energy_evaluation_s"], "s", flush=True)
@@ -112,6 +113,7 @@ def main() -> None:
     bracket = {"source_energy_J": source_j, "source_energy_from": "this mesh" if o.source_energy is None else "argument",
                "lower_minus_source_J": lower["lower_minus_source_J"], "lower_regions_J": lower["regions_J"],
                "width_J": width["width_J"], "width_regions_J": width["regions_J"],
+               "width_unequilibrated_J": width["width_unequilibrated_J"], "equilibration": width["equilibration"],
                "coenergy_lower_J": source_j + lower["lower_minus_source_J"]}
     bracket["coenergy_upper_J"] = bracket["coenergy_lower_J"] + bracket["width_J"]
     bracket["width_rel"] = bracket["width_J"] / bracket["coenergy_upper_J"]

@@ -432,8 +432,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="Newton material quadrature bonus (defaults to mixed-bonus)")
     parser.add_argument("--mixed-source-load", choices=("auto", "volume", "surface_flux"), default="auto",
                         help="coil load in the air; the iron always uses total Omega")
-    parser.add_argument("--mixed-exact-exterior-source", action="store_true",
-                        help="Use exact Kelvin-pulled source instead of projected exterior trace")
+    parser.add_argument("--mixed-exact-exterior-source", action=argparse.BooleanOptionalAction, default=True,
+                        help="exact Kelvin-pulled coil field in the exterior; --no-... projects its trace (older records)")
     parser.add_argument("--relative-rms-tolerance", type=float, default=0.01)
     parser.add_argument("--observation-half-width", type=float, default=2.0e-5)
     parser.add_argument("--threads", type=int, default=0)

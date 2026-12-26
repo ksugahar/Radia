@@ -247,7 +247,7 @@ class PhysicalVolumeEnergy:
                 mapped = mesh(*self.computational_points.T)
                 b, h = np.asarray(B(mapped)).copy(), np.asarray(H(mapped)).copy()
             else:
-                material, coil, reaction = reduced
+                material, coil, reaction = reduced[:3]      # the potentials serve the coenergy bracket only
                 split = self.regions == material
                 if np.any(split & self.exterior):
                     raise ValueError("the reduced region must not be the Kelvin exterior")
@@ -337,17 +337,27 @@ class CoenergyBracket:
     width = int w(B_A) + w*(H_Omega) - B_A.H_Omega,   in air and exterior int (b - mu0 h)^2 / (2 mu0)
     upper = lower + width
 
+    The upper value is a bound only if H_Omega - H_s is one global gradient. The solved -grad phi_t meets the tangential
+    H_s of the air at the iron faces only up to the source projection, so ``omega`` first equilibrates the field: the iron
+    potential becomes phi_t - Phi_p (Phi_p: projection of the coil field in the iron, grad Phi_p ~ -H_s, of order
+    ``source_order``), and the harmonic lift zeta carries the remaining jump into the air, where high permeability does
+    not amplify it. The bound holds for every order; the order only sets its tightness. The solved fields do not change.
+    ``width_unequilibrated_J`` keeps the width of the solved H_Omega for comparison; it is not a bound.
+
     The coil field cancels from both outside the iron, so only the iron needs it and U is one number per coil, shared by
     every mesh. The width is never negative by construction. ``direct_upper`` integrates w*(H_Omega) with the coil field
-    everywhere; upper - direct_upper is the orthogonality defect int B_A.(H_s - H_Omega), which contains the source trace
-    projected on the iron faces, the seam of the curved Kelvin sphere and the quadrature error.
+    everywhere; upper - direct_upper is the orthogonality defect int B_A.(H_s - H_Omega), which contains the seam of the
+    curved Kelvin sphere and the quadrature error.
 
     The Omega route must use the exact exterior source, so that phi in the exterior is the reaction potential.
     Pass the object as ``energy_observer`` to solve_reduced_a, then solve_omega.
     """
 
-    def __init__(self, mesh, law, order, *, kelvin_center, kelvin_radius, iron="iron", exterior="kelvin"):
+    def __init__(self, mesh, law, order, *, kelvin_center, kelvin_radius, iron="iron", exterior="kelvin", source_order=3):
         import ngsolve as ng
+        if type(source_order) is not int or source_order < 1 or order < 2 * source_order - 2:
+            raise ValueError("source_order must be a positive integer with 2 * source_order - 2 <= quadrature order")
+        self.source_order = source_order
         from radia.kelvin_source import KelvinComputationalToPhysical
         if set(mesh.GetMaterials()) != {iron, "air", exterior}:
             raise ValueError("the bracket supports iron, air and one Kelvin exterior")
@@ -413,12 +423,57 @@ class CoenergyBracket:
         reaction[self.iron] = float(w @ ((h_s * b_iron).sum(1) - stored - MU0 * (h_s**2).sum(1) / 2))
         return {"contract": self.contract, "lower_minus_source_J": sum(reaction.values()), "regions_J": reaction}
 
+    def _equilibrate(self, mesh, coil, phi_t, phi_r, interface="iron_air_interface", seam="kelvin_int"):
+        """Phi_p in the iron and zeta in the air, with phi_t - Phi_p - const = phi_r + zeta on the iron faces, zeta = 0 on the seam."""
+        import ngsolve as ng
+        import ngsolve.krylovspace
+        import radia
+
+        def solve(form, rhs, tolerance):
+            pre = ng.Preconditioner(form, "bddc")
+            form.Assemble()
+            inverse = ng.krylovspace.CGSolver(form.mat, pre.mat, tol=tolerance, maxiter=400)
+            solution = (inverse * rhs(form)).Evaluate()
+            if inverse.iterations >= 400:
+                raise RuntimeError("the equilibration solve did not converge")
+            return solution
+
+        p, faces = self.source_order, mesh.Boundaries(interface)
+        with ng.TaskManager():
+            iron = mesh.Materials(self.iron)
+            space = ng.H1(mesh, order=p, definedon=iron)
+            u, v = space.TnT()
+            dx = ng.dx(definedon=iron, intrules={ng.TET: ng.IntegrationRule(ng.TET, 2 * p + 2)})
+            load = ng.LinearForm(-(radia.FieldCoefficient(coil, "h") * ng.grad(v)) * dx).Assemble()
+            source = ng.GridFunction(space)
+            source.vec.data = solve(ng.BilinearForm(ng.grad(u) * ng.grad(v) * dx + 1e-6 * u * v * dx), lambda a: load.vec, 1e-8)
+            jump = phi_t - source - phi_r
+            jump = jump - ng.Integrate(jump * ng.ds(definedon=faces), mesh) / ng.Integrate(ng.CF(1) * ng.ds(definedon=faces), mesh)
+            space = ng.H1(mesh, order=max(p, phi_t.space.globalorder, phi_r.space.globalorder), definedon=mesh.Materials("air"),
+                          dirichlet=f"{interface}|{seam}")
+            lift = ng.GridFunction(space)
+            lift.Set(jump, definedon=faces)
+            u, v = space.TnT()
+            lift.vec.data += solve(ng.BilinearForm(ng.grad(u) * ng.grad(v) * ng.dx(definedon=mesh.Materials("air"))),
+                                   lambda a: -(a.mat * lift.vec).Evaluate(), 1e-6)
+            rule = {ng.TRIG: ng.IntegrationRule(ng.TRIG, 2 * space.globalorder)}
+            on_faces, on_seam = (mesh.MapToAllElements(rule, mesh.Boundaries(name)) for name in (interface, seam))
+            scale = np.abs(np.array((phi_t - phi_r)(on_faces))).max()
+            error = max(np.abs(np.array((jump - lift)(on_faces))).max(), np.abs(np.array(lift(on_seam))).max()) / scale
+        if not error <= 1e-8:
+            raise RuntimeError(f"the equilibrated potential is not continuous: relative jump {error:.3e}")
+        return ng.grad(source), ng.grad(lift), float(error)
+
     def omega(self, mesh, B, H, *, reduced):
-        material, coil, reaction_h = reduced
+        material, coil, reaction_h, (phi_t, phi_r) = reduced
         if material != "air":
             raise ValueError("the reduced region must be the air")
+        grad_source, grad_lift, discontinuity = self._equilibrate(mesh, coil, phi_t, phi_r)
+        h_iron, h_air = self._values(H, self.iron), self._values(reaction_h, "air")
+        h_s = self.coil_b(coil, self.iron) / MU0
+        defect = h_s + self._values(grad_source, self.iron)
         # The stored exterior unknown is -Omega of the computational frame (twisted 0-form), so H is +grad phi there.
-        self.h = {"air": self._values(reaction_h, "air"), self.iron: self._values(H, self.iron),
+        self.h = {"air": h_air - self._values(grad_lift, "air"), self.iron: h_iron + defect,
                   self.exterior: -self._values(reaction_h, self.exterior, "field_strength")}
         gaps, self.element_gap = {}, np.zeros(sum(len(r["elements"]) for r in self.regions.values()))
         for name, region in self.regions.items():
@@ -429,7 +484,17 @@ class CoenergyBracket:
                 density = ((self.b[name] - MU0 * self.h[name])**2).sum(1) / (2 * MU0)
             gaps[name] = float(region["w"] @ density)
             self.element_gap[region["elements"]] = (region["w"] * density).reshape(len(region["elements"]), -1).sum(1)
-        return {"contract": self.contract, "width_J": sum(gaps.values()), "regions_J": gaps}
+        iron, air = self.regions[self.iron], self.regions["air"]
+        solved = (gaps[self.exterior] + float(air["w"] @ ((self.b["air"] - MU0 * h_air)**2).sum(1)) / (2 * MU0)
+                  + float(iron["w"] @ integrate_energy_density(
+                      self.b[self.iron], h_iron, np.full(len(iron["w"]), self.iron), {self.iron: self.law})))
+        norm = lambda values: float(np.sqrt(iron["w"] @ (values**2).sum(1)))
+        # int curl A_r . (H_Omega - H_s) over all space vanishes for a divergence-free b and one global potential
+        conformity = sum(float(r["w"] @ ((self.b[k] - (self.coil_b(coil, k) if k == self.iron else 0.))
+                                         * (self.h[k] - (h_s if k == self.iron else 0.))).sum(1)) for k, r in self.regions.items())
+        return {"contract": self.contract, "width_J": sum(gaps.values()), "regions_J": gaps, "width_unequilibrated_J": solved,
+                "equilibration": {"source_order": self.source_order, "source_projection_error_rel": norm(defect) / norm(h_s),
+                                  "discontinuity_rel": discontinuity, "reaction_orthogonality_J": conformity}}
 
     def direct_upper(self, coil):
         """int w*(H_Omega) with the coil field at every point, independent of the A route and of U."""

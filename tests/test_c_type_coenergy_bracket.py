@@ -1,6 +1,7 @@
 """Regression for the coenergy bracket on a small current-excited magnet.
 
-Guards: Kelvin exterior sign and integration weight, and total iron flux in the lower bound.
+Guards: Kelvin exterior sign and integration weight, total iron flux in the lower bound, and one global
+potential of the equilibrated upper field, which makes it a bound.
 Assumes: A translated periodic Kelvin sphere and a closed source in the reduced air region.
 Use sparse direct Omega because CG intermittently failed its residual check on the
 original surrogate mesh. Both routes retain their production formulations.
@@ -80,8 +81,8 @@ def _coil():
     ("material", "expected_width"),
     [
         pytest.param([[0, 0], [500, 0.015], [1000, 0.024], [4000, 0.035]],
-                     0.099234864, id="nonlinear"),
-        pytest.param(30.0, 0.196147101, id="linear"),
+                     0.098688533, id="nonlinear"),
+        pytest.param(30.0, 0.202544652, id="linear"),
     ],
 )
 def test_coenergy_bracket(monkeypatch, material, expected_width):
@@ -106,7 +107,7 @@ def test_coenergy_bracket(monkeypatch, material, expected_width):
     )
     _, omega = solve_omega(
         mesh, coil, material, source_trace_tolerance=0.05, source_projection_order=4,
-        exact_exterior_source=True, linear_solver="direct", bonus_intorder=8,
+        linear_solver="direct", bonus_intorder=8,
         nonlinear_tolerance=2e-5, **common,
     )
     if nonlinear:
@@ -123,12 +124,16 @@ def test_coenergy_bracket(monkeypatch, material, expected_width):
         assert iron_b.min() < material[2][1] < iron_b.max(), iron_b
     for name, value in gap["regions_J"].items():
         assert value >= 0, (name, value)
-    # Measured widths 0.099234864 J and 0.196147101 J.
+    # Measured widths 0.098688533 J and 0.202544652 J.
     # Flipping the exterior sign adds 0.0738451 J to the nonlinear width.
     assert width == pytest.approx(expected_width, abs=0.005)
     assert lower <= direct, (lower, direct)
-    # Measured absolute orthogonality defect was 1.62% (nonlinear) and 1.29% (linear) of the width.
+    # Measured absolute orthogonality defect was 1.34% (nonlinear) and 1.06% (linear) of the width.
     assert abs(lower + width - direct) <= 0.05 * width, (lower, width, direct)
+    # Zero to rounding only if the upper field is one global gradient (iron, air and exterior terms are 0.1 J to 10 J).
+    equilibration = gap["equilibration"]
+    assert abs(equilibration["reaction_orthogonality_J"]) <= 1e-9, equilibration
+    assert equilibration["discontinuity_rel"] <= 1e-8, equilibration
     weights = observer.regions["kelvin"]["w"]
     b, h = observer.b["kelvin"], MU0 * observer.h["kelvin"]
     correlation = np.sum(weights[:, None] * b * h) / np.sqrt(

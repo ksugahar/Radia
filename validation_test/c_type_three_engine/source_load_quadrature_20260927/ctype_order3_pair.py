@@ -104,7 +104,7 @@ def main():
             mesh, coil, 1000.0, nonlinear=False, order=order, nonlinear_tolerance=2e-5,
             nonlinear_maximum_iterations=80, nonlinear_verbose=False, kelvin_center=kelvin_center,
             kelvin_radius=kelvin_radius, points=points, source_trace_tolerance=0.05,
-            bonus_intorder=4)
+            bonus_intorder=4, exact_exterior_source=False)   # as recorded
         fields[f"mixed_omega_p{order}"] = rte.median_plane_projection(points, field)
         payload["runs"][f"mixed_omega_p{order}"] = {"ndof": diag["ndof"],
                                                     "runtime_s": time.perf_counter() - started,

@@ -472,7 +472,7 @@ def solve_omega(
     observation_points=None,
     source_projection_order: int | None = None,
     bonus_intorder: int = 4,
-    exact_exterior_source: bool = False,
+    exact_exterior_source: bool = True,
     material_bonus_intorder: int | None = None,
     source_load: str = "auto",
     linear_solver: str = "cg",
@@ -488,6 +488,8 @@ def solve_omega(
     The B-H iron is solved by the quadrature PCHIP Newton of the production
     workflow; ``mu_r_initial`` is its scalar starting permeability and
     ``observation_points`` records the field where the comparison is made.
+    The Kelvin exterior takes the exact pulled-back coil field; ``exact_exterior_source=False``
+    projects its trace on the seam instead and only reproduces older records.
     Non-convergence raises
     :class:`radia.mixed_omega_newton.MixedOmegaNewtonNotConverged`.
     """
@@ -535,7 +537,8 @@ def solve_omega(
     energy_started = time.perf_counter()
     energy = energy_observer.omega(
         mesh, result["B_cf"], result["H_cf"],
-        reduced=("air", coil, -ng.grad(result["phi_reduced"]))) if energy_observer else None
+        reduced=("air", coil, -ng.grad(result["phi_reduced"]),
+                 (result["phi_total"], result["phi_reduced"]))) if energy_observer else None
     return field, {
         "energy_observables": energy,
         "energy_evaluation_s": time.perf_counter() - energy_started,
@@ -786,6 +789,7 @@ def main() -> None:
     mixed_omega_contract = {
         **fem_contract,
         "engine": "mixed_total_reduced_omega",
+        "kelvin_exterior_source": "exact pulled-back field",
         "implementation_sha256": sha256(
             Path(sys.modules[
                 SolveStaticElectromagnetMixedTotalReducedOmega.__module__
