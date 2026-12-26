@@ -28,9 +28,7 @@ for p in (_PANELS, _REPO / "validation_test" / "panels"):
 
 import calc_inductance as ci
 
-_SAMPLES = _PANELS / "samples"
-_DEMO_COIL_STEP = _SAMPLES / "ih_fem_kelvin_demo_coil.step"
-_DEMO_VOL = _SAMPLES / "ih_fem_kelvin_demo.vol"
+_COIL_STEP = _REPO / "src/radia/panels/samples/ih_peec_inductance_coil.step"
 
 
 @pytest.mark.parametrize('mode', ['auto', 'on'])
@@ -108,19 +106,22 @@ def test_strong_with_validated_backend_passes_early_guards(backend):
     assert "wp-loop-dof" not in str(exc.value)
 
 
-@pytest.mark.skipif(
-    not (_DEMO_COIL_STEP.is_file() and _DEMO_VOL.is_file()),
-    reason="demo fixtures not present")
-def test_genus0_workpiece_raises():
-    """The demo workpiece is genus 0 (sphere-like): the loop DOF must
-    refuse with an actionable message instead of silently no-op'ing."""
+def test_genus0_workpiece_raises(tmp_path):
+    """The public CLI refuses an explicit loop DOF on a simply connected body."""
+    from netgen.occ import Box, OCCGeometry
+
+    workpiece = Box((-0.01, -0.01, -0.03), (0.01, 0.01, -0.01))
+    workpiece.faces.name = "sibc"
+    vol = tmp_path / "box.vol"
+    OCCGeometry(workpiece).GenerateMesh(maxh=0.02).Save(str(vol))
     p = ci.BuildArgumentParser()
     ns = p.parse_args([
-        "--coil-solver", "peec", "--coil-step", str(_DEMO_COIL_STEP),
-        "--vol", str(_DEMO_VOL), "--wp-label", "sibc",
+        "--coil-solver", "peec", "--coil-step", str(_COIL_STEP),
+        "--vol", str(vol), "--wp-label", "sibc",
         "--frequency", "7000", "--current", "1",
         "--sigma", "5.8e6", "--mu-r", "100", "--half-thickness", "0.005",
         "--wp-bem-backend", "intree-dense", "--wp-loop-dof",
+        "--no-peec-proximity",
     ])
     with pytest.raises(ValueError, match="genus-1"):
         ci.RunInductance(ns)

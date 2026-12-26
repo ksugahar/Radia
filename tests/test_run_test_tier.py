@@ -16,6 +16,26 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "tools" / "run_test_tier.py"
 
 
+def test_release_skip_gate_reports_recovered_and_rejects_unlisted(tmp_path, capsys):
+    spec = importlib.util.spec_from_file_location("run_test_tier", SOURCE)
+    runner = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(runner)
+    report = tmp_path / "report.xml"
+    suite = ET.Element("testsuite")
+    skipped = ET.SubElement(suite, "testcase", classname="", name="tests.test_xsuite_bridge")
+    skip = ET.SubElement(skipped, "skipped", message="collection skipped")
+    skip.text = "could not import 'xtrack': No module named 'xtrack'"
+    ET.SubElement(suite, "testcase", classname="tests.test_urn_y_admittance", name="test_example")
+    ET.ElementTree(suite).write(report)
+    assert runner.check_release_skips(report) == 0
+    assert "review skip allowance for tests.test_urn_y_admittance" in capsys.readouterr().out
+
+    skip.text = "could not import 'radia.peec_matrices'"
+    ET.ElementTree(suite).write(report)
+    assert runner.check_release_skips(report) == 1
+    assert "Unexpected release skip: tests.test_xsuite_bridge" in capsys.readouterr().err
+
+
 def test_solver_pr_deferrals_only_remove_exact_nodeids():
     spec = importlib.util.spec_from_file_location(
         "solver_pr_selection", ROOT / "tools/solver_pr_selection.py")

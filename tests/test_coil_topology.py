@@ -2,14 +2,13 @@
 classifier for coil solids.
 
 Covers:
-  - CLOSED full torus (``ih_closed_torus_coil.step``): no caps,
+  - CLOSED full torus (procedural public geometry): no caps,
     sweep_deg = 360.
   - OPEN circular cross-section (``ih_peec_inductance_coil.step``):
     2 PLANE caps + 4 TORUS lateral, sweep ~ 355 deg.
   - OPEN rect cross-section, multi-loft united (``rect_torus_lofted_united.step``):
     28 PLANE faces, 2 smallest are caps, sweep ~ 355 deg.
-  - OPEN multi-turn (``3turnCoil_work_coil_m.step``): 2 PLANE + 617
-    BSPLINE.
+  - OPEN multi-turn (procedural helical sweep): 2 PLANE + 1 BSPLINE.
 
 Generate_spine round-trip:
   - For OPEN, first station ~ cap A, last station ~ cap B.
@@ -47,6 +46,22 @@ def _import(step_name: str, root: str):
     return import_step(p)
 
 
+def _closed_torus():
+    from build123d import Torus
+
+    return Torus(0.04, 0.003)
+
+
+def _open_multi_turn_coil():
+    from build123d import Circle, Helix, Plane, sweep
+
+    pitch = 0.012
+    turns = 3 - 11 / 360
+    path = Helix(pitch=pitch, height=turns * pitch, radius=0.04)
+    section = Plane(origin=path @ 0, z_dir=path % 0) * Circle(0.003)
+    return sweep(section, path=path)
+
+
 # ---------------------------------------------------------------------------
 # Cap detection
 # ---------------------------------------------------------------------------
@@ -54,7 +69,7 @@ def _import(step_name: str, root: str):
 @pytest.mark.skipif(not _have_build123d(), reason="build123d unavailable")
 def test_detect_cap_closed_full_torus_returns_none():
     from radia.coil_topology import _detect_cap_faces
-    sld = _import("ih_closed_torus_coil.step", SAMPLES)
+    sld = _closed_torus()
     caps = _detect_cap_faces(sld)
     assert caps is None, (
         f"closed torus should have no caps, got {caps}")
@@ -87,7 +102,7 @@ def test_detect_cap_open_rect_lofted_united():
 @pytest.mark.skipif(not _have_build123d(), reason="build123d unavailable")
 def test_detect_cap_open_multi_turn_3turncoil():
     from radia.coil_topology import _detect_cap_faces
-    sld = _import("3turnCoil_work_coil_m.step", SAMPLES)
+    sld = _open_multi_turn_coil()
     caps = _detect_cap_faces(sld)
     assert caps is not None
 
@@ -99,7 +114,7 @@ def test_detect_cap_open_multi_turn_3turncoil():
 @pytest.mark.skipif(not _have_build123d(), reason="build123d unavailable")
 def test_topology_closed_full_torus():
     from radia.coil_topology import ExtractCoilTopology
-    sld = _import("ih_closed_torus_coil.step", SAMPLES)
+    sld = _closed_torus()
     topo = ExtractCoilTopology(sld)
     assert topo.is_open is False
     assert topo.sweep_deg == 360.0
@@ -129,7 +144,7 @@ def test_topology_open_rect_355_sweep():
 @pytest.mark.skipif(not _have_build123d(), reason="build123d unavailable")
 def test_topology_open_multi_turn():
     from radia.coil_topology import ExtractCoilTopology
-    sld = _import("3turnCoil_work_coil_m.step", SAMPLES)
+    sld = _open_multi_turn_coil()
     topo = ExtractCoilTopology(sld)
     assert topo.is_open is True
     # gap was reported as ~11 deg in the survey, so sweep ~ 349.
@@ -145,7 +160,7 @@ def test_topology_open_multi_turn():
 @pytest.mark.skipif(not _have_build123d(), reason="build123d unavailable")
 def test_spine_closed_full_360():
     from radia.coil_topology import ExtractCoilTopology, GenerateSpine
-    sld = _import("ih_closed_torus_coil.step", SAMPLES)
+    sld = _closed_torus()
     topo = ExtractCoilTopology(sld)
     spine = GenerateSpine(topo, 20)
     assert spine.shape == (20, 3)

@@ -147,9 +147,7 @@ def test_complex_steps_accept_real_currents_with_zero_imaginary_step(tmp_path):
     assert {float(row[1]) for row in secs[1]["rows"]} == {0.0}
 
 
-@pytest.mark.skipif(not _GMSH_AVAILABLE
-                    or importlib.util.find_spec("netgen") is None,
-                    reason="gmsh or netgen not installed")
+@pytest.mark.skipif(not _GMSH_AVAILABLE, reason="gmsh not installed")
 def test_step_merge_with_shaded_faces_does_not_crash(tmp_path):
     # Regression: discrete-curve entity tags 1..N collide with merged
     # OCC curve tags; gmsh binds the filament mesh to the CAD curve

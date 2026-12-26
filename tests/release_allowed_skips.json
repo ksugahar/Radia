@@ -1,0 +1,106 @@
+{
+  "tests.test_gmsh_post_export_orientation": {
+    "reason": "could not import 'gmsh'",
+    "where": "Optional integration environment with gmsh installed"
+  },
+  "tests.test_gmsh_post_export_roundtrip": {
+    "reason": "could not import 'gmsh'",
+    "where": "Optional integration environment with gmsh installed"
+  },
+  "tests.test_kelvin_benchmark_gmsh_export": {
+    "reason": "could not import 'gmsh'",
+    "where": "Optional integration environment with gmsh installed"
+  },
+  "tests.test_urn_y_admittance": {
+    "reason": "could not import 'torch'",
+    "where": "Optional integration environment with torch installed"
+  },
+  "tests.test_xsuite_bridge": {
+    "reason": "could not import 'xtrack'",
+    "where": "Optional integration environment with xtrack installed"
+  },
+  "tests.test_filaments_from_shape::test_start_hint_from_step_labels_freecad_fixture": {
+    "reason": "FreeCAD fixture not available (see docs/peec)",
+    "where": "Fixture host with the optional CAD or demo data"
+  },
+  "tests.test_mkl_torch_coexistence::test_torch_first_peec_solve_uses_tbb_without_openmp_abort": {
+    "reason": "PyTorch is not installed",
+    "where": "Optional integration environment with the named package installed"
+  },
+  "tests.test_magpylib_comparison::test_cylindrical_magnet_comparison": {
+    "reason": "magpylib not installed",
+    "where": "Optional integration environment with the named package installed"
+  },
+  "tests.test_stream_function::test_matches_f90_reference": {
+    "reason": "f2py coil_solver reference (W: drive) not available",
+    "where": "Reference host with the W: drive and compiled f2py coil solver"
+  },
+  "tests.test_export_filaments_msh::test_step_merge_with_shaded_faces_does_not_crash": {
+    "reason": "gmsh not installed",
+    "where": "Optional integration environment with Gmsh and Netgen installed"
+  },
+  "tests.test_export_filaments_msh::test_topology_export_gmsh_roundtrip": {
+    "reason": "gmsh not installed",
+    "where": "Optional integration environment with Gmsh and Netgen installed"
+  },
+  "tests.test_export_filaments_msh::test_gmsh_roundtrip_views": {
+    "reason": "gmsh not installed",
+    "where": "Optional integration environment with Gmsh and Netgen installed"
+  },
+  "tests.test_gpu_toolchain_2022::test_installed_stock_profile_read_only": {
+    "reason": "Optional installed MATLAB compiler-profile integration check",
+    "where": "Windows MATLAB host with the stock compiler profile"
+  },
+  "tests.test_particle_tracks_msh_export::test_gmsh_round_trip_geometry_and_views": {
+    "reason": "gmsh package not installed",
+    "where": "Optional integration environment with Gmsh and Netgen installed"
+  },
+  "tests.test_topopt_cad::test_levelset_exodus_roundtrip": {
+    "reason": "could not import 'netCDF4'",
+    "where": "Optional integration environment with netCDF4 installed"
+  },
+  "tests.test_topopt_cad::test_grid_iso_stl_recovers_a_known_sphere[0]": {
+    "reason": "could not import 'skimage'",
+    "where": "Optional integration environment with skimage installed"
+  },
+  "tests.test_topopt_cad::test_grid_iso_stl_recovers_a_known_sphere[2]": {
+    "reason": "could not import 'skimage'",
+    "where": "Optional integration environment with skimage installed"
+  },
+  "tests.test_topopt_cad::test_grid_iso_stl_recovers_a_known_sphere[3]": {
+    "reason": "could not import 'skimage'",
+    "where": "Optional integration environment with skimage installed"
+  },
+  "tests.test_topopt_cad::test_grid_iso_stl_recovers_a_known_sphere[4]": {
+    "reason": "could not import 'skimage'",
+    "where": "Optional integration environment with skimage installed"
+  },
+  "tests.test_topopt_cad::test_grid_iso_stl_rejects_flat_field": {
+    "reason": "could not import 'skimage'",
+    "where": "Optional integration environment with skimage installed"
+  },
+  "tests.test_topopt_cad::test_smoothing_iteration_cap": {
+    "reason": "could not import 'skimage'",
+    "where": "Optional integration environment with skimage installed"
+  },
+  "tests.test_topopt_cad::test_vfrac_exodus_contract_and_sphere_volume": {
+    "reason": "could not import 'netCDF4'",
+    "where": "Optional integration environment with netCDF4 installed"
+  },
+  "tests.test_topopt_cad::test_vfrac_exodus_rejects_bad_input": {
+    "reason": "could not import 'netCDF4'",
+    "where": "Optional integration environment with netCDF4 installed"
+  },
+  "tests.test_topopt_cad::test_vfrac_exodus_multi_material_partition": {
+    "reason": "could not import 'netCDF4'",
+    "where": "Optional integration environment with netCDF4 installed"
+  },
+  "tests.test_topopt_cad::test_vfrac_exodus_multi_material_rejects_bad_requests": {
+    "reason": "could not import 'netCDF4'",
+    "where": "Optional integration environment with netCDF4 installed"
+  },
+  "tests.test_topopt_cad::test_vfrac_single_material_name_reaches_the_report": {
+    "reason": "could not import 'netCDF4'",
+    "where": "Optional integration environment with netCDF4 installed"
+  }
+}

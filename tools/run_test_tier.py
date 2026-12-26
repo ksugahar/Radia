@@ -21,6 +21,38 @@ TIER_FILES_ENV = "RADIA_PYTEST_TIER_FILES"
 CPU_RELEASE_TIERS = ("native-smoke", "solver-numerics", "native-field")
 
 
+def check_release_skips(report: Path) -> int:
+    allowed = json.loads((ROOT / "tests" / "release_allowed_skips.json").read_text(encoding="utf-8"))
+    cases = list(ET.parse(report).iter("testcase"))
+    if not cases:
+        print("Release test report contains no cases", file=sys.stderr)
+        return 1
+    failed = False
+    recovered = set()
+    for case in cases:
+        name = "::".join(filter(None, (case.get("classname"), case.get("name"))))
+        skip = case.find("skipped")
+        entry = allowed.get(name)
+        if skip is None:
+            if case.find("failure") is None and case.find("error") is None:
+                if entry is not None:
+                    recovered.add(name)
+                classname = case.get("classname", "")
+                if classname in allowed:
+                    recovered.add(classname)
+            continue
+        if skip.get("type") == "pytest.xfail":
+            reason = skip.get("message", "")
+        else:
+            reason = skip.text or skip.get("message", "")
+        if entry is None or entry["reason"] not in reason:
+            print(f"Unexpected release skip: {name}: {reason}", file=sys.stderr)
+            failed = True
+    for name in sorted(recovered):
+        print(f"Release test passed; review skip allowance for {name}")
+    return int(failed)
+
+
 def pytest_addoption(parser):
     parser.addoption("--radia-release-inventory", type=Path)
     parser.addoption("--radia-core-phase", choices=("xdist", "serial"))
@@ -243,6 +275,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profile", default="fast-contracts")
     parser.add_argument("--junitxml", type=Path)
+    parser.add_argument("--check-release-skips", action="store_true")
     parser.add_argument("--verbose", action="store_true")
     parser.add_argument("--collect-only", action="store_true")
     parser.add_argument("--workers", type=int, choices=range(1, 9), default=1,
@@ -255,6 +288,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--numerics-part", choices=("a", "b"))
     parser.add_argument("--release-inventory", type=Path)
     args = parser.parse_args(argv)
+    if args.check_release_skips and args.junitxml is None:
+        parser.error("--check-release-skips requires --junitxml")
     if args.numerics_part and (args.profile != "solver-numerics" or args.numerical_plan
                                or args.since is not None or args.exclude_path):
         parser.error("numerics partition requires the full solver-numerics profile")
@@ -379,6 +414,8 @@ def main(argv: list[str] | None = None) -> int:
                 file=sys.stderr,
             )
             return 1
+    if returncode == 0 and args.check_release_skips and not args.collect_only:
+        return check_release_skips(args.junitxml)
     return returncode
 
 

@@ -709,7 +709,7 @@ jobs:
           # Tee pytest stdout so a hard crash that prevents JUnit creation
           # still leaves a diagnostic log. Deterministic failures are not
           # retried; one failure is evidence that the release is not ready.
-          python tools/run_test_tier.py --profile native-smoke --workers 4 --verbose `
+          python tools/run_test_tier.py --profile native-smoke --check-release-skips --workers 4 --verbose `
             --junitxml "$env:RADIA_CI_OUTPUT_DIR\test-results.xml" `
             2>&1 | Tee-Object -FilePath "$env:RADIA_CI_OUTPUT_DIR\pytest-basic-stdout.log"
           $rc = $LASTEXITCODE
@@ -732,7 +732,7 @@ jobs:
           RADIA_TEST_NGSOLVE_THREADS: '1'
           RELEASE_PART: ${{ matrix.part }}
         run: |
-          python tools/run_test_tier.py --profile solver-numerics --numerics-part $($env:RELEASE_PART[-1]) --workers 4 --junitxml "$env:RADIA_CI_OUTPUT_DIR/solver-numerics.xml"
+          python tools/run_test_tier.py --profile solver-numerics --check-release-skips --numerics-part $($env:RELEASE_PART[-1]) --workers 4 --junitxml "$env:RADIA_CI_OUTPUT_DIR/solver-numerics.xml"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -c "import os,pathlib,xml.etree.ElementTree as E; cases=list(E.parse(pathlib.Path(os.environ['RADIA_CI_OUTPUT_DIR'])/'solver-numerics.xml').iter('testcase')); assert cases and all(c.find('skipped') is None for c in cases)"
           exit $LASTEXITCODE
@@ -743,7 +743,7 @@ jobs:
         env:
           RADIA_TEST_NGSOLVE_THREADS: '1'
         run: |
-          python tools/run_test_tier.py --profile native-field --workers 4 --junitxml "$env:RADIA_CI_OUTPUT_DIR/native-field.xml"
+          python tools/run_test_tier.py --profile native-field --check-release-skips --workers 4 --junitxml "$env:RADIA_CI_OUTPUT_DIR/native-field.xml"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Execute full release solver-heavy contracts
