@@ -1353,7 +1353,8 @@ reader refuses the spring or states its chosen law.
 In ModelIR 1.2, all supports of one elastic `rigid_coupling` record move as
 one rigid body. In three-dimensional space, u(x) = t + r × (x - p), where
 p is the finite `boundary:remotePoint` and t and r each have three unknown
-components. This small-rotation law is incompatible with
+components. Every node of the supports follows this motion, including
+midside nodes. This small-rotation law is incompatible with
 `study:geometricNonlinearity = true`. Separate records define separate
 bodies. The coupling adds no mass.
 
