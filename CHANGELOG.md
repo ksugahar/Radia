@@ -6,14 +6,32 @@
 
 - Require the Netgen/NGSolve r24 pair (6.2.2608.post2005) and use nanobind for the native Python bindings. Pickles from older Radia releases cannot be read. Native bindings reject None and incompatible objects where an NGSolve or Netgen object is required.
 
-- Fix `CanonicalBodyHamiltonianJet`, `CanonicalBodyHamiltonianRightHandSide`, and `ThirdOrderLieMapFromMultipoles` / `FourthOrderLieMapFromMultipoles` for curved references with gradient or higher multipoles. In 5.5.3–5.8.1, map terms from second order were wrong, including in the Lie objectives, material inverse pipelines, optimizers, and canonical trackers that use them. `FourthOrderLieMapFromTrackedOrbit` and its convergence and tracking helpers still use a flat-harmonic ring fit that limits curved-field accuracy. Paraxial Taylor maps retain the previous field model.
-- Correct the vector and scalar potentials of rectangular-section arc currents in `radia.Field` and the vector potential in `radia.FieldCoefficient`, including coils assembled from arcs. Versions 5.5.0–5.8.1 had vector-potential errors up to about 3% in the compared partial arcs. The scalar potential differed from the independent solid-angle integral by up to about 11% in the compared partial arcs and 0.34% near the tested full ring. The magnetic field B was right. Recalculate results that use these potentials of arc coils: in one compared case with a coil inside a Kelvin sphere, the energy changed by 5%.
+### Results to check from versions up to 5.8.1
 
-- Four kinds of results from versions up to 5.8.1 can be wrong, and those versions gave no error or warning. Recalculate them.
-  - **Line integrals** (`radia.IntegrateField`): B was returned as the integral of H, without the factor mu0. With coils, H was wrong too.
-  - **Forces** (`radia.Force` on a `radia.ForceSurface`): the integration stopped too early. With a coil the force could be off by tens of percent or more. Between magnets it could be off by more than 10 % on a surface close to a magnet.
-  - **B inside mirror or rotation images** of solved soft iron (`image`, `image_cyclic`): the magnetization was missing. H was right. B just outside the iron surface, within about 1e-4 element lengths, wrongly included the magnetization.
-  - **Solved soft iron that was moved, changed, copied or placed in another Compound**: `radia.Field` returned the field of the old state, or a coarser field from one constant magnetization per element. A source added to the Compound after the solve was missing.
+These results can be wrong, and those versions gave no error or warning. Recalculate them.
+
+- **Line integrals** (`radia.IntegrateField`): B was returned as the integral of H, without the factor mu0. With coils, H was wrong too.
+- **Forces** (`radia.Force` on a `radia.ForceSurface`): the integration stopped too early. With a coil the force could be off by tens of percent or more. Between magnets it could be off by more than 10 % on a surface close to a magnet.
+- **B inside mirror or rotation images** of solved soft iron (`image`, `image_cyclic`): the magnetization was missing. H was right. B just outside the iron surface, within about 1e-4 element lengths, wrongly included the magnetization.
+- **Solved soft iron that was moved, changed, copied or placed in another Compound**: `radia.Field` returned the field of the old state, or a coarser field from one constant magnetization per element. A source added to the Compound after the solve was missing.
+
+### Results to check from 5.5.0 to 5.8.1
+
+- **Potentials of rectangular-section arc currents:** the vector potential in `radia.Field` and `radia.FieldCoefficient` and the scalar potential in `radia.Field` were inaccurate without an error or a warning. In the compared partial arcs the error was up to about 3 % for the vector potential and up to about 11 % for the scalar potential, and 0.34 % for the scalar potential near the tested full ring.
+  - Affected: these potentials, also of coils assembled from arcs, and what is computed from them. In one compared case with a coil inside a Kelvin sphere the energy changed by 5 %.
+  - Not affected: the magnetic field B of the arcs.
+  - Recalculate results that use these potentials of arc coils.
+
+### Results to check from 5.5.3 to 5.8.1
+
+- **Beam maps on curved references:** map terms from second order were wrong for curved references with gradient or higher multipoles.
+  - Affected: `CanonicalBodyHamiltonianJet`, `CanonicalBodyHamiltonianRightHandSide`, `ThirdOrderLieMapFromMultipoles`, `FourthOrderLieMapFromMultipoles`, and the Lie objectives, material inverse pipelines, optimizers and canonical trackers that use them.
+  - Not changed in this release: `FourthOrderLieMapFromTrackedOrbit` and its convergence and tracking helpers still use a flat-harmonic ring fit that limits curved-field accuracy. Paraxial Taylor maps retain the previous field model.
+  - Recalculate these maps.
+
+### Changes
+
+- Fix the arc potentials and the beam maps named above.
 - `radia.IntegrateField` and `radia.Force` now integrate `radia.Field` adaptively, also through magnets and with solved soft iron. They raise if the integral does not converge, and a line integral raises if the path touches a line current.
 - `radia.Field` of a Compound now sums the solution of each soft iron and the field of every other object in it, at any depth. The magnetization of the iron stays as solved: solve again, with all irons and sources in one Compound, to include their effect on each other. `radia.Field` also accepts a 3D or planar `radia.SoftIron`.
 - Changing solved soft iron now raises until it is valid again:
