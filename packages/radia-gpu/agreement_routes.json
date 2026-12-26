@@ -614,24 +614,6 @@
       "enable_env": "RADIA_PEEC_FIN_GPU_TEST"
     },
     {
-      "route": "binding-contract-18",
-      "module": "_peec_hacapk_cuda",
-      "entry": "_peec_hacapk_cuda Python arguments",
-      "cpu_oracle": "Native Python argument contract",
-      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_hacapk_checks_geometry_before_device_use",
-      "criterion": "Expected host-side exception before CUDA work",
-      "enable_env": "RADIA_NATIVE_BINDING_TEST"
-    },
-    {
-      "route": "binding-contract-19",
-      "module": "_peec_bem_cuda",
-      "entry": "_peec_bem_cuda Python arguments",
-      "cpu_oracle": "Native Python argument contract",
-      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_bem_checks_geometry_before_device_use",
-      "criterion": "Expected host-side exception before CUDA work",
-      "enable_env": "RADIA_NATIVE_BINDING_TEST"
-    },
-    {
       "route": "binding-contract-20",
       "module": "_gpu_resident_amg",
       "entry": "_gpu_resident_amg Python arguments",

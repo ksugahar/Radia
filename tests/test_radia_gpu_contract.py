@@ -417,6 +417,8 @@ def test_every_shipped_module_has_an_agreement_or_explicit_exclusion(monkeypatch
         if "excluded" in route:
             assert route["excluded"] and "pytest_node" not in route
             continue
+        # The agreement lane runs on Windows and accepts no skip.
+        assert route["module"] in {name for name, *_ in COMPONENTS}, route["route"]
         filename, node = route["pytest_node"].split("::")
         test_path = (ROOT / filename).resolve()
         test_roots = (ROOT / "tests", ROOT / "packages/radia-gpu/tests")
