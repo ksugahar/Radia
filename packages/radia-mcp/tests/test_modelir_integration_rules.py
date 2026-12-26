@@ -498,6 +498,12 @@ def test_stiffness_rule_refuses_authored_contradiction(rule, fact):
         field.GetRelationship("field:bodies").SetTargets([body.GetPath()])
         api(stage, "Binding", "GeometryBindingAPI", [("geometry:elementKind", "tet10")],
             targets=[("geometry:body", [body.GetPath()])])
-        diagnostic = "tet10"
+        binding = stage.GetPrimAtPath("/Model/Binding")
+        kind, other = ("tri3", "tet10") if rule == "edge_midpoints" else ("tet10", "tri6")
+        # A binding of another dimension, such as the skin of a brick body, is no contradiction.
+        binding.GetAttribute("geometry:elementKind").Set(other)
+        validate_field_geometry(stage)
+        binding.GetAttribute("geometry:elementKind").Set(kind)
+        diagnostic = kind
     with pytest.raises(ValueError, match=f"field:stiffnessQuadrature.*{diagnostic}"):
         validate_field_geometry(stage)

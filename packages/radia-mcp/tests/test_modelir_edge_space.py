@@ -210,8 +210,7 @@ def test_solve_refuses_edge_quadrature(tmp_path):
         SolveModelIR(path)
 
 
-@pytest.mark.parametrize("name", ["magnetic:bhCurve", "magnetic:incrementalBHCurve"])
-def test_edge_volume_rule_refuses_nonlinear_material(name):
+def test_edge_volume_rule_refuses_nonlinear_material():
     stage, field = stage_with_field()
     field.GetAttribute(EDGE).Set(SPACE)
     field.GetAttribute(QUADRATURE).Set(RULE)
@@ -223,6 +222,9 @@ def test_edge_volume_rule_refuses_nonlinear_material(name):
     validate_field_geometry(stage)
     curve = stage.DefinePrim("/Model/Curve")
     curve.ApplyAPI("BHCurveAPI")
-    material.GetRelationship(name).SetTargets([curve.GetPath()])
+    material.GetRelationship("magnetic:bhCurve").SetTargets([curve.GetPath()])
     with pytest.raises(ValueError, match="field:edgeVolumeQuadrature.*nonlinear magnetic"):
         validate_field_geometry(stage)
+    # A fixed incremental permeability about a bias state leaves the problem linear.
+    material.GetRelationship("magnetic:incrementalBHCurve").SetTargets([curve.GetPath()])
+    validate_field_geometry(stage)

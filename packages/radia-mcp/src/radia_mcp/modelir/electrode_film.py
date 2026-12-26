@@ -17,7 +17,7 @@ def validate_electrode_film(boundary, fields, film, reversal):
     for prim in [boundary, *(stage.GetPrimAtPath(path) for path in fields)]:
         if _value(_model_space(prim), "space:kind") not in (None, "three_dimensional"):
             _fail(boundary, model, "requires three_dimensional space")
-    kinds = bound_element_kinds(stage.Traverse(), set(_targets(boundary, "boundary:supports")))
+    kinds = bound_element_kinds(stage.Traverse(), set(_targets(boundary, "boundary:supports")), surface=True)
     if kinds - {"tri6"}:
         _fail(boundary, model, f"got support element kinds {sorted(kinds)}, expected tri6")
     if reversal is None:

@@ -77,3 +77,36 @@ def test_solve_refuses_authored_feature(tmp_path, feature):
     stage.GetRootLayer().Save()
     with pytest.raises(ValueError, match=f"solver does not support ModelIR features:.*{feature}"):
         SolveModelIR(path)
+
+
+def vocabulary(layer):
+    """List every schema property with its allowed words."""
+    entries = set()
+    for spec in layer.rootPrims:
+        for prop in spec.properties:
+            words = prop.GetInfo("allowedTokens") if prop.HasInfo("allowedTokens") else ()
+            entries.add((prop.name, ""))
+            entries.update((prop.name, str(word)) for word in words)
+    return entries
+
+
+def test_every_word_added_after_1_1_is_gated():
+    """The words without a version gate are exactly those of ModelIR 1.1.0.
+
+    A new property needs an entry in _INTRODUCED_IN; a new word of an older
+    property needs its own version check in scan_names, and is listed here.
+    """
+    from hashlib import sha256
+
+    from pxr import Sdf
+
+    reused = {
+        ("study:timeIntegrationScheme", "backward_euler"),
+        ("coil:currentDistribution", "stationary_conduction_by_material"),
+    }
+    path = Path(radia_mcp.modelir.usd_io.__file__).with_name("generatedSchema.usda")
+    entries = vocabulary(Sdf.Layer.FindOrOpen(str(path)))
+    assert reused <= entries
+    ungated = {entry for entry in entries - reused if entry[0] not in _INTRODUCED_IN}
+    digest = sha256("\n".join(map("=".join, sorted(ungated))).encode()).hexdigest()
+    assert (len(ungated), digest) == (1044, "25c6fe903f04cdd49dc05968d3538b619a8eafe8391790b0a07ec93b2829ef8a")

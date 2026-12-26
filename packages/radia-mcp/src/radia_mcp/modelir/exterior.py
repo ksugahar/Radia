@@ -167,14 +167,19 @@ def _target(prim, path):
     return None
 
 
-def bound_element_kinds(prims, supports):
-    """Collect concrete element kinds on bindings for the supplied paths."""
+_SURFACE_CELLS = frozenset(("tri3", "tri6", "quad4", "quad8"))
+_VOLUME_CELLS = frozenset(("tet4", "tet10", "prism6", "prism15", "pyr5", "hex8", "hex20"))
+
+
+def bound_element_kinds(prims, supports, *, surface):
+    """Collect surface or volume cell kinds on bindings for the supplied paths."""
+    cells = _SURFACE_CELLS if surface else _VOLUME_CELLS
     return {
         kind for binding in prims
         if binding.HasAPI("GeometryBindingAPI")
         and (binding.GetPath() in supports
              or supports.intersection(binding.GetRelationship("geometry:body").GetTargets()))
-        and (kind := _value(binding, "geometry:elementKind")) not in (None, "face", "triangle")
+        and (kind := _value(binding, "geometry:elementKind")) in cells
     }
 
 

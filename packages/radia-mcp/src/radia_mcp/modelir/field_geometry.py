@@ -100,7 +100,7 @@ def _validate_edge_volume_quadrature(field, study_kinds, materials):
         _fail(field, name, "requires authored field:edgeSpace=second_order_serendipity")
     if study_kinds - {None, "frequency"}:
         _fail(field, name, "requires frequency studies only")
-    if any(_targets(material, "magnetic:bhCurve") or _targets(material, "magnetic:incrementalBHCurve")
+    if any(_targets(material, "magnetic:bhCurve") and not _targets(material, "magnetic:incrementalBHCurve")
            for material in materials):
         _fail(field, name, "incompatible with a nonlinear magnetic B-H law")
 
@@ -244,7 +244,8 @@ def _validate_quadrature(field, study_kinds, materials, prims):
             _fail(field, name, f"got formulation {formulation!r}; expected one of {', '.join(_STIFFNESS)}")
         if name == "field:stiffnessQuadrature" and rule in ("edge_midpoints", "fourteen_point"):
             expected = "tri6" if rule == "edge_midpoints" else "hex20"
-            kinds = bound_element_kinds(prims, set(_targets(field, "field:bodies")))
+            kinds = bound_element_kinds(prims, set(_targets(field, "field:bodies")),
+                                        surface=rule == "edge_midpoints")
             if kinds - {expected}:
                 _fail(field, name, f"got element kinds {sorted(kinds)}, expected {expected}")
             if formulation in FORMULATIONS_BY_PHYSICS["elasticity"] and any(
