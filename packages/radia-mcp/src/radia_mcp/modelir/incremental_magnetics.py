@@ -87,7 +87,13 @@ def _validate_coil_current(prim):
         return
     if not prim.HasAPI("CoilAPI"):
         _fail(prim, distribution, "requires CoilAPI")
-    _token(prim, distribution, ("stationary_conduction",))
+    mode = _token(prim, distribution, ("stationary_conduction", "stationary_conduction_by_material"))
+    if mode == "stationary_conduction_by_material":
+        if _value(prim, "coil:returnConvention") == "closed_loop":
+            _fail(prim, distribution, "incompatible with coil:returnConvention=closed_loop")
+        for name in (surfaces, condition):
+            if name in words:
+                _fail(prim, distribution, f"incompatible with authored {name}")
     if condition in words:
         cut = _token(prim, condition, ("equipotential", "constant_jump"))
         if cut == "equipotential" and not _targets(prim, surfaces):

@@ -2291,6 +2291,35 @@ J a surface divergence there. A reader uses the stated
 states its own treatment of that divergence. A reader refuses when the cut
 condition is absent.
 
+### Coil current by material
+
+From ModelIR 1.2.0, `coil:currentDistribution = stationary_conduction_by_material`
+uses each conducting part's scalar `material:electricConductivity` sigma,
+with J = -sigma grad phi. The potential phi and normal current are continuous
+between volume parts. Normal current vanishes on the external conductor
+surface away from terminals.
+
+A sheet with `geometry:sheetThickness` t carries K = -sigma t grad_S phi.
+The surface divergence of K equals the net normal inflow from both sides.
+The same potential is used on the sheet and in the adjoining volumes on both
+sides. The weak form adds the surface integral of sigma t grad_S phi dot
+grad_S psi to the volume integral of sigma grad phi dot grad psi.
+
+The potential is constant on each of the required `coil:positiveTerminal`
+and `coil:negativeTerminal`. Each terminal is a set of faces or, for a sheet,
+edges. The current through an edge terminal integrates K dot n_edge along
+the edge, with n_edge the outward in-surface normal. Positive net current
+enters at the positive terminal and leaves at the negative terminal. Its
+value is `coil:turnCount` times `coil:current`.
+
+A reader refuses missing terminals, missing conductivity in a conducting
+part, or missing sheet thickness. USD validation accepts these missing facts
+and refuses `coil:returnConvention = closed_loop`, authored `coil:cutSurfaces`
+and authored `coil:cutCondition` with this distribution. Earlier versions
+refuse the new token. `stationary_conduction` remains the uniform-conductivity
+rule. `coil:divergenceTreatment` can be used with either distribution and
+applies to the total load of volumes and sheets.
+
 ### Discrete coil load projection
 
 From ModelIR 1.2.0, `coil:divergenceTreatment` requires
@@ -2940,7 +2969,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `coil:azimuthalSense` | token | — | Optional | — | `positive`, `negative` | Sign of azimuthal circulation in the coil frame |
 | `coil:divergenceTreatment` | token | — | Optional | — | `edge_incidence_projection`, `volume_weighted_projection` | Divergence treatment |
 | `coil:divergencePotentialCondition` | token | — | Optional | — | `zero`, `free` | Divergence potential condition |
-| `coil:currentDistribution` | token | — | Optional | — | `stationary_conduction` | Current distribution |
+| `coil:currentDistribution` | token | — | Optional | — | `stationary_conduction`, `stationary_conduction_by_material` | Current distribution |
 | `coil:cutSurfaces` | relationship | — | Optional | — | — | USD target paths for cut Surfaces |
 | `coil:cutCondition` | token | — | Optional | — | `equipotential`, `constant_jump` | Cut condition |
 | `coil:windingDirection` | relationship | — | Optional | — | — | Vector identifying the winding direction |

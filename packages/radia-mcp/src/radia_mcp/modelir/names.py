@@ -179,7 +179,10 @@ def scan_names(stage, *, applies_transforms=False, require_version=False):
                             value if prop.GetTypeName() == Sdf.ValueTypeNames.TokenArray else (value,)
                         )
                         for word in words:
-                            if (name == "study:timeIntegrationScheme" and word == "backward_euler"
+                            if ((name, word) in {
+                                ("study:timeIntegrationScheme", "backward_euler"),
+                                ("coil:currentDistribution", "stationary_conduction_by_material"),
+                            }
                                     and version < (1, 2, 0)):
                                 problems.append((path, f"{name}={word} (requires ModelIR 1.2.0)"))
                             elif word not in options:

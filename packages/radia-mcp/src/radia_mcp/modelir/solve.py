@@ -187,6 +187,9 @@ def _solve_modelir(path, out_path, handles):
     if current_rules:
         usd_boundary_kinds.update(("floating_conductor", "prescribed_current"))
     for prim in stage.Traverse():
+        distribution = prim.GetAttribute("coil:currentDistribution")
+        if distribution and distribution.Get() == "stationary_conduction_by_material":
+            unsupported.add("coil:currentDistribution=stationary_conduction_by_material")
         scheme = prim.GetAttribute("study:timeIntegrationScheme")
         if scheme and scheme.Get() == "backward_euler":
             unsupported.add("study:timeIntegrationScheme=backward_euler")
