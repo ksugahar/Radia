@@ -386,6 +386,8 @@ def run(root, base, candidate):
                  and not test.startswith('tests/policy') and test != 'tests/test_ams_ci_contract.py']
     else:
         commands = [('policy_lint', lint, root, env, lint_input)]
+    commands.insert(0, ('commit_messages', [sys.executable, 'tools/check_public_names.py', '--commits',
+                                           f'{base}..{candidate}'], root, env, None))
     if tests:
         if result['repo_contract_plugin']:
             tests = ['-p', 'repository_contract_scratch', *tests]

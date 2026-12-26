@@ -91,12 +91,21 @@ def artifact_hits(path):
     return bad
 
 
+def commit_hits(commit_range):
+    """Outgoing commit messages are public and cannot be corrected after a push."""
+    log = subprocess.check_output(["git", "log", "--format=%H%x00%B%x00%x00", commit_range],
+                                  cwd=ROOT).decode("utf-8", errors="replace")
+    records = [record.strip("\n").split("\0", 1) for record in log.split("\0\0") if record.strip()]
+    return [sha + ": commit message" for sha, message in records if FORBIDDEN.search(message)], len(records)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--artifact", type=Path, action="append", default=[])
     parser.add_argument("--report", type=Path)
     parser.add_argument("--rules-file", type=Path)
     parser.add_argument("--paths-stdin", action="store_true")
+    parser.add_argument("--commits", metavar="BASE..HEAD", help="Check only the messages of these commits")
     args = parser.parse_args()
     if args.paths_stdin and args.report:
         parser.error("a repository report requires the complete tracked scope")
@@ -105,6 +114,12 @@ def main():
         FORBIDDEN = load_rules(args.rules_file)
     except PolicyInputError as error:
         raise SystemExit("FAIL: " + str(error)) from None
+    if args.commits:
+        bad, count = commit_hits(args.commits)
+        if bad:
+            raise SystemExit("\n".join(bad))
+        print(f"PASS: public product names in {count} commit messages")
+        return
     paths = json.load(sys.stdin) if args.paths_stdin else subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode().split("\0")
     bad = []
     semantic_count = 0

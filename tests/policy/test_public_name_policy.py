@@ -3,6 +3,7 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import subprocess
 import sys
 import zipfile
 
@@ -94,6 +95,34 @@ def test_source_scan_and_report_are_executed(guard, tmp_path, monkeypatch):
     result = json.loads(report.read_text())
     assert result["status"] == "FAIL" and result["source_semantic_files"] == 1
     assert result["criteria_sha256"] == module.APPROVED_RULES_SHA256
+
+
+def test_outgoing_commit_messages_are_checked(guard, tmp_path, monkeypatch, capsys):
+    module, _ = guard
+    repository = tmp_path / "repository"
+    repository.mkdir()
+
+    def git(*arguments):
+        return subprocess.check_output(
+            ["git", "-c", "user.name=test", "-c", "user.email=test@example.invalid", *arguments],
+            cwd=repository, text=True).strip()
+
+    def commit(message):
+        git("commit", "-q", "--allow-empty", "--no-gpg-sign", "-m", message)
+        return git("rev-parse", "HEAD")
+
+    git("init", "-q")
+    base = commit("blocked token before the range")
+    commit("Allowed subject")
+    clean = commit("Another subject\n\nAllowed body")
+    named = commit("Allowed subject\n\nThe body names a blocked token.")
+    monkeypatch.setattr(module, "ROOT", repository)
+    monkeypatch.setattr(sys, "argv", ["check_public_names.py", "--commits", f"{base}..{clean}"])
+    module.main()
+    assert "2 commit messages" in capsys.readouterr().out
+    monkeypatch.setattr(sys, "argv", ["check_public_names.py", "--commits", f"{base}..{named}"])
+    with pytest.raises(SystemExit, match=f"^{named}: commit message$"):
+        module.main()
 
 
 def test_policy_workflow_does_not_expose_rules_to_forks_or_target_events():
