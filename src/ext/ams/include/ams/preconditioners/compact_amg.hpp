@@ -10,19 +10,20 @@
 /// CPU builds use TaskManager; the GPU snapshot adapter may select OpenMP.
 ///
 /// Algorithm: Classical AMG with PMIS coarsening + direct interpolation + l1-GS smoother.
-/// Reference: Ruge & Stueben (1987), De Sterck et al. (2006) for PMIS.
+/// PMIS coarsening reference: doi:10.1137/040615729.
 
 #ifndef RADIA_AMS_COMPACT_AMG_HPP
 #define RADIA_AMS_COMPACT_AMG_HPP
+#include "compact_parallel.hpp"
 
 #include <comp.hpp>
-#include "compact_parallel.hpp"
 #include <sparsecholesky.hpp>
 #include <ng_lapack.hpp>
 #ifdef RADIA_BLAS_MKL
 #include "../../../../../core/rad_blas.h"
 #endif
 #include <limits>
+#include <functional>
 #include <vector>
 #include <cmath>
 #include <random>
@@ -93,7 +94,7 @@ inline shared_ptr<SparseMatrix<double>> GalerkinProduct(const SparseMatrix<doubl
     const size_t nchunks = std::max<size_t>(1, std::min<size_t>(height, 256));
     struct Chunk { std::vector<int> cols; std::vector<double> vals; std::vector<int> counts; };
     std::vector<Chunk> chunks(nchunks);
-    CompactParallelFor(nchunks, [&](size_t c) {
+    ParallelFor(nchunks, [&](size_t c) {
         const size_t begin = height * c / nchunks, end = height * (c + 1) / nchunks;
         auto& chunk = chunks[c];
         chunk.counts.resize(end - begin);
@@ -139,7 +140,7 @@ inline shared_ptr<SparseMatrix<double>> GalerkinProduct(const SparseMatrix<doubl
         for (size_t r = 0; r < chunks[c].counts.size(); r++) counts[begin + r] = chunks[c].counts[r];
     }
     auto C = make_shared<SparseMatrix<double>>(counts, width);
-    CompactParallelFor(nchunks, [&](size_t c) {
+    ParallelFor(nchunks, [&](size_t c) {
         const size_t begin = height * c / nchunks, end = height * (c + 1) / nchunks;
         size_t k = 0;
         for (size_t u = begin; u < end; u++) {
@@ -159,7 +160,7 @@ inline void ResidualWithValues(const SparseMatrix<double>& A, const float* value
     auto fb = b.FVDouble();
     auto fx = x.FVDouble();
     auto fr = res.FVDouble();
-    CompactParallelForRange(A.Height(), [&](IntRange range) {
+    ParallelForRange(A.Height(), [&](IntRange range) {
         for (auto i : range) {
             auto cols = A.GetRowIndices(i);
             double s = fb[i];
@@ -179,7 +180,7 @@ inline void ResidualWithValues(const SparseMatrix<double>& A, const float* value
 inline void MirrorValues(const SparseMatrix<double>& A, std::vector<float>& out) {
     auto values = A.AsVector().FVDouble();
     out.resize(values.Size());
-    CompactParallelForRange(values.Size(), [&](IntRange range) {
+    ParallelForRange(values.Size(), [&](IntRange range) {
         for (auto k : range) out[k] = float(values[k]);
     });
 }
@@ -201,7 +202,7 @@ inline bool SameSparsityPattern(const SparseMatrix<double>& a, const SparseMatri
     if (&a == &b) return true;
     if (a.Height() != b.Height() || a.Width() != b.Width() || a.NZE() != b.NZE()) return false;
     std::atomic<bool> same{true};
-    CompactParallelForRange(a.Height(), [&](IntRange range) {
+    ParallelForRange(a.Height(), [&](IntRange range) {
         for (auto i : range) {
             auto ca = a.GetRowIndices(i);
             auto cb = b.GetRowIndices(i);
@@ -220,7 +221,7 @@ inline bool SameSparsityPattern(const SparseMatrix<double>& a, const SparseMatri
 /// CreateBCModifiedMatrix without allocating a new matrix.
 inline void FillBCModifiedValues(const SparseMatrix<double>& A, const BitArray& freedofs,
                                  SparseMatrix<double>& B) {
-    CompactParallelFor(A.Height(), [&](size_t i) {
+    ParallelFor(A.Height(), [&](size_t i) {
         auto cols = A.GetRowIndices(i);
         auto src = A.GetRowValues(i);
         auto dst = B.GetRowValues(i);
@@ -238,7 +239,7 @@ inline void FillBCModifiedValues(const SparseMatrix<double>& A, const BitArray& 
 inline void FillBCModifiedValuesTracked(const SparseMatrix<double>& A, const BitArray& freedofs,
                                         SparseMatrix<double>& B, std::vector<char>& changed) {
     changed.assign(A.Height(), 0);
-    CompactParallelFor(A.Height(), [&](size_t i) {
+    ParallelFor(A.Height(), [&](size_t i) {
         auto cols = A.GetRowIndices(i);
         auto src = A.GetRowValues(i);
         auto dst = B.GetRowValues(i);
@@ -277,7 +278,7 @@ inline shared_ptr<SparseMatrix<double>> GalerkinPattern(const SparseMatrix<doubl
             }
         }
     };
-    CompactParallelForRange(height, [&](IntRange range) {
+    ParallelForRange(height, [&](IntRange range) {
         std::vector<int> marker(width, -1);
         for (auto u : range) {
             int n = 0;
@@ -286,7 +287,7 @@ inline shared_ptr<SparseMatrix<double>> GalerkinPattern(const SparseMatrix<doubl
         }
     });
     auto C = make_shared<SparseMatrix<double>>(counts, width);
-    CompactParallelForRange(height, [&](IntRange range) {
+    ParallelForRange(height, [&](IntRange range) {
         std::vector<int> marker(width, -1);
         for (auto u : range) {
             auto cols = C->GetRowIndices(u);
@@ -318,7 +319,7 @@ inline bool GalerkinProductOnPattern(const SparseMatrix<double>& Pt, const Spars
 inline std::vector<char> AffectedGalerkinRows(const SparseMatrix<double>& Pt,
                                               const std::vector<char>& changed) {
     std::vector<char> out(Pt.Height(), 0);
-    CompactParallelFor(Pt.Height(), [&](size_t u) {
+    ParallelFor(Pt.Height(), [&](size_t u) {
         for (int e : Pt.GetRowIndices(u))
             if (changed[e]) { out[u] = 1; break; }
     });
@@ -342,7 +343,7 @@ inline bool GalerkinProductOnPatternRows(const SparseMatrix<double>& Pt, const S
         throw std::invalid_argument("GalerkinProductOnPattern: dimension mismatch");
     std::atomic<bool> inside{true};
     const int width = C.Width();
-    CompactParallelForRange(nrows, [&](IntRange range) {
+    ParallelForRange(nrows, [&](IntRange range) {
         std::vector<int> marker(width, -1);
         for (auto r : range) {
             const size_t u = rows ? size_t(rows[r]) : size_t(r);
@@ -407,16 +408,46 @@ public:
     {
     }
 
-    /// Build the AMG hierarchy. Must be called before Mult().
-    void Setup() {
-        levels_.clear();
-        setup_workers_ = 0;
 
+    /// Build the AMG hierarchy. Must be called before Mult().
+    void Setup() { SetupTogether({this}); }
+
+    /// Build several independent hierarchies level by level. Parallel loops use
+    /// all threads for one hierarchy after the other; the steps that are serial
+    /// for one hierarchy (block growth, PMIS) run for all of them at the same
+    /// time, together with an independent serial step of the caller (side).
+    /// Every hierarchy is identical to the one Setup() builds alone.
+    static void SetupTogether(const std::vector<AMGPreconditioner*>& all, const std::function<void()>& side = nullptr) {
         {
 #ifndef RADIA_AMS_SERIAL_AMS_SETUP
         ngcore::RegionTaskManager tasks;
 #endif
+        auto together = [](const std::vector<AMGPreconditioner*>& set, auto&& f) {
+            ParallelFor(set.size(), [&](size_t i) { f(*set[i]); });
+        };
+        for (auto* p : all) p->BuildBegin();
+        std::vector<AMGPreconditioner*> active;
+        for (auto* p : all) if (p->max_levels_ > 1 && p->levels_[0].ndof > p->min_coarse_) active.push_back(p);
+        const size_t grow = active.size();
+        ParallelFor(grow + (side ? 1 : 0), [&](size_t i) { if (i < grow) active[i]->GrowBlocks(active[i]->levels_[0]); else side(); });
+        for (int l = 0; !active.empty(); l++) {
+            for (auto* p : active) p->BuildStrength(l);
+            together(active, [l](AMGPreconditioner& p) { p.BuildCoarsen(l); });
+            std::vector<AMGPreconditioner*> next;
+            for (auto* p : active)
+                if (p->BuildNextLevel(l) && l + 1 < p->max_levels_ - 1 && p->levels_[l + 1].ndof > p->min_coarse_) next.push_back(p);
+            active.swap(next);
+        }
+        }
+        for (auto* p : all) p->BuildFinish();
+    }
 
+private:
+    struct BuildState { CSRGraph S; std::vector<int> cf, ranks; std::vector<double> priorities; std::vector<char> alone; } build_;
+
+    void BuildBegin() {
+        levels_.clear();
+        setup_workers_ = 0;
         // Level 0: finest level
         Level lev0;
 
@@ -433,12 +464,12 @@ public:
         AllocWorkVectors(lev0);
         levels_.push_back(std::move(lev0));
 
-        std::vector<int> ranks=pmis_rank_;
+        auto& ranks=build_.ranks; ranks=pmis_rank_;
         // Rank-derived priorities are exact and portable across standard libraries;
         // std::uniform_real_distribution output is implementation-defined.
         if (!ranks.empty() && int(ranks.size()) != levels_.front().ndof)
             throw std::invalid_argument("PMIS rank size does not match the AMG level");
-        std::vector<double> priorities(ranks.size());
+        auto& priorities=build_.priorities; priorities.assign(ranks.size(),0.0);
         for (size_t r=0; r<priorities.size(); ++r)
             priorities[r]=(double(r)+0.5)/double(priorities.size());
         coarse_ids_.clear();
@@ -446,22 +477,39 @@ public:
         line_id_.clear();
         line_profile_.fill(0.0);
         banded_lines_=0;
-        // Build hierarchy
-        for (int l = 0; l < max_levels_ - 1; l++) {
-            auto& cur = levels_[l];
-            if (cur.ndof <= min_coarse_)
-                break;
+    }
 
-            // 1. Strength of connection
+    void BuildStrength(int l) {
+            auto& cur = levels_[l]; auto& S = build_.S;
+            auto t_phase = std::chrono::steady_clock::now();
+            S = ComputeStrength(*cur.A, theta_);
+            constexpr double row_sum_limit = 0.9; // Diagonally dominant rows stay on this level.
+            auto& alone = build_.alone; alone.assign(cur.ndof, 0);
+            ParallelFor(cur.ndof, [&](size_t i) { auto c = cur.A->GetRowIndices(i); auto v = cur.A->GetRowValues(i); double sum = 0, d = 0;
+                for (int j = 0; j < c.Size(); j++) { sum += v[j]; if (c[j] == int(i)) d = v[j]; } alone[i] = std::abs(sum) > row_sum_limit * std::abs(d); });
+            setup_phase_s_[0] += std::chrono::duration<double>(std::chrono::steady_clock::now() - t_phase).count();
+    }
+
+    // serial, called for several hierarchies at the same time
+    void BuildCoarsen(int l) {
+            auto& cur = levels_[l]; auto& S = build_.S; auto& cf_marker = build_.cf; auto& ranks = build_.ranks; auto& priorities = build_.priorities;
+            auto t_phase = std::chrono::steady_clock::now();
+            const auto& alone = build_.alone;
+            CSRGraph K; K.n = S.n; K.row_ptr.assign(1, 0); K.col_idx.reserve(S.col_idx.size());
+            for (int i = 0; i < cur.ndof; i++) { if (!alone[i]) for (int q = S.row_ptr[i]; q < S.row_ptr[i + 1]; q++) if (!alone[S.col_idx[q]]) K.col_idx.push_back(S.col_idx[q]); K.row_ptr.push_back(int(K.col_idx.size())); }
+            S = std::move(K);
+            // 2. PMIS coarsening
+            cf_marker = CoarsenPMIS(S,ranks,priorities);
+            std::vector<char> used(cur.ndof, 0);
+            for (int c : S.col_idx) used[c] = 1;
+            for (int i = 0; i < cur.ndof; i++) if (!used[i] && S.row_ptr[i] == S.row_ptr[i + 1]) cf_marker[i] = 0;
+            setup_phase_s_[1] += std::chrono::duration<double>(std::chrono::steady_clock::now() - t_phase).count();
+    }
+
+    bool BuildNextLevel(int l) {
+            auto& cur = levels_[l]; auto& S = build_.S; auto& cf_marker = build_.cf; auto& ranks = build_.ranks;
             auto t_phase = std::chrono::steady_clock::now();
             auto phase = [&](int k) { auto now = std::chrono::steady_clock::now(); setup_phase_s_[k] += std::chrono::duration<double>(now - t_phase).count(); t_phase = now; };
-            CSRGraph S = ComputeStrength(*cur.A, theta_);
-            phase(0);
-
-            // 2. PMIS coarsening
-            std::vector<int> cf_marker = CoarsenPMIS(S,ranks,priorities);
-            phase(1);
-
             // Count C-points
             int nc = 0;
             for (int i = 0; i < cur.ndof; i++)
@@ -470,7 +518,10 @@ public:
             // Lean coarse levels: once coarsening stalls on a small level, solve it
             // directly instead of stacking levels that barely shrink.
             if (stall_ratio_ > 0 && cur.ndof <= min_coarse_ * 10 && nc > stall_ratio_ * cur.ndof)
-                break;
+                return false;
+            constexpr double max_coarse_fraction = 0.9; // Stop when coarsening removes fewer than one in ten rows.
+            if (nc > max_coarse_fraction * cur.ndof)
+                return false;
 
             if (nc == 0 || nc >= cur.ndof) {
                 if (print_level_ > 0) {
@@ -486,7 +537,7 @@ public:
                               << " strength_nnz=" << total_strong
                               << " empty=" << empty_rows << std::flush;
                 }
-                break;
+                return false;
             }
 
             if (print_level_ > 0) {
@@ -496,9 +547,10 @@ public:
             }
 
             // 3. Build interpolation
-            auto P = BuildClassicalInterp(*cur.A, S, cf_marker, nc);
+            auto P = BuildExtendedInterp(*cur.A, S, cf_marker, nc);
+            BuildLevelBlocks(cur, false);
             phase(2);
-            if (!P) break;
+            if (!P) return false;
 
             cur.P = P;
             cur.Pt = dynamic_pointer_cast<SparseMatrix<double>>(P->CreateTranspose(true));
@@ -509,7 +561,7 @@ public:
             next_lev.A = native_galerkin_ ? GalerkinProduct(*cur.Pt, *cur.A, *P)
                                           : CompactRestrict(*cur.A,*P,*cur.Pt);
             phase(4);
-            if (!next_lev.A) break;
+            if (!next_lev.A) return false;
 
             if (!ranks.empty()) {
                 std::vector<int> next;
@@ -521,13 +573,19 @@ public:
                 coarse_ids_.push_back(std::move(sorted));
             }
             next_lev.ndof = nc;
+            std::vector<int> id(cur.ndof, -1); int c = 0;
+            for (int i = 0; i < cur.ndof; i++) if (cf_marker[i] == 1) id[i] = c++;
+            next_lev.order.resize(cur.order.size());
+            for (size_t b = 0; b < cur.order.size(); b++) for (int i : cur.order[b]) if (id[i] >= 0) next_lev.order[b].push_back(id[i]);
             ComputeL1Norms(*next_lev.A, next_lev.l1_norms);
             AllocWorkVectors(next_lev);
             phase(5);
             levels_.push_back(std::move(next_lev));
-        }
+            return true;
+    }
 
-        }
+    void BuildFinish() {
+        build_ = BuildState();
         // Factorization remains outside the internally owned parallel region.
         // Coarsest level: direct solver
         auto& coarsest = levels_.back();
@@ -543,6 +601,7 @@ public:
                       << levels_.back().ndof << " DOFs" << std::endl;
     }
 
+public:
     /// Refresh the hierarchy for new values on the same sparsity pattern.
     /// Keeps the coarsening and the interpolation operators of the last
     /// Setup() ("frozen interpolation") and recomputes only the Galerkin
@@ -728,7 +787,7 @@ public:
         if (freedofs_) {
             auto fv = x.FVDouble();
             int n = (int)fv.Size();
-            CompactParallelFor(n, [&](size_t i) {
+            ParallelFor(n, [&](size_t i) {
                 if (!freedofs_->Test(i))
                     fv[i] = 0;
             });
@@ -753,7 +812,7 @@ public:
             auto fv1 = x1.FVDouble();
             auto fv2 = x2.FVDouble();
             int n = (int)fv1.Size();
-            CompactParallelFor(n, [&](size_t i) {
+            ParallelFor(n, [&](size_t i) {
                 if (!freedofs_->Test(i)) {
                     fv1[i] = 0;
                     fv2[i] = 0;
@@ -829,6 +888,9 @@ private:
         shared_ptr<BaseMatrix> inv;           // Direct solver (coarsest only)
         int ndof = 0;
         std::vector<double> l1_norms;
+        struct GSBlock { std::vector<int> row, col; std::vector<size_t> in, mid, off; std::vector<double> val, d, dinv; mutable std::vector<double> z1, z2; };   // [in,mid) earlier rows, [mid,off) later rows, then other blocks
+        std::vector<std::vector<int>> order;   // rows of each block, in sweep order
+        std::vector<GSBlock> gs;
         std::vector<float> values_f;  // float32 mirror of A (mixed precision only)
         std::vector<double> dense_inv;  // row-major inverse of A (lean coarsest level only)
 
@@ -875,7 +937,7 @@ private:
 
         auto B = make_shared<SparseMatrix<double>>(cnt, A.Width());
 
-        CompactParallelFor(n, [&](size_t i) {
+        ParallelFor(n, [&](size_t i) {
             auto src_cols = A.GetRowIndices(i);
             auto src_vals = A.GetRowValues(i);
             auto dst_cols = B->GetRowIndices(i);
@@ -915,10 +977,10 @@ private:
         //   Strong connection: -a_ij >= theta * max_neg
         //   If no negative off-diagonals (rare), fallback to absolute value criterion.
         std::vector<int> row_count(n, 0);
-        std::vector<int> workers(CompactWorkerCount(), 0);
+        std::vector<int> workers(ngcore::TaskManager::GetNumThreads(), 0);
 
-        CompactParallelForRange(n, [&](IntRange range) {
-            if (range.Size()) workers[CompactWorkerId()] = 1;
+        ParallelForRange(n, [&](IntRange range) {
+            if (range.Size()) workers[ngcore::TaskManager::GetThreadId()] = 1;
             for (auto i : range) {
             auto cols = A.GetRowIndices(i);
             auto vals = A.GetRowValues(i);
@@ -961,7 +1023,7 @@ private:
         // Pass 2: fill col_idx
         S.col_idx.resize(S.row_ptr[n]);
 
-        CompactParallelFor(n, [&](size_t i) {
+        ParallelFor(n, [&](size_t i) {
             auto cols = A.GetRowIndices(i);
             auto vals = A.GetRowValues(i);
 
@@ -1115,139 +1177,179 @@ private:
     // =====================================================================
     // Classical Direct Interpolation
     // =====================================================================
-    shared_ptr<SparseMatrix<double>> BuildClassicalInterp(
-        const SparseMatrix<double>& A,
-        const CSRGraph& S,
-        const std::vector<int>& cf_marker,
-        int nc) const
-    {
-        int nf = A.Height();
 
-        // Build C-point -> coarse index map
-        std::vector<int> coarse_idx(nf, -1);
-        int cidx = 0;
-        for (int i = 0; i < nf; i++)
-            if (cf_marker[i] == 1)
-                coarse_idx[i] = cidx++;
-
-        // Strength flags aligned with A's value positions (flat, filled in parallel)
-        std::vector<char> strong_flag(A.NZE(), 0);
-        CompactParallelFor(nf, [&](size_t i) {
-            auto cols = A.GetRowIndices(i);
-            const size_t base = A.First(i);
-            const int spos = S.row_ptr[i];
-            const int send = S.row_ptr[i + 1];
+    // Extended+i interpolation (doi:10.1088/1742-6596/78/1/012017), at most 4 entries per row, row sum kept.
+    shared_ptr<SparseMatrix<double>> BuildExtendedInterp(const SparseMatrix<double>& A, const CSRGraph& S,
+                                                         const std::vector<int>& cf, int nc) const {
+        constexpr int K = 4;
+        const int n = A.Height();
+        std::vector<int> coarse(n, -1), pc(size_t(n) * K), cnt(n, 0); std::vector<double> pv(size_t(n) * K), diag(n, 0.0);
+        for (int i = 0, c = 0; i < n; i++) if (cf[i] == 1) coarse[i] = c++;
+        std::vector<char> strong(A.NZE(), 0);
+        ParallelFor(n, [&](size_t i) {
+            auto cols = A.GetRowIndices(i); auto vals = A.GetRowValues(i); size_t base = A.First(i); int k = S.row_ptr[i];
             for (int j = 0; j < cols.Size(); j++) {
-                for (int k = spos; k < send; k++) {
-                    if (S.col_idx[k] == cols[j]) {
-                        strong_flag[base + j] = 1;
-                        break;
-                    }
-                }
+                if (cols[j] == int(i)) diag[i] = vals[j];
+                if (k < S.row_ptr[i + 1] && S.col_idx[k] == cols[j]) { strong[base + j] = 1; k++; }   // same order as the row
             }
         });
-        auto is_strong_at = [&](int i, int j) { return strong_flag[A.First(i) + j] != 0; };
-
-        // Count entries per row in P
-        std::vector<int> P_row_nnz(nf, 0);
-        CompactParallelFor(nf, [&](size_t i) {
-            if (cf_marker[i] == 1) {
-                P_row_nnz[i] = 1;  // C-point: identity
-            } else {
-                // F-point: count strong C-neighbors
-                auto cols = A.GetRowIndices(i);
-                int count = 0;
-                for (int j = 0; j < cols.Size(); j++) {
-                    if (is_strong_at(int(i), j) && cf_marker[cols[j]] == 1)
-                        count++;
+        ParallelForRange(n, [&](IntRange range) {
+            static thread_local std::vector<int> pos; static thread_local std::vector<int> cand; static thread_local std::vector<double> w;
+            if (pos.size() < size_t(n)) pos.assign(n, -1);
+            for (auto ii : range) {
+                const int i = int(ii);
+                if (cf[i] == 1) { cnt[i] = 1; pc[size_t(i) * K] = coarse[i]; pv[size_t(i) * K] = 1.0; continue; }
+                auto cols = A.GetRowIndices(i); auto vals = A.GetRowValues(i); const size_t base = A.First(i);
+                cand.clear();
+                auto add = [&](int c) { if (pos[c] < 0) { pos[c] = int(cand.size()); cand.push_back(c); } };
+                for (int j = 0; j < cols.Size(); j++) if (strong[base + j]) {
+                    const int k = cols[j];
+                    if (cf[k] == 1) add(k);
+                    else for (int q = S.row_ptr[k]; q < S.row_ptr[k + 1]; q++) if (cf[S.col_idx[q]] == 1) add(S.col_idx[q]);
                 }
-                P_row_nnz[i] = count == 0 ? 1 : count;  // Fallback: inject to nearest C
+                if (cand.empty()) continue;   // smoother only
+                w.assign(cand.size(), 0.0); double d = diag[i];
+                for (int j = 0; j < cols.Size(); j++) {
+                    const int k = cols[j]; if (k == i) continue;
+                    if (pos[k] >= 0) { w[pos[k]] += vals[j]; continue; }
+                    if (!strong[base + j] || cf[k] == 1) { d += vals[j]; continue; }
+                    auto kc = A.GetRowIndices(k); auto kv = A.GetRowValues(k); const double sg = diag[k] < 0 ? -1.0 : 1.0; double sum = 0;
+                    for (int q = 0; q < kc.Size(); q++) if (kv[q] * sg < 0 && (kc[q] == i || pos[kc[q]] >= 0)) sum += kv[q];
+                    if (sum == 0) { d += vals[j]; continue; }
+                    const double f = vals[j] / sum;
+                    for (int q = 0; q < kc.Size(); q++) if (kv[q] * sg < 0) {
+                        if (kc[q] == i) d += f * kv[q]; else if (pos[kc[q]] >= 0) w[pos[kc[q]]] += f * kv[q];
+                    }
+                }
+                double all = 0, kept = 0; int m = 0; const size_t o = size_t(i) * K;
+                if (std::abs(d) > 1e-30) for (size_t c = 0; c < cand.size(); c++) {
+                    const double v = -w[c] / d; all += v; if (v == 0) continue;
+                    int at = m < K ? m : -1;
+                    if (at < 0) { int lo = 0; for (int q = 1; q < K; q++) if (std::abs(pv[o + q]) < std::abs(pv[o + lo])) lo = q; if (std::abs(v) > std::abs(pv[o + lo])) at = lo; }
+                    else m++;
+                    if (at >= 0) { pv[o + at] = v; pc[o + at] = coarse[cand[c]]; }
+                }
+                for (int q = 0; q < m; q++) kept += pv[o + q];
+                if (kept != 0) for (int q = 0; q < m; q++) pv[o + q] *= all / kept;
+                for (int a = 1; a < m; a++) for (int b = a; b > 0 && pc[o + b] < pc[o + b - 1]; b--) { std::swap(pc[o + b], pc[o + b - 1]); std::swap(pv[o + b], pv[o + b - 1]); }
+                cnt[i] = m;
+                for (int c : cand) pos[c] = -1;
             }
         });
-
-        // Build P as NGSolve SparseMatrix
-        // First create the sparsity pattern using Table
-        Array<int> cnt(nf);
-        for (int i = 0; i < nf; i++)
-            cnt[i] = P_row_nnz[i];
-
-        auto P = make_shared<SparseMatrix<double>>(cnt, nc);
-
-        // Fill P values
-        CompactParallelFor(nf, [&](size_t i) {
-            if (cf_marker[i] == 1) {
-                // C-point: P(i, coarse_idx[i]) = 1
-                P->GetRowIndices(i)[0] = coarse_idx[i];
-                P->GetRowValues(i)[0] = 1.0;
-            } else {
-                // F-point: classical direct interpolation
-                auto cols = A.GetRowIndices(i);
-                auto vals = A.GetRowValues(i);
-
-                // Get diagonal
-                double a_ii = 0;
-                for (int j = 0; j < cols.Size(); j++)
-                    if (cols[j] == (int)i) { a_ii = vals[j]; break; }
-
-                // Sum of non-interpolated connections (lumped into diagonal):
-                // = weak connections + strong F-point connections
-                // Only strong C-neighbors become P entries; everything else
-                // is lumped into the diagonal for row-sum preservation.
-                double sum_non_interp = 0;
-                for (int j = 0; j < cols.Size(); j++) {
-                    if (cols[j] == (int)i) continue;  // skip diagonal
-                    // Skip strong C-neighbors (these become interpolation weights)
-                    if (is_strong_at(int(i), j) && cf_marker[cols[j]] == 1) continue;
-                    sum_non_interp += vals[j];
-                }
-
-                double denom = a_ii + sum_non_interp;
-                if (std::abs(denom) < 1e-30) denom = 1.0;  // Safety
-
-                // Fill P row: w_ij = -a_ij / denom for strong C-neighbors
-                int pos = 0;
-                auto p_cols = P->GetRowIndices(i);
-                auto p_vals = P->GetRowValues(i);
-
-                for (int j = 0; j < cols.Size(); j++) {
-                    if (is_strong_at(int(i), j) && cf_marker[cols[j]] == 1) {
-                        p_cols[pos] = coarse_idx[cols[j]];
-                        p_vals[pos] = -vals[j] / denom;
-                        pos++;
-                    }
-                }
-
-                // Fallback: if no strong C-neighbors, inject to nearest C
-                if (pos == 0) {
-                    // Find nearest C-point in matrix row
-                    int best_c = -1;
-                    double best_val = 0;
-                    for (int j = 0; j < cols.Size(); j++) {
-                        if (cf_marker[cols[j]] == 1 && std::abs(vals[j]) > best_val) {
-                            best_val = std::abs(vals[j]);
-                            best_c = coarse_idx[cols[j]];
-                        }
-                    }
-                    if (best_c >= 0) {
-                        p_cols[0] = best_c;
-                        p_vals[0] = 1.0;
-                    } else {
-                        p_cols[0] = 0;
-                        p_vals[0] = 0.0;
-                    }
-                }
-            }
+        Array<int> rows(n);
+        for (int i = 0; i < n; i++) rows[i] = cnt[i];   // rows left to the smoother stay empty
+        auto P = make_shared<SparseMatrix<double>>(rows, nc);
+        ParallelFor(n, [&](size_t i) {
+            auto c = P->GetRowIndices(i); auto v = P->GetRowValues(i);
+            for (int q = 0; q < cnt[i]; q++) { c[q] = pc[i * K + q]; v[q] = pv[i * K + q]; }
         });
-
         return P;
     }
+
+    // Gauss-Seidel inside a block, old values across blocks, truncated l1 diagonal (doi:10.1137/100798806).
+    // blocks grown over the matrix graph, balanced by nonzeros (serial)
+    void GrowBlocks(Level& lev) const {
+            const auto& A = *lev.A; const int n = A.Height();
+            constexpr size_t target_blocks = 64; // Balance block sweeps by the number of stored entries.
+            const size_t target = A.NZE() / target_blocks + 1; std::vector<char> used(n, 0); std::vector<int> queue; size_t have = 0;
+            lev.order.assign(1, {});
+            for (int s = 0; s < n; s++) {
+                if (used[s]) continue;
+                queue.assign(1, s); used[s] = 1;
+                for (size_t h = 0; h < queue.size(); h++) {
+                    const int v = queue[h];
+                    if (have >= target) {
+                        for (size_t k = h + 1; k < queue.size(); k++) used[queue[k]] = 0;
+                        lev.order.emplace_back(); have = 0; queue.assign(1, v); h = 0;
+                    }
+                    lev.order.back().push_back(v); have += A.GetRowIndices(v).Size();
+                    auto cols = A.GetRowIndices(v); auto vals = A.GetRowValues(v);
+                    for (int j = 0; j < cols.Size(); j++) if (vals[j] != 0 && !used[cols[j]]) { used[cols[j]] = 1; queue.push_back(cols[j]); }
+                }
+            }
+    }
+    void BuildLevelBlocks(Level& lev, bool) const {
+        const auto& A = *lev.A; const int n = A.Height();
+        if (A.NZE() < kSerialWork && lev.order.size() > 1) {   // small level: one block, solved by one thread
+            for (size_t b = 1; b < lev.order.size(); b++) lev.order[0].insert(lev.order[0].end(), lev.order[b].begin(), lev.order[b].end());
+            lev.order.resize(1);
+        }
+        std::vector<int> owner(n, -1), at(n, 0);
+        for (size_t b = 0; b < lev.order.size(); b++) for (size_t h = 0; h < lev.order[b].size(); h++) { owner[lev.order[b][h]] = int(b); at[lev.order[b][h]] = int(h); }
+        lev.gs.resize(lev.order.size());
+        ParallelFor(lev.gs.size(), [&](size_t b) {
+            auto& g = lev.gs[b]; g.row = lev.order[b]; g.in.push_back(0);
+            for (int i : g.row) {
+                auto cols = A.GetRowIndices(i); auto vals = A.GetRowValues(i); double d = 0, o = 0;
+                for (int k = 0; k < cols.Size(); k++) if (cols[k] == i) d = vals[k]; else if (vals[k] != 0 && owner[cols[k]] == int(b) && at[cols[k]] < at[i]) { g.col.push_back(cols[k]); g.val.push_back(vals[k]); }
+                g.mid.push_back(g.col.size());
+                for (int k = 0; k < cols.Size(); k++) if (vals[k] != 0 && owner[cols[k]] == int(b) && at[cols[k]] > at[i]) { g.col.push_back(cols[k]); g.val.push_back(vals[k]); }
+                g.off.push_back(g.col.size());
+                for (int k = 0; k < cols.Size(); k++) if (vals[k] != 0 && owner[cols[k]] != int(b)) { g.col.push_back(cols[k]); g.val.push_back(vals[k]); o += std::abs(vals[k]); }
+                g.in.push_back(g.col.size());
+                double l1 = d + 0.5 * o; if (l1 <= 4. / 3. * d) l1 = d;
+                g.d.push_back(d); g.dinv.push_back(l1 > 0 ? 1 / l1 : 1.0);
+            }
+            g.z1.resize(g.row.size()); g.z2.resize(g.row.size());
+        });
+    }
+    // b - A x right after the forward sweep from zero: only the later rows and the other blocks are read
+    void LevelResidualAfterForward(const Level& lev, const BaseVector& x1, BaseVector& r1, const BaseVector& x2, BaseVector& r2) const {
+        const double* xr = x1.FVDouble().Data(); const double* xi = x2.FVDouble().Data(); double* rr = r1.FVDouble().Data(); double* ri = r2.FVDouble().Data();
+        auto f = [&](size_t b) {
+            const auto& g = lev.gs[b]; const int* col = g.col.data(); const double* val = g.val.data();
+            for (size_t i = 0; i < g.row.size(); i++) {
+                const int e = g.row[i]; double sr = g.z1[i] - g.d[i] * xr[e], si = g.z2[i] - g.d[i] * xi[e];
+                for (size_t k = g.mid[i]; k < g.in[i + 1]; k++) { sr -= val[k] * xr[col[k]]; si -= val[k] * xi[col[k]]; }
+                rr[e] = sr; ri[e] = si;
+            }
+        };
+        if (lev.gs.size() == 1) f(0); else ngcore::ParallelFor(ngcore::T_Range<size_t>(0, lev.gs.size()), f, int(lev.gs.size()));
+    }
+    void LevelGS(const Level& lev, const BaseVector& b1, BaseVector& x1, const BaseVector& b2, BaseVector& x2, bool from_zero) const {
+        const double* br = b1.FVDouble().Data(); const double* bi = b2.FVDouble().Data(); double* xr = x1.FVDouble().Data(); double* xi = x2.FVDouble().Data();
+        auto run = [&](auto&& f) {
+            if (lev.gs.size() == 1) f(lev.gs[0]);
+            else ngcore::ParallelFor(ngcore::T_Range<size_t>(0, lev.gs.size()), [&](size_t b) { f(lev.gs[b]); }, int(lev.gs.size()));
+        };
+        using Block = typename Level::GSBlock;
+        if (from_zero) {   // z = b - (earlier rows) x is kept for the residual
+            run([&](const Block& g) {
+                const int* col = g.col.data(); const double* val = g.val.data();
+                for (size_t i = 0; i < g.row.size(); i++) {
+                    const int e = g.row[i]; double sr = br[e], si = bi[e];
+                    for (size_t k = g.in[i]; k < g.mid[i]; k++) { sr -= val[k] * xr[col[k]]; si -= val[k] * xi[col[k]]; }
+                    g.z1[i] = sr; g.z2[i] = si; xr[e] = sr * g.dinv[i]; xi[e] = si * g.dinv[i];
+                }
+            });
+            return;
+        }
+        run([&](const Block& g) {
+            const int* col = g.col.data(); const double* val = g.val.data();
+            for (size_t i = 0; i < g.row.size(); i++) {
+                double sr = br[g.row[i]], si = bi[g.row[i]];
+                for (size_t k = g.off[i]; k < g.in[i + 1]; k++) { sr -= val[k] * xr[col[k]]; si -= val[k] * xi[col[k]]; }
+                g.z1[i] = sr; g.z2[i] = si;
+            }
+        });
+        run([&](const Block& g) {
+            const int* col = g.col.data(); const double* val = g.val.data();
+            for (size_t i = g.row.size(); i-- > 0; ) {
+                const int e = g.row[i]; double sr = g.z1[i] - g.d[i] * xr[e], si = g.z2[i] - g.d[i] * xi[e];
+                for (size_t k = g.in[i]; k < g.off[i]; k++) { sr -= val[k] * xr[col[k]]; si -= val[k] * xi[col[k]]; }
+                xr[e] += sr * g.dinv[i]; xi[e] += si * g.dinv[i];
+            }
+        });
+    }
+
+
 
     // =====================================================================
     // l1-Jacobi Smoother (fully TaskManager parallel)
     //
     // x += D_l1^{-1} * (b - A*x) per sweep.
     // No data dependency between rows -> full ParallelFor parallelism.
-    // Reference: Baker et al., SIAM J. Sci. Comput. 33(5), 2011.
+    // Reference: doi:10.1137/100798806.
     // =====================================================================
     /// l1 norm and float mirror of the listed rows of a level (as ComputeL1Norms
     /// and MirrorValues do for all rows).
@@ -1255,7 +1357,7 @@ private:
         const auto& A = *lev.A;
         const bool mirror = mixed_precision_ && lev.values_f.size() == A.NZE();
         auto values = A.AsVector().FVDouble();
-        CompactParallelFor(rows.size(), [&](size_t r) {
+        ParallelFor(rows.size(), [&](size_t r) {
             const int i = rows[r];
             auto vals = A.GetRowValues(i);
             double sum = 0;
@@ -1271,7 +1373,7 @@ private:
                         std::vector<double>& norms) const {
         int n = A.Height();
         norms.resize(n);
-        CompactParallelFor(n, [&](size_t i) {
+        ParallelFor(n, [&](size_t i) {
             auto vals = A.GetRowValues(i);
             double sum = 0;
             for (int j = 0; j < vals.Size(); j++)
@@ -1284,7 +1386,7 @@ private:
     static void CopyVector(const BaseVector& src, BaseVector& dst) {
         auto fv_s = src.FVDouble();
         auto fv_d = dst.FVDouble();
-        CompactParallelFor(fv_s.Size(), [&](size_t i) { fv_d[i] = fv_s[i]; });
+        ParallelFor(fv_s.Size(), [&](size_t i) { fv_d[i] = fv_s[i]; });
     }
 
     /// res = b - A x in one pass over the rows (no separate copy of b).
@@ -1512,7 +1614,7 @@ private:
             const double inv = 1.0 / pivot;
             for (int j = 0; j < n; j++) if (j != k) a(k, j) *= inv;
             a(k, k) = inv;
-            CompactParallelForRange(n, [&](IntRange range) {
+            ParallelForRange(n, [&](IntRange range) {
                 for (auto i : range) {
                     if (int(i) == k) continue;
                     const double f = a(i, k);
@@ -1537,7 +1639,7 @@ private:
         if (b2) {
             auto fb2 = b2->FVDouble();
             auto fx2 = x2->FVDouble();
-            CompactParallelForRange(n, [&](IntRange range) {
+            ParallelForRange(n, [&](IntRange range) {
                 for (auto i : range) {
                     const double* row = M + size_t(i) * n;
                     double s1 = 0, s2 = 0;
@@ -1547,7 +1649,7 @@ private:
                 }
             });
         } else {
-            CompactParallelForRange(n, [&](IntRange range) {
+            ParallelForRange(n, [&](IntRange range) {
                 for (auto i : range) {
                     const double* row = M + size_t(i) * n;
                     double s = 0;
@@ -1784,13 +1886,13 @@ private:
         }
         auto r=rhs->FVDouble();
         auto out=x.FVDouble();
-        CompactParallelFor(lev.ndof,[&](size_t i) {
+        ParallelFor(lev.ndof,[&](size_t i) {
             if (line_id_[i] >= 0) return;
             const double delta=line_weight_*r[i]/lev.l1_norms[i];
             if (initially_zero) out[i]=delta;
             else out[i]+=delta;
         });
-        CompactParallelFor(line_blocks_.size(),[&](size_t bidx) {
+        ParallelFor(line_blocks_.size(),[&](size_t bidx) {
             const auto& block=line_blocks_[bidx];
             const size_t n=block.nodes.size();
             if (!block.pivots.empty()) {
@@ -1825,7 +1927,7 @@ private:
             // Every real V-cycle starts from zero, including coarse corrections.
             auto fv_b = b.FVDouble();
             auto fv_x = x.FVDouble();
-            CompactParallelFor(lev.ndof, [&](size_t i) {
+            ParallelFor(lev.ndof, [&](size_t i) {
                 fv_x[i] = fv_b[i] / lev.l1_norms[i];
             });
             return;
@@ -1839,7 +1941,7 @@ private:
         auto fv_x = x.FVDouble();
         auto fv_r = res.FVDouble();
         int n = lev.ndof;
-        CompactParallelFor(n, [&](size_t i) {
+        ParallelFor(n, [&](size_t i) {
             fv_x[i] += fv_r[i] / lev.l1_norms[i];
         });
     }
@@ -1908,7 +2010,8 @@ private:
         // Fused residual
         auto& res1 = *lev.residual;
         auto& res2 = *lev.residual2;
-        DualResidual(*lev.A, b1, x1, res1, b2, x2, res2, lev.ndof);
+        if (!lev.gs.empty() && num_smooth_ == 1) LevelResidualAfterForward(lev, x1, res1, x2, res2);
+        else DualResidual(*lev.A, b1, x1, res1, b2, x2, res2, lev.ndof);
 
         // Fused restrict
         auto& next = levels_[level + 1];
@@ -1945,6 +2048,7 @@ private:
             return;
         }
         auto& lev = levels_[level];
+        if (!lev.gs.empty()) { LevelGS(lev, b1, x1, b2, x2, initially_zero); return; }
         auto fv_x1 = x1.FVDouble();
         auto fv_x2 = x2.FVDouble();
         int n = lev.ndof;
@@ -1982,7 +2086,7 @@ private:
     template <typename F>
     static void RowLoop(size_t n, F&& f, size_t work = 0) {
         if ((work ? work : n) < kSerialWork) { for (size_t i = 0; i < n; i++) f(i); }
-        else CompactParallelFor(n, f);
+        else ParallelFor(n, f);
     }
 
     /// Fused residual: res = b - A*x for two RHS in single matrix pass

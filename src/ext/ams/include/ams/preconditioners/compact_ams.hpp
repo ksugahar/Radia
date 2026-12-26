@@ -45,6 +45,10 @@ namespace ngla {
 ///   auto ams = make_shared<AMSPreconditioner>(mat, grad, freedofs,
 ///                                      coord_x, coord_y, coord_z);
 ///   // Use as preconditioner with COCR or CG
+class AMSPreconditioner;
+/// Serial step of the owner of an AMSPreconditioner that needs only A, G and G^T; run during the construction.
+inline thread_local std::function<void(const AMSPreconditioner&)> setup_side_task;
+
 class AMSPreconditioner : public BaseMatrix {
 public:
     // Reject caller-owned regions before touching matrix state. Setup owns
@@ -271,9 +275,9 @@ public:
             auto src = b.FVDouble();
             auto dst = b0.FVDouble();
             if (freedofs_)
-                CompactParallelFor(ndof_hc_, [&](size_t i) { dst[i] = freedofs_->Test(i) ? src[i] : 0.0; });
+                ParallelFor(ndof_hc_, [&](size_t i) { dst[i] = freedofs_->Test(i) ? src[i] : 0.0; });
             else
-                CompactParallelFor(ndof_hc_, [&](size_t i) { dst[i] = src[i]; });
+                ParallelFor(ndof_hc_, [&](size_t i) { dst[i] = src[i]; });
         }
         ProjectGradientKernel(b0);
         t_bc_ += elapsed();
@@ -313,7 +317,7 @@ public:
         // Zero constrained DOFs in output
         if (freedofs_) {
             auto fv = x.FVDouble();
-            CompactParallelFor(ndof_hc_, [&](size_t i) {
+            ParallelFor(ndof_hc_, [&](size_t i) {
                 if (!freedofs_->Test(i)) fv[i] = 0;
             });
         }
@@ -346,7 +350,7 @@ public:
         auto fx = x.FVDouble();
         const auto& A = *A_bc_;
         const float* vf = mixed_precision_ ? abc_values_f_.data() : nullptr;
-        CompactParallelForRange(ndof_hc_, [&](IntRange range) {
+        ParallelForRange(ndof_hc_, [&](IntRange range) {
             for (auto i : range) {
                 if (freedofs_ && !freedofs_->Test(i)) { fx[i] = 0.0; continue; }
                 auto cols = A.GetRowIndices(i);
@@ -544,7 +548,7 @@ private:
         Pix_t_ = make_shared<SparseMatrix<double>>(*grad_t_);
         Piy_t_ = make_shared<SparseMatrix<double>>(*grad_t_);
         Piz_t_ = make_shared<SparseMatrix<double>>(*grad_t_);
-        CompactParallelFor(ndof_h1_, [&](size_t v) {
+        ParallelFor(ndof_h1_, [&](size_t v) {
             auto edges = grad_t_->GetRowIndices(v);
             auto tx = Pix_t_->GetRowValues(v);
             auto ty = Piy_t_->GetRowValues(v);
@@ -569,7 +573,7 @@ private:
                                  const SparseMatrix<double>& Z, std::vector<float>& out) {
                 auto vx = X.AsVector().FVDouble(), vy = Y.AsVector().FVDouble(), vz = Z.AsVector().FVDouble();
                 out.resize(3 * vx.Size());
-                CompactParallelFor(vx.Size(), [&](size_t k) {
+                ParallelFor(vx.Size(), [&](size_t k) {
                     out[3 * k] = float(vx[k]); out[3 * k + 1] = float(vy[k]); out[3 * k + 2] = float(vz[k]);
                 });
             };
@@ -587,7 +591,7 @@ private:
     void SymmetrizeGradientGalerkin(const std::vector<char>* changed_rows) {
         auto& matrix = *A_G_;
         auto entries = matrix.AsVector().FVDouble();
-        CompactParallelFor(matrix.Height(), [&](size_t i) {
+        ParallelFor(matrix.Height(), [&](size_t i) {
             const auto cols = matrix.GetRowIndices(i);
             auto values = matrix.GetRowValues(i);
             for (int k = 0; k < cols.Size(); ++k) {
@@ -682,7 +686,10 @@ private:
             }
 
             // 2. Galerkin projection: A_G = G^T * A_bc * G, etc.
-            if (reuse_hierarchy_ && pi_fused_) {
+            // The gradient product can cancel the curl contribution almost
+            // exactly. Use the two-stage restriction to preserve this cancellation.
+            if (!beta_zero_) A_G_ = CompactRestrict(*A_bc_, *grad_, *grad_t_);
+            if (pi_fused_) {
                 // Native: one symbolic pass for the shared Pi pattern, then the
                 // fused numeric pass for all three components.
                 // For an element-graph A the pattern of Pi^T A Pi is the vertex
@@ -700,10 +707,7 @@ private:
                     if (!FusedPiProducts())
                         throw std::runtime_error("AMSPreconditioner: Pi product outside its own pattern");
                 }
-                if (!beta_zero_) A_G_ = GalerkinProduct(*grad_t_, *A_bc_, *grad_);
             } else {
-                if (!beta_zero_)
-                    A_G_ = CompactRestrict(*A_bc_,*grad_,*grad_t_);
                 A_Pix_ = CompactRestrict(*A_bc_,*Pix_,*Pix_t_);
                 A_Piy_ = CompactRestrict(*A_bc_,*Piy_,*Piy_t_);
                 A_Piz_ = CompactRestrict(*A_bc_,*Piz_,*Piz_t_);
@@ -816,7 +820,7 @@ private:
                         // Curl-only blocks are semidefinite on normal terminal levels.
                         amg->SetCoarsePseudoinverse(beta_zero_ ? min_coarse_aux : 64);
                         amg->SetPMISRank(pmis_rank_);
-                        amg->SetNativeGalerkin(reuse_hierarchy_);
+                        amg->SetNativeGalerkin(true);
                         amg->SetMixedPrecision(mixed_precision_);
                         if (lean_coarse_) amg->SetLeanCoarse(0.8, 1024);
                         amg->SetPairedDenseCoarseMaximum(paired_dense_coarse_max_);
@@ -833,10 +837,9 @@ private:
                 if (!(row_refresh_ && amg_Piz->RefreshRows(A_Piz_, changed_nodes_))) amg_Piz->Refresh(A_Piz_);
                 hierarchy_refreshes_++;
             } else {
-                if (!beta_zero_) amg_G->Setup();
-                amg_Pix->Setup();
-                amg_Piy->Setup();
-                amg_Piz->Setup();
+                std::vector<AMGPreconditioner*> all;
+                for (auto& amg : {amg_G, amg_Pix, amg_Piy, amg_Piz}) if (amg) all.push_back(amg.get());
+                AMGPreconditioner::SetupTogether(all, setup_side_task ? std::function<void()>([this, side = setup_side_task] { side(*this); }) : nullptr);
             }
             setup_workers_ = std::max({beta_zero_ ? 0 : amg_G->SetupWorkers(),
                 amg_Pix->SetupWorkers(), amg_Piy->SetupWorkers(), amg_Piz->SetupWorkers()});
@@ -885,7 +888,7 @@ private:
             if (mixed_precision_) {
                 if (rows_only) {
                     auto values = A_bc_->AsVector().FVDouble();
-                    CompactParallelFor(rows.size(), [&](size_t r) {
+                    ParallelFor(rows.size(), [&](size_t r) {
                         for (size_t k = A_bc_->First(rows[r]); k < A_bc_->First(rows[r] + 1); k++)
                             abc_values_f_[k] = float(values[k]);
                     });
@@ -894,7 +897,7 @@ private:
                 }
             }
             fine_l1_norms_.resize(ndof_hc_);
-            CompactParallelFor(rows_only ? rows.size() : size_t(ndof_hc_), [&](size_t r) {
+            ParallelFor(rows_only ? rows.size() : size_t(ndof_hc_), [&](size_t r) {
                 const size_t i = rows_only ? size_t(rows[r]) : r;
                 auto cols = A_bc_->GetRowIndices(i);
                 auto vals = A_bc_->GetRowValues(i);
@@ -971,7 +974,7 @@ private:
         if (given) {
             Gx = edge_vectors_[0]; Gy = edge_vectors_[1]; Gz = edge_vectors_[2];
         } else
-        CompactParallelFor(nedges, [&](size_t e) {
+        ParallelFor(nedges, [&](size_t e) {
             auto cols = grad_->GetRowIndices(e);
             auto vals = grad_->GetRowValues(e);
             double gx = 0, gy = 0, gz = 0;
@@ -998,7 +1001,7 @@ private:
         double* Gd_ptrs[3] = {Gx.data(), Gy.data(), Gz.data()};
         SparseMatrix<double>* Pi_mats[3] = {Pix_.get(), Piy_.get(), Piz_.get()};
 
-        CompactParallelFor(nedges, [&](size_t e) {
+        ParallelFor(nedges, [&](size_t e) {
             auto g_cols = grad_->GetRowIndices(e);
             auto g_vals = grad_->GetRowValues(e);
 
@@ -1019,9 +1022,9 @@ private:
     /// and the other endpoint of each of its edges, sorted.
     shared_ptr<SparseMatrix<double>> VertexEdgePattern() const {
         Array<int> counts(ndof_h1_);
-        CompactParallelFor(ndof_h1_, [&](size_t v) { counts[v] = int(Pix_t_->GetRowIndices(v).Size()) + 1; });
+        ParallelFor(ndof_h1_, [&](size_t v) { counts[v] = int(Pix_t_->GetRowIndices(v).Size()) + 1; });
         auto C = make_shared<SparseMatrix<double>>(counts, ndof_h1_);
-        CompactParallelFor(ndof_h1_, [&](size_t v) {
+        ParallelFor(ndof_h1_, [&](size_t v) {
             auto cols = C->GetRowIndices(v);
             auto edges = Pix_t_->GetRowIndices(v);
             cols[0] = int(v);
@@ -1047,7 +1050,7 @@ private:
         std::atomic<bool> inside{true};
         const int width = Cx.Width();
         if (!rows) nrows = Cx.Height();
-        CompactParallelForRange(nrows, [&](IntRange range) {
+        ParallelForRange(nrows, [&](IntRange range) {
             std::vector<int> marker(width, -1);
             for (auto r : range) {
                 const size_t u = rows ? size_t(rows[r]) : size_t(r);
@@ -1111,7 +1114,7 @@ private:
     static void CopyVector(const BaseVector& src, BaseVector& dst) {
         auto fv_s = src.FVDouble();
         auto fv_d = dst.FVDouble();
-        CompactParallelFor(fv_s.Size(), [&](size_t i) { fv_d[i] = fv_s[i]; });
+        ParallelFor(fv_s.Size(), [&](size_t i) { fv_d[i] = fv_s[i]; });
     }
 
     /// res = b - A_bc x in one pass over the rows (no separate copy of b); with
@@ -1131,13 +1134,13 @@ private:
                 // x = 0 before the first sweep: the sweep is x = b / l1 (x is
                 // assigned, so its previous content is never read).
                 auto fv_b = b.FVDouble();
-                CompactParallelFor(ndof_hc_, [&](size_t i) { fv_x[i] = fv_b[i] / fine_l1_norms_[i]; });
+                ParallelFor(ndof_hc_, [&](size_t i) { fv_x[i] = fv_b[i] / fine_l1_norms_[i]; });
                 continue;
             }
             ResidualInto(b, x, res);
             // Jacobi update: x[i] += r[i] / l1_norm[i] (fully parallel)
             auto fv_r = res.FVDouble();
-            CompactParallelFor(ndof_hc_, [&](size_t i) {
+            ParallelFor(ndof_hc_, [&](size_t i) {
                 fv_x[i] += fv_r[i] / fine_l1_norms_[i];
             });
         }
@@ -1195,7 +1198,7 @@ private:
             auto ry = r_Piy_->FVDouble();
             auto rz = r_Piz_->FVDouble();
             const float* tf = pit_values_f_.empty() ? nullptr : pit_values_f_.data();
-            CompactParallelForRange(ndof_h1_, [&](IntRange range) {
+            ParallelForRange(ndof_h1_, [&](IntRange range) {
                 for (auto v : range) {
                     auto cols = Pix_t_->GetRowIndices(v);
                     double sx = 0.0, sy = 0.0, sz = 0.0;
@@ -1251,7 +1254,7 @@ private:
             auto gz = g_Piz_->FVDouble();
             const double w = correction_weight_;
             const float* pf = pi_values_f_.empty() ? nullptr : pi_values_f_.data();
-            CompactParallelForRange(ndof_hc_, [&](IntRange range) {
+            ParallelForRange(ndof_hc_, [&](IntRange range) {
                 for (auto e : range) {
                     auto cols = Pix_->GetRowIndices(e);
                     double s = 0.0;
@@ -1296,7 +1299,7 @@ private:
 
         auto B = make_shared<SparseMatrix<double>>(cnt, A.Width());
 
-        CompactParallelFor(n, [&](size_t i) {
+        ParallelFor(n, [&](size_t i) {
             auto src_cols = A.GetRowIndices(i);
             auto src_vals = A.GetRowValues(i);
             auto dst_cols = B->GetRowIndices(i);
@@ -1322,7 +1325,7 @@ private:
     void FixZeroRows(SparseMatrix<double>& A) const {
         int n = A.Height();
         std::atomic<int> n_fixed{0};
-        CompactParallelFor(n, [&](size_t i) {
+        ParallelFor(n, [&](size_t i) {
             auto cols = A.GetRowIndices(i);
             auto vals = A.GetRowValues(i);
             double l1_norm = 0;

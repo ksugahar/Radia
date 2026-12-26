@@ -381,3 +381,20 @@ Re/Imを同時に処理することでバンド幅コストを半減させる。
     "Reducing the Bandwidth of Sparse Symmetric Matrices",
     *Proc. 24th Nat. Conf. ACM*, pp. 157-172, 1969.
     [DOI: 10.1145/800195.805928](https://doi.org/10.1145/800195.805928)
+
+## CPU auxiliary hierarchy
+
+CPU AMS uses PMIS coarsening with extended+i interpolation in its auxiliary
+algebraic multigrid hierarchies. Rows whose absolute row sum exceeds 0.9 times
+the absolute diagonal and points without strong couplings stay on the current
+level. Interpolation retains up to four weights per row and preserves their
+sum when truncating. Coarsening stops if the proposed grid retains more than
+90 percent of the current rows. [Distance-two interpolation for parallel algebraic multigrid](https://doi.org/10.1088/1742-6596/78/1/012017)
+
+Hybrid l1 Gauss-Seidel updates rows in order within a block and uses values
+from the start of the sweep across blocks. Coarse points inherit the block
+and order of their fine-level points. The complex fine-level smoother uses
+paired real and imaginary vectors, with forward and backward passes in each
+sweep. Its gradient correction forms the restricted residual using the cached
+product of the transposed gradient and the fine matrix.
+[Multigrid Smoothers for Ultraparallel Computing](https://doi.org/10.1137/100798806)

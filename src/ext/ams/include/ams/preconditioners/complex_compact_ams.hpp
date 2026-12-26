@@ -17,6 +17,9 @@
 
 #include "compact_ams.hpp"
 #include <optional>
+#include <array>
+#include <atomic>
+#include <iostream>
 #include <comp.hpp>
 
 namespace ngla {
@@ -57,6 +60,8 @@ public:
         constexpr int paired_dense_coarse_maximum = 0;
 #endif
         // Build the real AMS hierarchy (shared for Re and Im)
+        setup_side_task = [this](const AMSPreconditioner& ams) { GrowEdgeBlocks(ams); };
+        struct Clear { ~Clear() { setup_side_task = nullptr; } } clear;
         ams_ = make_shared<AMSPreconditioner>(
             a_real_mat, grad_mat, freedofs,
             coord_x, coord_y, coord_z,
@@ -98,6 +103,7 @@ public:
         gPz_re_ = std::make_unique<VVector<double>>(ndof_h1_);
         gPz_im_ = std::make_unique<VVector<double>>(ndof_h1_);
 
+        BuildBlocks();
         if (print_level > 0)
             std::cout << "  ComplexAMSPreconditioner: fused Re/Im SpMV "
                       << "(ndof=" << ndof_complex_ << ")" << std::endl;
@@ -106,11 +112,13 @@ public:
     /// Update preconditioner with current matrix values (re-reads stored matrix).
     void Update() {
         ams_->Update();
+        RebuildEdgeSmoother();
     }
 
     /// Update with a new real auxiliary matrix, then rebuild.
     void Update(shared_ptr<SparseMatrix<double>> new_a_real) {
         ams_->Update(new_a_real);
+        RebuildEdgeSmoother();
     }
 
     int VHeight() const override { return ndof_complex_; }
@@ -135,62 +143,38 @@ public:
         auto x_im = x_im_->FVDouble();
 
         auto fd = ams_->GetFreeDofs();
-        if (cycle_type_ != 7 && num_smooth_ == 1) {
-            // 01210 with one sweep. The first sweep starts from x = 0, so it is
-            // x = b / l1 (no residual product), written with the Re/Im split;
-            // the last sweep writes the masked complex output directly.
-            const auto& l1 = ams_->GetL1Norms();
-            Tick();
-            ParallelFor(ndof_hc_, [&](size_t i) {
-                bool free = !fd || fd->Test(i);
-                b_re[i] = free ? fv_f[i].real() : 0.0;
-                b_im[i] = free ? fv_f[i].imag() : 0.0;
-                x_re[i] = b_re[i] / l1[i];
-                x_im[i] = b_im[i] / l1[i];
-            });
-            Tock(0);
-            FusedGradientCorrect(b_re, x_re, b_im, x_im);
-            FusedNodalCorrect(b_re, x_re, b_im, x_im);
-            FusedGradientCorrect(b_re, x_re, b_im, x_im);
-            FusedFinalSmoothInto(b_re, x_re, b_im, x_im, u.FVComplex());
-            Tock(9);
-            cycles_run_++;
-            return;
-        }
-
-        // Split complex -> Re/Im and initialize solution to zero
+        // forward block sweep, gradient, nodal, gradient, backward block sweep
+        Tick();
         ParallelFor(ndof_hc_, [&](size_t i) {
             bool free = !fd || fd->Test(i);
             b_re[i] = free ? fv_f[i].real() : 0.0;
             b_im[i] = free ? fv_f[i].imag() : 0.0;
-            x_re[i] = 0.0;
-            x_im[i] = 0.0;
+            x_re[i] = x_im[i] = 0.0;
         });
+        Tock(0);
+        GSForwardFromZero(b_re.Data(), x_re.Data(), b_im.Data(), x_im.Data());
+        GSBackwardInto(b_re.Data(), x_re.Data(), b_im.Data(), x_im.Data(), nullptr, false, true);
+        for (int sweep = 1; sweep < num_smooth_; ++sweep)
+            SymmetricSmooth(b_re, x_re, b_im, x_im);
+        Tock(9);
+        FusedGradientCorrect(b_re, x_re, b_im, x_im);
+        if (cycle_type_ == 7)
+            for (int sweep = 0; sweep < num_smooth_; ++sweep)
+                SymmetricSmooth(b_re, x_re, b_im, x_im);
+        FusedNodalCorrect(b_re, x_re, b_im, x_im);
+        if (cycle_type_ == 7)
+            for (int sweep = 0; sweep < num_smooth_; ++sweep)
+                SymmetricSmooth(b_re, x_re, b_im, x_im);
+        FusedGradientCorrect(b_re, x_re, b_im, x_im);
+        auto uo = u.FVComplex();
+        Tick();
+        for (int sweep = 1; sweep < num_smooth_; ++sweep)
+            SymmetricSmooth(b_re, x_re, b_im, x_im);
+        SymmetricSmooth(b_re, x_re, b_im, x_im, uo.Data());
+        if (fd) ParallelFor(ndof_hc_, [&](size_t i) { if (!fd->Test(i)) uo[i] = Complex(0.0, 0.0); });
+        Tock(9);
+        cycles_run_++;
 
-        // AMS V-cycle with fused Re/Im operations
-        if (cycle_type_ == 7) {
-            FusedFineSmooth(b_re, x_re, b_im, x_im);
-            FusedGradientCorrect(b_re, x_re, b_im, x_im);
-            FusedFineSmooth(b_re, x_re, b_im, x_im);
-            FusedNodalCorrect(b_re, x_re, b_im, x_im);
-            FusedFineSmooth(b_re, x_re, b_im, x_im);
-            FusedGradientCorrect(b_re, x_re, b_im, x_im);
-            FusedFineSmooth(b_re, x_re, b_im, x_im);
-        } else {
-            // cycle_type=1: "01210"
-            FusedFineSmooth(b_re, x_re, b_im, x_im);
-            FusedGradientCorrect(b_re, x_re, b_im, x_im);
-            FusedNodalCorrect(b_re, x_re, b_im, x_im);
-            FusedGradientCorrect(b_re, x_re, b_im, x_im);
-            FusedFineSmooth(b_re, x_re, b_im, x_im);
-        }
-
-        // Combine Re/Im -> complex, zero constrained DOFs
-        auto fv_u = u.FVComplex();
-        ParallelFor(ndof_hc_, [&](size_t i) {
-            bool free = !fd || fd->Test(i);
-            fv_u[i] = free ? Complex(x_re[i], x_im[i]) : Complex(0.0, 0.0);
-        });
     }
 
     void MultTrans(const BaseVector& f, BaseVector& u) const override {
@@ -206,6 +190,112 @@ public:
     shared_ptr<AMSPreconditioner> RealShared() const { return ams_; }
 
 private:
+    struct GSBlock { std::vector<int> row, col; std::vector<size_t> in, mid, off; std::vector<double> val, dinv, d; mutable std::vector<double> zr, zi, wr, wi; };   // [in,mid) earlier rows, [mid,off) later rows, then other blocks
+    std::vector<GSBlock> gs_;
+    shared_ptr<SparseMatrix<double>> gta_;   // G^T A
+    template<class F> void GSRun(F&& f) const {
+        ngcore::ParallelFor(ngcore::T_Range<size_t>(0, gs_.size()), [&](size_t b) { f(gs_[b]); }, int(gs_.size()));
+    }
+    // blocks of edges grown over the mesh, balanced by nonzeros (serial)
+    void GrowEdgeBlocks(const AMSPreconditioner& ams) {
+        const auto& A = ams.GetAbc(); const auto& Gt = ams.GetGradT(); const auto& G = ams.GetGrad(); auto fd = ams.GetFreeDofs();
+        const int nv = Gt.Height(), B = kTargetEdgeBlocks;
+        const int nd = A.Height(); size_t work = 0; for (int e = 0; e < nd; e++) if (!fd || fd->Test(e)) work += A.GetRowIndices(e).Size();
+        const size_t target = work / B + 1;
+        auto& owner = gs_owner_; owner.assign(nd, -1); std::vector<char> used(nv, 0);
+        gs_.resize(1); size_t have = 0;
+        std::vector<int> queue;
+        auto take = [&](int v) {
+            for (int e : Gt.GetRowIndices(v)) if (owner[e] < 0 && (!fd || fd->Test(e))) {
+                if (have >= target) { gs_.emplace_back(); have = 0; }
+                owner[e] = int(gs_.size()) - 1; gs_.back().row.push_back(e); have += A.GetRowIndices(e).Size();
+            }
+        };
+        for (int s = 0; s < nv; s++) {
+            if (used[s]) continue;
+            queue.assign(1, s); used[s] = 1; size_t block = gs_.size();
+            for (size_t h = 0; h < queue.size(); h++) {
+                take(queue[h]);
+                if (gs_.size() != block) {   // block full: grow the next one compactly from here
+                    for (size_t k = h + 1; k < queue.size(); k++) used[queue[k]] = 0;
+                    const int v = queue[h]; queue.assign(1, v); h = 0; block = gs_.size();
+                }
+                for (int e : Gt.GetRowIndices(queue[h])) for (int w : G.GetRowIndices(e)) if (!used[w]) { used[w] = 1; queue.push_back(w); }
+            }
+        }
+    }
+    // Balance edge sweeps by stored entries across the target blocks.
+    static constexpr int kTargetEdgeBlocks = 64;
+    std::vector<int> gs_owner_;
+    void RebuildEdgeSmoother() {
+        gs_.clear();
+        BuildBlocks();
+    }
+
+    void BuildBlocks() {
+        ngcore::RegionTaskManager tasks;
+        const auto& A = ams_->GetAbc();
+        gta_ = dynamic_pointer_cast<SparseMatrix<double>>(MatMult(ams_->GetGradT(), A));
+        if (!gta_)
+            throw std::runtime_error("AMS gradient restriction product has an unexpected matrix type");
+        if (gs_.empty()) GrowEdgeBlocks(*ams_);
+        const auto& owner = gs_owner_;
+        std::vector<int> at(ndof_hc_, 0); for (auto& g : gs_) for (size_t h = 0; h < g.row.size(); h++) at[g.row[h]] = int(h);
+        ngcore::ParallelFor(ngcore::T_Range<size_t>(0, gs_.size()), [&](size_t b) {
+            auto& g = gs_[b]; std::vector<int> r(g.row); g.row.swap(r);
+            g.in.push_back(0);
+            for (int e : g.row) {
+                auto cols = A.GetRowIndices(e); auto vals = A.GetRowValues(e); double d = 0, o = 0;
+                for (int k = 0; k < cols.Size(); k++) if (cols[k] == e) d = vals[k]; else if (owner[cols[k]] == int(b) && at[cols[k]] < at[e]) { g.col.push_back(cols[k]); g.val.push_back(vals[k]); }
+                g.mid.push_back(g.col.size());
+                for (int k = 0; k < cols.Size(); k++) if (owner[cols[k]] == int(b) && at[cols[k]] > at[e]) { g.col.push_back(cols[k]); g.val.push_back(vals[k]); }
+                g.off.push_back(g.col.size());
+                for (int k = 0; k < cols.Size(); k++) if (owner[cols[k]] >= 0 && owner[cols[k]] != int(b)) { g.col.push_back(cols[k]); g.val.push_back(vals[k]); o += std::abs(vals[k]); }
+                g.in.push_back(g.col.size());
+                double l1 = d + 0.5 * o; if (l1 <= 4. / 3. * d) l1 = d;
+                g.d.push_back(d); g.dinv.push_back(l1 > 0 ? 1 / l1 : 1.0);
+            }
+            for (auto* z : {&g.zr, &g.zi, &g.wr, &g.wi}) z->resize(g.row.size());
+        }, int(gs_.size()));
+        std::vector<int>().swap(gs_owner_);
+    }
+    // zr, zi = b - (earlier rows) x after a forward sweep, reused by the backward sweep that follows it
+    void GSForwardFromZero(const double* br, double* xr, const double* bi, double* xi) const {
+        GSRun([&](const GSBlock& g) {
+            const int* col = g.col.data(); const double* val = g.val.data();
+            for (size_t i = 0; i < g.row.size(); i++) {
+                const int e = g.row[i]; double sr = br[e], si = bi[e];
+                for (size_t k = g.in[i]; k < g.mid[i]; k++) { sr -= val[k] * xr[col[k]]; si -= val[k] * xi[col[k]]; }
+                g.zr[i] = sr; g.zi[i] = si; xr[e] = sr * g.dinv[i]; xi[e] = si * g.dinv[i];
+            }
+        });
+    }
+    // forward: full forward sweep. Otherwise a backward sweep; after_forward reuses b - (earlier rows) x of the sweep before it.
+    void GSBackwardInto(const double* br, double* xr, const double* bi, double* xi, Complex* u, bool forward = false, bool after_forward = false) const {
+        GSRun([&](const GSBlock& g) {   // coupling to the other blocks with the values before the sweep
+            const int* col = g.col.data(); const double* val = g.val.data();
+            for (size_t i = 0; i < g.row.size(); i++) {
+                double sr = 0, si = 0;
+                for (size_t k = g.off[i]; k < g.in[i + 1]; k++) { sr += val[k] * xr[col[k]]; si += val[k] * xi[col[k]]; }
+                g.wr[i] = sr; g.wi[i] = si;
+            }
+        });
+        GSRun([&](const GSBlock& g) {
+            const int* col = g.col.data(); const double* val = g.val.data(); const size_t nr = g.row.size();
+            for (size_t h = 0; h < nr; h++) {
+                const size_t i = forward ? h : nr - 1 - h; const int e = g.row[i]; double sr, si;
+                if (after_forward) { sr = g.zr[i]; si = g.zi[i]; }
+                else {
+                    sr = br[e]; si = bi[e];
+                    for (size_t k = g.in[i]; k < g.mid[i]; k++) { sr -= val[k] * xr[col[k]]; si -= val[k] * xi[col[k]]; }
+                    if (forward) { g.zr[i] = sr; g.zi[i] = si; }
+                }
+                for (size_t k = g.mid[i]; k < g.off[i]; k++) { sr -= val[k] * xr[col[k]]; si -= val[k] * xi[col[k]]; }
+                xr[e] += (sr - g.wr[i] - g.d[i] * xr[e]) * g.dinv[i]; xi[e] += (si - g.wi[i] - g.d[i] * xi[e]) * g.dinv[i];
+                if (u) u[e] = Complex(xr[e], xi[e]);
+            }
+        });
+    }
     mutable double t_stage_[10] = {0};
     mutable long cycles_run_ = 0;
     mutable std::chrono::steady_clock::time_point t_mark_;
@@ -236,55 +326,13 @@ private:
     // Fused operations: process Re and Im in single pass over matrix rows
     // =====================================================================
 
-    /// Fused l1-Jacobi smooth: x += (b - A*x) / l1_norm for Re and Im simultaneously.
-    /// Two-phase: (1) fused residual computation, (2) Jacobi update.
-    /// Phase 1 loads each matrix row ONCE for both Re and Im (halves bandwidth).
-    /// Must be two phases to avoid reading partially-updated x (Jacobi, not GS).
-    void FusedFineSmooth(FlatVector<double> b_re, FlatVector<double> x_re,
-                         FlatVector<double> b_im, FlatVector<double> x_im) const {
-        const auto& l1 = ams_->GetL1Norms();
-        auto res_re = res_re_->FVDouble();
-        auto res_im = res_im_->FVDouble();
-
-        for (int s = 0; s < num_smooth_; s++) {
-            // Phase 1: Fused residual (reads OLD x entirely, writes to res)
-            FusedResidual(b_re, x_re, res_re, b_im, x_im, res_im);
-
-            // Phase 2: Jacobi update from residual (no data dependency)
-            ParallelFor(ndof_hc_, [&](size_t i) {
-                double inv_l1 = 1.0 / l1[i];
-                x_re[i] += res_re[i] * inv_l1;
-                x_im[i] += res_im[i] * inv_l1;
-            });
-        }
+    void SymmetricSmooth(FlatVector<double> b_re, FlatVector<double> x_re,
+                         FlatVector<double> b_im, FlatVector<double> x_im,
+                         Complex* output = nullptr) const {
+        GSBackwardInto(b_re.Data(), x_re.Data(), b_im.Data(), x_im.Data(), nullptr, true);
+        GSBackwardInto(b_re.Data(), x_re.Data(), b_im.Data(), x_im.Data(), output, false, true);
     }
 
-    /// Last l1-Jacobi sweep written to the output: u = x + (b - A x) / l1 on
-    /// free dofs, 0 on constrained ones, in one pass over the matrix rows.
-    void FusedFinalSmoothInto(FlatVector<double> b_re, FlatVector<double> x_re,
-                              FlatVector<double> b_im, FlatVector<double> x_im,
-                              FlatVector<Complex> u) const {
-        const auto& A = ams_->GetAbc();
-        const auto& l1 = ams_->GetL1Norms();
-        auto fd = ams_->GetFreeDofs();
-        ParallelForRange(ndof_hc_, [&](IntRange range) {
-            for (auto i : range) {
-                if (fd && !fd->Test(i)) { u[i] = Complex(0.0, 0.0); continue; }
-                auto cols = A.GetRowIndices(i);
-                auto vals = A.GetRowValues(i);
-                double s_re = b_re[i], s_im = b_im[i];
-                for (int j = 0; j < cols.Size(); j++) {
-                    const int c = cols[j];
-                    const double v = vals[j];
-                    s_re -= v * x_re[c];
-                    s_im -= v * x_im[c];
-                }
-                u[i] = Complex(x_re[i] + s_re / l1[i], x_im[i] + s_im / l1[i]);
-            }
-        });
-    }
-
-    /// Fused residual: res = b - A*x for Re and Im in single matrix pass.
     void FusedResidual(FlatVector<double> b_re, FlatVector<double> x_re,
                        FlatVector<double> res_re,
                        FlatVector<double> b_im, FlatVector<double> x_im,
@@ -351,17 +399,21 @@ private:
 
     void FusedGradientCorrect(FlatVector<double> b_re, FlatVector<double> x_re,
                               FlatVector<double> b_im, FlatVector<double> x_im) const {
-        auto res_re = res_re_->FVDouble();
-        auto res_im = res_im_->FVDouble();
-
-        // Fused residual: 1 matrix pass for both Re and Im
-        FusedResidual(b_re, x_re, res_re, b_im, x_im, res_im);
-        Tock(1);
-
-        // Fused restrict to gradient space
         auto rG_re = rG_re_->FVDouble();
         auto rG_im = rG_im_->FVDouble();
-        FusedRestrict(ams_->GetGradT(), res_re, rG_re, res_im, rG_im);
+        // Restrict the residual using the cached product G^T A.
+        const auto& Gt = ams_->GetGradT(); const auto& K = *gta_;
+        ParallelForRange(ndof_h1_, [&](IntRange range) {
+            for (auto v : range) {
+                double sr = 0, si = 0;
+                auto c = Gt.GetRowIndices(v); auto w = Gt.GetRowValues(v);
+                for (int j = 0; j < c.Size(); j++) { sr += w[j] * b_re[c[j]]; si += w[j] * b_im[c[j]]; }
+                auto d = K.GetRowIndices(v); auto k = K.GetRowValues(v);
+                for (int j = 0; j < d.Size(); j++) { sr -= k[j] * x_re[d[j]]; si -= k[j] * x_im[d[j]]; }
+                rG_re[v] = sr; rG_im[v] = si;
+            }
+        });
+        Tock(1);
         Tock(2);
 
         // AMG V-cycle: fused DualMult or sequential fallback
