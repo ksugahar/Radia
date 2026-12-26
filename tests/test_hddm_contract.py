@@ -1,0 +1,128 @@
+"""Guards: supported form and RHS requirements, source divergence and stale forms.
+Assumes: native complex HCurl forms on small synthetic meshes.
+"""
+import numpy as np
+from netgen.csg import unit_cube
+from netgen.meshing import Element3D, Mesh, MeshPoint, Pnt
+
+import importlib.util
+
+import ngsolve as ng
+import pytest
+
+if importlib.util.find_spec("radia.hddm") is None:
+    pytest.skip("HDDM extension has not been built", allow_module_level=True)
+from radia.hddm import HDDM
+
+def mesh_case(mixed):
+    if not mixed:
+        return ng.Mesh(unit_cube.GenerateMesh(maxh=1))
+    mesh = Mesh(dim=3)
+    nodes = [mesh.Add(MeshPoint(Pnt(*xyz))) for xyz in
+             [(0,0,0),(1,0,0),(0,1,0),(0,0,1),(1,0,1),(0,1,1),(0,0,2)]]
+    mesh.SetMaterial(1, "conductor")
+    mesh.Add(Element3D(1, nodes[:6]))
+    mesh.Add(Element3D(1, [nodes[i] for i in [3,4,5,6]]))
+    return ng.Mesh(mesh)
+
+def reject(call, expected):
+    try:
+        call()
+    except (ValueError, TypeError, RuntimeError) as error:
+        print(str(error), "expected", expected, flush=True)
+        assert expected in str(error), (str(error), expected)
+    else:
+        raise AssertionError(("accepted", expected))
+
+def test_refusals():
+    mesh = mesh_case(False)
+    def make(space, **flags):
+        u,v=space.TnT()
+        form=ng.BilinearForm(space, **flags)
+        form += (1+2j)*u*v*ng.dx
+        return form
+    space = ng.HCurl(mesh, order=0, complex=True)
+    reject(lambda: HDDM(None), "incompatible")
+    reject(lambda: HDDM(42), "incompatible")
+    reject(lambda: HDDM(ng.BilinearForm(ng.HCurl(mesh))), "complex HCurl")
+    reject(lambda: HDDM(make(ng.H1(mesh, complex=True))), "complex HCurl")
+    reject(lambda: HDDM(make(ng.HCurl(mesh, complex=True,order=4))), "order <= 3")
+    reject(lambda: HDDM(make(ng.Periodic(space))), "complex HCurl")
+    reject(lambda: HDDM(make(ng.Compress(space))), "complex HCurl")
+    reject(lambda: HDDM(ng.BilinearForm(space)), "element matrices")
+    reject(lambda: HDDM(make(space, condense=True)), "static condensation")
+    reject(lambda: HDDM(make(ng.HCurl(mesh_case(True), complex=True, definedon="absent"))), "free DOF")
+    u, v = space.TnT()
+    asym = ng.BilinearForm(space)
+    asym += u[0] * v[1] * ng.dx
+    reject(lambda: HDDM(asym), "symmetric matrix")
+    tiny = ng.BilinearForm(space)
+    tiny += 1e-15 * u[0] * v[1] * ng.dx
+    reject(lambda: HDDM(tiny), "symmetric matrix")
+    real = ng.BilinearForm(space)
+    real += (ng.curl(u)*ng.curl(v) + u*v)*ng.dx
+    insulating_solver = HDDM(real)
+    zero = ng.CreateVVector(space.ndof, complex=True)
+    zero.FV().NumPy()[:] = 0
+    endpoints = {
+        tuple(sorted(vertex.nr for vertex in mesh[edge].vertices)): space.GetDofNrs(edge)[0]
+        for edge in mesh.edges
+    }
+    a,b,c = sorted(vertex.nr for vertex in list(next(iter(mesh.Elements())).vertices)[:3])
+    for edge, sign in [((a,b),1), ((b,c),1), ((a,c),-1)]:
+        zero.FV().NumPy()[endpoints[edge]] = sign
+    values = zero.FV().NumPy()
+    tiny = next(i for pair, i in endpoints.items() if not set(pair) & {a, b, c})
+    values[tiny] = np.finfo(float).eps / 4
+    insulating_solver.Solve(zero)
+    assert insulating_solver.SourceDivergence == 0
+    values[endpoints[a,b]] = (1 + .000999) / (1 - .000999)
+    insulating_solver.Solve(zero)
+    assert abs(insulating_solver.SourceDivergence - .000999) < 1e-14
+    values[endpoints[a,b]] = (1 + .001001) / (1 - .001001)
+    reject(lambda: insulating_solver.Solve(zero), "exceeds limit")
+    assert abs(insulating_solver.SourceDivergence - .000999) < 1e-14
+    order1 = ng.HCurl(mesh, order=1, type1=False, complex=True)
+    a,b = order1.TnT()
+    real_order1 = ng.BilinearForm(order1)
+    real_order1 += a*b*ng.dx
+    reject(lambda: HDDM(real_order1), "gradientdomains")
+    bad = ng.BilinearForm(space)
+    bad += float("nan") * u * v * ng.dx
+    reject(lambda: HDDM(bad), "finite element matrix")
+    for enabled in (True, False):
+        higher = ng.HCurl(mesh, order=2, complex=True, gradientdomains=[int(enabled)])
+        a, b = higher.TnT()
+        insulating = ng.BilinearForm(higher)
+        insulating += (ng.curl(a) * ng.curl(b) + a*b) * ng.dx
+        if enabled:
+            reject(lambda: HDDM(insulating), "gradientdomains")
+        else:
+            HDDM(insulating)
+    solver=HDDM(make(space))
+    reject(lambda: solver.Solve(ng.CreateVVector(1, complex=True)), "got length 1")
+    vec=ng.CreateVVector(space.ndof, complex=True)
+    vec.FV().NumPy()[:] = np.nan
+    reject(lambda: solver.Solve(vec), "finite RHS")
+
+
+def test_stale_form_and_parameter():
+    mesh = mesh_case(False)
+    space = ng.HCurl(mesh, order=0, complex=True)
+    u, v = space.TnT()
+    coefficient = ng.Parameter(1)
+    form = ng.BilinearForm(space)
+    form += (ng.curl(u) * ng.curl(v) + (coefficient + 2j) * u * v) * ng.dx
+    rhs = ng.LinearForm(space)
+    rhs += ng.CF((1, 2, 3)) * v * ng.dx
+    form.Assemble()
+    rhs.Assemble()
+    solver = HDDM(form)
+    solver.Solve(rhs.vec)
+    coefficient.Set(5)
+    form.Assemble()
+    with pytest.raises(ValueError, match="assembled again"):
+        solver.Solve(rhs.vec)
+    coefficient.Set(4)
+    with pytest.raises(RuntimeError, match="residual check"):
+        HDDM(form).Solve(rhs.vec)
