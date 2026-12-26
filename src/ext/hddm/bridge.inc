@@ -122,6 +122,7 @@ public:
                 endpoints[d] = {0, 0};
             }
         }
+        const bool no_gradients = std::get<1>(space->GetCArgs()).GetDefineFlag("nograds");
         matrices = ElementMatrices(form, 0, int(mesh->GetNE()));
         check_vertex.assign(points.size(), 1);
         std::vector<unsigned char> seen(points.size(), 0);
@@ -150,7 +151,7 @@ public:
                 seen[vertices[k]] = 1;
                 if (imaginary) check_vertex[vertices[k]] = 0;
             }
-            if (space->GetOrder() >= 1 && !hcurl->GetNoGrads() && !imaginary && (gradients.Size() == 0 ||
+            if (space->GetOrder() >= 1 && !no_gradients && !imaginary && (gradients.Size() == 0 ||
                 gradients.Test(mesh->GetElIndex(ElementId(VOL, int(e))))))
                 throw std::invalid_argument("Expected gradientdomains to disable higher-order gradients in nonconducting element " + std::to_string(e));
             offset += width * width;
