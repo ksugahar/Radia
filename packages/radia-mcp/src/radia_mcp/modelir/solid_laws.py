@@ -104,6 +104,15 @@ def _study_fields(stage, study, fields):
     return fields
 
 
+def _equal_displacement(boundary):
+    name = "boundary:equalDisplacement"
+    if _value(boundary, "boundary:kind") != "fixed_displacement":
+        _fail(boundary, name, "requires boundary:kind fixed_displacement")
+    mask = _value(boundary, "boundary:displacementComponentMask")
+    if mask is None or len(mask) != 3 or all(mask):
+        _fail(boundary, name, "requires an authored three-component mask with at least one false")
+
+
 def _rigid_coupling(stage, boundary, studies):
     for path in _targets(boundary, "boundary:field"):
         field = _prim(stage, path)
@@ -196,6 +205,8 @@ def validate_solid_laws(stage):
             _paired_spring(stage, prim)
         if current_rules and _value(prim, "boundary:kind") == "rigid_coupling":
             _rigid_coupling(stage, prim, studies)
+        if current_rules and _value(prim, "boundary:equalDisplacement") is True:
+            _equal_displacement(prim)
         if _value(prim, "boundary:kind") == "joint_load":
             _joint_load(stage, prim)
         else:

@@ -150,3 +150,56 @@ def assert_solve_refusal(monkeypatch, tmp_path, stage, feature):
 def test_solve_refuses_rigid_coupling(rigid, monkeypatch, tmp_path):
     stage, _ = rigid
     assert_solve_refusal(monkeypatch, tmp_path, stage, "rigid_coupling")
+
+
+
+@pytest.fixture
+def equal(solid):
+    stage, boundary = solid
+    assert stage.GetPrimAtPath("/Model/Static").GetAttribute("study:inertiaRelief").Clear()
+    assert boundary.GetAttribute("boundary:kind").Set("fixed_displacement")
+    assert boundary.GetAttribute("boundary:equalDisplacement").Set(True)
+    assert boundary.GetAttribute("boundary:displacementComponentMask").Set([True, False, True])
+    return stage, boundary
+
+
+def test_shared_displacement_reactions(equal):
+    stage, _ = equal
+    validate_laws(stage)
+    stiffness = np.diag([2, 6])
+    load = np.array([1, 3]) + np.array([2, -2])
+    shared = np.ones(2)
+    displacement = (shared @ load) / (shared @ stiffness @ shared)
+    reactions = stiffness @ (shared * displacement) - load
+    assert displacement == pytest.approx(0.5)
+    assert reactions == pytest.approx([-2, 2])
+
+
+@pytest.mark.parametrize("case", ["wrong_kind", "missing", "short", "all_prescribed"])
+def test_equal_displacement_refusals(equal, case):
+    stage, boundary = equal
+    mask = boundary.GetAttribute("boundary:displacementComponentMask")
+    if case == "wrong_kind":
+        assert boundary.GetAttribute("boundary:kind").Set("uniform_displacement")
+    elif case == "missing":
+        assert mask.Clear()
+    else:
+        assert mask.Set([True] if case == "short" else [True, True, True])
+    with pytest.raises(ValueError, match="boundary:equalDisplacement"):
+        validate_laws(stage)
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.1.0")
+    validate_laws(stage)
+
+
+@pytest.mark.parametrize("enabled", [None, False])
+def test_equal_displacement_disabled(equal, enabled):
+    stage, boundary = equal
+    assert boundary.GetAttribute("boundary:displacementComponentMask").Clear()
+    attr = boundary.GetAttribute("boundary:equalDisplacement")
+    assert attr.Clear() if enabled is None else attr.Set(enabled)
+    validate_laws(stage)
+
+
+def test_solve_refuses_equal_displacement(equal, monkeypatch, tmp_path):
+    stage, _ = equal
+    assert_solve_refusal(monkeypatch, tmp_path, stage, "boundary:equalDisplacement=true")

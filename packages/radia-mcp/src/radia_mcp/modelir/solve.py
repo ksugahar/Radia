@@ -212,6 +212,9 @@ def _solve_modelir(path, out_path, handles):
             relationship = prim.GetRelationship(name)
             if relationship and relationship.HasAuthoredTargets():
                 unsupported.add(feature)
+        equal = prim.GetAttribute("boundary:equalDisplacement")
+        if current_rules and equal and equal.Get() is True:
+            unsupported.add("boundary:equalDisplacement=true")
         kind = prim.GetAttribute("boundary:kind")
         if current_rules and kind:
             if (kind.Get() == "normal_particle_velocity"

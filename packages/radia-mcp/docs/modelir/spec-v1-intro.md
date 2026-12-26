@@ -1349,6 +1349,22 @@ default is zero. The support reactions balance the resultant force and
 the moment about p. If an eigenfrequency study has a remote force without
 stated prestress, the reader reports that the force is omitted from the result.
 
+## Equal displacement
+
+In ModelIR 1.2, on `fixed_displacement`, each true entry of
+`boundary:displacementComponentMask` prescribes the corresponding
+`boundary:displacement` component. With `boundary:equalDisplacement = true`,
+the mask must be authored with three entries and at least one false entry.
+Each false component has one unknown value shared by all supports of the
+record. Its summed reaction is zero, so the shared value balances the loads
+on those supports. Other records can load the same supports.
+
+With the option false or absent, unmasked components are free at each
+point. The `uniform_displacement` kind shares all three components and
+prescribes none. Components use global axes. There is no boundary-local
+frame for this kind, and a reader refuses a local-frame interpretation of
+equal displacement.
+
 ## Structural joint load and thermoelastic damping
 
 A `joint_load` uses `boundary:supports` for the primary supports and
