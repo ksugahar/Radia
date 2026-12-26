@@ -181,12 +181,17 @@ public:
     /// Update preconditioner with current matrix values.
     /// Geometry (G, Pi, transposes, work vectors) is preserved.
     /// Rebuilds: A_bc, Galerkin projections, AMG hierarchies, l1 norms.
+    size_t GetMatrixVersion() const { return matrix_version_; }
+
     void Update() {
         RequireSerialSetup();
         mult_count_ = 0;
         t_smooth_ = t_grad_ = t_nodal_ = t_bc_ = 0;
         t_residual_ = t_restrict_ = t_auxiliary_ = t_prolong_ = 0;
+        ++matrix_version_;
+        matrix_ready_ = false;
         RebuildMatrix();
+        matrix_ready_ = true;
     }
 
     /// Update with a new system matrix, then rebuild.
@@ -253,6 +258,7 @@ public:
 
     /// Apply one AMS V-cycle: cycle_type=1 -> "01210"
     void Mult(const BaseVector& b, BaseVector& x) const override {
+        if (!matrix_ready_) throw std::runtime_error("AMS requires a successful Update before Mult");
         using clock = std::chrono::high_resolution_clock;
         auto tp = clock::now();
         auto elapsed = [&]() {
@@ -384,6 +390,8 @@ private:
     int subspace_solver_;  // 0=AMGPreconditioner, 1=SparseCholesky
     double amg_theta_;     // AMG strength threshold (preserved for Update)
     const bool beta_zero_; // Pure curl-curl: omit G correction and its hierarchy.
+    size_t matrix_version_ = 0;
+    bool matrix_ready_ = true;
     const bool reuse_hierarchy_; // Update(): frozen AMG coarsening, refreshed Galerkin matrices.
     const bool mixed_precision_; // Residual SpMVs inside the cycle read float32 value mirrors.
     // Empty gradient rows are dofs outside the edge space (e.g. BDDC wirebasket

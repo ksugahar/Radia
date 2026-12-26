@@ -10,7 +10,7 @@
 ///
 /// Key optimization: fine-level SpMV is memory-bandwidth-bound. Loading matrix
 /// row data once and processing both Re and Im halves the bandwidth cost.
-/// AMG V-cycles (coarse levels) remain sequential per Re/Im.
+/// AMG auxiliary cycles can apply the hierarchy to both right-hand sides together.
 
 #ifndef RADIA_AMS_COMPLEX_COMPACT_AMS_HPP
 #define RADIA_AMS_COMPLEX_COMPACT_AMS_HPP
@@ -26,10 +26,9 @@ namespace ngla {
 
 /// Complex Compact AMS preconditioner with fused Re/Im SpMV.
 ///
-/// Fine-level operations (l1-Jacobi, residual, restrict, prolongate) process
-/// Re and Im simultaneously in a single pass over matrix rows. This halves
-/// memory bandwidth for these operations. Coarse-level AMG V-cycles run
-/// sequentially (Re then Im) using the shared AMSPreconditioner hierarchy.
+/// Fine-level block Gauss-Seidel, residuals, restriction and prolongation
+/// process both real and imaginary components together. Auxiliary AMG cycles
+/// share the real hierarchy.
 class ComplexAMSPreconditioner : public BaseMatrix {
 public:
     ComplexAMSPreconditioner(
@@ -135,6 +134,8 @@ public:
     }
 
     void Mult(const BaseVector& f, BaseVector& u) const override {
+        if (!edge_cache_ready_ || edge_cache_version_ != ams_->GetMatrixVersion())
+            throw std::runtime_error("Complex AMS requires a successful complex Update before Mult");
         auto fv_f = f.FVComplex();
 
         auto b_re = b_re_->FVDouble();
@@ -235,12 +236,15 @@ private:
     // Balance edge sweeps by stored entries across the target blocks.
     static constexpr int kTargetEdgeBlocks = 64;
     std::vector<int> gs_owner_;
+    bool edge_cache_ready_ = false;
+    size_t edge_cache_version_ = 0;
     void RebuildEdgeSmoother() {
         gs_.clear();
         BuildBlocks();
     }
 
     void BuildBlocks() {
+        edge_cache_ready_ = false;
         ngcore::RegionTaskManager tasks;
         const auto& A = ams_->GetAbc();
         gta_ = dynamic_pointer_cast<SparseMatrix<double>>(MatMult(ams_->GetGradT(), A));
@@ -261,11 +265,14 @@ private:
                 for (int k = 0; k < cols.Size(); k++) if (owner[cols[k]] >= 0 && owner[cols[k]] != int(b)) { g.col.push_back(cols[k]); g.val.push_back(vals[k]); o += std::abs(vals[k]); }
                 g.in.push_back(g.col.size());
                 double l1 = d + 0.5 * o; if (l1 <= 4. / 3. * d) l1 = d;
+                if (d < 0) throw std::runtime_error("Negative AMS smoother diagonal at row " + std::to_string(e));
                 g.d.push_back(d); g.dinv.push_back(l1 > 0 ? 1 / l1 : 1.0);
             }
             for (auto* z : {&g.zr, &g.zi, &g.wr, &g.wi}) z->resize(g.row.size());
         }, int(gs_.size()));
         std::vector<int>().swap(gs_owner_);
+        edge_cache_version_ = ams_->GetMatrixVersion();
+        edge_cache_ready_ = true;
     }
     // zr, zi = b - (earlier rows) x after a forward sweep, reused by the backward sweep that follows it
     void GSForwardFromZero(const double* br, double* xr, const double* bi, double* xi) const {

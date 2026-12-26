@@ -1,6 +1,7 @@
 """Checks for rows handled by the CPU AMG smoother."""
 
 import numpy as np
+import pytest
 
 from ngsolve import SetNumThreads, TaskManager
 from radia.ngsolve_sparse import RealSparseMatrixType
@@ -34,7 +35,7 @@ def test_diagonally_dominant_row_does_not_interpolate():
 
 
 def test_complex_update_rebuilds_edge_smoother():
-    """Guards: A changed auxiliary matrix refreshes both complex edge sweeps and gradient restriction.
+    """Guards: A changed auxiliary matrix refreshes complex caches, and a real-only update invalidates them.
     Assumes: Rebuilding from the same geometry and coefficients gives the same preconditioner.
     """
     from ngsolve import BilinearForm, HCurl, curl, dx
@@ -55,10 +56,13 @@ def test_complex_update_rebuilds_edge_smoother():
     )
     updated = ams.ComplexAMSPreconditioner(a_real_mat=initial.mat, **options)
     expected = ams.ComplexAMSPreconditioner(a_real_mat=changed.mat, **options)
-    updated.Update(changed.mat)
     rhs = updated.CreateColVector()
     values = np.arange(space.ndof)
     rhs.FV().NumPy()[:] = np.sin(values) + 1j * np.cos(values)
+    updated.real.Update(changed.mat)
+    with TaskManager(), pytest.raises(RuntimeError, match="successful complex Update"):
+        updated.Mult(rhs, updated.CreateColVector())
+    updated.Update(changed.mat)
     with TaskManager():
         actual = (updated * rhs).Evaluate()
         reference = (expected * rhs).Evaluate()

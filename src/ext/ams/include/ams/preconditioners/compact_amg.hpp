@@ -9,7 +9,7 @@
 /// NGSolve's SparseMatrix, TaskManager, and InverseMatrix infrastructure.
 /// CPU builds use TaskManager; the GPU snapshot adapter may select OpenMP.
 ///
-/// Algorithm: Classical AMG with PMIS coarsening + direct interpolation + l1-GS smoother.
+/// Algorithm: Classical AMG with PMIS coarsening + extended+i interpolation and l1 smoothing.
 /// PMIS coarsening reference: doi:10.1137/040615729.
 
 #ifndef RADIA_AMS_COMPACT_AMG_HPP
@@ -627,6 +627,7 @@ public:
         else if (in_place) FillBCModifiedValues(*mat_, *freedofs_, *fine.A);
         else fine.A = CreateBCModifiedMatrix(*mat_, *freedofs_);
         ComputeL1Norms(*fine.A, fine.l1_norms);
+        if (!fine.gs.empty()) BuildLevelBlocks(fine, false);
         for (size_t l = 0; l + 1 < levels_.size(); l++) {
             auto& cur = levels_[l];
             if (!cur.P || !cur.Pt)
@@ -643,6 +644,7 @@ public:
                 in_place_products_++;
             }
             ComputeL1Norms(*next.A, next.l1_norms);
+            if (!next.gs.empty()) BuildLevelBlocks(next, false);
         }
         }
         if (HasCoarseSolve(levels_.back())) FactorCoarsest();
@@ -670,6 +672,7 @@ public:
             auto& lev = levels_[l];
             const auto rows = FlaggedRows(flags);
             RefreshRowNorms(lev, rows);
+            if (!rows.empty() && !lev.gs.empty()) BuildLevelBlocks(lev, false);
             if (l + 1 == levels_.size()) { coarsest_changed = !rows.empty(); break; }
             if (!lev.P || !lev.Pt)
                 throw std::runtime_error("AMGPreconditioner::RefreshRows: level without interpolation");
@@ -1017,8 +1020,11 @@ private:
 
         // Build row_ptr
         S.row_ptr[0] = 0;
-        for (int i = 0; i < n; i++)
+        for (int i = 0; i < n; i++) {
+            if (row_count[i] > std::numeric_limits<int>::max() - S.row_ptr[i])
+                throw std::overflow_error("AMG strength graph exceeds the CSR offset limit");
             S.row_ptr[i + 1] = S.row_ptr[i] + row_count[i];
+        }
 
         // Pass 2: fill col_idx
         S.col_idx.resize(S.row_ptr[n]);
@@ -1178,7 +1184,7 @@ private:
     // Classical Direct Interpolation
     // =====================================================================
 
-    // Extended+i interpolation (doi:10.1088/1742-6596/78/1/012017), at most 4 entries per row, row sum kept.
+    // Extended+i interpolation (doi:10.1002/nla.559), at most 4 entries per row, row sum kept.
     shared_ptr<SparseMatrix<double>> BuildExtendedInterp(const SparseMatrix<double>& A, const CSRGraph& S,
                                                          const std::vector<int>& cf, int nc) const {
         constexpr int K = 4;
@@ -1276,9 +1282,9 @@ private:
         }
         std::vector<int> owner(n, -1), at(n, 0);
         for (size_t b = 0; b < lev.order.size(); b++) for (size_t h = 0; h < lev.order[b].size(); h++) { owner[lev.order[b][h]] = int(b); at[lev.order[b][h]] = int(h); }
-        lev.gs.resize(lev.order.size());
-        ParallelFor(lev.gs.size(), [&](size_t b) {
-            auto& g = lev.gs[b]; g.row = lev.order[b]; g.in.push_back(0);
+        std::vector<Level::GSBlock> blocks(lev.order.size());
+        ParallelFor(blocks.size(), [&](size_t b) {
+            auto& g = blocks[b]; g.row = lev.order[b]; g.in.push_back(0);
             for (int i : g.row) {
                 auto cols = A.GetRowIndices(i); auto vals = A.GetRowValues(i); double d = 0, o = 0;
                 for (int k = 0; k < cols.Size(); k++) if (cols[k] == i) d = vals[k]; else if (vals[k] != 0 && owner[cols[k]] == int(b) && at[cols[k]] < at[i]) { g.col.push_back(cols[k]); g.val.push_back(vals[k]); }
@@ -1288,10 +1294,12 @@ private:
                 for (int k = 0; k < cols.Size(); k++) if (vals[k] != 0 && owner[cols[k]] != int(b)) { g.col.push_back(cols[k]); g.val.push_back(vals[k]); o += std::abs(vals[k]); }
                 g.in.push_back(g.col.size());
                 double l1 = d + 0.5 * o; if (l1 <= 4. / 3. * d) l1 = d;
+                if (d < 0) throw std::runtime_error("Negative AMG smoother diagonal at row " + std::to_string(i));
                 g.d.push_back(d); g.dinv.push_back(l1 > 0 ? 1 / l1 : 1.0);
             }
             g.z1.resize(g.row.size()); g.z2.resize(g.row.size());
         });
+        lev.gs.swap(blocks);
     }
     // b - A x right after the forward sweep from zero: only the later rows and the other blocks are read
     void LevelResidualAfterForward(const Level& lev, const BaseVector& x1, BaseVector& r1, const BaseVector& x2, BaseVector& r2) const {
@@ -1306,7 +1314,7 @@ private:
         };
         if (lev.gs.size() == 1) f(0); else ngcore::ParallelFor(ngcore::T_Range<size_t>(0, lev.gs.size()), f, int(lev.gs.size()));
     }
-    void LevelGS(const Level& lev, const BaseVector& b1, BaseVector& x1, const BaseVector& b2, BaseVector& x2, bool from_zero) const {
+    void LevelGS(const Level& lev, const BaseVector& b1, BaseVector& x1, const BaseVector& b2, BaseVector& x2, bool from_zero, bool forward) const {
         const double* br = b1.FVDouble().Data(); const double* bi = b2.FVDouble().Data(); double* xr = x1.FVDouble().Data(); double* xi = x2.FVDouble().Data();
         auto run = [&](auto&& f) {
             if (lev.gs.size() == 1) f(lev.gs[0]);
@@ -1334,7 +1342,8 @@ private:
         });
         run([&](const Block& g) {
             const int* col = g.col.data(); const double* val = g.val.data();
-            for (size_t i = g.row.size(); i-- > 0; ) {
+            for (size_t step = 0; step < g.row.size(); ++step) {
+                const size_t i = forward ? step : g.row.size() - 1 - step;
                 const int e = g.row[i]; double sr = g.z1[i] - g.d[i] * xr[e], si = g.z2[i] - g.d[i] * xi[e];
                 for (size_t k = g.in[i]; k < g.off[i]; k++) { sr -= val[k] * xr[col[k]]; si -= val[k] * xi[col[k]]; }
                 xr[e] += sr * g.dinv[i]; xi[e] += si * g.dinv[i];
@@ -2003,9 +2012,9 @@ private:
             return;
         }
 
-        // Pre-smooth: fused l1-Jacobi (x enters as zero: the first sweep is b / l1)
+        // Pre-smooth from zero with forward block sweeps or the selected symmetric smoother.
         for (int s = 0; s < num_smooth_; s++)
-            DualL1JacobiSmooth(level, b1, x1, b2, x2, s == 0);
+            DualL1JacobiSmooth(level, b1, x1, b2, x2, s == 0, true);
 
         // Fused residual
         auto& res1 = *lev.residual;
@@ -2030,7 +2039,7 @@ private:
         // Fused prolongate: x += P * e_c
         DualMultAdd(*lev.P, ec1, x1, ec2, x2, lev.P->Height());
 
-        // Post-smooth: fused l1-Jacobi
+        // Post-smooth with the transpose sweeps.
         for (int s = 0; s < num_smooth_; s++)
             DualL1JacobiSmooth(level, b1, x1, b2, x2);
         charge();
@@ -2039,7 +2048,7 @@ private:
     /// Fused l1-Jacobi smooth for two RHS: two-phase (residual then update)
     void DualL1JacobiSmooth(int level, const BaseVector& b1, BaseVector& x1,
                             const BaseVector& b2, BaseVector& x2,
-                            bool initially_zero = false) const {
+                            bool initially_zero = false, bool forward = false) const {
         if (level == 0 && !line_blocks_.empty()) {
             // The same symmetric line smoother on each right-hand side keeps
             // the dual cycle equal to two real cycles (complex symmetry for COCR).
@@ -2048,7 +2057,7 @@ private:
             return;
         }
         auto& lev = levels_[level];
-        if (!lev.gs.empty()) { LevelGS(lev, b1, x1, b2, x2, initially_zero); return; }
+        if (!lev.gs.empty()) { LevelGS(lev, b1, x1, b2, x2, initially_zero, forward); return; }
         auto fv_x1 = x1.FVDouble();
         auto fv_x2 = x2.FVDouble();
         int n = lev.ndof;
