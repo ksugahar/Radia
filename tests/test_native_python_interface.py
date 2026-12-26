@@ -155,6 +155,19 @@ def test_cuda_bem_checks_geometry_before_device_use():
         bem.solve_weak([0, 0, 0], [], [], [], [], [], [], [],
                        bem.Excitation(), 1, np.empty(0, dtype=np.complex128))
 
+@pytest.mark.parametrize("name, dtype", [
+    ("row", np.int64), ("col", np.float64), ("val", np.float32), ("smoother", np.float32),
+])
+def test_cuda_amg_does_not_convert_a_hierarchy(name, dtype):
+    """Guards: a cast would wrap 64-bit or truncate float indices without a message."""
+    level = {"a": {"n": 1, "m": 1, "row": np.array([0, 1], np.int32),
+                   "col": np.array([0], np.int32), "val": np.ones(1)}, "smoother": np.ones(1)}
+    owner = level if name in level else level["a"]
+    owner[name] = owner[name].astype(dtype)
+    with pytest.raises(ValueError, match="exact dtype"):
+        cuda_binding("_gpu_resident_amg").Resident([level], np.ones((1, 1)))
+
+
 @pytest.mark.parametrize("integer, real, boolean", [
     (1, 1.0, False),
     (np.int64(1), np.float64(1), True),

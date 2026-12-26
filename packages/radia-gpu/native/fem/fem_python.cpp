@@ -129,8 +129,11 @@ public:
             BddcGroupInput input;
             input.nw = py::cast<int>(d["nw"]);
             input.ni = py::cast<int>(d["ni"]);
+            if (input.nw < 0 || input.ni < 0) throw py::value_error("local dof counts cannot be negative");
             input.wb_local = arrays.get<int>(d["wb_local"], input.nw, "wb_local");
             input.int_local = arrays.get<int>(d["int_local"], input.ni, "int_local");
+            if ((input.nw && !input.wb_local) || (input.ni && !input.int_local))
+                throw py::value_error("wb_local and int_local are required");
             inputs.push_back(input);
         }
         const int* wb = arrays.get<int>(wb_of_dof, n_, "wb_of_dof");
@@ -171,6 +174,7 @@ public:
         Arrays arrays;
         const double* re = arrays.get<double>(x_re, n_, "x_re");
         const double* im = arrays.get<double>(x_im, n_, "x_im");
+        if (!re || (complex_ && !im)) throw py::value_error("probe input is required");
         radia::MutableNumpyArray<double> y_re = vector_of(n_), y_im = vector_of(complex_ ? n_ : 0);
         double* out_re = y_re.data();
         double* out_im = y_im.data();

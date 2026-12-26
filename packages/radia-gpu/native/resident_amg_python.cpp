@@ -17,8 +17,10 @@ template <class T> std::vector<T> array(const radia::ConstNumpyArray<T>& a) {
 }
 template <class T> std::vector<T> array(nb::handle o) {
   radia::ConstNumpyArray<T> a;
-  if (!nb::try_cast(o, a))
-    throw std::invalid_argument("contiguous typed vector required");
+  // No conversion: a cast would wrap 64-bit or truncate float indices.
+  if (!nb::try_cast(o, a, false))
+    throw std::invalid_argument(
+        "contiguous typed vector of the exact dtype required");
   return array(a);
 }
 AmgCSR csr(nb::dict d) {
@@ -132,7 +134,8 @@ struct Resident {
 NB_MODULE(RADIA_AMG_PYTHON_MODULE, m) {
   using Resident = radia_gpu_resident_amg_python::Resident;
   nb::class_<Resident>(m, "Resident")
-      .def(nb::init<nb::list, radia::ConstNumpyArray<double>>())
+      .def(nb::init<nb::list, radia::ConstNumpyArray<double>>(),
+           nb::arg("levels"), nb::arg("coarse_inverse").noconvert())
       .def("solve", &Resident::solve, nb::arg("rhs").noconvert(),
            nb::arg("tolerance") = 1e-12, nb::arg("max_iterations") = 10000)
       .def("close", &Resident::close);

@@ -56,6 +56,8 @@ using MutableNumpyArray = nanobind::ndarray<nanobind::numpy, T, nanobind::c_cont
 template <typename T>
 MutableNumpyArray<T> NumpyOutput(std::initializer_list<std::ptrdiff_t> shape) {
     namespace nb = nanobind;
+    static_assert(std::is_same_v<T, double> || std::is_same_v<T, int> ||
+                  std::is_same_v<T, std::complex<double>>);
     nb::list dims;
     for (auto dim : shape) dims.append(dim);
     const auto dtype = std::is_same_v<T, double> ? "float64" :
@@ -77,5 +79,9 @@ auto CheckedNumpyView(const nanobind::ndarray<Args...>& array) {
         throw nanobind::value_error("array has the wrong number of dimensions");
     return array.template view<nanobind::ndim<Rank>>();
 }
+
+// The view does not own the data, so the array must outlive it.
+template <std::size_t Rank, typename... Args>
+auto CheckedNumpyView(const nanobind::ndarray<Args...>&&) = delete;
 
 }  // namespace radia

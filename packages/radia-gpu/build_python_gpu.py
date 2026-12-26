@@ -394,7 +394,7 @@ def main():
         nb_root = Path(nanobind.__file__).resolve().parent
         nb_includes = [nb_root / "include", nb_root / "ext/robin_map/include"]
         header_hashes = {p.relative_to(nb_root).as_posix(): sha(p)
-                         for directory in nb_includes for p in directory.rglob("*") if p.is_file()}
+                         for directory in (*nb_includes, nb_root / "src") for p in directory.rglob("*") if p.is_file()}
     if nanobind_modules.intersection(args.components) and not args.compile_only:
         nb_source = nb_root / "src/nb_combined.cpp"
         nanobind_object = out / ("nanobind.obj" if windows else "nanobind.o")
