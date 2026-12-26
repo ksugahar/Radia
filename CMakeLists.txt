@@ -745,6 +745,7 @@ set(RADIA_PYBIND_SOURCES
 	${CMAKE_CURRENT_SOURCE_DIR}/src/lib/rad_hdiv_reduced_material_pybind.cpp
 	${CORE_DIR}/rad_hdiv_reduced_material.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/src/lib/rad_beam_transfer_pybind.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/src/lib/rad_beam_lie_map_pybind.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/src/lib/rad_beam_dynamics_pybind.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/src/lib/rad_beam_ngsolve.cpp
 )

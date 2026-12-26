@@ -100,6 +100,7 @@ extern "C" {
 #include "rad_planar_current_quadrature.h"
 #include "rad_parallel.h"        // NGSolve TaskManager thread policy
 #include "rad_beam_transfer_pybind.h" // Distributed R/T/U transfer attribution
+#include "rad_beam_lie_map_pybind.h" // Lie maps through order six
 #include "rad_beam_dynamics_pybind.h" // Native fields, Lorentz RHS, RK4/Boris tracking
 #include <core/taskmanager.hpp>  // ngcore::ParallelFor / TaskManager (HDiv-VIM batched field, obs-parallel)
 
@@ -2657,6 +2658,7 @@ NB_MODULE(_radia_pybind, m) {
 
     ExportBeamDynamics(m);
     ExportBeamTransfer(m);
+    ExportBeamLieMap(m);
 
     // Version info
     m.attr("__version__") = "1.4.0";

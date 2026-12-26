@@ -2,11 +2,10 @@
 Synthetic field of point charges (exactly curl- and divergence-free), varying along s, off the midplane.
 case bend: charges mirrored in y, curved planar orbit. case axis: charges with C2 symmetry about a
 straight axis: Bs, normal and skew harmonics."""
-import sys, subprocess, json
-from pathlib import Path
-from tempfile import TemporaryDirectory
+import sys, json
 import numpy as np
-exe,case,steps=sys.argv[1],sys.argv[2],int(sys.argv[3]); rng=np.random.default_rng(5)
+from radia.beam import LieMap
+case,steps=sys.argv[1],int(sys.argv[2]); rng=np.random.default_rng(5)
 L=.6; p0=1.0   # global: X,Y(up),Z(forward)
 if case=="bend":
     q=[];C=[]
@@ -65,23 +64,16 @@ def track(z):
     for _ in range(8): k=((Pe-r)@Te)/(u@Te); r,u=st(r,u,k); s+=k
     X=np.cross(up,Te); w=r-Pe; x,y=w@X,w@up; return np.array([x,m*(u@X),y,m*(u@up)+Ay(Pe,Te,x,y)/p0,s-L,d])
 base=np.array([.05,.03,.04,-.02,0,.03]); amp=[1,.5,.25]; S=[a*base for a in amp]
-lines=[f"{steps} {L!r} {1/p0!r} {len(S)}"]; fmt=lambda a:" ".join(repr(float(v)) for v in np.ravel(a))
-hs=[]
-for P,T in O:
-    t=taylor(P,T); hs.append(t[1,0,0]/p0); lines+= [repr(float(hs[-1]))]+[fmt(m) for m in t]
-lines+=[fmt(s) for s in S]
+F=np.array([taylor(P,T) for P,T in O]); hs=F[:,1,0,0]/p0
 t0=taylor(*O[steps]); X=np.cross(up,O[steps][1]); pt=.01*X-.013*up+O[steps][0]; bb=B(pt)
 print("Taylor check",[float(abs(sum(t0[i,a,b]*.01**a*(-.013)**b for a in range(8) for b in range(8))-bb@v)) for i,v in enumerate((X,up,O[steps][1]))])
 print("curvature min max",min(hs),max(hs),"orbit off-field max",max(float(np.hypot(*(B(P)@np.array([np.cross(up,T),up]).T*[1,0]))) for P,T in O))
 ref=[track(s) for s in S]; z0=track(np.zeros(6)); print("zero orbit defect",np.abs(z0).max())
-with TemporaryDirectory(dir=Path.cwd()) as tmp:
-    deck = Path(tmp) / "field.txt"
-    deck.write_text("\n".join(lines), encoding="ascii")
-    out = subprocess.run([exe, str(deck)], capture_output=True, text=True, check=True)
-print(out.stderr, end="")
 E={}
-for l in out.stdout.splitlines():
-    v=l.split(); o,k=int(v[0]),int(v[1]); a=np.array(v[2:],float); E.setdefault(o,{"poly":[],"track":[]}); E[o]["poly"].append(float(np.abs(a[:5]-ref[k][:5]).max())); E[o]["track"].append(float(np.abs(a[6:11]-ref[k][:5]).max()))
+for o in (2,4,6):
+    m=LieMap(F[:,:,:o+1,:o+1],L,p0,order=o)
+    E[o]={n:[float(np.abs((a-b)[:5]).max()) for a,b in zip(f(np.array(S)),ref)]
+          for n,f in (("poly",m.Evaluate),("track",lambda z,m=m:m.Track(z,midpoint_steps=16)))}
 for o,e in E.items():
     for n in e: print("order",o,n,["%.2e"%x for x in e[n]],"slopes",np.log2(np.array(e[n][:-1])/e[n][1:]).round(2))
 json.dump(E,open(f"verify3d-{case}{steps}.json","w"),indent=1)

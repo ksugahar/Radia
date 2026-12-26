@@ -1,7 +1,7 @@
 """Native charged-particle tracking and six-dimensional transfer maps.
 
 The numerical implementation lives in the Radia C++ core.  This module only
-normalizes NumPy inputs and exposes the checked pybind11 boundary.
+normalizes NumPy inputs and exposes the checked native bindings.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ from .beam_curvilinear import (
 
 # Thin owners of the native C++ tracking objects.  These aliases intentionally
 # keep all equations, field evaluation, stepping, and trajectory construction
-# below the pybind11 boundary.
+# below the native bindings.
 ParticleSpecies = _native.BeamParticleSpecies
 ReferenceParticle = _native.BeamReferenceParticle
 CartesianState = _native.BeamCartesianState
@@ -49,6 +49,7 @@ StepRecord = _native.BeamStepRecord
 TrajectorySummary = _native.BeamTrajectorySummary
 Trajectory = _native.BeamTrajectory
 Tracker = _native.BeamTracker
+LieMap = _native.BeamLieMap
 GridFunctionField = _native.BeamNGSolveGridFunctionField
 
 
@@ -434,6 +435,7 @@ __all__ = [
     "FieldSample",
     "GridFunctionField",
     "InvariantReport",
+    "LieMap",
     "LorentzEquation",
     "OrbitGaugeVectorPotential",
     "ParticleSpecies",
