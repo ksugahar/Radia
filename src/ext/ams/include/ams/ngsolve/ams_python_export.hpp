@@ -1009,7 +1009,7 @@ inline void ExportAMSPreconditioners(py::module& m) {
 Compact Algebraic Multigrid (AMG) Preconditioner.
 
 TaskManager-parallel AMG for scalar H1 problems. No external dependency.
-Uses PMIS coarsening + classical interpolation + l1-Jacobi smoother.
+Uses PMIS coarsening and extended+i interpolation. Single-RHS cycles use l1 Jacobi by default.
 
 Parameters:
 

@@ -152,22 +152,27 @@ public:
             b_im[i] = free ? fv_f[i].imag() : 0.0;
             x_re[i] = x_im[i] = 0.0;
         });
-        Tock(0);
         if (num_smooth_ > 0) {
             GSForwardFromZero(b_re.Data(), x_re.Data(), b_im.Data(), x_im.Data());
             GSBackwardInto(b_re.Data(), x_re.Data(), b_im.Data(), x_im.Data(), nullptr, false, true);
         }
         for (int sweep = 1; sweep < num_smooth_; ++sweep)
             SymmetricSmooth(b_re, x_re, b_im, x_im);
-        Tock(9);
+        Tock(0);
         FusedGradientCorrect(b_re, x_re, b_im, x_im);
-        if (cycle_type_ == 7)
+        if (cycle_type_ == 7) {
+            Tick();
             for (int sweep = 0; sweep < num_smooth_; ++sweep)
                 SymmetricSmooth(b_re, x_re, b_im, x_im);
+            Tock(0);
+        }
         FusedNodalCorrect(b_re, x_re, b_im, x_im);
-        if (cycle_type_ == 7)
+        if (cycle_type_ == 7) {
+            Tick();
             for (int sweep = 0; sweep < num_smooth_; ++sweep)
                 SymmetricSmooth(b_re, x_re, b_im, x_im);
+            Tock(0);
+        }
         FusedGradientCorrect(b_re, x_re, b_im, x_im);
         auto uo = u.FVComplex();
         Tick();
@@ -245,7 +250,9 @@ private:
 
     void BuildBlocks() {
         edge_cache_ready_ = false;
+#ifndef RADIA_AMS_SERIAL_AMS_SETUP
         ngcore::RegionTaskManager tasks;
+#endif
         const auto& A = ams_->GetAbc();
         gta_ = dynamic_pointer_cast<SparseMatrix<double>>(MatMult(ams_->GetGradT(), A));
         if (!gta_)
@@ -265,7 +272,7 @@ private:
                 for (int k = 0; k < cols.Size(); k++) if (owner[cols[k]] >= 0 && owner[cols[k]] != int(b)) { g.col.push_back(cols[k]); g.val.push_back(vals[k]); o += std::abs(vals[k]); }
                 g.in.push_back(g.col.size());
                 double l1 = d + 0.5 * o; if (l1 <= 4. / 3. * d) l1 = d;
-                if (d < 0) throw std::runtime_error("Negative AMS smoother diagonal at row " + std::to_string(e));
+                ValidateAMGSmootherRow(e, cols, vals);
                 g.d.push_back(d); g.dinv.push_back(l1 > 0 ? 1 / l1 : 1.0);
             }
             for (auto* z : {&g.zr, &g.zi, &g.wr, &g.wi}) z->resize(g.row.size());

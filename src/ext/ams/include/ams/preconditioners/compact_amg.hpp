@@ -23,6 +23,8 @@
 #include "../../../../../core/rad_blas.h"
 #endif
 #include <limits>
+#include <bit>
+#include <cstdint>
 #include <functional>
 #include <vector>
 #include <cmath>
@@ -36,6 +38,22 @@
 #include <tuple>
 
 namespace ngla {
+
+template<class Indices, class Values>
+inline void ValidateAMGSmootherRow(int row, const Indices& indices, const Values& values) {
+    double diagonal = 0;
+    bool coupled = false;
+    for (size_t i = 0; i < indices.Size(); ++i) {
+        const double value = values[i];
+        // Inspect the exponent even in builds that assume finite FP operands.
+        if ((std::bit_cast<uint64_t>(value) & 0x7ff0000000000000ULL) == 0x7ff0000000000000ULL)
+            throw std::runtime_error("Nonfinite AMS smoother coefficient at row " + std::to_string(row));
+        if (indices[i] == row) diagonal = value;
+        else coupled |= value != 0;
+    }
+    if (diagonal < 0 || (diagonal == 0 && coupled))
+        throw std::runtime_error("Invalid AMS smoother diagonal at row " + std::to_string(row));
+}
 
 // Keep NGSolve's sparse factorization, but visit its solve blocks in a fixed
 // order. Parallel microtasks otherwise atomically accumulate in varying order;
@@ -425,6 +443,7 @@ public:
         auto together = [](const std::vector<AMGPreconditioner*>& set, auto&& f) {
             ParallelFor(set.size(), [&](size_t i) { f(*set[i]); });
         };
+        for (auto* p : all) p->ready_ = false;
         for (auto* p : all) p->BuildBegin();
         std::vector<AMGPreconditioner*> active;
         for (auto* p : all) if (p->max_levels_ > 1 && p->levels_[0].ndof > p->min_coarse_) active.push_back(p);
@@ -440,12 +459,25 @@ public:
         }
         }
         for (auto* p : all) p->BuildFinish();
+        for (auto* p : all) p->ready_ = true;
     }
 
 private:
     struct BuildState { CSRGraph S; std::vector<int> cf, ranks; std::vector<double> priorities; std::vector<char> alone; } build_;
 
+    bool ready_ = false;
+
+    void RequireReady() const {
+        if (!ready_) throw std::runtime_error("AMG requires successful setup before application");
+    }
+
+    static void CheckGraphHeight(size_t height) {
+        if (height >= size_t(std::numeric_limits<int>::max()))
+            throw std::overflow_error("AMG graph height exceeds the CSR offset limit");
+    }
+
     void BuildBegin() {
+        CheckGraphHeight(mat_->Height());
         levels_.clear();
         setup_workers_ = 0;
         // Level 0: finest level
@@ -548,7 +580,6 @@ private:
 
             // 3. Build interpolation
             auto P = BuildExtendedInterp(*cur.A, S, cf_marker, nc);
-            BuildLevelBlocks(cur, false);
             phase(2);
             if (!P) return false;
 
@@ -572,6 +603,7 @@ private:
                 std::sort(sorted.begin(),sorted.end());
                 coarse_ids_.push_back(std::move(sorted));
             }
+            BuildLevelBlocks(cur);
             next_lev.ndof = nc;
             std::vector<int> id(cur.ndof, -1); int c = 0;
             for (int i = 0; i < cur.ndof; i++) if (cf_marker[i] == 1) id[i] = c++;
@@ -613,7 +645,8 @@ public:
     void Refresh(shared_ptr<SparseMatrix<double>> mat) {
         if (mat->Height() != mat_->Height() || mat->Width() != mat_->Width())
             throw std::invalid_argument("AMGPreconditioner::Refresh: matrix dimension changed");
-        if (levels_.empty()) { mat_ = mat; Setup(); return; }
+        if (!ready_) { mat_ = mat; Setup(); return; }
+        ready_ = false;
         {
 #ifndef RADIA_AMS_SERIAL_AMS_SETUP
         ngcore::RegionTaskManager tasks;
@@ -627,7 +660,7 @@ public:
         else if (in_place) FillBCModifiedValues(*mat_, *freedofs_, *fine.A);
         else fine.A = CreateBCModifiedMatrix(*mat_, *freedofs_);
         ComputeL1Norms(*fine.A, fine.l1_norms);
-        if (!fine.gs.empty()) BuildLevelBlocks(fine, false);
+        if (!fine.gs.empty()) BuildLevelBlocks(fine);
         for (size_t l = 0; l + 1 < levels_.size(); l++) {
             auto& cur = levels_[l];
             if (!cur.P || !cur.Pt)
@@ -644,11 +677,12 @@ public:
                 in_place_products_++;
             }
             ComputeL1Norms(*next.A, next.l1_norms);
-            if (!next.gs.empty()) BuildLevelBlocks(next, false);
+            if (!next.gs.empty()) BuildLevelBlocks(next);
         }
         }
         if (HasCoarseSolve(levels_.back())) FactorCoarsest();
         MirrorLevels();
+        ready_ = true;
         refresh_count_++;
     }
 
@@ -659,9 +693,10 @@ public:
     /// matrix changed. Row by row identical to a full Refresh. Returns false
     /// (nothing done) when this does not apply; the caller then uses Refresh.
     bool RefreshRows(shared_ptr<SparseMatrix<double>> mat, const std::vector<char>& changed) {
-        if (levels_.empty() || freedofs_ || mat != mat_ || levels_[0].A != mat_
+        if (!ready_ || freedofs_ || mat != mat_ || levels_[0].A != mat_
             || changed.size() != size_t(mat_->Height()))
             return false;
+        ready_ = false;
         bool coarsest_changed = false;
         {
 #ifndef RADIA_AMS_SERIAL_AMS_SETUP
@@ -672,7 +707,7 @@ public:
             auto& lev = levels_[l];
             const auto rows = FlaggedRows(flags);
             RefreshRowNorms(lev, rows);
-            if (!rows.empty() && !lev.gs.empty()) BuildLevelBlocks(lev, false);
+            if (!rows.empty() && !lev.gs.empty()) BuildLevelBlocks(lev);
             if (l + 1 == levels_.size()) { coarsest_changed = !rows.empty(); break; }
             if (!lev.P || !lev.Pt)
                 throw std::runtime_error("AMGPreconditioner::RefreshRows: level without interpolation");
@@ -686,6 +721,7 @@ public:
         }
         }
         if (HasCoarseSolve(levels_.back()) && coarsest_changed) FactorCoarsest();
+        ready_ = true;
         refresh_count_++;
         return true;
     }
@@ -783,6 +819,7 @@ public:
     AutoVector CreateColVector() const override { return mat_->CreateColVector(); }
 
     void Mult(const BaseVector& b, BaseVector& x) const override {
+        RequireReady();
         x = 0;
         VCycle(0, b, x);
 
@@ -806,6 +843,7 @@ public:
     /// Used by ComplexAMSPreconditioner for fused Re/Im processing.
     void DualMult(const BaseVector& b1, BaseVector& x1,
                   const BaseVector& b2, BaseVector& x2) const {
+        RequireReady();
         // Every level's first pre-smoothing sweep (or the coarsest direct
         // solve) assigns x, so the cycle needs no zeroed start.
         if (num_smooth_ < 1) { x1 = 0; x2 = 0; }
@@ -829,6 +867,7 @@ public:
     // Read-only numeric snapshot for explicit accelerator adapters. Setup,
     // coarsening and Galerkin assembly remain owned by this implementation.
     template <class Visitor> void VisitAcceleratorLevels(Visitor&& visit) const {
+        RequireReady();
         if (line_topology_)
             throw std::runtime_error("AMS accelerator snapshot does not support CPU line smoothing");
         if (mixed_precision_)
@@ -972,7 +1011,7 @@ private:
         int n = A.Height();
         CSRGraph S;
         S.n = n;
-        S.row_ptr.resize(n + 1);
+        S.row_ptr.resize(size_t(n) + 1);
 
         // Pass 1: count strong connections per row
         // Standard AMG strength for M-matrices / HCurl systems:
@@ -1156,7 +1195,7 @@ private:
         int n = G.n;
         CSRGraph Gt;
         Gt.n = n;
-        Gt.row_ptr.resize(n + 1, 0);
+        Gt.row_ptr.resize(size_t(n) + 1, 0);
 
         // Count entries per row in transpose
         for (int i = 0; i < n; i++)
@@ -1200,8 +1239,9 @@ private:
             }
         });
         ParallelForRange(n, [&](IntRange range) {
-            static thread_local std::vector<int> pos; static thread_local std::vector<int> cand; static thread_local std::vector<double> w;
-            if (pos.size() < size_t(n)) pos.assign(n, -1);
+            static thread_local std::vector<int> pos, cand;
+            static thread_local std::vector<double> w;
+            pos.assign(n, -1);
             for (auto ii : range) {
                 const int i = int(ii);
                 if (cf[i] == 1) { cnt[i] = 1; pc[size_t(i) * K] = coarse[i]; pv[size_t(i) * K] = 1.0; continue; }
@@ -1235,8 +1275,9 @@ private:
                     else m++;
                     if (at >= 0) { pv[o + at] = v; pc[o + at] = coarse[cand[c]]; }
                 }
-                for (int q = 0; q < m; q++) kept += pv[o + q];
-                if (kept != 0) for (int q = 0; q < m; q++) pv[o + q] *= all / kept;
+                double kept_abs = 0;
+                for (int q = 0; q < m; q++) { kept += pv[o + q]; kept_abs += std::abs(pv[o + q]); }
+                if (std::abs(kept) > std::sqrt(std::numeric_limits<double>::epsilon()) * kept_abs) for (int q = 0; q < m; q++) pv[o + q] *= all / kept;
                 for (int a = 1; a < m; a++) for (int b = a; b > 0 && pc[o + b] < pc[o + b - 1]; b--) { std::swap(pc[o + b], pc[o + b - 1]); std::swap(pv[o + b], pv[o + b - 1]); }
                 cnt[i] = m;
                 for (int c : cand) pos[c] = -1;
@@ -1274,7 +1315,7 @@ private:
                 }
             }
     }
-    void BuildLevelBlocks(Level& lev, bool) const {
+    void BuildLevelBlocks(Level& lev) const {
         const auto& A = *lev.A; const int n = A.Height();
         if (A.NZE() < kSerialWork && lev.order.size() > 1) {   // small level: one block, solved by one thread
             for (size_t b = 1; b < lev.order.size(); b++) lev.order[0].insert(lev.order[0].end(), lev.order[b].begin(), lev.order[b].end());
@@ -1293,8 +1334,8 @@ private:
                 g.off.push_back(g.col.size());
                 for (int k = 0; k < cols.Size(); k++) if (vals[k] != 0 && owner[cols[k]] != int(b)) { g.col.push_back(cols[k]); g.val.push_back(vals[k]); o += std::abs(vals[k]); }
                 g.in.push_back(g.col.size());
+                ValidateAMGSmootherRow(i, cols, vals);
                 double l1 = d + 0.5 * o; if (l1 <= 4. / 3. * d) l1 = d;
-                if (d < 0) throw std::runtime_error("Negative AMG smoother diagonal at row " + std::to_string(i));
                 g.d.push_back(d); g.dinv.push_back(l1 > 0 ? 1 / l1 : 1.0);
             }
             g.z1.resize(g.row.size()); g.z2.resize(g.row.size());
@@ -1684,7 +1725,7 @@ private:
         }
     }
 
-    /// l1-Jacobi sweep: x += r / l1_norm (fully parallel, no data dependency)
+    /// Factor a tridiagonal line operator.
     static bool TridiagonalLDL(const std::vector<double>& diag,
                               const std::vector<double>& off, double shift,
                               double guard, std::vector<double>& pivots,
@@ -2045,13 +2086,12 @@ private:
         charge();
     }
 
-    /// Fused l1-Jacobi smooth for two RHS: two-phase (residual then update)
+    /// Apply the selected smoother to both right-hand sides.
     void DualL1JacobiSmooth(int level, const BaseVector& b1, BaseVector& x1,
                             const BaseVector& b2, BaseVector& x2,
                             bool initially_zero = false, bool forward = false) const {
         if (level == 0 && !line_blocks_.empty()) {
-            // The same symmetric line smoother on each right-hand side keeps
-            // the dual cycle equal to two real cycles (complex symmetry for COCR).
+            // Apply the symmetric line smoother separately to both right-hand sides.
             ApplyLineSmoother(b1, x1, initially_zero);
             ApplyLineSmoother(b2, x2, initially_zero);
             return;

@@ -337,7 +337,7 @@ Hiptmair-Xu (2007) のHCurl系向け補助空間前処理を実装する。
 **AMS V-cycle** (cycle_type=1, パターン "01210"):
 
 ```
-1. FineSmooth     : l1-Jacobi on A_bc (fine HCurl grid)
+1. FineSmooth     : symmetric block Gauss-Seidel on A_bc (fine HCurl grid)
 2. GradCorrect    : G^T * A_bc * G  solved by AMGPreconditioner (H1 gradient space)
 3. NodalCorrect   : Pi_d^T * A_bc * Pi_d  solved by AMGPreconditioner x3 (H1 nodal, d=x,y,z)
 4. GradCorrect    : repeat

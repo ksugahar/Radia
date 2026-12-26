@@ -189,8 +189,9 @@ public:
         t_smooth_ = t_grad_ = t_nodal_ = t_bc_ = 0;
         t_residual_ = t_restrict_ = t_auxiliary_ = t_prolong_ = 0;
         ++matrix_version_;
+        const bool allow_reuse = matrix_ready_;
         matrix_ready_ = false;
-        RebuildMatrix();
+        RebuildMatrix(allow_reuse);
         matrix_ready_ = true;
     }
 
@@ -631,7 +632,7 @@ private:
     // RebuildMatrix: A_bc, Galerkin projections, AMG, l1 norms
     // Called on every Update() — geometry is preserved.
     // =====================================================================
-    void RebuildMatrix() {
+    void RebuildMatrix(bool allow_reuse = true) {
         setup_workers_ = 0;
         auto t_rebuild = std::chrono::high_resolution_clock::now();
 
@@ -645,7 +646,7 @@ private:
 #endif
             // A SparseMatrix never changes its pattern, so the matrix object
             // A_bc was last built from needs no comparison.
-            in_place = reuse_hierarchy_ && A_bc_ && A_Pix_ && A_Piy_ && A_Piz_
+            in_place = allow_reuse && reuse_hierarchy_ && A_bc_ && A_Pix_ && A_Piy_ && A_Piz_
                 && (beta_zero_ || A_G_)
                 && (mat_ == pattern_source_ || SameSparsityPattern(*mat_, *A_bc_));
             if (in_place) {
@@ -655,6 +656,10 @@ private:
                 std::vector<char> changed_edges;
                 if (freedofs_) FillBCModifiedValuesTracked(*mat_, *freedofs_, *A_bc_, changed_edges);
                 else { A_bc_ = mat_; changed_edges.assign(ndof_hc_, 1); }
+                ParallelFor(ndof_hc_, [&](size_t row) {
+                    if (changed_edges[row])
+                        ValidateAMGSmootherRow(int(row), A_bc_->GetRowIndices(row), A_bc_->GetRowValues(row));
+                });
                 changed_edges_ = changed_edges;
                 changed_nodes_ = AffectedGalerkinRows(*Pix_t_, changed_edges);
                 const auto node_rows = FlaggedRows(changed_nodes_);
@@ -787,7 +792,7 @@ private:
             auto existing = [](const shared_ptr<BaseMatrix>& solver) {
                 return dynamic_pointer_cast<AMGPreconditioner>(solver);
             };
-            const bool refresh = reuse_hierarchy_ && existing(B_Pix_) && existing(B_Piy_)
+            const bool refresh = allow_reuse && reuse_hierarchy_ && existing(B_Pix_) && existing(B_Piy_)
                 && existing(B_Piz_) && (beta_zero_ || existing(B_G_));
             shared_ptr<AMGPreconditioner> amg_G, amg_Pix, amg_Piy, amg_Piz;
             if (refresh) {
@@ -1030,17 +1035,37 @@ private:
     /// and the other endpoint of each of its edges, sorted.
     shared_ptr<SparseMatrix<double>> VertexEdgePattern() const {
         Array<int> counts(ndof_h1_);
-        ParallelFor(ndof_h1_, [&](size_t v) { counts[v] = int(Pix_t_->GetRowIndices(v).Size()) + 1; });
+        std::vector<std::vector<int>> neighbors(ndof_h1_);
+        std::atomic<bool> valid{true};
+        ParallelFor(ndof_h1_, [&](size_t v) {
+            auto& columns = neighbors[v];
+            columns.push_back(int(v));
+            for (int edge : Pix_t_->GetRowIndices(v)) {
+                auto indices = grad_->GetRowIndices(edge);
+                auto values = grad_->GetRowValues(edge);
+                int other = -1, nonzeros = 0;
+                bool contains_vertex = false;
+                for (size_t k = 0; k < indices.Size(); ++k) {
+                    if (values[k] == 0) continue;
+                    ++nonzeros;
+                    if (indices[k] == int(v)) contains_vertex = true;
+                    else other = indices[k];
+                }
+                if (nonzeros != 2 || !contains_vertex || other < 0) {
+                    valid = false;
+                    return;
+                }
+                columns.push_back(other);
+            }
+            std::sort(columns.begin(), columns.end());
+            columns.erase(std::unique(columns.begin(), columns.end()), columns.end());
+            counts[v] = int(columns.size());
+        });
+        if (!valid) return GalerkinPattern(*Pix_t_, *A_bc_, *Pix_);
         auto C = make_shared<SparseMatrix<double>>(counts, ndof_h1_);
         ParallelFor(ndof_h1_, [&](size_t v) {
             auto cols = C->GetRowIndices(v);
-            auto edges = Pix_t_->GetRowIndices(v);
-            cols[0] = int(v);
-            for (int a = 0; a < edges.Size(); a++) {
-                auto ends = grad_->GetRowIndices(edges[a]);
-                cols[a + 1] = ends[0] == int(v) ? ends[1] : ends[0];
-            }
-            std::sort(cols.Data(), cols.Data() + cols.Size());
+            std::copy(neighbors[v].begin(), neighbors[v].end(), cols.Data());
             C->GetRowValues(v) = 0.0;
         });
         return C;

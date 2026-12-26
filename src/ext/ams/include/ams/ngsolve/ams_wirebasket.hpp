@@ -11,7 +11,7 @@
 /// edge block is a lowest-order Nedelec operator whose kernel still holds the
 /// vertex gradients, so an AMS built on the mesh vertices can replace its
 /// direct factorization. The extra face dofs enter the same AMS as rows with
-/// an empty discrete gradient: its fine l1-Jacobi smoother covers them, the
+/// an empty discrete gradient: its fine smoother covers them, the
 /// auxiliary spaces do not. BDDC selects this through its own flag,
 /// `coarsetype="radia_ams"`, once the module is imported.
 ///

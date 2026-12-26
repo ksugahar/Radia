@@ -304,12 +304,7 @@ Re/Imを同時に処理することでバンド幅コストを半減させる。
 
 ### 8.4 AMG粗格子構築の計算量
 
-`BuildClassicalInterp()`（古典的補間行列構築）は各行について強結合列の
-非零パターンを走査するため、最悪計算量は**O(nnz^2/n)**となる。
-密な結合パターンを持つ行列（3D高次要素）では、粗視化のセットアップが支配的になりうる。
-
-現時点ではこのコストは許容範囲内であるが、大規模問題ではPMIS粗視化の品質
-（粗格子サイズ）とのトレードオフに注意が必要である。
+拡張補間（extended+i）は強結合を2段までたどって候補を求め、各行に最大4個の重みを保持する。セットアップ時間は強結合グラフと候補行の非零数に依存する。
 
 ### 8.5 推奨選択
 
@@ -388,13 +383,13 @@ CPU AMS uses PMIS coarsening with extended+i interpolation in its auxiliary
 algebraic multigrid hierarchies. Rows whose absolute row sum exceeds 0.9 times
 the absolute diagonal and points without strong couplings stay on the current
 level. Interpolation retains up to four weights per row and preserves their
-sum when the retained weights have a nonzero sum. Coarsening stops if the proposed grid retains more than
+sum unless the retained weights nearly cancel. Coarsening stops if the proposed grid retains more than
 90 percent of the current rows. [Distance-two interpolation for parallel algebraic multigrid](https://doi.org/10.1002/nla.559)
 
 Paired auxiliary cycles use hybrid l1 Gauss-Seidel on levels with blocks.
 Single-right-hand-side auxiliary cycles and paired levels without blocks use
 l1 Jacobi where no line smoother or coarse solve applies.
-Hybrid l1 Gauss-Seidel updates rows in order within a block and uses values
+Small levels merge their blocks into one serial block. Hybrid l1 Gauss-Seidel updates rows in order within a block and uses values
 from the start of the sweep across blocks. Coarse points inherit the block
 and order of their fine-level points. The complex fine-level smoother uses
 paired real and imaginary vectors, with forward and backward passes in each
