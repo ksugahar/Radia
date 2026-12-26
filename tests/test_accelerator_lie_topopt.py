@@ -179,19 +179,26 @@ def test_direct_As_Ay_hamiltonian_reduces_to_body_multipole_rhs():
     beta = 0.91
     state = np.array([2.0e-3, 1.5e-2, -1.2e-3, -8.0e-3, 0.0, 3.0e-2])
     x_value, y_value = state[0], state[2]
-    coordinate = complex(x_value, y_value)
-    field_curvature = coefficients[0] / rigidity
-    potential_x = field_curvature + curvature * field_curvature * x_value
-    potential_y = 0.0
-    for order in range(1, 5):
-        coefficient = complex(
-            coefficients[2 * order - 1], coefficients[2 * order]
-        ) / rigidity
-        field = coefficient * coordinate**order
-        potential_x += field.real
-        potential_y -= field.imag
+    # Cylindrical Maxwell equations about the particle radius:
+    # By_y = -(Bx_x + Bx/r), Bx_y = By_x.
+    from numpy.polynomial import Polynomial
+
+    metric = 1 + curvature * x_value
+    radial_offset = Polynomial([x_value, 1])
+    bx = Polynomial(np.r_[0.0, coefficients[2::2]])(radial_offset)
+    by = Polynomial(np.r_[coefficients[0], coefficients[1::2]])(radial_offset)
+    inverse_radius = Polynomial([
+        (-1)**k * (curvature / metric)**(k + 1) for k in range(12)
+    ])
+    field_x, field_y = bx(0), by(0)
+    for n in range(1, 13):
+        bx, by = by.deriv() / n, -(bx.deriv() + bx * inverse_radius) / n
+        bx = Polynomial(bx.coef[:13 - n])
+        by = Polynomial(by.coef[:13 - n])
+        field_x += bx(0) * y_value**n
+        field_y += by(0) * y_value**n
     gradient = np.zeros((3, 2))
-    gradient[2] = [-potential_x, -potential_y]
+    gradient[2] = metric / rigidity * np.array([-field_y, field_x])
 
     direct = CanonicalVectorPotentialHamiltonianRightHandSide(
         state,

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Correct the nonlinear canonical body maps for curved sections with gradient or higher multipoles. Normal and skew inputs specify the midplane Taylor coefficients of the local fields. The changed terms start at second order in the map.
+- Fix `CanonicalBodyHamiltonianJet`, `CanonicalBodyHamiltonianRightHandSide`, and `ThirdOrderLieMapFromMultipoles` / `FourthOrderLieMapFromMultipoles` for curved references with gradient or higher multipoles. In 5.5.3–5.8.1, map terms from second order were wrong, including in the Lie objectives, material inverse pipelines, optimizers, and canonical trackers that use them. `FourthOrderLieMapFromTrackedOrbit` and its convergence and tracking helpers still use a flat-harmonic ring fit that limits curved-field accuracy. Paraxial Taylor maps retain the previous field model.
 
 - Compute the field of warped HEX, prism and mixed meshes with one integration kernel on CPU and GPU. Inside the iron it is about 2 to 7 times faster on the CPU in the compared cases, and the values change by less than 1e-7. For prism meshes, targets outside the iron and within about one element length can take up to about 1.6 times as long.
 - Add the field gradient inside the iron for HEX, prism and mixed meshes. It raises on the surface of the iron and on a face where the charge density jumps by more than the tolerance of 1e-7.

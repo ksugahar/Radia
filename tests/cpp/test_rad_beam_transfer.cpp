@@ -242,11 +242,12 @@ void TestCanonicalHamiltonianJet() {
                  "canonical H2 x delta");
     RequireClose(jet.h2_per_m(5, 5), 1.0 - beta * beta, 1.0e-15,
                  "canonical H2 delta delta");
-    RequireClose(jet.h3_per_m(0, 0, 0), 10.0 / 3.0, 1.0e-14,
+    // Midplane derivatives of (1+h*x)*By/p.
+    RequireClose(jet.h3_per_m(0, 0, 0), 3.44, 1.0e-14,
                  "canonical H3 sextupole xxx");
-    RequireClose(jet.h4_per_m(0, 0, 0, 0), -14.0, 1.0e-14,
+    RequireClose(jet.h4_per_m(0, 0, 0, 0), -40.0 / 3.0, 1.0e-14,
                  "canonical H4 octupole xxxx");
-    RequireClose(jet.h5_per_m(0, 0, 0, 0, 0), 72.0, 1.0e-13,
+    RequireClose(jet.h5_per_m(0, 0, 0, 0, 0), 1024.0 / 15.0, 1.0e-13,
                  "canonical H5 decapole xxxxx");
     RequireClose(jet.h5_per_m(1, 1, 1, 1, 5), -9.0, 1.0e-14,
                  "canonical H5 px4 delta");
@@ -254,11 +255,11 @@ void TestCanonicalHamiltonianJet() {
                  "canonical A horizontal dispersion");
     RequireClose(jet.dynamics.a_per_m(4, 0), curvature, 1.0e-15,
                  "canonical A path coupling");
-    RequireClose(jet.dynamics.f2_per_m(1, 0, 0), -10.0 / 3.0,
+    RequireClose(jet.dynamics.f2_per_m(1, 0, 0), -3.44,
                  1.0e-14, "canonical F2 sextupole xxx");
-    RequireClose(jet.dynamics.f3_per_m(1, 0, 0, 0), 14.0,
+    RequireClose(jet.dynamics.f3_per_m(1, 0, 0, 0), 40.0 / 3.0,
                  1.0e-14, "canonical F3 octupole xxxx");
-    RequireClose(jet.dynamics.f4_per_m(1, 0, 0, 0, 0), -72.0,
+    RequireClose(jet.dynamics.f4_per_m(1, 0, 0, 0, 0), -1024.0 / 15.0,
                  1.0e-13, "canonical F4 decapole xxxxx");
 
     const double design_curvature = 0.25;

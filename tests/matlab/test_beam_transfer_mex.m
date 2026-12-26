@@ -113,10 +113,11 @@ classdef test_beam_transfer_mex < matlab.unittest.TestCase
         verifySize(testCase,actual.H5_per_m,[6,6,6,6,6]);
         verifyEqual(testCase,actual.H2_per_m(1,6),-1/15,"AbsTol",2e-15);
         verifyEqual(testCase,actual.A_per_m(2,6),1/15,"AbsTol",2e-15);
-        verifyEqual(testCase,actual.F2_per_m(2,1,1),-10/3,"AbsTol",2e-14);
-        verifyEqual(testCase,actual.F3_per_m(2,1,1,1),14,"AbsTol",2e-14);
-        verifyEqual(testCase,actual.H5_per_m(1,1,1,1,1),72,"AbsTol",2e-13);
-        verifyEqual(testCase,actual.F4_per_m(2,1,1,1,1),-72,"AbsTol",2e-13);
+        % Midplane derivatives of (1+h*x)*By/p.
+        verifyEqual(testCase,actual.F2_per_m(2,1,1),-3.44,"AbsTol",2e-14);
+        verifyEqual(testCase,actual.F3_per_m(2,1,1,1),40/3,"AbsTol",2e-14);
+        verifyEqual(testCase,actual.H5_per_m(1,1,1,1,1),1024/15,"AbsTol",2e-13);
+        verifyEqual(testCase,actual.F4_per_m(2,1,1,1,1),-1024/15,"AbsTol",2e-13);
 
         geometric = radia.beam.canonicalBodyHamiltonianJet( ...
             [0.3,0,0,0,0,0,0],3,ReferenceCurvaturePerM=0.25);

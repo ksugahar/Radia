@@ -21,12 +21,18 @@ ks3 = -1;
 k4 = 5/4;
 ks4 = -2/5;
 
-coordinate = x + I y;
-potential = h x + h^2 x^2/2 +
-  ComplexExpand[Re[(k1 + I ks1) coordinate^2/2]] +
-  ComplexExpand[Re[(k2 + I ks2) coordinate^3/3]] +
-  ComplexExpand[Re[(k3 + I ks3) coordinate^4/4]] +
-  ComplexExpand[Re[(k4 + I ks4) coordinate^5/5]];
+(* The Hamiltonian contains minus the covariant longitudinal potential. *)
+normal = h + k1 x + k2 x^2 + k3 x^3 + k4 x^4;
+skew = ks1 x + ks2 x^2 + ks3 x^3 + ks4 x^4;
+g[0] = Integrate[(1 + h x) normal, x];
+g[1] = -(1 + h x) skew;
+Do[
+  g[j + 2] = Normal[Series[
+    -(D[g[j], {x, 2}] - h D[g[j], x]/(1 + h x))/((j + 1) (j + 2)),
+    {x, 0, 3 - j}]],
+  {j, 0, 3}
+];
+potential = Sum[g[j] y^j, {j, 0, 5}];
 massSquare = 1/beta^2 - 1;
 hamiltonian = -(1 + h x) Sqrt[(1 + delta)^2 - px^2 - py^2] +
   potential + Sqrt[(1 + delta)^2 + massSquare]/beta;
@@ -54,21 +60,21 @@ checkDifferences = {
   tensorEntry[H2, {6, 6}] - (1 - beta^2),
   tensorEntry[H3, {2, 2, 6}] - (-1),
   tensorEntry[H3, {1, 2, 2}] - h,
-  tensorEntry[H3, {1, 1, 1}] - 2 k2,
-  tensorEntry[H3, {1, 1, 3}] - (-2 ks2),
+  tensorEntry[H3, {1, 1, 1}] - 2 (k2 + h k1),
+  tensorEntry[H3, {1, 1, 3}] - (-2 (ks2 + h ks1)),
   tensorEntry[H4, {2, 2, 2, 2}] - 3,
   tensorEntry[H4, {2, 2, 4, 4}] - 1,
   tensorEntry[H4, {1, 2, 2, 6}] - (-h),
-  tensorEntry[H4, {1, 1, 1, 1}] - 6 k3,
-  tensorEntry[H4, {1, 1, 1, 3}] - (-6 ks3),
+  tensorEntry[H4, {1, 1, 1, 1}] - 6 (k3 + h k2),
+  tensorEntry[H4, {1, 1, 1, 3}] - (-6 (ks3 + h ks2)),
   tensorEntry[H4, {6, 6, 6, 6}] -
     3 beta^2 (1 - beta^2) (5 beta^2 - 1),
   tensorEntry[H5, {2, 2, 6, 6, 6}] - (-6),
   tensorEntry[H5, {2, 2, 2, 2, 6}] - (-9),
   tensorEntry[H5, {1, 2, 2, 2, 2}] - 3 h,
   tensorEntry[H5, {2, 2, 4, 4, 6}] - (-3),
-  tensorEntry[H5, {1, 1, 1, 1, 1}] - 24 k4,
-  tensorEntry[H5, {1, 1, 1, 1, 3}] - (-24 ks4),
+  tensorEntry[H5, {1, 1, 1, 1, 1}] - 24 (k4 + h k3),
+  tensorEntry[H5, {1, 1, 1, 1, 3}] - (-24 (ks4 + h ks3)),
   tensorEntry[H5, {6, 6, 6, 6, 6}] -
     15 beta^4 (1 - beta^2) (3 - 7 beta^2)
 };
