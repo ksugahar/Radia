@@ -92,7 +92,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $mklVersion = & $ciPython -I -c "from importlib.metadata import version; print(version('mkl'))"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $ciPython -m pip install @cadPins @testPins "mkl-devel==$mklVersion" pybind11==3.0.2 ninja cmake scipy pyyaml
+          & $ciPython -m pip install @cadPins @testPins "mkl-devel==$mklVersion" pybind11==3.0.2 nanobind==3.1.0 ninja cmake scipy pyyaml
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "RADIA_CI_VENV=$venv" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
           (Join-Path $venv 'Scripts') | Out-File $env:GITHUB_PATH -Encoding utf8 -Append

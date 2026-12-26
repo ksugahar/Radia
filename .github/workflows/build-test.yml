@@ -161,7 +161,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $mklVersion = & $ciPython -I -c "from importlib.metadata import version; print(version('mkl'))"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $ciPython -m pip install --upgrade --force-reinstall --no-cache-dir "mkl-devel==$mklVersion" pybind11==3.0.2 ninja pyyaml
+          & $ciPython -m pip install --upgrade --force-reinstall --no-cache-dir "mkl-devel==$mklVersion" pybind11==3.0.2 nanobind==3.1.0 ninja pyyaml
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           $ngsolveRoot = (& $ciPython -c "import ngsolve,pathlib; print(pathlib.Path(ngsolve.__file__).parent)").Trim()

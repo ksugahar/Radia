@@ -1,17 +1,16 @@
 /*
  * rad_peec_matrices_api.cpp
  *
- * pybind11 Python bindings for PEEC matrix construction
+ * nanobind Python bindings for PEEC matrix construction
  *
  * Style follows radia_ngsolve.cpp pattern for consistency.
  *
  * Part of Radia project
  */
 
-#include <pybind11/pybind11.h>
-#include <pybind11/stl.h>
-#include <pybind11/numpy.h>
-#include <pybind11/complex.h>
+#include "rad_nanobind_array.h"
+#include <nanobind/stl/string.h>
+#include <nanobind/stl/vector.h>
 #include <limits>
 
 #include "rad_peec_matrices.h"
@@ -20,7 +19,7 @@
 #include "rad_peec_prima.h"
 #include "rad_parallel.h"
 
-namespace py = pybind11;
+namespace nb = nanobind;
 
 using namespace radia;
 
@@ -30,10 +29,9 @@ using namespace radia;
 //=========================================================================
 namespace {
 
-using PrimaIArr = py::array_t<int, py::array::c_style | py::array::forcecast>;
 
 peec_prima::PortModelInput PrimaInput(std::vector<double> L, std::vector<double> R,
-                                      PrimaIArr branch_nodes, std::size_t n_nodes,
+                                      ConstNumpyArray<int> branch_nodes, std::size_t n_nodes,
                                       const std::vector<int>& port_plus,
                                       const std::vector<int>& port_minus) {
     if (branch_nodes.ndim() != 2 || branch_nodes.shape(1) != 2)
@@ -51,10 +49,10 @@ peec_prima::PortModelInput PrimaInput(std::vector<double> L, std::vector<double>
     return in;
 }
 
-py::dict PrimaReduceToDict(const peec_prima::PortModelInput& in, std::size_t order, double s0) {
+nb::dict PrimaReduceToDict(const peec_prima::PortModelInput& in, std::size_t order, double s0) {
     peec_prima::ReducedModel r;
     {
-        py::gil_scoped_release release;
+        nb::gil_scoped_release release;
         SuspendTaskManager suspended_workers;   // LAPACK owns the threads of the dense solve
 #if defined(HAVE_LAPACK) && defined(RADIA_BLAS_MKL)
         // The caller's TaskManager budget also applies while its workers are suspended.
@@ -67,14 +65,17 @@ py::dict PrimaReduceToDict(const peec_prima::PortModelInput& in, std::size_t ord
 #endif
         r = peec_prima::Reduce(in, order, s0);
     }
-    const auto q = static_cast<py::ssize_t>(r.q), p = static_cast<py::ssize_t>(r.n_ports);
-    const auto nf = static_cast<py::ssize_t>(r.n_full);
-    py::array_t<double> V({nf, q}), E({q, q}), G({q, q}), B({q, p});
-    std::copy(r.V.begin(), r.V.end(), V.mutable_data());
-    std::copy(r.E.begin(), r.E.end(), E.mutable_data());
-    std::copy(r.G.begin(), r.G.end(), G.mutable_data());
-    std::copy(r.B.begin(), r.B.end(), B.mutable_data());
-    py::dict d;
+    const auto q = static_cast<std::ptrdiff_t>(r.q), p = static_cast<std::ptrdiff_t>(r.n_ports);
+    const auto nf = static_cast<std::ptrdiff_t>(r.n_full);
+    auto V = NumpyOutput<double>({nf, q});
+    auto E = NumpyOutput<double>({q, q});
+    auto G = NumpyOutput<double>({q, q});
+    auto B = NumpyOutput<double>({q, p});
+    std::copy(r.V.begin(), r.V.end(), V.data());
+    std::copy(r.E.begin(), r.E.end(), E.data());
+    std::copy(r.G.begin(), r.G.end(), G.data());
+    std::copy(r.B.begin(), r.B.end(), B.data());
+    nb::dict d;
     d["V"] = V; d["E"] = E; d["G"] = G; d["B"] = B;
     d["q"] = r.q; d["n_full"] = r.n_full; d["s0"] = s0;
     d["deflated"] = r.deflated;
@@ -103,9 +104,9 @@ public:
     }
     void set_last_width_dir(double x, double y, double z) { builder_->SetLastSegmentWidthDir(x, y, z); }
     double inductance_entry(int i,int j) const { return builder_->InductanceEntry(i,j); }
-    py::dict oriented_box_trace(int i, int j) const {
+    nb::dict oriented_box_trace(int i, int j) const {
         const auto t = builder_->TraceOrientedBoxEntry(i, j);
-        py::dict d;
+        nb::dict d;
         d["composite"] = t.composite; d["splits"] = t.splits; d["leaves"] = t.leaves;
         d["straddling_leaves"] = t.straddling_leaves; d["contained_top"] = t.contained_top;
         d["contained_descendants"] = t.contained_descendants;
@@ -125,15 +126,17 @@ public:
      *   sigma: Conductivity [S/m] (default: 5.8e7 for copper)
      *   cross_section_type: 0 = rectangular (default), 1 = circular
      */
-    void add_segment(py::array_t<double> center,
-                     py::array_t<double> direction,
+    void add_segment(nb::handle center_input,
+                     nb::handle direction_input,
                      double length,
                      double width,
                      double height,
                      double sigma = 5.8e7,
                      int cross_section_type = 0) {
-        auto c = center.unchecked<1>();
-        auto d = direction.unchecked<1>();
+        auto center = ContiguousNumpyInput<double>(center_input);
+        auto direction = ContiguousNumpyInput<double>(direction_input);
+        auto c = CheckedNumpyView<1>(center);
+        auto d = CheckedNumpyView<1>(direction);
 
         CrossSectionType type = (cross_section_type == 1)
                                     ? CrossSectionType::CIRCULAR
@@ -155,8 +158,9 @@ public:
     /**
      * Add a charge node
      */
-    void add_node(py::array_t<double> position, double area) {
-        auto p = position.unchecked<1>();
+    void add_node(nb::handle position_input, double area) {
+        auto position = ContiguousNumpyInput<double>(position_input);
+        auto p = CheckedNumpyView<1>(position);
 
         PEECNode node;
         node.position = TVector3d(p(0), p(1), p(2));
@@ -172,10 +176,11 @@ public:
      * Args:
      *   vertices: List of 3 or 4 vertices [[x,y,z], ...] in meters
      */
-    void add_panel(py::list vertices) {
+    void add_panel(nb::list vertices) {
         std::vector<TVector3d> verts;
         for (auto item : vertices) {
-            auto v = item.cast<py::array_t<double>>().unchecked<1>();
+            const auto coordinates = ContiguousNumpyInput<double>(item);
+            auto v = CheckedNumpyView<1>(coordinates);
             verts.push_back(TVector3d(v(0), v(1), v(2)));
         }
 
@@ -214,14 +219,16 @@ public:
      *
      * Returns number of segments created.
      */
-    int create_wire(py::array_t<double> start,
-                    py::array_t<double> end,
+    int create_wire(nb::handle start_input,
+                    nb::handle end_input,
                     double width,
                     double height,
                     int n_segments,
                     double sigma = 5.8e7) {
-        auto s = start.unchecked<1>();
-        auto e = end.unchecked<1>();
+        auto start = ContiguousNumpyInput<double>(start_input);
+        auto end = ContiguousNumpyInput<double>(end_input);
+        auto s = CheckedNumpyView<1>(start);
+        auto e = CheckedNumpyView<1>(end);
 
         TVector3d p1(s(0), s(1), s(2));
         TVector3d p2(e(0), e(1), e(2));
@@ -238,15 +245,17 @@ public:
      *
      * Returns number of segments created.
      */
-    int create_loop(py::array_t<double> center,
+    int create_loop(nb::handle center_input,
                     double radius,
-                    py::array_t<double> normal,
+                    nb::handle normal_input,
                     double width,
                     double height,
                     int n_segments,
                     double sigma = 5.8e7) {
-        auto c = center.unchecked<1>();
-        auto n = normal.unchecked<1>();
+        auto center = ContiguousNumpyInput<double>(center_input);
+        auto normal = ContiguousNumpyInput<double>(normal_input);
+        auto c = CheckedNumpyView<1>(center);
+        auto n = CheckedNumpyView<1>(normal);
 
         TVector3d ctr(c(0), c(1), c(2));
         TVector3d nrm(n(0), n(1), n(2));
@@ -298,28 +307,28 @@ public:
         return id;
     }
 
-    void fill_segment_geometry(py::dict& result) const {
+    void fill_segment_geometry(nb::dict& result) const {
         const auto& segs = builder_->GetSegments();
         int n_seg = static_cast<int>(segs.size());
 
         // Connectivity (node_from, node_to)
-        py::array_t<int> seg_nodes({n_seg, 2});
-        auto sn_buf = seg_nodes.mutable_unchecked<2>();
+        auto seg_nodes = NumpyOutput<int>({n_seg, 2});
+        auto sn_buf = seg_nodes.view<nb::ndim<2>>();
 
         // Geometry arrays
-        py::array_t<double> seg_centers({n_seg, 3});
-        py::array_t<double> seg_directions({n_seg, 3});
-        py::array_t<double> seg_lengths(n_seg);
-        py::array_t<double> seg_widths(n_seg);
-        py::array_t<double> seg_heights(n_seg);
-        py::array_t<double> seg_sigmas(n_seg);
+        auto seg_centers = NumpyOutput<double>({n_seg, 3});
+        auto seg_directions = NumpyOutput<double>({n_seg, 3});
+        auto seg_lengths = NumpyOutput<double>({n_seg});
+        auto seg_widths = NumpyOutput<double>({n_seg});
+        auto seg_heights = NumpyOutput<double>({n_seg});
+        auto seg_sigmas = NumpyOutput<double>({n_seg});
 
-        auto sc_buf = seg_centers.mutable_unchecked<2>();
-        auto sd_buf = seg_directions.mutable_unchecked<2>();
-        auto sl_buf = seg_lengths.mutable_unchecked<1>();
-        auto sw_buf = seg_widths.mutable_unchecked<1>();
-        auto sh_buf = seg_heights.mutable_unchecked<1>();
-        auto ss_buf = seg_sigmas.mutable_unchecked<1>();
+        auto sc_buf = seg_centers.view<nb::ndim<2>>();
+        auto sd_buf = seg_directions.view<nb::ndim<2>>();
+        auto sl_buf = seg_lengths.view<nb::ndim<1>>();
+        auto sw_buf = seg_widths.view<nb::ndim<1>>();
+        auto sh_buf = seg_heights.view<nb::ndim<1>>();
+        auto ss_buf = seg_sigmas.view<nb::ndim<1>>();
 
         for (int i = 0; i < n_seg; ++i) {
             sn_buf(i, 0) = segs[i].node_from;
@@ -348,15 +357,15 @@ public:
         result["segment_sigmas"] = seg_sigmas;
     }
 
-    py::dict segment_geometry() const {
-        py::dict result;
+    nb::dict segment_geometry() const {
+        nb::dict result;
         fill_segment_geometry(result);
         const auto& segments = builder_->GetSegments();
-        py::array_t<int> parents(segments.size());
-        py::array_t<int> cross_sections(segments.size());
-        auto parent = parents.mutable_unchecked<1>();
-        auto cross_section = cross_sections.mutable_unchecked<1>();
-        for (py::ssize_t i = 0; i < parent.shape(0); ++i) {
+        auto parents = NumpyOutput<int>({static_cast<std::ptrdiff_t>(segments.size())});
+        auto cross_sections = NumpyOutput<int>({static_cast<std::ptrdiff_t>(segments.size())});
+        auto parent = parents.view<nb::ndim<1>>();
+        auto cross_section = cross_sections.view<nb::ndim<1>>();
+        for (std::ptrdiff_t i = 0; i < parent.shape(0); ++i) {
             parent(i) = segments[i].parent_segment;
             cross_section(i) = static_cast<int>(segments[i].cross_section_type);
         }
@@ -370,18 +379,18 @@ public:
      *
      * Returns dict with L, R, P (optional), incidence matrix (CSR), ports.
      */
-    py::dict build_topology(bool include_star = false, double eps_eff = 1.0) {
+    nb::dict build_topology(bool include_star = false, double eps_eff = 1.0) {
         matrices_ = builder_->Build(include_star, eps_eff);
         matrices_built_ = true;
 
         int n_loop = matrices_.n_loop;
         int n_star = matrices_.n_star;
 
-        py::dict result;
+        nb::dict result;
 
         // L matrix
-        py::array_t<double> L({n_loop, n_loop});
-        auto L_buf = L.mutable_unchecked<2>();
+        auto L = NumpyOutput<double>({n_loop, n_loop});
+        auto L_buf = L.view<nb::ndim<2>>();
         for (int i = 0; i < n_loop; ++i) {
             for (int j = 0; j < n_loop; ++j) {
                 L_buf(i, j) = matrices_.L[i * n_loop + j];
@@ -390,8 +399,8 @@ public:
         result["L"] = L;
 
         // R vector (diagonal)
-        py::array_t<double> R(n_loop);
-        auto R_buf = R.mutable_unchecked<1>();
+        auto R = NumpyOutput<double>({n_loop});
+        auto R_buf = R.view<nb::ndim<1>>();
         for (int i = 0; i < n_loop; ++i) {
             R_buf(i) = matrices_.R[i];
         }
@@ -399,8 +408,8 @@ public:
 
         // P matrix (optional)
         if (include_star && n_star > 0) {
-            py::array_t<double> P({n_star, n_star});
-            auto P_buf = P.mutable_unchecked<2>();
+            auto P = NumpyOutput<double>({n_star, n_star});
+            auto P_buf = P.view<nb::ndim<2>>();
             for (int i = 0; i < n_star; ++i) {
                 for (int j = 0; j < n_star; ++j) {
                     P_buf(i, j) = matrices_.P[i * n_star + j];
@@ -409,8 +418,8 @@ public:
             result["P"] = P;
 
             // M_LS matrix (Loop-Star coupling)
-            py::array_t<double> M_LS({n_loop, n_star});
-            auto MLS_buf = M_LS.mutable_unchecked<2>();
+            auto M_LS = NumpyOutput<double>({n_loop, n_star});
+            auto MLS_buf = M_LS.view<nb::ndim<2>>();
             for (int i = 0; i < n_loop; ++i) {
                 for (int j = 0; j < n_star; ++j) {
                     MLS_buf(i, j) = matrices_.M_LS[i * n_star + j];
@@ -418,8 +427,8 @@ public:
             }
             result["M_LS"] = M_LS;
         } else {
-            result["P"] = py::none();
-            result["M_LS"] = py::none();
+            result["P"] = nb::none();
+            result["M_LS"] = nb::none();
         }
 
         // Incidence matrix (CSR format)
@@ -428,8 +437,8 @@ public:
 
         {
             int indptr_size = static_cast<int>(matrices_.incidence_indptr.size());
-            py::array_t<int> indptr(indptr_size);
-            auto ip_buf = indptr.mutable_unchecked<1>();
+            auto indptr = NumpyOutput<int>({indptr_size});
+            auto ip_buf = indptr.view<nb::ndim<1>>();
             for (int i = 0; i < indptr_size; ++i) {
                 ip_buf(i) = matrices_.incidence_indptr[i];
             }
@@ -438,8 +447,8 @@ public:
 
         {
             int indices_size = static_cast<int>(matrices_.incidence_indices.size());
-            py::array_t<int> indices(indices_size);
-            auto idx_buf = indices.mutable_unchecked<1>();
+            auto indices = NumpyOutput<int>({indices_size});
+            auto idx_buf = indices.view<nb::ndim<1>>();
             for (int i = 0; i < indices_size; ++i) {
                 idx_buf(i) = matrices_.incidence_indices[i];
             }
@@ -448,8 +457,8 @@ public:
 
         {
             int data_size = static_cast<int>(matrices_.incidence_data.size());
-            py::array_t<double> data(data_size);
-            auto d_buf = data.mutable_unchecked<1>();
+            auto data = NumpyOutput<double>({data_size});
+            auto d_buf = data.view<nb::ndim<1>>();
             for (int i = 0; i < data_size; ++i) {
                 d_buf(i) = matrices_.incidence_data[i];
             }
@@ -457,9 +466,9 @@ public:
         }
 
         // Port definitions
-        py::list port_list;
+        nb::list port_list;
         for (const auto& port : matrices_.ports) {
-            port_list.append(py::make_tuple(port.node_positive, port.node_negative, port.port_id));
+            port_list.append(nb::make_tuple(port.node_positive, port.node_negative, port.port_id));
         }
         result["ports"] = port_list;
 
@@ -474,8 +483,8 @@ public:
         // Gathered capacitance C_eff = G × (P/eps_eff)⁻¹ × G^T
         if (!matrices_.C_gathered.empty() && matrices_.n_nodes_gathered > 0) {
             int ng = matrices_.n_nodes_gathered;
-            py::array_t<double> C_np({ng, ng});
-            auto C_buf = C_np.mutable_unchecked<2>();
+            auto C_np = NumpyOutput<double>({ng, ng});
+            auto C_buf = C_np.view<nb::ndim<2>>();
             for (int i = 0; i < ng; ++i) {
                 for (int j = 0; j < ng; ++j) {
                     C_buf(i, j) = matrices_.C_gathered[i * ng + j];
@@ -487,7 +496,7 @@ public:
                 result["n_nodes"] = ng;
             }
         } else {
-            result["C_gathered"] = py::none();
+            result["C_gathered"] = nb::none();
         }
 
         return result;
@@ -502,7 +511,7 @@ public:
      *   P: Potential coefficient [1/F] (n_star x n_star) or None
      *   M_LS: Loop-Star coupling (n_loop x n_star) or None
      */
-    py::tuple build(bool include_star = true) {
+    nb::tuple build(bool include_star = true) {
         // Auto-generate nodes if not provided
         if (builder_->NumNodes() == 0) {
             builder_->AutoGenerateNodes();
@@ -515,8 +524,8 @@ public:
         int n_star = matrices_.n_star;
 
         // L matrix
-        py::array_t<double> L({n_loop, n_loop});
-        auto L_buf = L.mutable_unchecked<2>();
+        auto L = NumpyOutput<double>({n_loop, n_loop});
+        auto L_buf = L.view<nb::ndim<2>>();
         for (int i = 0; i < n_loop; ++i) {
             for (int j = 0; j < n_loop; ++j) {
                 L_buf(i, j) = matrices_.L[i * n_loop + j];
@@ -524,16 +533,16 @@ public:
         }
 
         // R vector (diagonal)
-        py::array_t<double> R(n_loop);
-        auto R_buf = R.mutable_unchecked<1>();
+        auto R = NumpyOutput<double>({n_loop});
+        auto R_buf = R.view<nb::ndim<1>>();
         for (int i = 0; i < n_loop; ++i) {
             R_buf(i) = matrices_.R[i];
         }
 
         if (include_star && n_star > 0) {
             // P matrix
-            py::array_t<double> P({n_star, n_star});
-            auto P_buf = P.mutable_unchecked<2>();
+            auto P = NumpyOutput<double>({n_star, n_star});
+            auto P_buf = P.view<nb::ndim<2>>();
             for (int i = 0; i < n_star; ++i) {
                 for (int j = 0; j < n_star; ++j) {
                     P_buf(i, j) = matrices_.P[i * n_star + j];
@@ -541,17 +550,17 @@ public:
             }
 
             // M_LS matrix
-            py::array_t<double> M_LS({n_loop, n_star});
-            auto MLS_buf = M_LS.mutable_unchecked<2>();
+            auto M_LS = NumpyOutput<double>({n_loop, n_star});
+            auto MLS_buf = M_LS.view<nb::ndim<2>>();
             for (int i = 0; i < n_loop; ++i) {
                 for (int j = 0; j < n_star; ++j) {
                     MLS_buf(i, j) = matrices_.M_LS[i * n_star + j];
                 }
             }
 
-            return py::make_tuple(L, R, P, M_LS);
+            return nb::make_tuple(L, R, P, M_LS);
         } else {
-            return py::make_tuple(L, R, py::none(), py::none());
+            return nb::make_tuple(L, R, nb::none(), nb::none());
         }
     }
 
@@ -566,7 +575,8 @@ public:
      *   Complex impedance [Ohm]
      */
     std::complex<double> compute_impedance(double freq_hz,
-                                            py::array_t<double> port_vector) {
+                                            nb::handle port_vector_input) {
+        auto port_vector = ContiguousNumpyInput<double>(port_vector_input);
         if (!matrices_built_) {
             build(true);
         }
@@ -575,9 +585,9 @@ public:
         solver.SetMatrices(matrices_);
         solver.SetFrequency(freq_hz);
 
-        auto pv = port_vector.unchecked<1>();
-        std::vector<double> pv_vec(pv.size());
-        for (py::ssize_t i = 0; i < pv.size(); ++i) {
+        auto pv = CheckedNumpyView<1>(port_vector);
+        std::vector<double> pv_vec(pv.shape(0));
+        for (std::ptrdiff_t i = 0; i < pv.shape(0); ++i) {
             pv_vec[i] = pv(i);
         }
 
@@ -614,29 +624,29 @@ public:
      * Returns:
      *   Z_matrix: (n_ports, n_ports) complex numpy array
      */
-    py::array_t<std::complex<double>> solve_z_matrix(double freq,
-                                                      py::object Zs_obj = py::none()) {
+    MutableNumpyArray<std::complex<double>> solve_z_matrix(double freq,
+                                                      nb::object Zs_obj = nb::none()) {
         ensure_solver_ready();
 
         int n_ports = solver_->NumPorts();
         if (n_ports == 0) {
-            return py::array_t<std::complex<double>>(py::array::ShapeContainer{0, 0});
+            return NumpyOutput<std::complex<double>>({0, 0});
         }
 
         // Extract Zs from numpy or None
         const std::complex<double>* Zs_ptr = nullptr;
         int n_Zs = 0;
-        py::array_t<std::complex<double>> Zs_arr;
+        ConstNumpyArray<std::complex<double>> Zs_arr;
         if (!Zs_obj.is_none()) {
-            Zs_arr = Zs_obj.cast<py::array_t<std::complex<double>>>();
-            auto Zs_buf = Zs_arr.unchecked<1>();
-            Zs_ptr = Zs_buf.data(0);
-            n_Zs = static_cast<int>(Zs_buf.size());
+            Zs_arr = ContiguousNumpyInput<std::complex<double>>(Zs_obj);
+            auto Zs_buf = CheckedNumpyView<1>(Zs_arr);
+            Zs_ptr = Zs_buf.data();
+            n_Zs = static_cast<int>(Zs_buf.shape(0));
         }
 
         // Allocate output
-        py::array_t<std::complex<double>> Z_out({n_ports, n_ports});
-        auto Z_buf = Z_out.mutable_unchecked<2>();
+        auto Z_out = NumpyOutput<std::complex<double>>({n_ports, n_ports});
+        auto Z_buf = Z_out.view<nb::ndim<2>>();
 
         // Solve
         std::vector<std::complex<double>> Z_result(n_ports * n_ports);
@@ -662,16 +672,16 @@ public:
      * Returns:
      *   dict with: Z_matrix, L_matrix, k_matrix, k, L1, L2, M
      */
-    py::dict solve_coupling(double freq, py::object Zs_obj = py::none()) {
+    nb::dict solve_coupling(double freq, nb::object Zs_obj = nb::none()) {
         ensure_solver_ready();
 
         int n_ports = solver_->NumPorts();
-        py::dict result;
+        nb::dict result;
 
         if (n_ports < 2) {
-            result["Z_matrix"] = py::array_t<std::complex<double>>({n_ports, n_ports});
-            result["L_matrix"] = py::array_t<double>({n_ports, n_ports});
-            result["k_matrix"] = py::array_t<double>({n_ports, n_ports});
+            result["Z_matrix"] = NumpyOutput<std::complex<double>>({n_ports, n_ports});
+            result["L_matrix"] = NumpyOutput<double>({n_ports, n_ports});
+            result["k_matrix"] = NumpyOutput<double>({n_ports, n_ports});
             result["k"] = 0.0;
             result["L1"] = 0.0;
             result["L2"] = 0.0;
@@ -682,12 +692,12 @@ public:
         // Extract Zs
         const std::complex<double>* Zs_ptr = nullptr;
         int n_Zs = 0;
-        py::array_t<std::complex<double>> Zs_arr;
+        ConstNumpyArray<std::complex<double>> Zs_arr;
         if (!Zs_obj.is_none()) {
-            Zs_arr = Zs_obj.cast<py::array_t<std::complex<double>>>();
-            auto Zs_buf = Zs_arr.unchecked<1>();
-            Zs_ptr = Zs_buf.data(0);
-            n_Zs = static_cast<int>(Zs_buf.size());
+            Zs_arr = ContiguousNumpyInput<std::complex<double>>(Zs_obj);
+            auto Zs_buf = CheckedNumpyView<1>(Zs_arr);
+            Zs_ptr = Zs_buf.data();
+            n_Zs = static_cast<int>(Zs_buf.shape(0));
         }
 
         // Compute Z matrix
@@ -717,13 +727,13 @@ public:
         }
 
         // Build numpy arrays
-        py::array_t<std::complex<double>> Z_np({n_ports, n_ports});
-        py::array_t<double> L_np({n_ports, n_ports});
-        py::array_t<double> k_np({n_ports, n_ports});
+        auto Z_np = NumpyOutput<std::complex<double>>({n_ports, n_ports});
+        auto L_np = NumpyOutput<double>({n_ports, n_ports});
+        auto k_np = NumpyOutput<double>({n_ports, n_ports});
 
-        auto Zb = Z_np.mutable_unchecked<2>();
-        auto Lb = L_np.mutable_unchecked<2>();
-        auto kb = k_np.mutable_unchecked<2>();
+        auto Zb = Z_np.view<nb::ndim<2>>();
+        auto Lb = L_np.view<nb::ndim<2>>();
+        auto kb = k_np.view<nb::ndim<2>>();
 
         for (int i = 0; i < n_ports; ++i) {
             for (int j = 0; j < n_ports; ++j) {
@@ -755,42 +765,43 @@ public:
      * Returns:
      *   dict with: freqs, Z_matrix, L_matrix, k, L1, L2, M arrays
      */
-    py::dict solve_multiport_sweep(py::array_t<double> freqs,
-                                    py::object Zs_all_obj = py::none()) {
+    nb::dict solve_multiport_sweep(nb::handle freqs_input,
+                                    nb::object Zs_all_obj = nb::none()) {
+        auto freqs = ContiguousNumpyInput<double>(freqs_input);
         ensure_solver_ready();
 
-        auto f_buf = freqs.unchecked<1>();
-        int n_freq = static_cast<int>(f_buf.size());
+        auto f_buf = CheckedNumpyView<1>(freqs);
+        int n_freq = static_cast<int>(f_buf.shape(0));
         int n_ports = solver_->NumPorts();
         int n_loop = matrices_.n_loop;
 
         // Extract Zs_all (optional)
         const std::complex<double>* Zs_all_ptr = nullptr;
-        py::array_t<std::complex<double>> Zs_all_arr;
+        ConstNumpyArray<std::complex<double>> Zs_all_arr;
         if (!Zs_all_obj.is_none()) {
-            Zs_all_arr = Zs_all_obj.cast<py::array_t<std::complex<double>>>();
+            Zs_all_arr = ContiguousNumpyInput<std::complex<double>>(Zs_all_obj);
             Zs_all_ptr = Zs_all_arr.data();
         }
 
         // Allocate results
         std::vector<std::complex<double>> Z_all(n_freq * n_ports * n_ports);
-        solver_->FrequencySweep(f_buf.data(0), n_freq, Zs_all_ptr,
+        solver_->FrequencySweep(f_buf.data(), n_freq, Zs_all_ptr,
                                 Z_all.data(), n_ports);
 
         // Build output arrays
-        py::array_t<std::complex<double>> Z_np({n_freq, n_ports, n_ports});
-        py::array_t<double> L_np({n_freq, n_ports, n_ports});
-        py::array_t<double> k_arr(n_freq);
-        py::array_t<double> L1_arr(n_freq);
-        py::array_t<double> L2_arr(n_freq);
-        py::array_t<double> M_arr(n_freq);
+        auto Z_np = NumpyOutput<std::complex<double>>({n_freq, n_ports, n_ports});
+        auto L_np = NumpyOutput<double>({n_freq, n_ports, n_ports});
+        auto k_arr = NumpyOutput<double>({n_freq});
+        auto L1_arr = NumpyOutput<double>({n_freq});
+        auto L2_arr = NumpyOutput<double>({n_freq});
+        auto M_arr = NumpyOutput<double>({n_freq});
 
-        auto Zb = Z_np.mutable_unchecked<3>();
-        auto Lb = L_np.mutable_unchecked<3>();
-        auto kb = k_arr.mutable_unchecked<1>();
-        auto L1b = L1_arr.mutable_unchecked<1>();
-        auto L2b = L2_arr.mutable_unchecked<1>();
-        auto Mb = M_arr.mutable_unchecked<1>();
+        auto Zb = Z_np.view<nb::ndim<3>>();
+        auto Lb = L_np.view<nb::ndim<3>>();
+        auto kb = k_arr.view<nb::ndim<1>>();
+        auto L1b = L1_arr.view<nb::ndim<1>>();
+        auto L2b = L2_arr.view<nb::ndim<1>>();
+        auto Mb = M_arr.view<nb::ndim<1>>();
 
         for (int f = 0; f < n_freq; ++f) {
             double omega = 2.0 * 3.14159265358979323846 * f_buf(f);
@@ -812,7 +823,7 @@ public:
             kb(f) = (L1_val > 0 && L2_val > 0) ? M_val / std::sqrt(L1_val * L2_val) : 0.0;
         }
 
-        py::dict result;
+        nb::dict result;
         result["freqs"] = freqs;
         result["Z_matrix"] = Z_np;
         result["L_matrix"] = L_np;
@@ -883,18 +894,21 @@ public:
      *   P: Optional potential coefficient matrix (n_star x n_star) float64
      *   M_LS: Optional Loop-Star coupling (n_loop x n_star) float64
      */
-    PyMNASolver(py::array_t<double> L,
-                py::array_t<double> R,
-                py::array_t<int> segment_nodes,
+    PyMNASolver(nb::handle L_input,
+                nb::handle R_input,
+                nb::handle segment_nodes_input,
                 int n_nodes,
-                py::list ports,
-                py::object P_obj = py::none(),
-                py::object M_LS_obj = py::none(),
-                py::object C_gathered_obj = py::none()) {
+                nb::list ports,
+                nb::object P_obj = nb::none(),
+                nb::object M_LS_obj = nb::none(),
+                nb::object C_gathered_obj = nb::none()) {
+        auto L = ContiguousNumpyInput<double>(L_input);
+        auto R = ContiguousNumpyInput<double>(R_input);
+        auto segment_nodes = ContiguousNumpyInput<int>(segment_nodes_input);
 
-        auto L_buf = L.unchecked<2>();
-        auto R_buf = R.unchecked<1>();
-        auto sn_buf = segment_nodes.unchecked<2>();
+        auto L_buf = CheckedNumpyView<2>(L);
+        auto R_buf = CheckedNumpyView<1>(R);
+        auto sn_buf = CheckedNumpyView<2>(segment_nodes);
 
         int n_loop = static_cast<int>(L_buf.shape(0));
         int n_seg = static_cast<int>(sn_buf.shape(0));
@@ -915,8 +929,8 @@ public:
 
         // Optional P matrix
         if (!P_obj.is_none()) {
-            auto P_arr = P_obj.cast<py::array_t<double>>();
-            auto P_buf = P_arr.unchecked<2>();
+            auto P_arr = ContiguousNumpyInput<double>(P_obj);
+            auto P_buf = CheckedNumpyView<2>(P_arr);
             int n_star = static_cast<int>(P_buf.shape(0));
             matrices_.n_star = n_star;
             matrices_.P.resize(n_star * n_star);
@@ -928,8 +942,8 @@ public:
 
             // Optional M_LS matrix
             if (!M_LS_obj.is_none()) {
-                auto MLS_arr = M_LS_obj.cast<py::array_t<double>>();
-                auto MLS_buf = MLS_arr.unchecked<2>();
+                auto MLS_arr = ContiguousNumpyInput<double>(M_LS_obj);
+                auto MLS_buf = CheckedNumpyView<2>(MLS_arr);
                 matrices_.M_LS.resize(n_loop * n_star);
                 for (int i = 0; i < n_loop; ++i) {
                     for (int j = 0; j < n_star; ++j) {
@@ -950,10 +964,10 @@ public:
         // Ports
         std::vector<PEECPort> port_vec;
         for (auto item : ports) {
-            auto tup = item.cast<py::tuple>();
-            int pos = tup[0].cast<int>();
-            int neg = tup[1].cast<int>();
-            int pid = tup[2].cast<int>();
+            auto tup = nb::cast<nb::tuple>(item);
+            int pos = nb::cast<int>(tup[0]);
+            int neg = nb::cast<int>(tup[1]);
+            int pid = nb::cast<int>(tup[2]);
             port_vec.push_back(PEECPort(pos, neg, pid));
         }
         matrices_.ports = port_vec;
@@ -966,8 +980,8 @@ public:
 
         // Set gathered capacitance (enables proper MNA with resonance)
         if (!C_gathered_obj.is_none()) {
-            auto C_arr = C_gathered_obj.cast<py::array_t<double>>();
-            auto C_buf = C_arr.unchecked<2>();
+            auto C_arr = ContiguousNumpyInput<double>(C_gathered_obj);
+            auto C_buf = CheckedNumpyView<2>(C_arr);
             int ng = static_cast<int>(C_buf.shape(0));
             std::vector<double> C_vec(ng * ng);
             for (int i = 0; i < ng; ++i) {
@@ -984,24 +998,24 @@ public:
     /**
      * Compute multi-port Z-parameter matrix at a single frequency.
      */
-    py::array_t<std::complex<double>> solve_z_matrix(double freq,
-                                                      py::object Zs_obj = py::none()) {
+    MutableNumpyArray<std::complex<double>> solve_z_matrix(double freq,
+                                                      nb::object Zs_obj = nb::none()) {
         if (n_ports_ == 0) {
-            return py::array_t<std::complex<double>>(py::array::ShapeContainer{0, 0});
+            return NumpyOutput<std::complex<double>>({0, 0});
         }
 
         const std::complex<double>* Zs_ptr = nullptr;
         int n_Zs = 0;
-        py::array_t<std::complex<double>> Zs_arr;
+        ConstNumpyArray<std::complex<double>> Zs_arr;
         if (!Zs_obj.is_none()) {
-            Zs_arr = Zs_obj.cast<py::array_t<std::complex<double>>>();
-            auto Zs_buf = Zs_arr.unchecked<1>();
-            Zs_ptr = Zs_buf.data(0);
-            n_Zs = static_cast<int>(Zs_buf.size());
+            Zs_arr = ContiguousNumpyInput<std::complex<double>>(Zs_obj);
+            auto Zs_buf = CheckedNumpyView<1>(Zs_arr);
+            Zs_ptr = Zs_buf.data();
+            n_Zs = static_cast<int>(Zs_buf.shape(0));
         }
 
-        py::array_t<std::complex<double>> Z_out({n_ports_, n_ports_});
-        auto Z_buf = Z_out.mutable_unchecked<2>();
+        auto Z_out = NumpyOutput<std::complex<double>>({n_ports_, n_ports_});
+        auto Z_buf = Z_out.view<nb::ndim<2>>();
 
         std::vector<std::complex<double>> Z_result(n_ports_ * n_ports_);
         solver_->ComputeZMatrix(freq, Zs_ptr, n_Zs, Z_result.data(), n_ports_);
@@ -1018,25 +1032,26 @@ public:
     /**
      * Batch frequency sweep for multi-port Z-parameters.
      */
-    py::dict frequency_sweep(py::array_t<double> freqs,
-                              py::object Zs_all_obj = py::none()) {
-        auto f_buf = freqs.unchecked<1>();
-        int n_freq = static_cast<int>(f_buf.size());
+    nb::dict frequency_sweep(nb::handle freqs_input,
+                              nb::object Zs_all_obj = nb::none()) {
+        auto freqs = ContiguousNumpyInput<double>(freqs_input);
+        auto f_buf = CheckedNumpyView<1>(freqs);
+        int n_freq = static_cast<int>(f_buf.shape(0));
 
         const std::complex<double>* Zs_all_ptr = nullptr;
-        py::array_t<std::complex<double>> Zs_all_arr;
+        ConstNumpyArray<std::complex<double>> Zs_all_arr;
         if (!Zs_all_obj.is_none()) {
-            Zs_all_arr = Zs_all_obj.cast<py::array_t<std::complex<double>>>();
+            Zs_all_arr = ContiguousNumpyInput<std::complex<double>>(Zs_all_obj);
             Zs_all_ptr = Zs_all_arr.data();
         }
 
         std::vector<std::complex<double>> Z_all(n_freq * n_ports_ * n_ports_);
-        solver_->FrequencySweep(f_buf.data(0), n_freq, Zs_all_ptr,
+        solver_->FrequencySweep(f_buf.data(), n_freq, Zs_all_ptr,
                                 Z_all.data(), n_ports_);
 
         // Build output
-        py::array_t<std::complex<double>> Z_np({n_freq, n_ports_, n_ports_});
-        auto Zb = Z_np.mutable_unchecked<3>();
+        auto Z_np = NumpyOutput<std::complex<double>>({n_freq, n_ports_, n_ports_});
+        auto Zb = Z_np.view<nb::ndim<3>>();
 
         for (int f = 0; f < n_freq; ++f) {
             for (int i = 0; i < n_ports_; ++i) {
@@ -1046,7 +1061,7 @@ public:
             }
         }
 
-        py::dict result;
+        nb::dict result;
         result["freqs"] = freqs;
         result["Z_matrix"] = Z_np;
         return result;
@@ -1061,31 +1076,32 @@ public:
      * workflow: pass port_currents=[I_total] and read off the AC current
      * distribution including skin + proximity coupling.
      */
-    py::array_t<std::complex<double>> solve_branch_currents(
+    MutableNumpyArray<std::complex<double>> solve_branch_currents(
         double freq,
-        py::array_t<std::complex<double>> port_currents,
-        py::object Zs_obj = py::none()) {
+        nb::handle port_currents_input,
+        nb::object Zs_obj = nb::none()) {
+        auto port_currents = ContiguousNumpyInput<std::complex<double>>(port_currents_input);
 
-        auto pc_buf = port_currents.unchecked<1>();
-        int n_pc = static_cast<int>(pc_buf.size());
+        auto pc_buf = CheckedNumpyView<1>(port_currents);
+        int n_pc = static_cast<int>(pc_buf.shape(0));
 
         const std::complex<double>* Zs_ptr = nullptr;
         int n_Zs = 0;
-        py::array_t<std::complex<double>> Zs_arr;
+        ConstNumpyArray<std::complex<double>> Zs_arr;
         if (!Zs_obj.is_none()) {
-            Zs_arr = Zs_obj.cast<py::array_t<std::complex<double>>>();
-            auto Zs_buf = Zs_arr.unchecked<1>();
-            Zs_ptr = Zs_buf.data(0);
-            n_Zs = static_cast<int>(Zs_buf.size());
+            Zs_arr = ContiguousNumpyInput<std::complex<double>>(Zs_obj);
+            auto Zs_buf = CheckedNumpyView<1>(Zs_arr);
+            Zs_ptr = Zs_buf.data();
+            n_Zs = static_cast<int>(Zs_buf.shape(0));
         }
 
         int n_loop = matrices_.n_loop;
-        py::array_t<std::complex<double>> I_out(n_loop);
-        auto I_buf = I_out.mutable_unchecked<1>();
+        auto I_out = NumpyOutput<std::complex<double>>({n_loop});
+        auto I_buf = I_out.view<nb::ndim<1>>();
 
         std::vector<std::complex<double>> I_branch(n_loop);
         solver_->ComputeBranchCurrents(freq,
-                                        pc_buf.data(0), n_pc,
+                                        pc_buf.data(), n_pc,
                                         Zs_ptr, n_Zs,
                                         I_branch.data(), n_loop);
 
@@ -1105,8 +1121,9 @@ public:
      * Set gathered capacitance for proper MNA (enables resonance).
      * C_gathered = G × (P/eps_eff)⁻¹ × G^T
      */
-    void set_gathered_capacitance(py::array_t<double> C_gathered) {
-        auto C_buf = C_gathered.unchecked<2>();
+    void set_gathered_capacitance(nb::handle C_gathered_input) {
+        auto C_gathered = ContiguousNumpyInput<double>(C_gathered_input);
+        auto C_buf = CheckedNumpyView<2>(C_gathered);
         int ng = static_cast<int>(C_buf.shape(0));
         std::vector<double> C_vec(ng * ng);
         for (int i = 0; i < ng; ++i) {
@@ -1129,7 +1146,7 @@ private:
 // pybind11 Module Definition
 //=========================================================================
 
-PYBIND11_MODULE(peec_matrices, m) {
+NB_MODULE(peec_matrices, m) {
     m.doc() = R"doc(
 PEEC Matrix Construction Module
 
@@ -1172,21 +1189,21 @@ Example:
     Z = np.sum(R_dc) + 1j * omega * np.sum(L)  # + Z_s from Bessel
 )doc";
 
-    py::class_<PyPEECBuilder>(m, "PEECBuilder",
+    nb::class_<PyPEECBuilder>(m, "PEECBuilder",
         R"doc(
         PEEC Matrix Builder
 
         Constructs L, P, R, M_LS matrices from conductor segments.
         )doc")
-        .def(py::init<int, int>(), py::arg("volume_order")=0, py::arg("oriented_box_order")=0,
+        .def(nb::init<int, int>(), nb::arg("volume_order")=0, nb::arg("oriented_box_order")=0,
              "volume_order: explicit volume order 8..256; zero selects the original filament model.  "
              "oriented_box_order: opt-in 1..32 makes every entry, self included, the Galerkin integral of "
              "uniform currents over oriented rectangular boxes (closed-form prism potential, Gauss outer "
              "quadrature up to this order per axis); zero keeps the original filament model.")
-        .def("set_last_width_dir", &PyPEECBuilder::set_last_width_dir, py::arg("x"), py::arg("y"), py::arg("z"),
+        .def("set_last_width_dir", &PyPEECBuilder::set_last_width_dir, nb::arg("x"), nb::arg("y"), nb::arg("z"),
              "Cross-section width axis of the most recently added segment (oriented-box kernel only).")
-        .def("inductance_entry", &PyPEECBuilder::inductance_entry, py::arg("i"), py::arg("j"))
-        .def("oriented_box_trace", &PyPEECBuilder::oriented_box_trace, py::arg("i"), py::arg("j"),
+        .def("inductance_entry", &PyPEECBuilder::inductance_entry, nb::arg("i"), nb::arg("j"))
+        .def("oriented_box_trace", &PyPEECBuilder::oriented_box_trace, nb::arg("i"), nb::arg("j"),
              "Diagnostic branch counts of oriented-box entry (i, j): composite, splits, leaves, "
              "straddling_leaves, contained_top, contained_descendants, cross_axes_skipped, "
              "cross_axes_evaluated.  Recomputes this one entry on each call; values are unaffected.  "
@@ -1195,13 +1212,13 @@ Example:
              "entries return all-zero counts.  Diagnostic only, not a stable quadrature contract.")
 
         .def("add_segment", &PyPEECBuilder::add_segment,
-             py::arg("center"),
-             py::arg("direction"),
-             py::arg("length"),
-             py::arg("width"),
-             py::arg("height"),
-             py::arg("sigma") = 5.8e7,
-             py::arg("cross_section_type") = 0,
+             nb::arg("center"),
+             nb::arg("direction"),
+             nb::arg("length"),
+             nb::arg("width"),
+             nb::arg("height"),
+             nb::arg("sigma") = 5.8e7,
+             nb::arg("cross_section_type") = 0,
              R"doc(
              Add a conductor segment.
 
@@ -1216,8 +1233,8 @@ Example:
              )doc")
 
         .def("add_node", &PyPEECBuilder::add_node,
-             py::arg("position"),
-             py::arg("area"),
+             nb::arg("position"),
+             nb::arg("area"),
              R"doc(
              Add a charge node for capacitive effects.
 
@@ -1227,7 +1244,7 @@ Example:
              )doc")
 
         .def("add_panel", &PyPEECBuilder::add_panel,
-             py::arg("vertices"),
+             nb::arg("vertices"),
              R"doc(
              Add a 2D surface panel (triangle or quadrilateral).
 
@@ -1245,8 +1262,8 @@ Example:
              )doc")
 
         .def("generate_face_panels", &PyPEECBuilder::generate_face_panels,
-             py::arg("mode") = 2,
-             py::arg("eps_r") = 1.0,
+             nb::arg("mode") = 2,
+             nb::arg("eps_r") = 1.0,
              R"doc(
              Generate face panels from segment box surfaces.
 
@@ -1271,12 +1288,12 @@ Example:
              )doc")
 
         .def("create_wire", &PyPEECBuilder::create_wire,
-             py::arg("start"),
-             py::arg("end"),
-             py::arg("width"),
-             py::arg("height"),
-             py::arg("n_segments"),
-             py::arg("sigma") = 5.8e7,
+             nb::arg("start"),
+             nb::arg("end"),
+             nb::arg("width"),
+             nb::arg("height"),
+             nb::arg("n_segments"),
+             nb::arg("sigma") = 5.8e7,
              R"doc(
              Create wire segments along a straight path.
 
@@ -1293,13 +1310,13 @@ Example:
              )doc")
 
         .def("create_loop", &PyPEECBuilder::create_loop,
-             py::arg("center"),
-             py::arg("radius"),
-             py::arg("normal"),
-             py::arg("width"),
-             py::arg("height"),
-             py::arg("n_segments"),
-             py::arg("sigma") = 5.8e7,
+             nb::arg("center"),
+             nb::arg("radius"),
+             nb::arg("normal"),
+             nb::arg("width"),
+             nb::arg("height"),
+             nb::arg("n_segments"),
+             nb::arg("sigma") = 5.8e7,
              R"doc(
              Create circular loop segments.
 
@@ -1317,7 +1334,7 @@ Example:
              )doc")
 
         .def("build", &PyPEECBuilder::build,
-             py::arg("include_star") = true,
+             nb::arg("include_star") = true,
              R"doc(
              Build PEEC matrices.
 
@@ -1338,8 +1355,8 @@ Example:
              )doc")
 
         .def("compute_impedance", &PyPEECBuilder::compute_impedance,
-             py::arg("freq_hz"),
-             py::arg("port_vector"),
+             nb::arg("freq_hz"),
+             nb::arg("port_vector"),
              R"doc(
              Compute port impedance at given frequency.
 
@@ -1355,8 +1372,8 @@ Example:
 
         // Topology-aware methods
         .def("add_node_at", &PyPEECBuilder::add_node_at,
-             py::arg("x"), py::arg("y"), py::arg("z"),
-             py::arg("area") = 0.0,
+             nb::arg("x"), nb::arg("y"), nb::arg("z"),
+             nb::arg("area") = 0.0,
              R"doc(
              Add a node at a given position.
 
@@ -1369,11 +1386,11 @@ Example:
              )doc")
 
         .def("add_connected_segment", &PyPEECBuilder::add_connected_segment,
-             py::arg("node_from"), py::arg("node_to"),
-             py::arg("width"), py::arg("height"),
-             py::arg("sigma") = 5.8e7,
-             py::arg("cross_section_type") = 0,
-             py::arg("nwinc") = 1, py::arg("nhinc") = 1,
+             nb::arg("node_from"), nb::arg("node_to"),
+             nb::arg("width"), nb::arg("height"),
+             nb::arg("sigma") = 5.8e7,
+             nb::arg("cross_section_type") = 0,
+             nb::arg("nwinc") = 1, nb::arg("nhinc") = 1,
              R"doc(
              Add a segment connecting two nodes.
 
@@ -1407,7 +1424,7 @@ Example:
              )doc")
 
         .def("add_port", &PyPEECBuilder::add_port,
-             py::arg("node_positive"), py::arg("node_negative"),
+             nb::arg("node_positive"), nb::arg("node_negative"),
              R"doc(
              Add a port between two nodes.
 
@@ -1423,8 +1440,8 @@ Example:
              "Return connectivity and segment geometry without building matrices.")
 
         .def("build_topology", &PyPEECBuilder::build_topology,
-             py::arg("include_star") = false,
-             py::arg("eps_eff") = 1.0,
+             nb::arg("include_star") = false,
+             nb::arg("eps_eff") = 1.0,
              R"doc(
              Build PEEC matrices with topology information.
 
@@ -1448,21 +1465,21 @@ Example:
                  n_star: Number of star elements
              )doc")
 
-        .def_property_readonly("n_loop", &PyPEECBuilder::n_loop,
+        .def_prop_ro("n_loop", &PyPEECBuilder::n_loop,
             "Number of Loop elements (segments)")
-        .def_property_readonly("n_star", &PyPEECBuilder::n_star,
+        .def_prop_ro("n_star", &PyPEECBuilder::n_star,
             "Number of Star elements (nodes)")
-        .def_property_readonly("num_segments", &PyPEECBuilder::num_segments,
+        .def_prop_ro("num_segments", &PyPEECBuilder::num_segments,
             "Number of segments")
-        .def_property_readonly("num_nodes", &PyPEECBuilder::num_nodes,
+        .def_prop_ro("num_nodes", &PyPEECBuilder::num_nodes,
             "Number of nodes")
-        .def_property_readonly("num_panels", &PyPEECBuilder::num_panels,
+        .def_prop_ro("num_panels", &PyPEECBuilder::num_panels,
             "Number of panels")
 
         // MNA Multi-Port Solver (C++ LAPACK zgesv_/zgetrf_/zgetrs_)
         .def("solve_z_matrix", &PyPEECBuilder::solve_z_matrix,
-             py::arg("freq"),
-             py::arg("Zs") = py::none(),
+             nb::arg("freq"),
+             nb::arg("Zs").none() = nb::none(),
              R"doc(
              Compute multi-port Z-parameter matrix at a single frequency.
 
@@ -1486,8 +1503,8 @@ Example:
              )doc")
 
         .def("solve_coupling", &PyPEECBuilder::solve_coupling,
-             py::arg("freq"),
-             py::arg("Zs") = py::none(),
+             nb::arg("freq"),
+             nb::arg("Zs").none() = nb::none(),
              R"doc(
              Compute coupling coefficient from Z-parameters.
 
@@ -1509,8 +1526,8 @@ Example:
              )doc")
 
         .def("solve_multiport_sweep", &PyPEECBuilder::solve_multiport_sweep,
-             py::arg("freqs"),
-             py::arg("Zs_all") = py::none(),
+             nb::arg("freqs"),
+             nb::arg("Zs_all").none() = nb::none(),
              R"doc(
              Batch frequency sweep for multi-port Z-parameters.
 
@@ -1534,7 +1551,7 @@ Example:
 
     // ========== Standalone MNA Solver (no PEECBuilder dependency) ==========
 
-    py::class_<PyMNASolver>(m, "MNASolver",
+    nb::class_<PyMNASolver>(m, "MNASolver",
         R"doc(
         Standalone MNA (Modified Nodal Analysis) Solver.
 
@@ -1544,17 +1561,17 @@ Example:
         Used internally by PEECCircuitSolver for all MNA linear algebra.
         Also usable directly by ngbem bridge and other callers.
         )doc")
-        .def(py::init<py::array_t<double>, py::array_t<double>,
-                       py::array_t<int>, int, py::list,
-                       py::object, py::object, py::object>(),
-             py::arg("L"),
-             py::arg("R"),
-             py::arg("segment_nodes"),
-             py::arg("n_nodes"),
-             py::arg("ports"),
-             py::arg("P") = py::none(),
-             py::arg("M_LS") = py::none(),
-             py::arg("C_gathered") = py::none(),
+        .def(nb::init<nb::handle, nb::handle,
+                       nb::handle, int, nb::list,
+                       nb::object, nb::object, nb::object>(),
+             nb::arg("L"),
+             nb::arg("R"),
+             nb::arg("segment_nodes"),
+             nb::arg("n_nodes"),
+             nb::arg("ports"),
+             nb::arg("P").none() = nb::none(),
+             nb::arg("M_LS").none() = nb::none(),
+             nb::arg("C_gathered").none() = nb::none(),
              R"doc(
              Create MNA solver from raw matrices.
 
@@ -1571,8 +1588,8 @@ Example:
              )doc")
 
         .def("solve_z_matrix", &PyMNASolver::solve_z_matrix,
-             py::arg("freq"),
-             py::arg("Zs") = py::none(),
+             nb::arg("freq"),
+             nb::arg("Zs").none() = nb::none(),
              R"doc(
              Compute multi-port Z-parameter matrix at a single frequency.
 
@@ -1585,8 +1602,8 @@ Example:
              )doc")
 
         .def("frequency_sweep", &PyMNASolver::frequency_sweep,
-             py::arg("freqs"),
-             py::arg("Zs_all") = py::none(),
+             nb::arg("freqs"),
+             nb::arg("Zs_all").none() = nb::none(),
              R"doc(
              Batch frequency sweep for multi-port Z-parameters.
 
@@ -1599,9 +1616,9 @@ Example:
              )doc")
 
         .def("solve_branch_currents", &PyMNASolver::solve_branch_currents,
-             py::arg("freq"),
-             py::arg("port_currents"),
-             py::arg("Zs") = py::none(),
+             nb::arg("freq"),
+             nb::arg("port_currents"),
+             nb::arg("Zs").none() = nb::none(),
              R"doc(
              Solve for per-filament complex branch currents under user-specified
              port current injection.
@@ -1618,11 +1635,11 @@ Example:
                      equals port_currents[0].
              )doc")
 
-        .def_property_readonly("num_ports", &PyMNASolver::num_ports,
+        .def_prop_ro("num_ports", &PyMNASolver::num_ports,
             "Number of ports")
 
         .def("set_solver_method", &PyMNASolver::set_solver_method,
-             py::arg("method"),
+             nb::arg("method"),
              R"doc(
              Set solver method for Z_branch inversion.
 
@@ -1634,8 +1651,8 @@ Example:
              "Get current solver method (0=LU, 1=BiCGSTAB)")
 
         .def("set_bicgstab_params", &PyMNASolver::set_bicgstab_params,
-             py::arg("tol") = 1e-10,
-             py::arg("max_iter") = 1000,
+             nb::arg("tol") = 1e-10,
+             nb::arg("max_iter") = 1000,
              R"doc(
              Set BiCGSTAB solver parameters.
 
@@ -1645,7 +1662,7 @@ Example:
              )doc")
 
         .def("set_gathered_capacitance", &PyMNASolver::set_gathered_capacitance,
-             py::arg("C_gathered"),
+             nb::arg("C_gathered"),
              R"doc(
              Set gathered capacitance for proper MNA.
 
@@ -1657,30 +1674,30 @@ Example:
                      C_gathered = G * inv(P / eps_eff) * G^T
              )doc")
 
-        .def_property_readonly("has_gathered_capacitance",
+        .def_prop_ro("has_gathered_capacitance",
              &PyMNASolver::has_gathered_capacitance,
              "Whether gathered capacitance is set (proper MNA mode)");
 
     // Convenience function for wire PEEC
     m.def("CreateWirePEEC",
-          [](py::array_t<double> start,
-             py::array_t<double> end,
+          [](nb::handle start_input,
+             nb::handle end_input,
              double width,
              double height,
              int n_segments,
              double sigma,
              bool include_star) {
               PyPEECBuilder builder;
-              builder.create_wire(start, end, width, height, n_segments, sigma);
+              builder.create_wire(start_input, end_input, width, height, n_segments, sigma);
               return builder.build(include_star);
           },
-          py::arg("start"),
-          py::arg("end"),
-          py::arg("width"),
-          py::arg("height"),
-          py::arg("n_segments"),
-          py::arg("sigma") = 5.8e7,
-          py::arg("include_star") = true,
+          nb::arg("start"),
+          nb::arg("end"),
+          nb::arg("width"),
+          nb::arg("height"),
+          nb::arg("n_segments"),
+          nb::arg("sigma") = 5.8e7,
+          nb::arg("include_star") = true,
           R"doc(
           Create PEEC matrices for a straight wire.
 
@@ -1702,26 +1719,26 @@ Example:
 
     // Convenience function for loop PEEC
     m.def("CreateLoopPEEC",
-          [](py::array_t<double> center,
+          [](nb::handle center_input,
              double radius,
-             py::array_t<double> normal,
+             nb::handle normal_input,
              double width,
              double height,
              int n_segments,
              double sigma,
              bool include_star) {
               PyPEECBuilder builder;
-              builder.create_loop(center, radius, normal, width, height, n_segments, sigma);
+              builder.create_loop(center_input, radius, normal_input, width, height, n_segments, sigma);
               return builder.build(include_star);
           },
-          py::arg("center"),
-          py::arg("radius"),
-          py::arg("normal"),
-          py::arg("width"),
-          py::arg("height"),
-          py::arg("n_segments"),
-          py::arg("sigma") = 5.8e7,
-          py::arg("include_star") = true,
+          nb::arg("center"),
+          nb::arg("radius"),
+          nb::arg("normal"),
+          nb::arg("width"),
+          nb::arg("height"),
+          nb::arg("n_segments"),
+          nb::arg("sigma") = 5.8e7,
+          nb::arg("include_star") = true,
           R"doc(
           Create PEEC matrices for a circular loop.
 
@@ -1746,9 +1763,11 @@ Example:
     // Axisymmetric volume PEEC of a revolved section (rad_peec_axisym.h)
     // ------------------------------------------------------------------
     m.def("axisym_ring_inductance",
-          [](py::array_t<double, py::array::c_style | py::array::forcecast> points,
-             py::array_t<int, py::array::c_style | py::array::forcecast> triangles,
+          [](nb::handle points_input,
+             nb::handle triangles_input,
              double near_factor, double moderate_factor) {
+              auto points = ContiguousNumpyInput<double>(points_input);
+              auto triangles = ContiguousNumpyInput<int>(triangles_input);
               if (points.ndim() != 2 || points.shape(1) != 2)
                   throw std::invalid_argument("points must have shape (n, 2)");
               if (triangles.ndim() != 2 || triangles.shape(1) != 3)
@@ -1760,20 +1779,20 @@ Example:
               sec.n_tri = static_cast<std::size_t>(triangles.shape(0));
               peec_axisym::RingInductance L;
               {
-                  py::gil_scoped_release release;
+                  nb::gil_scoped_release release;
                   L = peec_axisym::AssembleRingInductance(sec, near_factor, moderate_factor);
               }
-              const auto n = static_cast<py::ssize_t>(L.n);
-              py::array_t<double> M({n, n});
-              std::copy(L.M.begin(), L.M.end(), M.mutable_data());
-              py::array_t<double> area(n);
-              std::copy(L.area.begin(), L.area.end(), area.mutable_data());
-              py::array_t<double> centroid({n, static_cast<py::ssize_t>(2)});
-              std::copy(L.centroid.begin(), L.centroid.end(), centroid.mutable_data());
-              return py::make_tuple(M, area, centroid);
+              const auto n = static_cast<std::ptrdiff_t>(L.n);
+              auto M = NumpyOutput<double>({n, n});
+              std::copy(L.M.begin(), L.M.end(), M.data());
+              auto area = NumpyOutput<double>({n});
+              std::copy(L.area.begin(), L.area.end(), area.data());
+              auto centroid = NumpyOutput<double>({n, static_cast<std::ptrdiff_t>(2)});
+              std::copy(L.centroid.begin(), L.centroid.end(), centroid.data());
+              return nb::make_tuple(M, area, centroid);
           },
-          py::arg("points"), py::arg("triangles"), py::arg("near_factor") = 3.0,
-          py::arg("moderate_factor") = 10.0,
+          nb::arg("points"), nb::arg("triangles"), nb::arg("near_factor") = 3.0,
+          nb::arg("moderate_factor") = 10.0,
           R"doc(
           Galerkin P0 ring partial inductance of meridian triangles.
 
@@ -1790,10 +1809,13 @@ Example:
           )doc");
 
     m.def("axisym_ring_loop_solve",
-          [](py::array_t<double, py::array::c_style | py::array::forcecast> M,
-             py::array_t<double, py::array::c_style | py::array::forcecast> area,
-             py::array_t<double, py::array::c_style | py::array::forcecast> centroid,
+          [](nb::handle M_input,
+             nb::handle area_input,
+             nb::handle centroid_input,
              double frequency_hz, double sigma) {
+              auto M = ContiguousNumpyInput<double>(M_input);
+              auto area = ContiguousNumpyInput<double>(area_input);
+              auto centroid = ContiguousNumpyInput<double>(centroid_input);
               if (M.ndim() != 2 || M.shape(0) != M.shape(1))
                   throw std::invalid_argument("M must be square");
               const auto n = static_cast<std::size_t>(M.shape(0));
@@ -1808,17 +1830,18 @@ Example:
               L.centroid.assign(centroid.data(), centroid.data() + 2 * n);
               peec_axisym::RingSolution sol;
               {
-                  py::gil_scoped_release release;
+                  nb::gil_scoped_release release;
                   SuspendTaskManager suspended_workers;   // LAPACK owns the threads of the dense solve
                   sol = peec_axisym::SolveLoopVoltage(L, frequency_hz, sigma);
               }
-              const auto sn = static_cast<py::ssize_t>(n);
-              py::array_t<std::complex<double>> current(sn);
-              std::copy(sol.current.begin(), sol.current.end(), current.mutable_data());
-              py::array_t<double> resistance(sn), loss(sn);
-              std::copy(sol.resistance.begin(), sol.resistance.end(), resistance.mutable_data());
-              std::copy(sol.cell_loss.begin(), sol.cell_loss.end(), loss.mutable_data());
-              py::dict out;
+              const auto sn = static_cast<std::ptrdiff_t>(n);
+              auto current = NumpyOutput<std::complex<double>>({sn});
+              std::copy(sol.current.begin(), sol.current.end(), current.data());
+              auto resistance = NumpyOutput<double>({sn});
+              auto loss = NumpyOutput<double>({sn});
+              std::copy(sol.resistance.begin(), sol.resistance.end(), resistance.data());
+              std::copy(sol.cell_loss.begin(), sol.cell_loss.end(), loss.data());
+              nb::dict out;
               out["impedance"] = sol.impedance;
               out["current"] = current;
               out["resistance"] = resistance;
@@ -1826,7 +1849,7 @@ Example:
               out["true_relative_residual"] = sol.true_relative_residual;
               return out;
           },
-          py::arg("M"), py::arg("area"), py::arg("centroid"), py::arg("frequency_hz"), py::arg("sigma"),
+          nb::arg("M"), nb::arg("area"), nb::arg("centroid"), nb::arg("frequency_hz"), nb::arg("sigma"),
           R"doc(
           Loop-voltage solve (R + j omega M) I = 1 of the ring circuit.
 
@@ -1839,11 +1862,13 @@ Example:
     // ------------------------------------------------------------------
     // Tetrahedral volume PEEC (rad_peec_tet.h)
     // ------------------------------------------------------------------
-    using DArr = py::array_t<double, py::array::c_style | py::array::forcecast>;
-    using IArr = py::array_t<int, py::array::c_style | py::array::forcecast>;
+
     m.def("prima_reduce",
-          [](DArr L, DArr R, IArr branch_nodes, std::size_t n_nodes, const std::vector<int>& port_plus,
+          [](nb::handle L_input, nb::handle R_input, nb::handle branch_nodes_input, std::size_t n_nodes, const std::vector<int>& port_plus,
              const std::vector<int>& port_minus, std::size_t order, double s0) {
+              auto L = ContiguousNumpyInput<double>(L_input);
+              auto R = ContiguousNumpyInput<double>(R_input);
+              auto branch_nodes = ContiguousNumpyInput<int>(branch_nodes_input);
               if (L.ndim() != 2 || L.shape(0) != L.shape(1) || R.ndim() != 1 || R.shape(0) != L.shape(0))
                   throw std::invalid_argument("L must be (n, n) and R (n,)");
               return PrimaReduceToDict(
@@ -1851,8 +1876,8 @@ Example:
                              std::vector<double>(R.data(), R.data() + R.size()),
                              branch_nodes, n_nodes, port_plus, port_minus), order, s0);
           },
-          py::arg("L"), py::arg("R"), py::arg("branch_nodes"), py::arg("n_nodes"),
-          py::arg("port_plus"), py::arg("port_minus"), py::arg("order"), py::arg("s0") = 0.0,
+          nb::arg("L"), nb::arg("R"), nb::arg("branch_nodes"), nb::arg("n_nodes"),
+          nb::arg("port_plus"), nb::arg("port_minus"), nb::arg("order"), nb::arg("s0") = 0.0,
           R"doc(
           PRIMA reduction of a dense branch port model.
 
@@ -1871,7 +1896,11 @@ Example:
           max_solve_residual, min_E_eig_over_max.
           )doc");
     m.def("bem_prima_reduce",
-          [](DArr L, DArr M, DArr D, DArr g, int order, double s0, double z0) {
+          [](nb::handle L_input, nb::handle M_input, nb::handle D_input, nb::handle g_input, int order, double s0, double z0) {
+              auto L = ContiguousNumpyInput<double>(L_input);
+              auto M = ContiguousNumpyInput<double>(M_input);
+              auto D = ContiguousNumpyInput<double>(D_input);
+              auto g = ContiguousNumpyInput<double>(g_input);
               if (L.ndim() != 2 || L.shape(0) != L.shape(1)
                   || M.ndim() != 2 || M.shape(0) != L.shape(0) || M.shape(1) != L.shape(1)
                   || D.ndim() != 2 || D.shape(1) != L.shape(0)
@@ -1884,19 +1913,21 @@ Example:
               const int threads = GetMaxThreads();
               peec_prima::SurfaceModel model;
               {
-                  py::gil_scoped_release release;
+                  nb::gil_scoped_release release;
                   SuspendTaskManager suspended_workers;
                   model = peec_prima::ReduceSurface(L.data(), M.data(), D.data(), g.data(),
                                                     n, m, order, s0, z0, threads);
               }
-              const auto q = static_cast<py::ssize_t>(model.q);
-              py::array_t<double> V({static_cast<py::ssize_t>(n), q});
-              py::array_t<double> Lq({q, q}), Mq({q, q}), Cq(q);
-              std::copy(model.V.begin(), model.V.end(), V.mutable_data());
-              std::copy(model.L.begin(), model.L.end(), Lq.mutable_data());
-              std::copy(model.M.begin(), model.M.end(), Mq.mutable_data());
-              std::copy(model.C.begin(), model.C.end(), Cq.mutable_data());
-              py::dict result;
+              const auto q = static_cast<std::ptrdiff_t>(model.q);
+              auto V = NumpyOutput<double>({static_cast<std::ptrdiff_t>(n), q});
+              auto Lq = NumpyOutput<double>({q, q});
+              auto Mq = NumpyOutput<double>({q, q});
+              auto Cq = NumpyOutput<double>({q});
+              std::copy(model.V.begin(), model.V.end(), V.data());
+              std::copy(model.L.begin(), model.L.end(), Lq.data());
+              std::copy(model.M.begin(), model.M.end(), Mq.data());
+              std::copy(model.C.begin(), model.C.end(), Cq.data());
+              nb::dict result;
               result["V"] = V; result["L"] = Lq; result["M"] = Mq;
               result["C"] = Cq;
               result["basis_orders"] = model.basis_orders;
@@ -1905,27 +1936,33 @@ Example:
               result["projection_s"] = model.projection_s;
               result["q"] = q; result["max_solve_residual"] = model.max_solve_residual;
               return result;
-          }, py::arg("L"), py::arg("M"), py::arg("D"), py::arg("g"),
-          py::arg("order"), py::arg("s0"), py::arg("z0"),
+          }, nb::arg("L"), nb::arg("M"), nb::arg("D"), nb::arg("g"),
+          nb::arg("order"), nb::arg("s0"), nb::arg("z0"),
           "Project the terminal EFIE saddle in the square-root frequency coordinate.");
     m.def("tet_potential",
-          [](DArr x, DArr verts) {
+          [](nb::handle x_input, nb::handle verts_input) {
+              auto x = ContiguousNumpyInput<double>(x_input);
+              auto verts = ContiguousNumpyInput<double>(verts_input);
               if (x.size() != 3 || verts.ndim() != 2 || verts.shape(0) != 4 || verts.shape(1) != 3)
                   throw std::invalid_argument("x must have 3 entries and verts shape (4, 3)");
               double v[4][3];
               for (int k = 0; k < 4; ++k)
                   for (int j = 0; j < 3; ++j)
-                      v[k][j] = verts.at(k, j);
+                      v[k][j] = verts.data()[3 * k + j];
               double p0, p1[3];
               peec_tet::TetPotential(x.data(), v, p0, p1);
-              return py::make_tuple(p0, py::make_tuple(p1[0], p1[1], p1[2]));
+              return nb::make_tuple(p0, nb::make_tuple(p1[0], p1[1], p1[2]));
           },
-          py::arg("x"), py::arg("verts"),
+          nb::arg("x").none(), nb::arg("verts"),
           "Closed-form int 1/|x-y| dy and int y/|x-y| dy over one tetrahedron.");
 
     m.def("tet_inductance",
-          [](DArr points, IArr tets, DArr face_coef, IArr face_dof, std::size_t n_dof,
+          [](nb::handle points_input, nb::handle tets_input, nb::handle face_coef_input, nb::handle face_dof_input, std::size_t n_dof,
              double near_factor, double moderate_factor, int near_order) {
+              auto points = ContiguousNumpyInput<double>(points_input);
+              auto tets = ContiguousNumpyInput<int>(tets_input);
+              auto face_coef = ContiguousNumpyInput<double>(face_coef_input);
+              auto face_dof = ContiguousNumpyInput<int>(face_dof_input);
               if (points.ndim() != 2 || points.shape(1) != 3)
                   throw std::invalid_argument("points must have shape (n, 3)");
               if (tets.ndim() != 2 || tets.shape(1) != 4)
@@ -1943,16 +1980,16 @@ Example:
               mesh.n_dof = n_dof;
               std::vector<double> L;
               {
-                  py::gil_scoped_release release;
+                  nb::gil_scoped_release release;
                   L = peec_tet::AssembleInductance(mesh, near_factor, moderate_factor, near_order);
               }
-              const auto n = static_cast<py::ssize_t>(n_dof);
-              py::array_t<double> out({n, n});
-              std::copy(L.begin(), L.end(), out.mutable_data());
+              const auto n = static_cast<std::ptrdiff_t>(n_dof);
+              auto out = NumpyOutput<double>({n, n});
+              std::copy(L.begin(), L.end(), out.data());
               return out;
           },
-          py::arg("points"), py::arg("tets"), py::arg("face_coef"), py::arg("face_dof"), py::arg("n_dof"),
-          py::arg("near_factor") = 3.0, py::arg("moderate_factor") = 10.0, py::arg("near_order") = 3,
+          nb::arg("points"), nb::arg("tets"), nb::arg("face_coef"), nb::arg("face_dof"), nb::arg("n_dof"),
+          nb::arg("near_factor") = 3.0, nb::arg("moderate_factor") = 10.0, nb::arg("near_order") = 3,
           R"doc(
           Galerkin partial inductance [H] of lowest-order face currents on flat
           tetrahedra, w = c (x - v_opp) for the face opposite local vertex k.
@@ -1961,9 +1998,17 @@ Example:
           )doc");
 
     m.def("tet_kkt_solve",
-          [](DArr L, IArr r_row, IArr r_col, DArr r_val, std::size_t n_con, IArr d_row, IArr d_col,
-             DArr d_val, py::array_t<std::complex<double>, py::array::c_style | py::array::forcecast> b,
+          [](nb::handle L_input, nb::handle r_row_input, nb::handle r_col_input, nb::handle r_val_input, std::size_t n_con, nb::handle d_row_input, nb::handle d_col_input,
+             nb::handle d_val_input, nb::handle b_input,
              double omega, double max_gib) {
+              auto L = ContiguousNumpyInput<double>(L_input);
+              auto r_row = ContiguousNumpyInput<int>(r_row_input);
+              auto r_col = ContiguousNumpyInput<int>(r_col_input);
+              auto r_val = ContiguousNumpyInput<double>(r_val_input);
+              auto d_row = ContiguousNumpyInput<int>(d_row_input);
+              auto d_col = ContiguousNumpyInput<int>(d_col_input);
+              auto d_val = ContiguousNumpyInput<double>(d_val_input);
+              auto b = ContiguousNumpyInput<std::complex<double>>(b_input);
               if (L.ndim() != 2 || L.shape(0) != L.shape(1))
                   throw std::invalid_argument("L must be square");
               const auto nd = static_cast<std::size_t>(L.shape(0));
@@ -1978,22 +2023,22 @@ Example:
               std::vector<std::complex<double>> bv(b.data(), b.data() + b.size());
               peec_tet::KKTSolution sol;
               {
-                  py::gil_scoped_release release;
+                  nb::gil_scoped_release release;
                   SuspendTaskManager suspended_workers;   // LAPACK owns the threads of the dense solve
                   sol = peec_tet::SolveKKT(nd, Lv, R, n_con, D, bv, omega, max_gib * 1073741824.0);
               }
-              py::array_t<std::complex<double>> current(static_cast<py::ssize_t>(sol.current.size()));
-              std::copy(sol.current.begin(), sol.current.end(), current.mutable_data());
-              py::array_t<std::complex<double>> potential(static_cast<py::ssize_t>(sol.potential.size()));
-              std::copy(sol.potential.begin(), sol.potential.end(), potential.mutable_data());
-              py::dict out;
+              auto current = NumpyOutput<std::complex<double>>({static_cast<std::ptrdiff_t>(sol.current.size())});
+              std::copy(sol.current.begin(), sol.current.end(), current.data());
+              auto potential = NumpyOutput<std::complex<double>>({static_cast<std::ptrdiff_t>(sol.potential.size())});
+              std::copy(sol.potential.begin(), sol.potential.end(), potential.data());
+              nb::dict out;
               out["current"] = current;
               out["potential"] = potential;
               out["true_relative_residual"] = sol.true_relative_residual;
               return out;
           },
-          py::arg("L"), py::arg("r_row"), py::arg("r_col"), py::arg("r_val"), py::arg("n_con"),
-          py::arg("d_row"), py::arg("d_col"), py::arg("d_val"), py::arg("b"), py::arg("omega"), py::arg("max_gib"),
+          nb::arg("L"), nb::arg("r_row"), nb::arg("r_col"), nb::arg("r_val"), nb::arg("n_con"),
+          nb::arg("d_row"), nb::arg("d_col"), nb::arg("d_val"), nb::arg("b"), nb::arg("omega"), nb::arg("max_gib"),
           R"doc(
           Dense solve of [R + j omega L, D^T; D, 0] [I; phi] = [b; 0] (R and D as
           triplets); raises when the true relative residual exceeds 1e-6.

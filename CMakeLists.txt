@@ -542,9 +542,9 @@ set(RADIA_LIB_SOURCES
 	${LIB_DIR}/radentry.cpp
 )
 
-# PEEC matrices pybind11 module sources (separate module)
+# PEEC matrices nanobind module sources (separate module)
 set(PEEC_MATRICES_API_SOURCE
-	${LIB_DIR}/rad_peec_matrices_api.cpp  # pybind11 PEEC matrix construction API
+	${LIB_DIR}/rad_peec_matrices_api.cpp  # nanobind PEEC matrix construction API
 )
 
 # ========================================
@@ -637,10 +637,23 @@ set(PEEC_MATRICES_API_SOURCE
 # ========================================
 # PEEC Matrices Python Module (peec_matrices.pyd)
 # ========================================
-# Independent pybind11 module for PEEC matrix construction
+# Independent nanobind module for PEEC matrix construction
 # Style follows radia_ngsolve.cpp for consistency
 
-pybind11_add_module(peec_matrices
+set(Python_EXECUTABLE "${Python3_EXECUTABLE}")
+find_package(Python 3.12 REQUIRED COMPONENTS Interpreter Development.Module)
+if(NOT nanobind_DIR)
+    execute_process(
+        COMMAND "${Python_EXECUTABLE}" -m nanobind --cmake_dir
+        OUTPUT_VARIABLE nanobind_DIR
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+        COMMAND_ERROR_IS_FATAL ANY
+    )
+endif()
+find_package(nanobind 3.1.0 EXACT CONFIG REQUIRED)
+
+# Match the existing PEEC target's speed optimization and link-time optimization.
+nanobind_add_module(peec_matrices NB_STATIC NOMINSIZE LTO
 	${PEEC_MATRICES_API_SOURCE}
 	${CORE_DIR}/rad_peec_matrices.cpp
 	${CORE_DIR}/rad_peec_volume.cpp

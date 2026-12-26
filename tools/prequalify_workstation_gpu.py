@@ -215,7 +215,7 @@ def ci():
         mkl = checked(python, "-I", "-c", "from importlib.metadata import version; print(version('mkl'))",
                       capture_output=True, text=True).stdout.strip()
         checked(python, "-m", "pip", "install", "pytest", "wheel", "setuptools>=77", "cmake",
-                "ninja", f"mkl-devel=={mkl}", "pybind11", "build", "twine", *cuda_pins, *cad_requirements,
+                "ninja", f"mkl-devel=={mkl}", "pybind11", "nanobind==3.1.0", "build", "twine", *cuda_pins, *cad_requirements,
                 "h5py>=3.10", "numpy", "scipy", "threadpoolctl", "intel-cmplr-lib-rt>=2026,<2027")
         checked(python, "-m", "pip", "check")
         admission = scratch / "admission.json"

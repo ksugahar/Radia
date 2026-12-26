@@ -74,7 +74,7 @@ export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 NGS_NUM_THREADS=1 MKL_NUM_THREAD
 export CFLAGS="-march=x86-64 -fp-model=precise -ffile-prefix-map=/source=. -ffile-prefix-map=/job=."
 export CXXFLAGS="$CFLAGS"
 "$py" tools/ci_fork_wheels.py install
-"$py" -m pip install --only-binary=:all: 'mkl-devel==2026.2.2' 'pybind11==3.0.2' \
+"$py" -m pip install --only-binary=:all: 'mkl-devel==2026.2.2' 'pybind11==3.0.2' 'nanobind==3.1.0' \
     'setuptools>=77' build==1.6.1 wheel cmake==3.31.10 ninja==1.13.2 auditwheel==6.8.2 patchelf==0.19.3.0
 "$py" tools/ci_linux_cpu_wheel.py install-deps
 "$py" -m pip freeze > /job/evidence/build-freeze.txt

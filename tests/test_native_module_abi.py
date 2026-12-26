@@ -69,7 +69,7 @@ def test_build_contract_syncs_and_load_checks_peec_matrices():
     build = (ROOT / "Build.ps1").read_text(encoding="utf-8")
 
     peec_section = cmake[
-        cmake.index("pybind11_add_module(peec_matrices") : cmake.index(
+        cmake.index("add_custom_command(TARGET peec_matrices POST_BUILD") : cmake.index(
             'message(STATUS "peec_matrices module configured")'
         )
     ]
@@ -129,7 +129,7 @@ def test_native_copy_suffix_follows_the_platform(win32, expected):
     suffix = choice.group(1 if win32 else 2)
     assert suffix == expected, (win32, suffix, expected)
     section = text[
-        text.index("pybind11_add_module(peec_matrices"):
+        text.index("add_custom_command(TARGET peec_matrices POST_BUILD"):
         text.index('message(STATUS "peec_matrices module configured")')
     ]
     destination = re.search(r'"(\$\{CMAKE_SOURCE_DIR\}/src/radia/peec_matrices[^"]+)"', section)
