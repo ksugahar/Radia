@@ -553,13 +553,17 @@ authored empty relationship selects no triangles.
 With `boundary:electrodeSurfacePotential` = `uniform_electrolyte`, a
 linear electrode shares one unknown electrolyte potential u_s on all its
 supports. `boundary:current` gives the total current I entering the
-electrolyte. The local current density follows from the field solution.
+electrolyte. I must be nonzero and have the sign of the electrode law.
+The local current density follows from the field solution and may differ
+from I/A or change sign, because only its integral is prescribed. Use
+the [prescribed current electrode](#electric-current-boundary-conditions)
+discrete equation for this common support value and total current.
 Another condition must fix the potential level. Readers refuse the model
 when that level is free.
 
-The kinetics coefficients give the metal potential
-φ_m = u_s + E_eq + sign (η₀ + R_c |I|/A), where A is the area of all
-supports and sign is +1 for the anodic law and −1 for the cathodic law.
+Evaluate the kinetics at the signed mean current density I/A to obtain
+φ_m = u_s + E_eq + sign (η₀ + R_c |I|/A), where A is the area of the actual,
+possibly curved support faces and sign is +1 for the anodic law and −1 for the cathodic law.
 The coefficients do not affect the electrolyte field. Without this word,
 the current-controlled condition shares one unknown metal potential and
 imposes the kinetics locally.
