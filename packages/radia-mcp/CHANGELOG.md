@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Define ModelIR 1.2 volume quadrature for the second-order magnetic edge space.
+
 - Define the ModelIR 1.2 second-order magnetic edge space on tetrahedra and prisms.
 
 - Define ModelIR 1.2 magnetic sheet terms and edge-midpoint quadrature for sheet coil-current loads.

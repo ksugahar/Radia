@@ -2419,6 +2419,34 @@ The space applies to straight-edged tetrahedra and prisms, including tapered
 prisms. A reader refuses other shapes and curved cells. When the word is
 absent, the reader states the space it uses.
 
+### Magnetic edge volume quadrature
+
+From ModelIR 1.2.0, `field:edgeVolumeQuadrature = eleven_and_twenty_four_point`
+requires `field:edgeSpace = second_order_serendipity` and applies to linear
+time-harmonic problems. Use the same rule for all field volume terms, including
+curl-curl, eddy current, source load, coil-current normalisation, coupling
+with the coil potential, and the coil-potential equation.
+
+On tetrahedra use the eleven points and weights of `eleven_point` in
+[Field integration rules](#field-integration-rules).
+
+On prisms take the product of six triangle points and four axial points.
+Use the three barycentric permutations of (1-2a,a,a), each with weight w_a,
+and the three of (1-2b,b,b), each with weight w_b, where
+
+- a, b = (8 - sqrt(10) +/- sqrt(38 - 44 sqrt(2/5))) / 18
+- w_a, w_b = (620 +/- sqrt(213125 - 53320 sqrt(10))) / 3720
+
+The two axial points (1 +/- sqrt(3/7 - (2/7) sqrt(6/5))) / 2 each have
+weight (18 + sqrt(30)) / 72. The two points
+(1 +/- sqrt(3/7 + (2/7) sqrt(6/5))) / 2 each have weight
+(18 - sqrt(30)) / 72. Multiply the triangle and axial weights by 1/2
+and by the Jacobian determinant at the point.
+
+On a tapered prism the integrand is nonpolynomial, so changing the number
+of points changes the result. When the word is absent, the reader states
+the rule it uses.
+
 ### Discrete coil load projection
 
 From ModelIR 1.2.0, `coil:divergenceTreatment` requires
@@ -3036,6 +3064,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `field:inertia` | token | — | Optional | — | `neglected` | Inertia |
 | `field:massQuadrature` | token | — | Optional | — | `four_point`, `eleven_point`, `five_point`, `seven_point` | Mass quadrature |
 | `field:edgeSpace` | token | — | Optional | — | `second_order_serendipity` | Edge space |
+| `field:edgeVolumeQuadrature` | token | — | Optional | — | `eleven_and_twenty_four_point` | Edge volume quadrature |
 | `field:bodyForceQuadrature` | token | — | Optional | — | `four_point` | Body force quadrature |
 | `field:plateCoefficientEvaluation` | token | — | Optional | — | `nodal_maximum` | Plate coefficient evaluation |
 | `field:boundaryMatrixQuadrature` | token | — | Optional | — | `edge_midpoints` | Boundary matrix quadrature |

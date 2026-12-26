@@ -159,3 +159,52 @@ def test_solve_refuses_edge_space(tmp_path):
     assert stage.GetRootLayer().Export(str(path))
     with pytest.raises(ValueError, match=f"solver does not support.*{EDGE}={SPACE}"):
         SolveModelIR(path)
+
+
+QUADRATURE = "field:edgeVolumeQuadrature"
+RULE = "eleven_and_twenty_four_point"
+
+
+@pytest.mark.parametrize("case, error", [
+    ("frequency", None),
+    ("missing_facts", None),
+    ("unrelated_study", None),
+    ("transient", "frequency studies"),
+    ("missing_space", "requires authored field:edgeSpace"),
+    ("invalid", RULE),
+    ("old_version", None),
+])
+def test_edge_quadrature_validation(case, error):
+    stage, field = stage_with_field("1.1.0" if case == "old_version" else "1.2.0")
+    if case != "missing_space":
+        field.GetAttribute(EDGE).Set(SPACE)
+    field.GetAttribute(QUADRATURE).Set("invalid" if case == "invalid" else RULE)
+    if case in {"frequency", "transient", "unrelated_study", "missing_facts"}:
+        study = stage.DefinePrim("/Model/Study")
+        study.ApplyAPI("StudyAPI")
+        if case != "missing_facts":
+            study.GetAttribute("study:kind").Set("frequency" if case == "frequency" else "transient")
+        if case == "unrelated_study":
+            other = stage.DefinePrim("/Model/Other")
+            other.ApplyAPI("FieldAPI")
+            study.GetRelationship("study:fields").SetTargets([other.GetPath()])
+    if case == "old_version":
+        assert any(QUADRATURE in message for _, message in scan_names(stage)["rejected"])
+    elif error is None:
+        assert not scan_names(stage)["rejected"]
+        validate_field_geometry(stage)
+    else:
+        with pytest.raises(ValueError, match=error):
+            validate_field_geometry(stage)
+
+
+def test_solve_refuses_edge_quadrature(tmp_path):
+    from radia_mcp.modelir.solve import SolveModelIR
+
+    stage, field = stage_with_field()
+    field.GetAttribute(EDGE).Set(SPACE)
+    field.GetAttribute(QUADRATURE).Set(RULE)
+    path = tmp_path / "quadrature.usda"
+    assert stage.GetRootLayer().Export(str(path))
+    with pytest.raises(ValueError, match=f"solver does not support.*{QUADRATURE}={RULE}"):
+        SolveModelIR(path)

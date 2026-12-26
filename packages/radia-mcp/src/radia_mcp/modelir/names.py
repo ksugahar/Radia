@@ -24,6 +24,7 @@ _INTRODUCED_IN = {
     "field:stiffnessQuadrature": (1, 2, 0),
     "field:massQuadrature": (1, 2, 0),
     "field:edgeSpace": (1, 2, 0),
+    "field:edgeVolumeQuadrature": (1, 2, 0),
     "field:bodyForceQuadrature": (1, 2, 0),
     "field:boundaryMatrixQuadrature": (1, 2, 0),
     "field:magneticQuadrature": (1, 2, 0),

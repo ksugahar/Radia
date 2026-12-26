@@ -51,6 +51,7 @@ def validate_field_geometry(stage):
 
         if version is None or version >= (1, 2, 0):
             kinds = {kind for paths, kind in studies if not paths or field.GetPath() in paths}
+            _validate_edge_volume_quadrature(field, kinds)
             _validate_quadrature(field, kinds if studies else None)
             _validate_inertia(field, prims)
 
@@ -75,6 +76,18 @@ def _validate_edge_space(field):
     space = _value(_model_space(field), "space:kind")
     if space not in (None, "three_dimensional"):
         _fail(field, name, f"got space {space!r}; expected three_dimensional")
+
+
+def _validate_edge_volume_quadrature(field, study_kinds):
+    name = "field:edgeVolumeQuadrature"
+    if not field.GetAttribute(name).HasAuthoredValueOpinion():
+        return
+    _token(field, name, ("eleven_and_twenty_four_point",))
+    space = field.GetAttribute("field:edgeSpace")
+    if not space.HasAuthoredValueOpinion() or space.Get() != "second_order_serendipity":
+        _fail(field, name, "requires authored field:edgeSpace=second_order_serendipity")
+    if study_kinds - {None, "frequency"}:
+        _fail(field, name, "requires frequency studies only")
 
 
 def _validate_magnetic_sheet(stage, binding):

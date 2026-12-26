@@ -321,3 +321,79 @@ def test_four_point_thermal_strain_and_volume_joule_loads():
     joule_load = potential.diff(x)**2 * basis
     assert sp.Poly(joule_load, x).degree() == 4
     assert quadrature(joule_load) != exact(joule_load)
+
+
+def _simplex_orbits(orbits):
+    import numpy as np
+
+    weighted_points = [(point, weight) for pattern, weight in orbits
+                       for point in sorted(set(permutations(pattern)))]
+    points, weights = zip(*weighted_points)
+    return np.array(points), np.array(weights)
+
+
+def _prism_volume_rule():
+    import numpy as np
+
+    signs = np.array([1, -1])
+    a, b = (8 - np.sqrt(10) + signs * np.sqrt(38 - 44 * np.sqrt(2 / 5))) / 18
+    wa, wb = (620 + signs * np.sqrt(213125 - 53320 * np.sqrt(10))) / 3720
+    triangle = _simplex_orbits([((1 - 2*a, a, a), wa), ((1 - 2*b, b, b), wb)])
+    roots = np.sqrt(3 / 7 - signs * (2 / 7) * np.sqrt(6 / 5))
+    axis = np.concatenate(((1 - roots) / 2, (1 + roots) / 2))
+    weights = np.tile((18 + signs * np.sqrt(30)) / 72, 2)
+    return triangle, (axis, weights)
+
+
+@pytest.mark.parametrize("dimension", [2, 3])
+def test_edge_volume_simplex_moments(dimension):
+    import numpy as np
+
+    if dimension == 2:
+        (points, weights), _ = _prism_volume_rule()
+    else:
+        a = (1 + np.sqrt(5 / 14)) / 4
+        b = 0.5 - a
+        points, weights = _simplex_orbits([
+            ((0.25,) * 4, -444 / 5625),
+            ((11 / 14, 1 / 14, 1 / 14, 1 / 14), 2058 / 45000),
+            ((a, a, b, b), 336 / 2250),
+        ])
+    assert len(points) == (6 if dimension == 2 else 11)
+
+    def error(powers):
+        exact = factorial(dimension) * prod(map(factorial, powers)) / factorial(dimension + sum(powers))
+        return weights @ np.prod(points ** powers, axis=1) - exact
+
+    for order in range(5):
+        for powers in combinations_with_replacement(range(order + 1), dimension + 1):
+            if sum(powers) == order:
+                assert abs(error(powers)) < 1e-14
+    assert abs(error((0,) * dimension + (5,))) > 1e-8
+
+
+def test_edge_volume_prism_axial_moments():
+    _, (axis, weights) = _prism_volume_rule()
+    for order in range(8):
+        assert weights @ axis**order == pytest.approx(1 / (order + 1), abs=1e-14)
+    assert abs(weights @ axis**8 - 1 / 9) > 1e-8
+
+
+def test_edge_volume_tapered_prism():
+    import numpy as np
+
+    def integrand(x, y, z):
+        # Map (x, y, z) to ((1+z)x, y, z) and map the Whitney function
+        # (-y, x, 0) by the inverse transpose Jacobian. Set sigma = 1.
+        scale = 1 + z
+        return scale * ((y / scale)**2 + x**2 + (x*y / scale)**2)
+
+    (triangle, tw), (axis, zw) = _prism_volume_rule()
+    value = 0.5 * np.sum(tw[:, None] * zw * integrand(
+        triangle[:, 1, None], triangle[:, 2, None], axis
+    ))
+    nodes, weights = np.polynomial.legendre.leggauss(20)
+    r, s, z = np.meshgrid((nodes + 1) / 2, (nodes + 1) / 2, (nodes + 1) / 2, indexing="ij")
+    fine = np.sum(np.einsum("i,j,k->ijk", weights, weights, weights) / 8
+                  * (1 - r) * integrand(r, (1 - r) * s, z))
+    assert abs(value - fine) > 1e-9
