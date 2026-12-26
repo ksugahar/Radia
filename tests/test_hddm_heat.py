@@ -3,7 +3,7 @@ Assumes: a synthetic layered mesh and a sparsecholesky reference on identical fo
 """
 import math
 
-from netgen.meshing import Element3D, Mesh, MeshPoint, Pnt
+from netgen.meshing import Element2D, Element3D, FaceDescriptor, Mesh, MeshPoint, Pnt
 
 import importlib.util
 
@@ -14,7 +14,7 @@ if importlib.util.find_spec("radia.hddm") is None:
     pytest.skip("HDDM extension has not been built", allow_module_level=True)
 from radia.hddm import HDDM
 
-def layered(n):
+def layered(n, *, outer=False):
     native = Mesh(dim=3)
     native.SetMaterial(1, "air")
     native.SetMaterial(2, "cond")
@@ -33,12 +33,31 @@ def layered(n):
                     else:
                         for tet in ([a,b,c,C],[a,b,B,C],[a,A,B,C]):
                             native.Add(Element3D(2,tet))
+    if outer:
+        boundary = {}
+        for element in native.Elements3D():
+            vertices = list(element.vertices)
+            faces = ((0, 2, 1), (0, 1, 3), (1, 2, 3), (2, 0, 3)) if len(vertices) == 4 else (
+                (0, 2, 1), (3, 4, 5), (0, 1, 4, 3), (1, 2, 5, 4), (2, 0, 3, 5))
+            for face in faces:
+                nodes = [vertices[i] for i in face]
+                key = tuple(sorted(node.nr for node in nodes))
+                if key in boundary:
+                    del boundary[key]
+                else:
+                    boundary[key] = (element.index, nodes)
+        for domain in (1, 2):
+            descriptor = native.Add(FaceDescriptor(surfnr=domain, domin=domain, bc=1))
+            for material, nodes in boundary.values():
+                if material == domain:
+                    native.Add(Element2D(descriptor, nodes))
+        native.SetBCName(0, "outer")
     native.Update()
     return ng.Mesh(native)
 
 @pytest.mark.parametrize("order", [0, 2])
 def test_heat_and_partition(order):
-    mesh = layered(5)
+    mesh = layered(5, outer=True)
     native = mesh.ngmesh
     native.Partition(4)
     labels = list(native.GetVolumePartition())
@@ -53,6 +72,7 @@ def test_heat_and_partition(order):
     assert len(kinds) == 2, kinds
     space = ng.HCurl(mesh, order=order, type1=True, complex=True,
                      dirichlet="outer", gradientdomains=[int(m!="air") for m in names])
+    assert 0 < sum(space.FreeDofs()) < space.ndof
     edges = round(sum(space.FreeDofs()) / 9)
     print('dofs and partition target', space.ndof, sum(space.FreeDofs()), edges, flush=True)
     u,v = space.TnT()
@@ -104,6 +124,17 @@ def test_heat_and_partition(order):
         a,b = net_totals
         print('total net heat', a, b, 'expected relative <=1e-5', flush=True)
         assert abs(a-b) <= 1e-5*abs(b), (a,b,1e-5)
+
+    try:
+        for threads in (1, 4):
+            ng.SetNumThreads(threads)
+            with ng.TaskManager():
+                repeated = solver.Solve(rhs.vec)
+                difference.data = repeated - actual.vec
+                assert solver.Report["threads"] == threads
+                assert ng.Norm(difference) <= 1e-12 * ng.Norm(actual.vec)
+    finally:
+        ng.SetNumThreads(2)
 
 
 @pytest.mark.parametrize("n, order, edges", [(5, 3, 1000), (4, 0, 60)])
