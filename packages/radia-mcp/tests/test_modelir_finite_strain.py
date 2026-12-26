@@ -50,7 +50,6 @@ def test_field_and_study(name, value):
     ("hyperelastic:law", "neo_hookean_isochoric", "HyperelasticMaterialAPI"),
     ("plastic:law", "bilinear_isotropic", "PlasticMaterialAPI"),
     ("creep:a0", 1., "ElasticMaterialAPI"),
-    ("prony:deviatoricRatios", [0.1], "ElasticMaterialAPI"),
 ])
 def test_incompatible_material(name, value, material_api):
     stage, _, _ = strain_record()

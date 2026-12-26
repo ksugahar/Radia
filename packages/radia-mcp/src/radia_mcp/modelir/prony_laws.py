@@ -2,7 +2,7 @@
 
 from .registration import require_schema_registration
 from itertools import pairwise
-from math import exp, fsum, isfinite
+from math import exp, expm1, fsum, isfinite
 
 from .laws import _attribute_number, _check_rows, _fail, _prim, _targets, _token, _value
 
@@ -24,6 +24,52 @@ def relaxation_modulus(instantaneous, ratios, times, elapsed):
         raise ValueError("requires positive modulus and nonnegative elapsed time")
     relaxing = fsum(ratio * exp(-elapsed / time) for ratio, time in zip(ratios, times))
     return instantaneous * (1 - fsum(ratios) + relaxing)
+
+
+def hereditary_increment(history, ratio, time, reduced_increment, stress_increment):
+    """Update one Prony term for a constant rate of instantaneous stress."""
+    x = reduced_increment / time
+    weight = -expm1(-x) / x if x else 1
+    return exp(-x) * history + ratio * weight * stress_increment
+
+
+def validate_hereditary_integration(stage, study):
+    name = "study:hereditaryIntegration"
+    if _value(study, name) is None:
+        return
+    _token(study, name, ("exponential_constant_rate",))
+    kind = _value(study, "study:kind")
+    if kind not in (None, "transient", "stationary"):
+        _fail(study, name, "requires a transient study or timed stationary load steps")
+    times = _value(study, "study:loadStepTimes")
+    if kind == "stationary" and not times:
+        _fail(study, name, "requires timed stationary load steps")
+
+    materials = []
+    incomplete = not _targets(study, "study:fields")
+    for field_path in _targets(study, "study:fields"):
+        field = _prim(stage, field_path)
+        formulation = _value(field, "field:formulation")
+        if formulation is None:
+            incomplete = True
+        if formulation != "elastic":
+            continue
+        regions = _targets(field, "field:regions")
+        incomplete |= not regions
+        for region_path in regions:
+            region = _prim(stage, region_path)
+            strain = _value(region, "initialStrain:value")
+            tensor = _value(region, "initialStrain:tensor")
+            if strain or (tensor is not None and any(value for row in tensor for value in row)):
+                _fail(region, name, "incompatible with nonzero initial strain")
+            links = _targets(region, "region:material")
+            incomplete |= not links
+            for link in links:
+                material = _prim(stage, link)
+                incomplete |= not material
+                materials.append(material)
+    if not incomplete and not any(_value(m, "prony:deviatoricRatios") for m in materials):
+        _fail(study, name, "requires a Prony material on a selected elastic field")
 
 
 def wlf_log_shift(c1, c2, temperature, reference):
@@ -101,6 +147,8 @@ def validate_prony_laws(stage):
     names = ("deviatoricRatios", "deviatoricTimes", "bulkRatios", "bulkTimes",
              "shiftLaw", "referenceTemperature", "wlfC1", "wlfC2", "activationEnergy")
     for prim in stage.Traverse():
+        if (version is None or version >= (1, 2, 0)) and prim.HasAPI("StudyAPI"):
+            validate_hereditary_integration(stage, prim)
         paths = _targets(prim, "prony:shiftTable")
         values = {name: _value(prim, "prony:" + name) for name in names}
         relation = prim.GetRelationship("prony:shiftTable")

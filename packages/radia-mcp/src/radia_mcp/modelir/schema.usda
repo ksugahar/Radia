@@ -1120,6 +1120,7 @@ class "StudyAPI" (
         }
     )
     token[] study:inertiaReliefAccelerations (allowedTokens = ["translation_x", "translation_y", "translation_z", "rotation_x", "rotation_y", "rotation_z"])
+    token study:hereditaryIntegration (allowedTokens = ["exponential_constant_rate"])
     bool study:inertiaRelief
     rel study:inertiaReliefBodies
     double study:defaultTemperature (

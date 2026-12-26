@@ -1693,6 +1693,27 @@ Apply the strain law component by component.
 
 ### Prony viscoelasticity
 
+From ModelIR 1.2.0, transient studies and stationary studies with timed load
+steps can state `study:hereditaryIntegration = exponential_constant_rate`
+when a selected elastic field uses a Prony material. Let \(S_0\) be the
+stress calculated with the instantaneous constants. Apply the update
+separately to its deviatoric and spherical parts, using their respective
+series. For a term with ratio \(\beta\), time \(T\), and
+\(x=\Delta\xi/T\), use
+\[
+h_{n+1}=e^{-x}h_n+\beta\frac{1-e^{-x}}{x}(S_{0,n+1}-S_{0,n}),\qquad
+S_{n+1}=(1-\sum\beta)S_{0,n+1}+\sum h_{n+1}.
+\]
+The increment factor at zero is \(\beta\). The trace response is elastic
+when the bulk series is absent. This update is exact when \(S_0\) varies
+linearly in reduced time. Both \(S_0\) and the histories start at zero.
+The first step treats a load jump at its start as a ramp over the step.
+Readers refuse nonzero initial stress or strain with this rule.
+At constant temperature \(\Delta\xi=\Delta t/a_T\), with \(a_T=1\) in the
+absence of a shift law. The reader states how it integrates reduced time
+when temperature varies within the step. Without the token, the reader
+states its hereditary integration rule.
+
 A series given for Young's modulus with a constant Poisson ratio is
 written as identical deviatoric and bulk ratios and times. This is exact.
 
@@ -2736,8 +2757,13 @@ swirl. In axisymmetry \(F_\theta=1+u_r/r\) and
 \(E_\theta=u_r/r+(u_r/r)^2/2\), with weight \(2\pi r\) for undeformed
 radius \(r\). On the axis \(u_r=0\) and \(u_r/r\) tends to \(du_r/dr\).
 Thermal strain and plane stress with this law are undefined. Shells, plates,
-initial strain, initial stress and combinations with hyperelasticity, plasticity, creep or
-viscoelasticity are excluded.
+initial strain, initial stress and combinations with hyperelasticity,
+plasticity or creep are excluded. For a Prony material, the same hereditary
+update uses \(S_0=C:E\) and the ordinary trace of \(E\) in the undeformed
+frame to obtain the second Piola–Kirchhoff stress. Temperature is allowed
+only through the shift factor, when at least one region material has a
+Prony shift law other than `none` and all region materials have zero or
+absent thermal expansion. Thermoelastic damping remains excluded.
 
 A study using the field must state `study:geometricNonlinearity = true`.
 For eigenfrequency analysis about a deformed state, this requirement

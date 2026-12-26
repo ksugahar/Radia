@@ -4,6 +4,7 @@ from .registration import require_schema_registration
 
 
 _INTRODUCED_IN = {
+    "study:hereditaryIntegration": (1, 2, 0),
     "study:bucklingLinearization": (1, 2, 0),
     "boundary:pairedSpringLaw": (1, 2, 0),
     "boundary:electrodeFilmModel": (1, 2, 0),

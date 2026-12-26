@@ -33,10 +33,21 @@ def validate_finite_strain(stage):
             _fail(space, "space:planeFormulation", f"got {plane!r}, expected plane_strain for {name}")
 
         regions = _targets(field, "field:regions")
+        materials = []
         for region in prims:
             if region.HasAPI("RegionAPI") and (not regions or region.GetPath() in regions):
                 _validate_strain_region(stage, region, name)
-        _validate_strain_studies(stage, prims, field, name)
+                materials.extend(_prim(stage, link) for link in _targets(region, "region:material"))
+        shifted = any(_value(material, "prony:shiftLaw") not in (None, "none")
+                      for material in materials)
+        allow_temperature = shifted and not any(_has_expansion(material) for material in materials)
+        _validate_strain_studies(stage, prims, field, name, allow_temperature)
+
+
+def _has_expansion(material):
+    coefficient = _value(material, "material:thermalExpansionCoefficient")
+    tensor = _value(material, "material:thermalExpansionCoefficientTensor")
+    return bool(coefficient) or (tensor is not None and any(value for row in tensor for value in row))
 
 
 def _validate_strain_region(stage, region, name):
@@ -56,30 +67,32 @@ def _validate_strain_region(stage, region, name):
             continue
         for attr in material.GetAuthoredAttributes():
             prop = attr.GetName()
-            if prop.startswith(("plastic:", "creep:", "prony:")):
+            if prop.startswith(("plastic:", "creep:")):
                 value = _value(material, prop)
                 if value is not None:
                     _fail(material, prop, f"got {value!r}, expected no inelastic law for {name}")
 
 
-def _validate_strain_studies(stage, prims, field, name):
+def _validate_strain_studies(stage, prims, field, name, allow_temperature):
     path = field.GetPath()
     for prim in prims:
         if prim.HasAPI("StudyAPI"):
-            _validate_strain_study(stage, prim, path, name)
+            _validate_strain_study(stage, prim, path, name, allow_temperature)
         if prim.HasAPI("CouplingAPI") and _value(prim, "coupling:quantity") in ("temperature", "thermoelastic_damping"):
             if path in (_targets(prim, "coupling:targetField") or (path,)) or (
                 _value(prim, "coupling:quantity") == "thermoelastic_damping"
                 and path in _targets(prim, "coupling:sourceField")
             ):
+                if allow_temperature and _value(prim, "coupling:quantity") == "temperature":
+                    continue
                 _fail(prim, "coupling:quantity", f"got {_value(prim, 'coupling:quantity')!r}, expected no thermal strain for {name}")
-        if (prim.HasAPI("ImportedStateAPI") and _value(prim, "importedState:quantity") == "temperature"
+        if (not allow_temperature and prim.HasAPI("ImportedStateAPI") and _value(prim, "importedState:quantity") == "temperature"
                 and _value(prim, "importedState:role") == "load"
                 and path in (_targets(prim, "importedState:field") or (path,))):
             _fail(prim, "importedState:quantity", f"got temperature load, expected no thermal strain for {name}")
 
 
-def _validate_strain_study(stage, study, path, name):
+def _validate_strain_study(stage, study, path, name, allow_temperature):
     fields = _targets(study, "study:fields")
     base = study
     links = _targets(study, "study:linearizationStudy")
@@ -99,6 +112,8 @@ def _validate_strain_study(stage, study, path, name):
     value = _value(base, geometry)
     if value is not True:
         _fail(base, geometry, f"got {value!r}, expected true for {path} {name}")
+    if allow_temperature:
+        return
     uniform = "study:mechanicalConstantTemperature"
     if _value(base, uniform) is True:
         _fail(base, uniform, f"got true, expected no thermal strain for {name}")
