@@ -736,6 +736,8 @@
         "tests/test_vim_curved_gram_support.py",
         "tests/test_vim_curved_target_clearance.py",
         "tests/test_vim_field_from_solution.py",
+        "tests/test_solved_iron_field.py",
+        "tests/test_field_integral.py",
         "tests/test_hdiv_vim_multiregion_interface.py",
         "tests/feec/test_hdiv_vim_charge_sigma.py",
         "tests/test_accelerator_section_optics.py",

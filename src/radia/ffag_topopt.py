@@ -1543,6 +1543,7 @@ def RecoverPeriodicPlanarClosedOrbitNative(
     analytic HDiv-MMM contractions; a candidate geometry is accepted only
     after this routine re-integrates and re-closes its realized orbit.
     """
+    radia._reject_solved_iron("RecoverPeriodicPlanarClosedOrbitNative", (radia_object,))
     from . import _radia_pybind as _native
 
     rigidity = float(magnetic_rigidity)

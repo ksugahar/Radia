@@ -849,8 +849,85 @@ def vector_potential_coefficient_from_solution(
     return coefficient
 
 
+# Vertices of the reference elements in NGSolve's order, and the functions that vanish on their faces.
+_REFERENCE_VERTICES = {
+    4: ((1, 0, 0), (0, 1, 0), (0, 0, 1), (0, 0, 0)),
+    5: ((0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (0, 0, 1)),
+    6: ((1, 0, 0), (0, 1, 0), (0, 0, 0), (1, 0, 1), (0, 1, 1), (0, 0, 1)),
+    8: ((0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (0, 0, 1), (1, 0, 1), (1, 1, 1), (0, 1, 1)),
+}
+_REFERENCE_FACES = {
+    4: lambda x, y, z: (x, y, z, 1 - x - y - z),
+    5: lambda x, y, z: (z, x, y, 1 - x - z, 1 - y - z),
+    6: lambda x, y, z: (x, y, 1 - x - y, z, 1 - z),
+    8: lambda x, y, z: (x, y, z, 1 - x, 1 - y, 1 - z),
+}
+
+
+def _reference_coordinates(mesh, element, point):
+    """Solve for the reference coordinates of a point near an element."""
+    transformation = mesh.GetTrafo(element)
+    local = np.mean(_REFERENCE_VERTICES[len(element.vertices)], axis=0)
+    for _ in range(30):
+        mapped = transformation(*local)
+        jacobian = np.array([[mapped.jacobi[i, j] for j in range(3)] for i in range(3)])
+        step = np.linalg.solve(jacobian, point - np.array(mapped.point))
+        local = local + step
+        if np.max(np.abs(step)) < 1e-12:
+            return local
+    raise RuntimeError("Could not locate a point near the surface of the solved mesh")
+
+
+def _settle_near_faces(mesh, mapped, points):
+    """Correct mapped points that NGSolve assigned to an element although they lie beyond one of its faces.
+
+    The point search accepts points up to about 1e-4 element lengths outside an element. From such an
+    element, walk through interior faces to the element that holds the point, or to the boundary.
+    Changes the element and reference coordinates in ``mapped``; an outside point gets element -1.
+    """
+    import ngsolve as ng
+
+    tolerance = 1e-9
+    x, y, z = (np.asarray(mapped[name], float) for name in "xyz")
+    sizes = {len(element.vertices) for element in mesh.Elements(ng.VOL)}
+    lowest = np.min([np.min(_REFERENCE_FACES[size](x, y, z), axis=0) for size in sizes], axis=0)
+    for index in np.flatnonzero((np.asarray(mapped["nr"]) >= 0) & (lowest < -tolerance)):
+        element = mesh[ng.ElementId(ng.VOL, int(mapped["nr"][index]))]
+        local = np.array([x[index], y[index], z[index]])
+        visited = set()
+        while True:
+            visited.add(element.nr)
+            vertices = [vertex.nr for vertex in element.vertices]
+            faces = _REFERENCE_FACES[len(vertices)]
+            beyond = [number for number, value in enumerate(faces(*local)) if value < -tolerance]
+            if not beyond:
+                break
+            corners = faces(*np.array(_REFERENCE_VERTICES[len(vertices)]).T)
+            crossed = [{vertex for vertex, value in zip(vertices, corners[number], strict=True) if value == 0}
+                       for number in beyond]
+            neighbours = [other for facet in element.facets
+                          if {vertex.nr for vertex in mesh[facet].vertices} in crossed
+                          for other in mesh[facet].elements if other.nr not in visited]
+            if not neighbours:
+                # At a reentrant edge the point can still lie in another element around the face.
+                around = {other.nr: other for vertex in element.vertices
+                          for other in mesh[vertex].elements if other.nr not in visited}
+                element = None
+                for other in around.values():
+                    local = _reference_coordinates(mesh, mesh[other], points[index])
+                    if np.min(_REFERENCE_FACES[len(mesh[other].vertices)](*local)) >= -tolerance:
+                        element = other
+                        break
+                break
+            element = mesh[neighbours[0]]
+            local = _reference_coordinates(mesh, element, points[index])
+        mapped["nr"][index] = -1 if element is None else element.nr
+        for name, value in zip("xyz", local, strict=True):
+            mapped[name][index] = value
+
+
 def magnetization_from_solution(res, points):
-    """Evaluate the BDM1 magnetization inside the solved mesh, zero outside.
+    """Evaluate the BDM1/BDM2 magnetization inside the solved mesh and its images, zero outside.
 
     The caller owns the surrounding ``ngsolve.TaskManager`` region.
     """
@@ -859,10 +936,25 @@ def magnetization_from_solution(res, points):
     if gfM is None:
         raise ValueError("vim magnetization evaluation requires Solve's result dict")
     pts = np.asarray(points, float).reshape(-1, 3)
+    values, inside = _mesh_magnetization(gfM, pts)
+    for mask, sign, angle in res.get("_images", ()):
+        # The image rotates about z and then mirrors; its magnetization is the sign times the mapped vector.
+        cosine, sine = np.cos(angle), np.sin(angle)
+        image = np.diag([-1.0 if mask & (1 << axis) else 1.0 for axis in range(3)]) @ np.array(
+            [[cosine, -sine, 0.0], [sine, cosine, 0.0], [0.0, 0.0, 1.0]])
+        rest = np.flatnonzero(~inside)
+        found, hit = _mesh_magnetization(gfM, pts[rest] @ image)
+        values[rest[hit]] = sign * found[hit] @ image.T
+        inside[rest[hit]] = True
+    return values
+
+
+def _mesh_magnetization(gfM, pts):
+    """Magnetization at points and whether each point is inside the mesh."""
     values = np.zeros((len(pts), 3), dtype=float)
     mesh = gfM.space.mesh
     if not len(pts):
-        return values
+        return values, np.zeros(0, dtype=bool)
     # NGSolve's ndarray MeshPoint representation exposes nr=-1 for points
     # outside the volume, allowing one vectorized lookup and one batched GF
     # evaluation without a Python point loop.
@@ -870,7 +962,9 @@ def magnetization_from_solution(res, points):
     if not (isinstance(mapped, np.ndarray) and mapped.dtype.names and "nr" in mapped.dtype.names):
         raise RuntimeError(
             "vim magnetization evaluation requires NGSolve's vectorized MeshPoint array API")
+    mapped = mapped.copy()
+    _settle_near_faces(mesh, mapped, pts)
     valid = np.asarray(mapped["nr"] >= 0)
     if np.any(valid):
         values[valid] = np.asarray(gfM(mapped[valid]), float).reshape(-1, 3)
-    return values
+    return values, valid

@@ -1211,6 +1211,7 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
                operator_cache=operator_cache)
     out["_charge_gram"] = H
     out["_m_coefficients"] = np.ascontiguousarray(m, dtype=np.float64)
+    out["_images"] = tuple(zip(image_masks, image_signs, image_rot_angle or [0.0] * len(image_masks), strict=True))
     out["_magnetization_sources"] = tuple(magnetization_sources)
     out["magnetization_source_count"] = len(magnetization_sources)
     for _k, _v in charge_build_timings.items():

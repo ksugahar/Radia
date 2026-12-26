@@ -96,6 +96,10 @@ except ImportError as e:
         f"Package directory: {_package_dir}"
     ) from e
 
+from . import _object_state
+
+_object_state.install(Object, Compound)
+
 # ESIM (Effective Surface Impedance Method) for induction heating analysis
 # Import convenience functions for ESIM workpiece creation
 from .esim_cell_problem import (
@@ -232,6 +236,10 @@ if "Solve" in globals():
         A per-call demag_backend=('hdiv'|'auto') overrides the global SetDemagnetizationBackend choice."""
         from ngsolve import Mesh
 
+        if "obj" in kwargs:
+            if args:
+                raise TypeError("Solve got the object twice")
+            args = (kwargs.pop("obj"),)
         geometry = args[0] if args else kwargs.get("mesh")
         if isinstance(geometry, Mesh):
             from radia.vim._solve import hdiv_demag_solve
@@ -257,19 +265,15 @@ if "Solve" in globals():
         backend_arg = kwargs.pop("demag_backend", _BACKEND_MISSING)
         backend = _demag_backend if backend_arg is _BACKEND_MISSING else _normalize_demag_backend(backend_arg)
         top = args[0] if args else None
-        registered = False
-        if top is not None:
-            try:
-                from radia.vim import _radsolve
-                registered = _radsolve.is_registered(top)
-            except Exception:
-                registered = False
+        from radia.vim import _radsolve
+        registered = _radsolve.is_registered(top)
         if registered:
-            from radia.vim import _radsolve
             if not _radsolve.is_hdiv_eligible(top):
                 raise ValueError(
                     "rad.Solve(auto): every mesh-backed soft iron must be HDiv-VIM eligible "
                     "(pure tet/hex/wedge only).")
+            for name in ("prec", "max_iter", "method"):     # options of the native relaxation, unused here
+                kwargs.pop(name, None)
             return _radsolve.dispatch(*args, **kwargs)      # auto tet/hex/wedge / explicit hdiv -> FEEC HDiv-VIM
         if backend == "hdiv":
             raise ValueError(
@@ -281,7 +285,52 @@ if "Solve" in globals():
             # method.  Supply that default here as well as in the native ABI so
             # an older extension binary cannot reintroduce the retired method=1.
             kwargs["method"] = 0
+        _object_state.values_changed()
         return _cpp_Solve(*args, **kwargs)                  # PM / legacy non-soft-iron C++ path
+
+
+def _radsolve_module():
+    """The HDiv dispatcher when it is loaded. No soft iron can be registered before that."""
+    return sys.modules.get("radia.vim._radsolve")
+
+
+def _solved_parts(obj):
+    solver = _radsolve_module()
+    return solver.solved_parts(obj) if solver is not None and isinstance(obj, Object) else None
+
+
+def _reject_solved_iron(name, values):
+    """Raise when a native entry that reads only the constant element magnetization gets solved iron."""
+    solver = _radsolve_module()
+    if solver is not None:
+        for value in values:
+            solver.reject_solved_iron(value, name)
+
+
+_cpp_ExportFieldSources = ExportFieldSources
+
+
+def ExportFieldSources(obj):
+    """Capture an immutable classic B/H source snapshot."""
+    _reject_solved_iron("ExportFieldSources", (obj,))
+    return _cpp_ExportFieldSources(obj)
+
+
+def _kelvin_coefficient(native):
+    class Coefficient(native):
+        def __init__(self, *args, **kwargs):
+            _reject_solved_iron(native.__name__, (*args, *kwargs.values()))
+            super().__init__(*args, **kwargs)
+    Coefficient.__name__ = Coefficient.__qualname__ = native.__name__
+    Coefficient.__module__ = __name__
+    Coefficient.__doc__ = native.__doc__
+    return Coefficient
+
+
+KelvinRadiaVectorPotential = _kelvin_coefficient(KelvinRadiaVectorPotential)
+KelvinRadiaFluxDensity = _kelvin_coefficient(KelvinRadiaFluxDensity)
+KelvinRadiaFieldStrength = _kelvin_coefficient(KelvinRadiaFieldStrength)
+KelvinRadiaScalarPotential = _kelvin_coefficient(KelvinRadiaScalarPotential)
 
 
 if "Field" in globals():
@@ -290,68 +339,29 @@ if "Field" in globals():
     def Field(obj, *args, **kwargs):   # noqa: F811  (HDiv BDM1/BDM2 field dispatch)
         """Evaluate Radia fields.
 
-        Solved mesh-backed HDiv-VIM objects are evaluated from their full
-        BDM1/BDM2 fields by persistent C++ charge-field kernels.  A multi-body
-        container sums every registered body plus its ordinary Radia sources.
+        Solved soft iron is evaluated from its full BDM1/BDM2 solution, on its
+        own or at any depth inside a Compound. A Compound sums the fields of
+        what it holds now. The magnetization of each iron stays as solved: a
+        source added or changed later, or another iron solved separately, does
+        not act on it until they are solved together. Moving, copying or
+        changing a solved iron raises an error until the new body is solved.
         Other Radia objects call the ordinary C++ ``Field`` unchanged.
 
         Wrap large batches in ``ngsolve.TaskManager()`` for parallel evaluation.
         Calls outside a task region run serially.
         """
         if isinstance(obj, SoftIron):
-            return obj.field(*args, **kwargs)
+            return obj.Field(*args, **kwargs)
         if isinstance(obj, MagnetizationSource):
             return obj._evaluate(*args, **kwargs)
         if isinstance(obj, dict):
             from radia.vim._field_batch import field_from_result
             return field_from_result(obj, *args, **kwargs)
-        try:
-            from radia.vim import _radsolve
-            record = _radsolve.field_solution_for(obj)
-        except Exception:
-            record = None
-        if record is not None:
-            if kwargs or len(args) != 2:
-                raise TypeError("rad.Field(HDiv): expected Field(obj, field_type, points)")
-            import numpy as _np
-            from radia.vim._field_batch import field_from_solution, magnetization_from_solution
-            field_type, points = args
-            field_type = str(field_type).lower()
-            pts = _np.asarray(points, dtype=float)
-            single = pts.ndim == 1
-            pts2 = pts.reshape(-1, 3)
-            results = record.get("results")
-            if results is None:
-                results = (record["result"],)
-            h_iron = field_from_solution(results[0], pts2)
-            for result in results[1:]:
-                h_iron = h_iron + field_from_solution(result, pts2)
-            source_obj = record.get("source_object")
-            if field_type in ("h", "hx", "hy", "hz"):
-                value = h_iron
-                if source_obj is not None:
-                    value = value + _np.asarray(_cpp_Field(source_obj, "h", pts2), float).reshape(-1, 3)
-            elif field_type in ("b", "bx", "by", "bz"):
-                magnetization = magnetization_from_solution(results[0], pts2)
-                for result in results[1:]:
-                    magnetization = magnetization + magnetization_from_solution(result, pts2)
-                value = (4.0e-7 * _np.pi) * (h_iron + magnetization)
-                if source_obj is not None:
-                    value = value + _np.asarray(_cpp_Field(source_obj, "b", pts2), float).reshape(-1, 3)
-            elif field_type == "m":
-                value = magnetization_from_solution(results[0], pts2)
-                for result in results[1:]:
-                    value = value + magnetization_from_solution(result, pts2)
-            else:
-                raise NotImplementedError(
-                    "rad.Field on an HDiv-VIM solution supports b/h/m and Cartesian components; "
-                    f"{field_type!r} has no BDM1/BDM2 field contract"
-                )
-            if len(field_type) == 2 and field_type[1] in "xyz":
-                value = value[:, "xyz".index(field_type[1])]
-            if single:
-                return float(value[0]) if value.ndim == 1 else value[0]
-            return value
+        parts = _solved_parts(obj)
+        if parts is not None:
+            def evaluate(field_type, points):
+                return _radsolve_module().evaluate_field(parts, field_type, points, _cpp_Field)
+            return evaluate(*args, **kwargs)
         return _cpp_Field(obj, *args, **kwargs)
 
 
@@ -385,24 +395,18 @@ if "FieldCoefficient" in globals():
                         applied = CoefficientFunction(tuple(applied))
                     coefficient = coefficient + (applied if selector == "h" else applied["xyz".index(selector[1])])
                 return coefficient
-            from radia.vim import _radsolve
-            from radia.vim._field_batch import field_coefficient_from_solution
-
-            record = _radsolve.field_solution_for(radia_obj._solved_object)
-            if record is None:
+            parts = _solved_parts(radia_obj._solved_object)
+            if parts is None:
                 raise ValueError("Solve SoftIron before building a field coefficient")
-            selector = str(field_type).lower()
-            if selector not in {"h", "hx", "hy", "hz"}:
-                raise NotImplementedError("3D SoftIron coefficients support H and its components")
-            coefficients = iter(record["results"])
-            result = field_coefficient_from_solution(next(coefficients), *args, **kwargs)
-            for body in coefficients:
-                result = result + field_coefficient_from_solution(body, *args, **kwargs)
-            if source := record.get("source_object"):
-                result = result + _cpp_FieldCoefficient(source, "h")
+            result = _radsolve_module().field_coefficient(
+                parts, field_type, _cpp_FieldCoefficient, *args, **kwargs)
             for source in radia_obj._spatial_magnets:
-                result = result + FieldCoefficient(source, "h")
-            return result if selector == "h" else result["xyz".index(selector[1])]
+                result = result + FieldCoefficient(source, field_type)
+            return result
+        parts = _solved_parts(radia_obj)
+        if parts is not None:
+            return _radsolve_module().field_coefficient(
+                parts, field_type, _cpp_FieldCoefficient, *args, **kwargs)
         return _cpp_FieldCoefficient(radia_obj, field_type, *args, **kwargs)
 
 
@@ -438,17 +442,18 @@ from .soft_iron import SoftIron  # noqa: E402,F401
 from .magnet import MagnetBox  # noqa: E402,F401
 from .planar_charges import Circle as Circle  # noqa: E402,F401
 
-if "Force" in globals():
-    _cpp_Force = Force
+from .field_integral import ForceSurface, IntegrateField  # noqa: E402,F401
 
-    def Force(obj, surface, *, time_average=False):
-        """Integrate Maxwell stress on a rectangular or planar circular surface."""
-        if isinstance(surface, Circle):
-            from .planar_charges import _circle_stress, _maxwell_force
-            return _circle_stress(_maxwell_force, obj, surface, time_average=time_average)
-        if time_average:
-            raise NotImplementedError("Time-averaged stress requires a planar Circle")
-        return _cpp_Force(obj, surface)
+
+def Force(obj, surface, *, time_average=False):
+    """Integrate Maxwell stress on a rectangular or planar circular surface."""
+    if isinstance(surface, Circle):
+        from .planar_charges import _circle_stress, _maxwell_force
+        return _circle_stress(_maxwell_force, obj, surface, time_average=time_average)
+    if time_average:
+        raise NotImplementedError("Time-averaged stress requires a planar Circle")
+    from .field_integral import Force as integrate
+    return integrate(obj, surface)
 
 
 def Torque(obj, surface, *, time_average=False, samples=1440):
