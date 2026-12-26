@@ -274,7 +274,7 @@ private:
                 g.in.push_back(g.col.size());
                 double l1 = d + 0.5 * o; if (l1 <= 4. / 3. * d) l1 = d;
                 if (d <= 0) l1 = AMSNonpositiveRowNorm(vals);
-                g.d.push_back(d); g.dinv.push_back(l1 > 0 ? 1 / l1 : 1.0);
+                g.d.push_back(d); g.dinv.push_back(1.0 / SafeAMSSmootherNorm(l1));
             }
             for (auto* z : {&g.zr, &g.zi, &g.wr, &g.wi}) z->resize(g.row.size());
         }, int(gs_.size()));

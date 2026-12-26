@@ -1,3 +1,4 @@
+import os
 """Checks for rows handled by the CPU AMG smoother."""
 
 import numpy as np
@@ -24,7 +25,7 @@ def test_diagonally_dominant_row_does_not_interpolate():
         size,
         size,
     )
-    SetNumThreads(2)
+    SetNumThreads(int(os.environ.get("RUN5_NGS_THREADS", "2")))
     preconditioner = ams.AMGPreconditioner(matrix, min_coarse=20)
     with TaskManager():
         levels = preconditioner._accelerator_snapshot()["levels"]
@@ -48,7 +49,7 @@ def test_complex_update_rebuilds_edge_smoother():
     from ngsolve import BilinearForm, HCurl, curl, dx
     from ngsolve.meshes import MakeStructured3DMesh
 
-    SetNumThreads(2)
+    SetNumThreads(int(os.environ.get("RUN5_NGS_THREADS", "2")))
     mesh = MakeStructured3DMesh(hexes=False, nx=4, ny=4, nz=3)
     space = HCurl(mesh, order=0, dirichlet=".*")
     trial, test = space.TnT()
@@ -84,7 +85,7 @@ def test_complex_block_sweeps_are_symmetric(cycle, sweeps):
     from ngsolve import BilinearForm, HCurl, curl, dx
     from ngsolve.meshes import MakeStructured3DMesh
 
-    SetNumThreads(2)
+    SetNumThreads(int(os.environ.get("RUN5_NGS_THREADS", "2")))
     mesh = MakeStructured3DMesh(hexes=False, nx=8, ny=7, nz=6)
     space = HCurl(mesh, order=0, dirichlet=".*")
     u, v = space.TnT()
@@ -107,13 +108,13 @@ def test_complex_block_sweeps_are_symmetric(cycle, sweeps):
     assert np.linalg.norm(pav) > 0
     np.testing.assert_allclose(bv @ pav, av @ pbv, rtol=1e-11, atol=1e-11)
 
-@pytest.mark.parametrize("bad", [float("nan"), float("inf"), 0.0])
+@pytest.mark.parametrize("bad", [float("nan"), float("inf")])
 @pytest.mark.parametrize("min_coarse", [10, 300])
 def test_amg_rejects_invalid_coupled_row(bad, min_coarse):
     """Guards: Invalid smoother coefficients fail at the offending row.
     Assumes: The two coarse-size limits exercise multilevel and terminal AMG.
     """
-    SetNumThreads(2)
+    SetNumThreads(int(os.environ.get("RUN5_NGS_THREADS", "2")))
     n = 257
     i = np.arange(n)
     diagonal = np.full(n, 2.1)
@@ -134,7 +135,7 @@ def test_reused_hierarchy_recovers_after_failed_update(bad_entry):
     from ngsolve import BilinearForm, HCurl, curl, dx
     from ngsolve.meshes import MakeStructured3DMesh
 
-    SetNumThreads(2)
+    SetNumThreads(int(os.environ.get("RUN5_NGS_THREADS", "2")))
     mesh = MakeStructured3DMesh(hexes=False, nx=5, ny=5, nz=5)
     space = HCurl(mesh, order=0, dirichlet=".*")
     u, v = space.TnT()
@@ -187,7 +188,7 @@ def test_periodic_vertex_product_has_unique_columns(stored_zeros):
     import ngsolve as ng
     from ngsolve.meshes import MakeStructured3DMesh
 
-    SetNumThreads(2)
+    SetNumThreads(int(os.environ.get("RUN5_NGS_THREADS", "2")))
     mesh = MakeStructured3DMesh(hexes=False, nx=2, ny=2, nz=2, periodic_x=True)
     space = ng.HCurl(mesh, order=0)
     periodic = ng.Periodic(ng.H1(mesh, order=1))
@@ -246,7 +247,7 @@ def test_thin_prism_complex_ams_converges():
     import ngsolve as ng
     from ngsolve.meshes import MakeStructured3DMesh
 
-    SetNumThreads(2)
+    SetNumThreads(int(os.environ.get("RUN5_NGS_THREADS", "2")))
     mesh = MakeStructured3DMesh(hexes=False, nx=6, ny=6, nz=3, prism=True,
                                 mapping=lambda x, y, z: (x, y, .015 * z))
     real = ng.HCurl(mesh, order=0, dirichlet=".*")
@@ -273,12 +274,12 @@ def test_thin_prism_complex_ams_converges():
     assert np.linalg.norm(residual.FV().NumPy()[mask]) <= 1e-8 * ng.Norm(rhs)
 
 
-@pytest.mark.parametrize("diagonal,coupling", [(-1e-16, -1e-16), (0.0, 1e-16)])
+@pytest.mark.parametrize("diagonal,coupling", [(-1e-16, -1e-16), (0.0, 1e-16), (0.0, 1.0)])
 def test_amg_accepts_rounding_size_row(diagonal, coupling):
     """Guards: Cancellation at the matrix rounding scale is accepted.
     Assumes: The isolated tiny row is adjacent to order-one tridiagonal rows.
     """
-    SetNumThreads(2)
+    SetNumThreads(int(os.environ.get("RUN5_NGS_THREADS", "2")))
     n = 257
     i = np.arange(n)
     d = np.full(n, 2.1)
@@ -299,8 +300,7 @@ def test_amg_accepts_rounding_size_row(diagonal, coupling):
 
 @pytest.mark.parametrize("bad,expected", [
     ((np.nan, np.inf), 17),
-    ((-2.0, -4.0), 5971),
-    ((-4.0, -4.0), 17),
+    ((-2.0, np.inf), 5971),
 ])
 def test_amg_reports_deterministic_bad_row(bad, expected):
     """Guards: Validation selects the same offending row across worker counts.
@@ -313,3 +313,124 @@ def test_amg_reports_deterministic_bad_row(bad, expected):
     matrix = RealSparseMatrixType().CreateFromCOO(rows, rows, values, n, n)
     with pytest.raises(RuntimeError, match=rf"row {expected}$"):
         ams.AMGPreconditioner(matrix)
+
+@pytest.mark.parametrize("complex_space", [False, True])
+def test_ams_air_half_without_mass(complex_space):
+    """Guards: The singular zero-mass operator permits setup and application.
+    Assumes: The singular zero-mass system is not solved.
+    """
+    result = solve_ams_air_half(11, 0.0, complex_space, int(os.environ.get("RUN5_NGS_THREADS", "2")))
+    assert np.isfinite(result).all()
+    assert np.any(result != 0)
+
+
+@pytest.mark.parametrize("complex_space", [False, True])
+def test_ams_air_half_with_small_mass(complex_space):
+    """Guards: A small mass permits convergence on the air-half mesh.
+    Assumes: The singular zero-mass system is not solved.
+    """
+    result = solve_ams_air_half(11, 1e-6, complex_space, int(os.environ.get("RUN5_NGS_THREADS", "2")))
+    assert result["failure"] is None, result
+    assert result["iterations"] < (55 if complex_space else 40)
+    assert result["residual"] <= 1e-8
+
+
+def solve_ams_air_half(n, relative_mass, complex_space, threads):
+    import ngsolve as ng
+    from ngsolve.meshes import MakeStructured3DMesh
+
+    SetNumThreads(threads)
+    mesh = MakeStructured3DMesh(
+        hexes=False, nx=n, ny=n, nz=n-1,
+        mapping=lambda x, y, z: (.1*x + .013*y, .1*y, .07*z + .003*x),
+    )
+    boundary = "back|front|left|right|top|bottom"
+    real = ng.HCurl(mesh, order=0, dirichlet=boundary)
+    space = ng.HCurl(mesh, order=0, complex=True, dirichlet=boundary) if complex_space else real
+    # A non-unit relative permeability exercises cancellation in the curl projection.
+    mu0 = 1.01 * 4e-7 * np.pi
+    mass = ng.IfPos(ng.x - .05, 2*np.pi*7e3*5.8e7, 0) + relative_mass / mu0 / 1e-4
+    u, v = real.TnT()
+    with TaskManager():
+        aux = ng.BilinearForm((ng.curl(u)*ng.curl(v)/mu0 + mass*u*v)*ng.dx).Assemble()
+        gradient, _ = real.CreateGradient()
+        if complex_space:
+            u, v = space.TnT()
+            system = ng.BilinearForm((ng.curl(u)*ng.curl(v)/mu0 + 1j*mass*u*v)*ng.dx).Assemble()
+        else:
+            system = aux
+    x, y, z = np.asarray(mesh.ngmesh.Coordinates()).T.tolist()
+    opts = dict(grad_mat=gradient, freedofs=space.FreeDofs(), coord_x=x, coord_y=y, coord_z=z)
+    if complex_space:
+        pre = ams.ComplexAMSPreconditioner(a_real_mat=aux.mat, ndof_complex=space.ndof, **opts)
+    else:
+        pre = ams.AMSPreconditioner(mat=aux.mat, **opts)
+    matrix = system.mat
+    free = np.array(list(space.FreeDofs()), dtype=bool)
+    rhs, solution = (matrix.CreateColVector() for _ in range(2))
+    load_field = ng.CoefficientFunction((ng.y * ng.z, ng.x * ng.z, ng.x * ng.y**2))
+    if complex_space:
+        load_field = (1 + 0.5j) * load_field
+    load = ng.LinearForm(space)
+    load += load_field * ng.curl(space.TestFunction()) * ng.dx
+    solver = ams.COCRSolver(matrix, pre, freedofs=space.FreeDofs(), maxiter=3000, tol=1e-8)
+    with TaskManager():
+        load.Assemble()
+        rhs.data = load.vec
+        solution[:] = 0
+        rhs.FV().NumPy()[~free] = 0
+        failure = None
+        if relative_mass == 0:
+            pre.Mult(rhs, solution)
+            return solution.FV().NumPy().copy()
+        try:
+            solver.Mult(rhs, solution)
+        except Exception as error:
+            failure = str(error)
+        residual = rhs.CreateVector()
+        residual.data = rhs - matrix * solution
+        vector = residual.FV().NumPy()
+    return dict(iterations=solver.iterations, failure=failure,
+                residual=float(np.linalg.norm(vector[free]) / np.linalg.norm(rhs.FV().NumPy()[free])))
+
+
+def test_ams_ignores_eliminated_nonfinite_coupling():
+    """Guards: A discarded coupling cannot invalidate the free operator."""
+    import ngsolve as ng
+    from ngsolve.meshes import MakeStructured3DMesh
+
+    SetNumThreads(int(os.environ.get("RUN5_NGS_THREADS", "2")))
+    mesh = MakeStructured3DMesh(hexes=False, nx=3, ny=3, nz=3)
+    space = ng.HCurl(mesh, order=0, dirichlet=".*")
+    u, v = space.TnT()
+    with TaskManager():
+        form = ng.BilinearForm((ng.curl(u)*ng.curl(v) + u*v)*ng.dx).Assemble()
+        gradient, _ = space.CreateGradient()
+    free = space.FreeDofs()
+    rows, cols, data = map(np.asarray, form.mat.COO())
+    values = data.copy()
+    mask = np.array(list(free), dtype=bool)
+    contacts = mask[rows] != mask[cols]
+    assert contacts.any()
+    values[contacts] = np.nan
+    matrix = RealSparseMatrixType().CreateFromCOO(
+        rows.tolist(), cols.tolist(), values.tolist(), space.ndof, space.ndof)
+    x, y, z = np.asarray(mesh.ngmesh.Coordinates()).T.tolist()
+    pre = ams.AMSPreconditioner(matrix, gradient, free, coord_x=x, coord_y=y, coord_z=z)
+    rhs, result = matrix.CreateColVector(), matrix.CreateRowVector()
+    rhs.FV().NumPy()[:] = mask
+    with TaskManager():
+        pre.Mult(rhs, result)
+    assert np.isfinite(result.FV().NumPy()).all()
+
+
+def test_amg_subnormal_smoother_norm_uses_unit_fallback():
+    """Guards: Inverting a subnormal l1 norm does not overflow."""
+    SetNumThreads(int(os.environ.get("RUN5_NGS_THREADS", "2")))
+    n = 257
+    rows = list(range(n))
+    diag = [1e-310] * n
+    matrix = RealSparseMatrixType().CreateFromCOO(rows, rows, diag, n, n)
+    pre = ams.AMGPreconditioner(matrix, min_coarse=10, max_levels=1)
+    snapshot = pre._accelerator_snapshot()
+    np.testing.assert_array_equal(snapshot["levels"][0]["l1"], np.ones(n))

@@ -396,3 +396,5 @@ paired real and imaginary vectors, with forward and backward passes in each
 sweep. Its gradient correction forms the restricted residual using the cached
 product of the transposed gradient and the fine matrix.
 [Multigrid Smoothers for Ultraparallel Computing](https://doi.org/10.1137/100798806)
+
+A region without conductivity needs a small mass term for iterative convergence, because without it the system is singular.

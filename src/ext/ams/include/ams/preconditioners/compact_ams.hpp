@@ -645,7 +645,7 @@ private:
 #ifndef RADIA_AMS_SERIAL_AMS_SETUP
         ngcore::RegionTaskManager tasks;
 #endif
-            ValidateAMSMatrix(*mat_, freedofs_.get());
+            ValidateAMSMatrix(*mat_, freedofs_.get(), /*check_diagonal=*/true);
             // A SparseMatrix never changes its pattern, so the matrix object
             // A_bc was last built from needs no comparison.
             in_place = allow_reuse && reuse_hierarchy_ && A_bc_ && A_Pix_ && A_Piy_ && A_Piz_
@@ -921,11 +921,11 @@ private:
                 double temp = diag + 0.5 * off_diag;
                 if (diag <= 0) {
                     const double norm = std::abs(diag) + off_diag;
-                    fine_l1_norms_[i] = norm > 0 ? norm : 1.0;
+                    fine_l1_norms_[i] = SafeAMSSmootherNorm(norm);
                 } else if (temp <= (4.0/3.0) * diag)
-                    fine_l1_norms_[i] = (diag > 0) ? diag : 1.0;
+                    fine_l1_norms_[i] = SafeAMSSmootherNorm(diag);
                 else
-                    fine_l1_norms_[i] = (temp > 0) ? temp : 1.0;
+                    fine_l1_norms_[i] = SafeAMSSmootherNorm(temp);
             });
         }
 

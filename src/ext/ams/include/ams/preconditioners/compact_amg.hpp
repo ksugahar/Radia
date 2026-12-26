@@ -52,7 +52,8 @@ inline int CheckedAMSHeight(size_t height) {
     return static_cast<int>(height);
 }
 
-inline void ValidateAMSMatrix(const SparseMatrix<double>& A, const BitArray* free = nullptr) {
+inline void ValidateAMSMatrix(const SparseMatrix<double>& A, const BitArray* free = nullptr,
+                              bool check_diagonal = false) {
     const size_t end = A.Height();
     struct Summary {
         double scale = 0, suspect = 0;
@@ -66,21 +67,26 @@ inline void ValidateAMSMatrix(const SparseMatrix<double>& A, const BitArray* fre
     CompactParallelForRange(end, [&](IntRange range) {
         Summary local{0, 0, end, end};
         for (size_t row : range) {
+            if (free && !free->Test(row)) continue;
             auto cols = A.GetRowIndices(row);
             auto vals = A.GetRowValues(row);
             double diagonal = 0, largest = 0;
             for (size_t j = 0; j < cols.Size(); ++j) {
+                if (free && !free->Test(cols[j])) continue;
                 const double value = vals[j];
                 if (!FiniteAMGCoefficient(value)) {
                     local.nonfinite_row = row;
                     break;
                 }
-                largest = std::max(largest, std::abs(value));
-                if (cols[j] == row) diagonal = value;
+                if (check_diagonal) {
+                    largest = std::max(largest, std::abs(value));
+                    if (cols[j] == row) diagonal = value;
+                }
             }
             if (local.nonfinite_row != end) break;
+            if (!check_diagonal) continue;
             local.scale = std::max(local.scale, largest);
-            if ((!free || free->Test(row)) && diagonal <= 0 && prefer(largest, row, local)) {
+            if (diagonal <= 0 && prefer(largest, row, local)) {
                 local.suspect = largest;
                 local.suspect_row = row;
             }
@@ -100,6 +106,10 @@ inline void ValidateAMSMatrix(const SparseMatrix<double>& A, const BitArray* fre
     constexpr double rounding = 8 * std::numeric_limits<double>::epsilon();
     if (result.suspect > rounding * result.scale)
         throw std::runtime_error("Invalid AMS smoother diagonal at row " + std::to_string(result.suspect_row));
+}
+
+inline double SafeAMSSmootherNorm(double norm) {
+    return norm >= std::numeric_limits<double>::min() ? norm : 1.0;
 }
 
 template<class Values>
@@ -523,11 +533,6 @@ private:
 
     void RequireReady() const {
         if (!ready_) throw std::runtime_error("AMG requires successful setup before application");
-    }
-
-    static void CheckGraphHeight(size_t height) {
-        if (height >= size_t(std::numeric_limits<int>::max()))
-            throw std::overflow_error("AMG graph height exceeds the CSR offset limit");
     }
 
     void BuildBegin() {
@@ -1404,7 +1409,7 @@ private:
                 g.in.push_back(g.col.size());
                 double l1 = d + 0.5 * o; if (l1 <= 4. / 3. * d) l1 = d;
                 if (d <= 0) l1 = AMSNonpositiveRowNorm(vals);
-                g.d.push_back(d); g.dinv.push_back(l1 > 0 ? 1 / l1 : 1.0);
+                g.d.push_back(d); g.dinv.push_back(1.0 / SafeAMSSmootherNorm(l1));
             }
             g.z1.resize(g.row.size()); g.z2.resize(g.row.size());
         });
@@ -1481,7 +1486,7 @@ private:
             double sum = 0;
             for (int j = 0; j < vals.Size(); j++)
                 sum += std::abs(vals[j]);
-            lev.l1_norms[i] = (sum > 0) ? sum : 1.0;
+            lev.l1_norms[i] = SafeAMSSmootherNorm(sum);
             if (mirror)
                 for (size_t k = A.First(i); k < A.First(i + 1); k++) lev.values_f[k] = float(values[k]);
         });
@@ -1496,7 +1501,7 @@ private:
             double sum = 0;
             for (int j = 0; j < vals.Size(); j++)
                 sum += std::abs(vals[j]);
-            norms[i] = (sum > 0) ? sum : 1.0;
+            norms[i] = SafeAMSSmootherNorm(sum);
         });
     }
 
