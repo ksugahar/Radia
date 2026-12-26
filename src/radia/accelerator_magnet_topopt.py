@@ -115,6 +115,7 @@ class PlanarDesignOrbit:
     for a finite-station consistency diagnostic.
 
     ``magnetic_rigidity`` is the positive reference ``B rho`` in tesla-metre.
+    ``charge_sign`` records the sign used by field-to-Lie-map tracking.
     Field-to-optics routes take the charge sign as ``curvature_sign`` in
     ``h = curvature_sign*B_y/(B rho)``, rather than a signed rigidity.
     """
@@ -125,6 +126,7 @@ class PlanarDesignOrbit:
     bend_axis: np.ndarray
     path_length_stations: np.ndarray | None = None
     signed_curvature_per_m: np.ndarray | None = None
+    charge_sign: float | None = None
 
     def __post_init__(self):
         positions = _finite_array(self.positions, name="orbit positions")
@@ -136,6 +138,8 @@ class PlanarDesignOrbit:
             raise ValueError(
                 "positions and tangents need matching shape (n_station,3) "
                 "with at least two stations")
+        if self.charge_sign not in (None, -1.0, 1.0):
+            raise ValueError("charge_sign must be -1 or 1")
         tangent_norm = np.linalg.norm(tangents, axis=1)
         axis_norm = float(np.linalg.norm(axis))
         if (np.any(tangent_norm <= 0.0) or axis_norm <= 0.0
@@ -611,6 +615,8 @@ class PlanarTransferMatrixObjective:
         entries = tuple(tuple(int(value) for value in pair)
                         for pair in self.response_entries)
         curvature_sign = float(self.curvature_sign)
+        if self.orbit.charge_sign is not None and self.orbit.charge_sign != curvature_sign:
+            raise ValueError("orbit charge_sign conflicts with curvature_sign")
         if (not entries or len(set(entries)) != len(entries)
                 or any(len(pair) != 2 for pair in entries)
                 or any(row < 0 or row >= 6 or column < 0 or column >= 6

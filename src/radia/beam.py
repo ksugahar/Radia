@@ -11,6 +11,9 @@ from collections.abc import Sequence
 import numpy as np
 
 from . import _radia_pybind as _native
+from .beam_from_field import (
+    DesignOrbit, FieldLieMapResult, LieMapFromField, PeriodicDesignOrbit,
+)
 from .beam_curvilinear import (
     BishopRMFFrame,
     CurvilinearBeamMesh,
@@ -416,6 +419,10 @@ def PropagateHCurlGridFunctionMultipoleMap(
 
 
 __all__ = [
+    "DesignOrbit",
+    "FieldLieMapResult",
+    "LieMapFromField",
+    "PeriodicDesignOrbit",
     "BishopRMFFrame",
     "Boris2",
     "CartesianState",

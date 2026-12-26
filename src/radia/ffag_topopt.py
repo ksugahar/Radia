@@ -766,8 +766,8 @@ class FFAGCellReference:
     magnetic_rigidity_tm: float
     transverse_offset_m: float
     orbit: PlanarDesignOrbit
-    field_response: np.ndarray
-    transfer: CombinedFunctionTransferMap
+    field_response: np.ndarray | None
+    transfer: CombinedFunctionTransferMap | None
     bend_angle_rad: float
     periodic_position_residual_m: float
     periodic_tangent_residual: float
@@ -1348,13 +1348,31 @@ def DifferentiateRecoveredPlanarOrbitShapeNative(
         observation_fixed_shape, observation_jacobian)
 
 
+def _integrate_cartesian_orbit(field, state, length, signed_rigidity, **options):
+    """Integrate the magnetic Lorentz equation with path length as parameter."""
+    from scipy.integrate import solve_ivp
+
+    def ode(_path_length, state):
+        rows = state.reshape(-1, 6)
+        tangent = rows[:, 3:]
+        tangent_norm = np.linalg.norm(tangent, axis=1)
+        if np.any(tangent_norm <= 0.0):
+            raise RuntimeError("particle tangent vanished")
+        tangent = tangent / tangent_norm[:, None]
+        magnetic_field = _evaluate_b_field(field, rows[:, :3])
+        return np.column_stack((
+            tangent, np.cross(tangent, magnetic_field) / signed_rigidity)).ravel()
+
+    return solve_ivp(ode, (0.0, length), state, method="DOP853", **options)
+
+
 def RecoverPeriodicPlanarClosedOrbit(
         field, *, magnetic_rigidity, cell_angle_rad, initial_radius_m,
         initial_incidence_angle_rad=0.0, n_segments=128,
         gradient_offset=1.0e-3, max_path_length_m=None,
         curvature_sign=FFAG_CELL_CHARGE_SIGN, position_tolerance=1.0e-9,
         tangent_tolerance=1.0e-9, root_max_evaluations=80,
-        response_entries=None) -> FullFieldClosedOrbit:
+        response_entries=None, compute_transfer=True) -> FullFieldClosedOrbit:
     """Recover one-cell periodic orbit and its local transfer map.
 
     Two geometric unknowns are solved: the entrance radius and incidence
@@ -1370,7 +1388,6 @@ def RecoverPeriodicPlanarClosedOrbit(
     about +z, so the default :data:`FFAG_CELL_CHARGE_SIGN` closes the orbit
     in the positive-``B_z`` FFAG fixtures; a proton needs negative ``B_z``.
     """
-    from scipy.integrate import solve_ivp
     from scipy.optimize import least_squares
 
     rigidity = float(magnetic_rigidity)
@@ -1420,24 +1437,13 @@ def RecoverPeriodicPlanarClosedOrbit(
             np.cos(alpha) * tangent_0 + np.sin(alpha) * radial_0)
         state_0 = np.r_[start_position, start_tangent]
 
-        def ode(_path_length, state):
-            tangent = state[3:]
-            tangent_norm = float(np.linalg.norm(tangent))
-            if tangent_norm <= 0.0:
-                raise RuntimeError("particle tangent vanished")
-            tangent = tangent / tangent_norm
-            magnetic_field = _evaluate_b_field(field, state[:3])
-            curvature = (curvature_sign
-                         * np.cross(tangent, magnetic_field) / rigidity)
-            return np.r_[tangent, curvature]
-
         def next_boundary(_path_length, state):
             return float(state[:3] @ tangent_1)
 
         next_boundary.direction = 1.0
         next_boundary.terminal = True
-        return solve_ivp(
-            ode, (0.0, max_path), state_0, method="DOP853",
+        return _integrate_cartesian_orbit(
+            field, state_0, max_path, rigidity / curvature_sign,
             events=next_boundary, dense_output=dense_output,
             rtol=min(1.0e-10, 0.1 * tangent_tolerance),
             atol=min(1.0e-12, 0.1 * position_tolerance),
@@ -1502,7 +1508,14 @@ def RecoverPeriodicPlanarClosedOrbit(
     tangents /= np.linalg.norm(tangents, axis=1)[:, None]
     orbit = PlanarDesignOrbit(
         states[:, :3], tangents, magnetic_rigidity=rigidity,
-        bend_axis=axis, path_length_stations=path_stations)
+        bend_axis=axis, path_length_stations=path_stations,
+        charge_sign=float(np.sign(curvature_sign)))
+    if not compute_transfer:
+        return FullFieldClosedOrbit(
+            rigidity, orbit, path_length, radius, alpha,
+            position_residual, tangent_residual,
+            float(position_back[2]), float(tangent_back[2]), int(root.nfev),
+            None, None)
     response = SamplePlanarOrbitFieldResponse(
         field, orbit, gradient_offset=gradient_offset)
     transfer = CombinedFunctionTransferMapFromFieldResponse(

@@ -1,0 +1,260 @@
+"""Build exact-Hamiltonian maps from a solved magnet field."""
+from dataclasses import dataclass
+from math import factorial
+
+import numpy as np
+
+
+@dataclass(frozen=True)
+class FieldLieMapResult:
+    """Map, path length, sampling stations and derivative diagnostics."""
+
+    map: object
+    path_length: float
+    stations: np.ndarray
+    field_taylor: np.ndarray
+    residual: np.ndarray
+    uncertainty: tuple
+
+
+def _field(obj):
+    import radia
+
+    return lambda points: radia.Field(obj, "b", points)
+
+
+def _track(obj, position, tangent, rigidity, stations):
+    from .ffag_topopt import _integrate_cartesian_orbit
+
+    state = np.r_[position, tangent / np.linalg.norm(tangent)]
+    result = _integrate_cartesian_orbit(
+        _field(obj), state, stations[-1], rigidity, t_eval=stations,
+        max_step=float(np.max(np.diff(stations))), rtol=1e-11, atol=1e-13)
+    if not result.success:
+        raise RuntimeError(f"design orbit tracking failed: {result.message}")
+    return result.y[:3].T, result.y[3:].T
+
+
+def _check_orbit(obj, orbit, rigidity, stations, tolerance):
+    widths = np.diff(stations)
+    starts = np.column_stack((orbit.positions[:-1], orbit.tangents[:-1]))
+
+    # Integrate on a common unit interval so every stage batches all stations,
+    # including orbits with unequal lengths between successive stations.
+    from scipy.integrate import solve_ivp
+    field = _field(obj)
+
+    def rhs(_u, state):
+        rows = state.reshape(-1, 6)
+        tangent = rows[:, 3:]
+        tangent = tangent / np.linalg.norm(tangent, axis=1)[:, None]
+        bend = np.cross(tangent, field(rows[:, :3])) / rigidity
+        return (widths[:, None] * np.column_stack((tangent, bend))).ravel()
+
+    solution = solve_ivp(rhs, (0, 1), starts.ravel(), method="DOP853",
+                         t_eval=[1], atol=1e-13, rtol=1e-11)
+    if not solution.success:
+        raise RuntimeError(f"orbit verification failed: {solution.message}")
+    ends = solution.y[:, -1].reshape(-1, 6)
+    displacement = np.linalg.norm(ends[:, :3] - orbit.positions[1:], axis=1)
+    angular = np.linalg.norm(ends[:, 3:] - orbit.tangents[1:], axis=1)
+    if np.sum(displacement) + stations[-1] * np.sum(angular) > tolerance:
+        raise ValueError("supplied orbit departs from the tracked trajectory")
+
+
+def _fit_points(obj, points, normal, rigidity, tolerance):
+    from scipy.optimize import least_squares, minimize_scalar
+    from .ffag_topopt import _integrate_cartesian_orbit
+
+    offsets = points - points[0]
+    if np.max(np.abs(offsets @ normal)) > tolerance:
+        raise ValueError("supplied points must lie in the design plane")
+    chord_lengths = np.linalg.norm(np.diff(points, axis=0), axis=1)
+    if np.any(chord_lengths == 0):
+        raise ValueError("consecutive orbit points must differ")
+    total = float(np.sum(chord_lengths))
+    along = offsets[1] / chord_lengths[0]
+    across = np.cross(normal, along)
+    initial_angle = 0.0
+    if len(points) >= 3:
+        u, v = offsets[2] @ along, offsets[2] @ across
+        numerator = u * chord_lengths[0] - (u*u + v*v)
+        initial_angle = np.arctan2(numerator * np.sign(v),
+                                   abs(v) * chord_lengths[0]) if v else 0.0
+    field = _field(obj)
+
+    def integrate(angle, length, dense_output=False):
+        tangent = np.cos(angle) * along + np.sin(angle) * across
+        trajectory = _integrate_cartesian_orbit(
+            field, np.r_[points[0], tangent], length, rigidity,
+            dense_output=dense_output, rtol=1e-11, atol=1e-13)
+        if not trajectory.success:
+            raise RuntimeError(f"orbit tracking failed: {trajectory.message}")
+        return trajectory
+
+    def residual(parameters):
+        angle, length_ratio = parameters
+        endpoint = integrate(angle, length_ratio * total).y[:3, -1]
+        return (endpoint - points[-1]) / total
+
+    fit = least_squares(residual, (initial_angle, 1.0),
+                        bounds=([-np.pi/2, 0.5], [np.pi/2, np.inf]),
+                        gtol=1e-13, xtol=1e-13, ftol=1e-13)
+    length = fit.x[1] * total
+    curve = integrate(fit.x[0], length, dense_output=True).sol
+    grid = np.linspace(0, length, max(33, 4 * len(points)))
+    samples = curve(grid)[:3].T
+    previous = 0.0
+    for point in points[1:-1]:
+        index = int(np.argmin(np.linalg.norm(samples - point, axis=1)))
+        lo = grid[max(index - 1, 0)]
+        hi = grid[min(index + 1, len(grid) - 1)]
+        nearest = minimize_scalar(
+            lambda s: np.linalg.norm(curve(s)[:3] - point),
+            bounds=(lo, hi), method="bounded", options={"xatol": 1e-13})
+        if nearest.fun > tolerance or nearest.x <= previous:
+            raise ValueError("supplied orbit departs from the tracked trajectory")
+        previous = nearest.x
+    if np.linalg.norm(curve(length)[:3] - points[-1]) > tolerance:
+        raise ValueError("supplied orbit departs from the tracked trajectory")
+    return length, curve
+
+
+def _rigidity(value):
+    value = float(value)
+    if not np.isfinite(value) or value == 0:
+        raise ValueError("magnetic_rigidity must be finite and nonzero")
+    return value
+
+
+def DesignOrbit(obj, position, tangent, magnetic_rigidity, length, steps,
+                normal=(0, 0, 1)):
+    """Track a planar reference orbit in metres with signed rigidity in T m."""
+    from .accelerator_magnet_topopt import PlanarDesignOrbit
+    from .beam import _positive_integer, _real_finite_array
+
+    rigidity = _rigidity(magnetic_rigidity)
+    length = float(length)
+    if not np.isfinite(length) or length <= 0:
+        raise ValueError("length must be finite and positive")
+    steps = _positive_integer(steps, "steps")
+    position = _real_finite_array(position, "position")
+    tangent = _real_finite_array(tangent, "tangent")
+    if position.shape != (3,) or tangent.shape != (3,) or not np.any(tangent):
+        raise ValueError("position and nonzero tangent must be 3-vectors")
+    stations = np.linspace(0, length, 2 * steps + 1)
+    positions, tangents = _track(obj, position, tangent, rigidity, stations)
+    return PlanarDesignOrbit(
+        positions, tangents, abs(rigidity), normal, stations,
+        charge_sign=float(np.sign(rigidity)))
+
+
+def PeriodicDesignOrbit(obj, magnetic_rigidity, cell_angle_rad,
+                        initial_radius_m, *, steps=64):
+    """Recover a periodic cell orbit about the positive global z axis."""
+    from .beam import _positive_integer
+    from .ffag_topopt import RecoverPeriodicPlanarClosedOrbit
+
+    rigidity = _rigidity(magnetic_rigidity)
+    return RecoverPeriodicPlanarClosedOrbit(
+        _field(obj), magnetic_rigidity=abs(rigidity),
+        curvature_sign=float(np.sign(rigidity)), cell_angle_rad=cell_angle_rad,
+        initial_radius_m=initial_radius_m,
+        n_segments=2 * _positive_integer(steps, "steps"),
+        compute_transfer=False).orbit
+
+
+def LieMapFromField(obj, orbit, order=6, radius=None, breaks=(), *,
+                    magnetic_rigidity=None, normal=(0, 0, 1),
+                    orbit_tolerance=1e-7, reference_beta=1.0,
+                    orbit_tolerance_per_m=1e-9):
+    """Build a Lie map about a planar orbit in the air.
+
+    For an array of points, supply signed magnetic rigidity. Distances along
+    the tracked curve give path stations after fitting the entrance tangent.
+    Supply PlanarDesignOrbit for explicit curved path stations and tangents. Each supplied position must agree with the tracked trajectory
+    within orbit_tolerance metres. Breaks are interior distances in metres
+    and share the magnetic Taylor data at their endpoints. For sampled
+    sources, radius is the derivative sampling sphere radius in metres.
+    """
+    import radia
+    from .accelerator_magnet_topopt import PlanarDesignOrbit
+    from .beam import LieMap, _positive_integer, _real_finite_array
+
+    order = _positive_integer(order, "order")
+    if order > 6:
+        raise ValueError("order must be from 1 to 6")
+    orbit_tolerance = float(orbit_tolerance)
+    if not np.isfinite(orbit_tolerance) or orbit_tolerance <= 0:
+        raise ValueError("orbit_tolerance must be finite and positive")
+    if isinstance(orbit, PlanarDesignOrbit):
+        if magnetic_rigidity is not None:
+            raise ValueError("magnetic_rigidity is already specified by the orbit")
+        if orbit.charge_sign is None:
+            raise ValueError("PlanarDesignOrbit must specify charge_sign")
+        rigidity = orbit.magnetic_rigidity * orbit.charge_sign
+        supplied = (orbit.path_length_stations if orbit.path_length_stations is not None
+                    else np.r_[0.0, np.cumsum(orbit.segment_lengths)])
+        _check_orbit(obj, orbit, rigidity, supplied, orbit_tolerance)
+        length = float(supplied[-1])
+        normal = orbit.bend_axis
+        count = len(supplied)
+        curve = None
+    else:
+        if magnetic_rigidity is None:
+            raise ValueError("magnetic_rigidity is required for an array of points")
+        rigidity = _rigidity(magnetic_rigidity)
+        points = _real_finite_array(orbit, "orbit")
+        normal = _real_finite_array(normal, "normal")
+        if points.ndim != 2 or points.shape[1] != 3 or len(points) < 2:
+            raise ValueError("orbit points must have shape (n, 3), n >= 2")
+        if normal.shape != (3,) or not np.any(normal):
+            raise ValueError("normal must be a nonzero 3-vector")
+        normal = normal / np.linalg.norm(normal)
+        length, curve = _fit_points(obj, points, normal, rigidity, orbit_tolerance)
+        count = len(points)
+
+    interior = _real_finite_array(breaks, "breaks")
+    if interior.ndim != 1:
+        raise ValueError("breaks must be a one-dimensional sequence")
+    edges = np.r_[0.0, interior, length]
+    widths = np.diff(edges)
+    if np.any(widths <= 0):
+        raise ValueError("breaks must be strictly increasing inside the path")
+    steps = np.maximum(1, np.rint(widths / length * (count - 1) / 2)).astype(int)
+    ends = np.r_[0, np.cumsum(2 * steps)]
+    stations = np.concatenate([
+        np.linspace(start, stop, 2 * count, endpoint=False)
+        for start, stop, count in zip(edges[:-1], edges[1:], steps, strict=True)
+    ] + [edges[-1:]])
+    if curve is None:
+        positions, tangents = _track(
+            obj, orbit.positions[0], orbit.tangents[0], rigidity, stations)
+    else:
+        states = curve(stations)
+        positions, tangents = states[:3].T, states[3:].T
+    tracked = PlanarDesignOrbit(
+        positions, tangents, abs(rigidity), normal, stations,
+        charge_sign=float(np.sign(rigidity)))
+    tangent = tracked.tangents
+    horizontal = np.cross(tracked.bend_axis, tangent)
+    horizontal /= np.linalg.norm(horizontal, axis=1)[:, None]
+    frames = np.stack((horizontal, np.cross(tangent, horizontal), tangent), axis=1)
+
+    diagnostics = radia.FieldDerivatives(
+        obj, "b", tracked.positions, order=order, radius=radius,
+        frames=frames)
+    taylor = np.zeros((len(stations), 3, order + 1, order + 1))
+    for degree, tensor in enumerate(diagnostics["derivatives"]):
+        for i in range(degree + 1):
+            j = degree - i
+            entry = (slice(None), slice(None)) + (0,) * i + (1,) * j
+            taylor[:, :, i, j] = tensor[entry] / (factorial(i) * factorial(j))
+
+    result = None
+    for left, right, width in zip(ends[:-1], ends[1:], widths, strict=True):
+        segment = LieMap(taylor[left:right + 1], width, rigidity, order,
+                         reference_beta, orbit_tolerance_per_m)
+        result = segment if result is None else segment @ result
+    return FieldLieMapResult(result, length, stations, taylor,
+                             diagnostics["residual"], tuple(diagnostics["uncertainty"]))
