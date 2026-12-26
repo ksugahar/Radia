@@ -651,6 +651,7 @@ def test_sinusoidal_joule_step_mean():
     assert mean_heat != pytest.approx(square_mean)
     assert end_heat != pytest.approx(square_mean)
 
+
 @pytest.mark.parametrize("issue,error", [
     (None, None), ("magnetic", "electrostatic_force"), ("hb", "magnetic_force"),
     ("representation", "nodal_force"), ("regions", "forceStressRegions"),
@@ -691,7 +692,7 @@ def test_dielectric_force_stress(issue, error):
     ])
     second = api(stage, "Second", "RegionAPI", targets=[("region:material", [other.GetPath()])])
     if issue == "table":
-        api(stage, "Dielectric/Table", "PropertyTableAPI", targets=[
+        api(stage, "Table", "PropertyTableAPI", targets=[
             ("table:dependentProperty", [material.GetPath().AppendProperty("material:relativePermittivity")]),
         ])
     for path in (source, target):

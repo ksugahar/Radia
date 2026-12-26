@@ -162,6 +162,7 @@ def test_contact_requires_v12(contact):
     with pytest.raises(ValueError, match=OPTION):
         require_known_names(stage)
 
+
 @pytest.mark.parametrize("issue,diagnostic", [
     (None, None), ("unknown", None), ("length", "normalStiffnessPerArea.*length"),
     ("negative", "normalStiffnessPerArea.*positive"), ("infinite", "normalStiffnessPerArea.*finite"),

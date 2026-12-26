@@ -147,6 +147,8 @@ def _validate_dielectric_stress(stage, prims, coupling, source, target, studies)
     tensor = "material:relativePermittivityTensor"
     region_paths = _targets(source_field, "field:regions")
     bodies = set(_targets(source_field, "field:bodies"))
+    tables = {path: prim for prim in prims if prim.HasAPI("PropertyTableAPI")
+              for path in _targets(prim, "table:dependentProperty")}
     values = set()
     for region in prims:
         if not region.HasAPI("RegionAPI"):
@@ -159,10 +161,10 @@ def _validate_dielectric_stress(stage, prims, coupling, source, target, studies)
             material = _prim(stage, path)
             if not material:
                 continue
-            for table in material.GetChildren():
-                for property_path in _targets(table, "table:dependentProperty"):
-                    if property_path.name in (scalar, tensor):
-                        _fail(table, "table:dependentProperty", "maxwell_de requires constant permittivity")
+            for name in (scalar, tensor):
+                table = tables.get(path.AppendProperty(name))
+                if table:
+                    _fail(table, "table:dependentProperty", "maxwell_de requires constant permittivity")
             value = _value(material, scalar)
             if value is not None:
                 values.add(value)

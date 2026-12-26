@@ -167,6 +167,7 @@ def test_initial_acceleration_law(kind, formulation, law, error):
     else:
         validate_solid_laws(round_trip(stage))
 
+
 @pytest.mark.parametrize("issue,error", [
     (None, None), ("planar", "jointForceDistribution.*three-dimensional"),
     ("axisymmetric", "jointForceDistribution.*three-dimensional"),

@@ -55,6 +55,7 @@ def test_solve_never_ignores_an_unimplemented_name(tmp_path, name):
 @pytest.mark.parametrize("feature", [
     "geometry:sheetMagneticFields",
     "coil:currentDistribution=stationary_conduction_by_material",
+    "coupling:forceStress=maxwell_de",
 ])
 def test_solve_refuses_authored_feature(tmp_path, feature):
     from radia_mcp.modelir.solve import SolveModelIR
@@ -70,10 +71,10 @@ def test_solve_refuses_authored_feature(tmp_path, feature):
         binding.ApplyAPI("GeometryBindingAPI")
         binding.GetRelationship(feature).SetTargets([field.GetPath()])
     else:
-        coil = stage.DefinePrim("/Model/CoilFeature")
-        coil.ApplyAPI("CoilAPI")
         name, value = feature.split("=")
-        coil.GetAttribute(name).Set(value)
+        prim = stage.DefinePrim("/Model/Extra")
+        prim.ApplyAPI("CoilAPI" if name.startswith("coil:") else "CouplingAPI")
+        prim.GetAttribute(name).Set(value)
     stage.GetRootLayer().Save()
     with pytest.raises(ValueError, match=f"solver does not support ModelIR features:.*{feature}"):
         SolveModelIR(path)
@@ -103,6 +104,7 @@ def test_every_word_added_after_1_1_is_gated():
     reused = {
         ("study:timeIntegrationScheme", "backward_euler"),
         ("coil:currentDistribution", "stationary_conduction_by_material"),
+        ("coupling:forceStress", "maxwell_de"),
     }
     path = Path(radia_mcp.modelir.usd_io.__file__).with_name("generatedSchema.usda")
     entries = vocabulary(Sdf.Layer.FindOrOpen(str(path)))

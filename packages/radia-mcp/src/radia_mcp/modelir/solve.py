@@ -199,6 +199,9 @@ def _solve_modelir(path, out_path, handles):
         scheme = prim.GetAttribute("study:timeIntegrationScheme")
         if scheme and scheme.Get() == "backward_euler":
             unsupported.add("study:timeIntegrationScheme=backward_euler")
+        stress = prim.GetAttribute("coupling:forceStress")
+        if current_rules and stress and stress.Get() == "maxwell_de":
+            unsupported.add("coupling:forceStress=maxwell_de")
         # No route implements a name introduced after ModelIR 1.1.0.
         for name in _INTRODUCED_IN:
             relation = prim.GetRelationship(name)
