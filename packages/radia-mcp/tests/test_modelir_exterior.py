@@ -301,7 +301,7 @@ def test_schema_preserves_released_fields_and_tokens():
 
 # Field names and allowed tokens from the published 3.0.0 schema.
 RELEASED_SCHEMA = """PhysicalQuantityAPI physical:quantity physical:unit physical:scalar physical:time physical:classification physical:classifications physical:enabled
-GeometryBindingAPI geometry:sheetThickness geometry:sheetConductionFields geometry:body geometry:mesh geometry:elementKind geometry:elementIndices geometry:sourceBodyKey
+GeometryBindingAPI geometry:sheetThickness geometry:sheetConductionFields geometry:sheetMagneticFields geometry:body geometry:mesh geometry:elementKind geometry:elementIndices geometry:sourceBodyKey
 GeometryAssetAPI geometry:sourceAsset geometry:sourceFormat=parasolid_text,step geometry:sourceSha256 geometry:sourceMetersPerUnit geometry:importedBodies
 RegionAPI region:thickness region:generatedShape=box,sphere region:generatedCenter region:generatedRadius region:generatedBoundsMin region:generatedBoundsMax region:supports region:material region:coordinateSystem region:pressureFlowInterpolation=linear,spline
 MagneticMaterialAPI magnetic:permeabilityState=unknown,unset magnetic:bhCurve magnetic:lossTangent

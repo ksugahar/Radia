@@ -7,6 +7,7 @@ PhysicalQuantityAPI.physical:classifications
 PhysicalQuantityAPI.physical:enabled
 GeometryBindingAPI.geometry:sheetThickness
 GeometryBindingAPI.geometry:sheetConductionFields
+GeometryBindingAPI.geometry:sheetMagneticFields
 GeometryBindingAPI.geometry:body
 GeometryBindingAPI.geometry:mesh
 GeometryBindingAPI.geometry:meshAsset
@@ -177,6 +178,7 @@ CoilAPI.coil:divergenceTreatment
 CoilAPI.coil:divergencePotentialCondition
 CoilAPI.coil:currentDistribution
 CoilAPI.coil:cutSurfaces
+CoilAPI.coil:sheetCurrentQuadrature
 CoilAPI.coil:cutCondition
 CoilAPI.coil:windingDirection
 DistributedSourceAPI.distributedSource:scalarSource

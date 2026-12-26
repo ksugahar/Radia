@@ -2320,6 +2320,36 @@ refuse the new token. `stationary_conduction` remains the uniform-conductivity
 rule. `coil:divergenceTreatment` can be used with either distribution and
 applies to the total load of volumes and sheets.
 
+### Magnetic sheets
+
+From ModelIR 1.2.0, `geometry:sheetMagneticFields` on `GeometryBindingAPI`
+names the magnetic fields in which the sheet participates with its thickness
+t. `geometry:sheetConductionFields` continues to name the conduction fields.
+
+For a three-dimensional magnetostatic vector-potential field, add the surface
+integral of (t/mu_s)(n dot curl A)(n dot curl v) to the bilinear form, where A
+is the magnetic vector potential, v is its test function and mu_s is the
+sheet permeability. Integrate this contribution exactly on straight
+triangles. It accounts for the magnetic energy of flux through the sheet
+thickness. The tangential magnetic field adds no term. The sheet current K
+loads the field by the surface integral of K dot v.
+
+The relation is verified for vacuum permeability mu_s = mu0. A reader
+refuses other permeabilities, curved sheets, time-harmonic, transient and
+nonlinear problems, and other formulations. It also refuses a sheet carrying
+coil current if the source field is absent from its
+`geometry:sheetMagneticFields`.
+
+USD validation requires each target to exist and have `FieldAPI`. When stated,
+the formulation must be a magnetic vector-potential formulation, the space
+must be `three_dimensional`, and the sheet thickness must be positive and
+finite. Missing formulation, space and thickness remain unknown.
+
+With `coil:currentDistribution = stationary_conduction_by_material`,
+`coil:sheetCurrentQuadrature = edge_midpoints` evaluates the sheet load K dot
+v at the three edge midpoints of each straight triangle with weights area/3.
+If the word is absent, the reader states its quadrature rule.
+
 ### Discrete coil load projection
 
 From ModelIR 1.2.0, `coil:divergenceTreatment` requires

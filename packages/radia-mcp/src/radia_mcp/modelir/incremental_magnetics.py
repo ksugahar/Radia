@@ -100,6 +100,18 @@ def _validate_coil_current(prim):
             _fail(prim, surfaces, "requires all equipotential cut surface targets")
 
 
+def _validate_sheet_current_quadrature(prim):
+    name = "coil:sheetCurrentQuadrature"
+    attr = prim.GetAttribute(name)
+    if not attr or not attr.HasAuthoredValueOpinion():
+        return
+    if not prim.HasAPI("CoilAPI"):
+        _fail(prim, name, "requires CoilAPI")
+    _token(prim, name, ("edge_midpoints",))
+    if _value(prim, "coil:currentDistribution") != "stationary_conduction_by_material":
+        _fail(prim, name, "requires coil:currentDistribution=stationary_conduction_by_material")
+
+
 def _validate_coil_projection(prim):
     treatment = "coil:divergenceTreatment"
     condition = "coil:divergencePotentialCondition"
@@ -148,6 +160,7 @@ def validate_incremental_magnetics(stage):
         _validate_coil_current(prim)
         if current_version:
             _validate_coil_projection(prim)
+            _validate_sheet_current_quadrature(prim)
             if prim.HasAPI("FieldAPI"):
                 _validate_evaluation(prim)
         if _value(prim, _BIAS) is None:

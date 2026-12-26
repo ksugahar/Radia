@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Define ModelIR 1.2 magnetic sheet terms and edge-midpoint quadrature for sheet coil-current loads.
+
 - Define ModelIR 1.2 stationary coil current through conducting volumes and sheets with material-specific conductivity.
 
 - Define the step-end power-law film, natural plate convection and surface radiation for ModelIR backward Euler heat.

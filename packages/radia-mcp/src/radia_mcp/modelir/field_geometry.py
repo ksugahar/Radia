@@ -1,5 +1,6 @@
 """Field-scoped planar depth and surface integration options."""
 
+from .._shared.numbers import is_finite_real
 from .laws import _attribute_number, _fail, _model_space, _targets, _token, _value
 from .materials import FORMULATIONS_BY_PHYSICS
 from .registration import require_schema_registration
@@ -29,6 +30,8 @@ def validate_field_geometry(stage):
     studies = [(_targets(prim, "study:fields"), _value(prim, "study:kind"))
                for prim in prims if prim.HasAPI("StudyAPI")]
     if version is None or version >= (1, 2, 0):
+        for binding in prims:
+            _validate_magnetic_sheet(stage, binding)
         for study in prims:
             if study.HasAPI("StudyAPI"):
                 _validate_source_time_evaluation(study)
@@ -48,6 +51,36 @@ def validate_field_geometry(stage):
             kinds = {kind for paths, kind in studies if not paths or field.GetPath() in paths}
             _validate_quadrature(field, kinds if studies else None)
             _validate_inertia(field, prims)
+
+
+def _validate_magnetic_sheet(stage, binding):
+    name = "geometry:sheetMagneticFields"
+    relation = binding.GetRelationship(name)
+    if not relation or not relation.HasAuthoredTargets():
+        return
+    if not binding.HasAPI("GeometryBindingAPI"):
+        _fail(binding, name, "requires GeometryBindingAPI")
+    thickness = binding.GetAttribute("geometry:sheetThickness")
+    if thickness and thickness.HasAuthoredValueOpinion():
+        values = [thickness.Get(), *(thickness.Get(time) for time in thickness.GetTimeSamples())]
+        if not any(value is not None for value in values) or any(
+            not is_finite_real(value, positive=True) for value in values if value is not None
+        ):
+            _fail(binding, "geometry:sheetThickness", f"requires a positive finite value with {name}")
+    vector_potential = tuple(
+        form for physics in ("magnetostatics", "magnetodynamics")
+        for form in FORMULATIONS_BY_PHYSICS[physics] if form != "magnetic_scalar"
+    )
+    for path in relation.GetTargets():
+        field = stage.GetPrimAtPath(path.GetPrimPath())
+        if not path.IsPrimPath() or not field or not field.HasAPI("FieldAPI"):
+            _fail(binding, name, f"target {path} must exist and have FieldAPI")
+        formulation = _value(field, "field:formulation")
+        if formulation not in (None, *vector_potential):
+            _fail(binding, name, f"target {path} requires a magnetic vector-potential formulation")
+        space = _value(_model_space(field), "space:kind")
+        if space not in (None, "three_dimensional"):
+            _fail(binding, name, f"target {path} requires three_dimensional space")
 
 
 _STRUCTURAL = FORMULATIONS_BY_PHYSICS["elasticity"] + FORMULATIONS_BY_PHYSICS["piezoelectricity"]

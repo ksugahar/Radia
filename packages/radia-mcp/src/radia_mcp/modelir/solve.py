@@ -8,6 +8,8 @@ from importlib.metadata import version
 from pathlib import Path
 from time import perf_counter
 
+from pxr import Usd
+
 from .usd_io import _read_model_with_stage, _stage_version
 
 RESULT_SCHEMA = "radia-mcp.modelir-result.v1"
@@ -188,11 +190,20 @@ def _solve_modelir(path, out_path, handles):
         usd_boundary_kinds.update(("floating_conductor", "prescribed_current"))
     for prim in stage.Traverse():
         distribution = prim.GetAttribute("coil:currentDistribution")
-        if distribution and distribution.Get() == "stationary_conduction_by_material":
+        if current_rules and distribution and any(
+            distribution.Get(time) == "stationary_conduction_by_material"
+            for time in [Usd.TimeCode.Default(), *distribution.GetTimeSamples()]
+        ):
             unsupported.add("coil:currentDistribution=stationary_conduction_by_material")
+        sheet_fields = prim.GetRelationship("geometry:sheetMagneticFields")
+        if current_rules and sheet_fields and sheet_fields.HasAuthoredTargets():
+            unsupported.add("geometry:sheetMagneticFields")
         scheme = prim.GetAttribute("study:timeIntegrationScheme")
         if scheme and scheme.Get() == "backward_euler":
             unsupported.add("study:timeIntegrationScheme=backward_euler")
+        quadrature = prim.GetAttribute("coil:sheetCurrentQuadrature")
+        if current_rules and quadrature and quadrature.HasAuthoredValueOpinion():
+            unsupported.add("coil:sheetCurrentQuadrature")
         for name in ("field:inertia", "study:initialPrescribedValues", "study:boundaryCoefficientTime",
                      "study:sourceTimeEvaluation", "coupling:heatQuadrature", "coupling:sourceTimeEvaluation",
                      "coupling:temperatureEvaluation", "coupling:interfaceQuadrature"):

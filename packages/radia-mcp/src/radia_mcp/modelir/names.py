@@ -4,6 +4,8 @@ from .registration import require_schema_registration
 
 
 _INTRODUCED_IN = {
+    "geometry:sheetMagneticFields": (1, 2, 0),
+    "coil:sheetCurrentQuadrature": (1, 2, 0),
     "incidentWave:evaluation": (1, 2, 0),
     "boundary:loadConfiguration": (1, 2, 0),
     "field:finiteStrainLaw": (1, 2, 0),
