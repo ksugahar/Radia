@@ -2315,8 +2315,10 @@ and resistance depend on it.
 
 The potential is constant on each of the required `coil:positiveTerminal`
 and `coil:negativeTerminal`. Each terminal is a set of faces or, for a sheet,
-edges. The current through an edge terminal integrates K dot n_edge along
-the edge, with n_edge the outward in-surface normal. With N I the product of
+edges. For an edge terminal, `support:edgeEndpoints` should be authored
+because centroid and length do not identify the edge. The current through an
+edge terminal integrates K dot n_edge along the edge, with n_edge the outward
+in-surface normal. With N I the product of
 `coil:turnCount` and `coil:current`, the outward integral is -N I at the
 positive terminal and +N I at the negative one: positive current enters the
 conductor at the positive terminal. A sheet edge lying on a terminal face is
