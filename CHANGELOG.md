@@ -23,7 +23,6 @@ These results can be wrong, and those versions gave no error or warning. Recalcu
 
 - **Beam maps on curved references:** map terms from second order were wrong for curved references with gradient or higher multipoles.
   - Affected: `CanonicalBodyHamiltonianJet`, `CanonicalBodyHamiltonianRightHandSide`, `ThirdOrderLieMapFromMultipoles`, `FourthOrderLieMapFromMultipoles`, and the Lie objectives, material inverse pipelines, optimizers and canonical trackers that use them.
-  - Not changed in this release: `FourthOrderLieMapFromTrackedOrbit` and its convergence and tracking helpers still use a flat-harmonic ring fit that limits curved-field accuracy. Paraxial Taylor maps retain the previous field model.
   - Recalculate these maps.
 
 ### Upgrading

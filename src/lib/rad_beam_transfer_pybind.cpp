@@ -267,6 +267,7 @@ std::vector<radia::beam::Vector3> Vector3Rows(
 
 py::dict GridFunctionReportDictionary(
         const radia::beam::GridFunctionTransferReport6& report) {
+    using radia::beam::kGridFunctionSampleCount;
     py::dict output = ReportDictionary(report.transfer);
     const bool linear_schema = report.multipole_order == 1 &&
         report.transfer.maximum_order == 1;
@@ -317,9 +318,12 @@ py::dict GridFunctionReportDictionary(
     ngcore::NumpyArray<double> gradients(
         std::vector<Py_ssize_t>{count, 3, 2});
     ngcore::NumpyArray<double> raw_positions(
-        std::vector<Py_ssize_t>{count, 9, 3});
+        std::vector<Py_ssize_t>{count, static_cast<Py_ssize_t>(kGridFunctionSampleCount), 3});
     ngcore::NumpyArray<double> raw_fields(
-        std::vector<Py_ssize_t>{count, 9, 3});
+        std::vector<Py_ssize_t>{count, static_cast<Py_ssize_t>(kGridFunctionSampleCount), 3});
+    const auto width = static_cast<Py_ssize_t>(report.multipole_order + 1);
+    auto field_taylor = radia::NumpyOutput<double>({count, 3, width, width});
+    double* field_data = field_taylor.data();
     ngcore::NumpyArray<double> curvature(count);
     ngcore::NumpyArray<double> normal_gradient(count);
     ngcore::NumpyArray<double> skew_gradient(count);
@@ -363,13 +367,13 @@ py::dict GridFunctionReportDictionary(
                     value.field_gradient_local_t_per_m[
                         component * 2 + derivative];
         }
-        for (Py_ssize_t sample = 0; sample < 9; ++sample)
+        for (Py_ssize_t sample = 0; sample < static_cast<Py_ssize_t>(kGridFunctionSampleCount); ++sample)
             for (Py_ssize_t component = 0; component < 3; ++component) {
                 raw_positions.mutable_data()[
-                    (index * 9 + sample) * 3 + component] =
+                    (index * kGridFunctionSampleCount + sample) * 3 + component] =
                     value.sample_positions_m[sample * 3 + component];
                 raw_fields.mutable_data()[
-                    (index * 9 + sample) * 3 + component] =
+                    (index * kGridFunctionSampleCount + sample) * 3 + component] =
                     value.sample_fields_local_t[sample * 3 + component];
             }
         curvature.mutable_data()[index] = value.curvature_per_m;
@@ -384,6 +388,10 @@ py::dict GridFunctionReportDictionary(
         rms_residual.mutable_data()[index] = value.rms_fit_residual_t;
         maximum_residual.mutable_data()[index] =
             value.maximum_fit_residual_t;
+        for (const auto* component : {&value.field.bx, &value.field.by, &value.field.bs})
+            for (Py_ssize_t x = 0; x < width; ++x)
+                for (Py_ssize_t y = 0; y < width; ++y)
+                    *field_data++ = (*component)[x][y];
         fit_rank.mutable_data()[index] = static_cast<std::int64_t>(
             value.fit_rank);
         fit_condition.mutable_data()[index] =
@@ -426,6 +434,7 @@ py::dict GridFunctionReportDictionary(
     output["center_fit_bias_t"] = std::move(center_bias);
     output["rms_fit_residual_t"] = std::move(rms_residual);
     output["maximum_fit_residual_t"] = std::move(maximum_residual);
+    output["field_taylor_t_per_m_power"] = std::move(field_taylor);
     output["fit_rank"] = std::move(fit_rank);
     output["scaled_design_condition"] = std::move(fit_condition);
     output["multipole_normal_t_per_m_power"] =

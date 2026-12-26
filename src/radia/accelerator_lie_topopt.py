@@ -4746,11 +4746,29 @@ def TrackCanonicalHamiltonianArcLength(
     """
     if not isinstance(orbit, PlanarDesignOrbit):
         raise TypeError("orbit must be a PlanarDesignOrbit")
-    state = _finite_array(initial_state, shape=(6,), name="initial state").copy()
-    segment_count = len(orbit.segment_lengths)
     coefficients = _unpack_fourth_order_multipoles(
-        multipole_response, segment_count
+        multipole_response, len(orbit.segment_lengths)
     )
+    def rhs(segment, value):
+        return CanonicalBodyHamiltonianRightHandSide(
+            value, coefficients[:, segment], orbit.magnetic_rigidity,
+            curvature_sign=curvature_sign, reference_beta=reference_beta,
+            reference_curvature_per_m=orbit.signed_curvature[segment],
+        )
+
+    return _track_canonical_segments(
+        orbit, initial_state, rhs, integrator=integrator,
+        maximum_step_m=maximum_step_m, relative_tolerance=relative_tolerance,
+        absolute_tolerance=absolute_tolerance,
+    )
+
+
+def _track_canonical_segments(
+    orbit, initial_state, segment_rhs, *, integrator="DOP853",
+    maximum_step_m=1.0e-3, relative_tolerance=2.0e-12,
+    absolute_tolerance=2.0e-14,
+):
+    state = _finite_array(initial_state, shape=(6,), name="initial state").copy()
     method = str(integrator).upper()
     adaptive_methods = {"DOP853", "RK45", "RK23"}
     if method not in adaptive_methods | {"RK4"}:
@@ -4769,7 +4787,6 @@ def TrackCanonicalHamiltonianArcLength(
         raise ValueError("Runge--Kutta step and tolerances must be positive")
 
     stations = orbit.arc_length_stations
-    curvature = orbit.signed_curvature
     sample_s = [0.0]
     sample_states = [state.copy()]
     accepted_steps = 0
@@ -4778,15 +4795,8 @@ def TrackCanonicalHamiltonianArcLength(
         start = float(stations[segment])
         stop = float(stations[segment + 1])
 
-        def rhs(_s, value, segment=segment):
-            return CanonicalBodyHamiltonianRightHandSide(
-                value,
-                coefficients[:, segment],
-                orbit.magnetic_rigidity,
-                curvature_sign=curvature_sign,
-                reference_beta=reference_beta,
-                reference_curvature_per_m=curvature[segment],
-            )
+        def rhs(_s, value):
+            return segment_rhs(segment, value)
 
         if method == "RK4":
             step_count = max(1, int(np.ceil(float(length) / step_limit)))
@@ -4859,19 +4869,32 @@ def TrackTrackedLieMapCanonicalArcLength(
     """Run the independent ``s``-RK oracle with a tracked LIE map's inputs."""
     if not isinstance(result, TrackedOrbitFourthOrderLieMap):
         raise TypeError("result must be a TrackedOrbitFourthOrderLieMap")
-    configured = dict(options)
-    configured.setdefault(
-        "curvature_sign", float(result.field_fit["lie_curvature_sign"])
-    )
-    configured.setdefault(
-        "reference_beta", float(result.field_fit["lie_reference_beta"])
-    )
-    return TrackCanonicalHamiltonianArcLength(
-        result.orbit,
-        result.multipole_response,
-        initial_state,
-        **configured,
-    )
+    sign = float(options.pop("curvature_sign", result.field_fit["lie_curvature_sign"]))
+    beta = float(options.pop("reference_beta", result.field_fit["lie_reference_beta"]))
+    normalize = sign / result.orbit.magnetic_rigidity
+    ay = normalize * result.field_fit["lie_Ay_coefficients_t_m"]
+    as_cov = normalize * result.field_fit["lie_As_covariant_coefficients_t_m"]
+    poly = np.polynomial.polynomial
+    curvature = result.field_fit["field_curvature_per_m"]
+    gradients = [
+        [[poly.polyder(component, axis=axis) for axis in (0, 1)]
+         for component in (ay[i], as_cov[i])]
+        for i in range(len(ay))
+    ]
+
+    def rhs(segment, value):
+        x, y = value[0], value[2]
+        potential = [0.0, poly.polyval2d(x, y, ay[segment]), 0.0]
+        gradient = [(0.0, 0.0)] + [
+            [poly.polyval2d(x, y, coefficient) for coefficient in component]
+            for component in gradients[segment]
+        ]
+        return CanonicalVectorPotentialHamiltonianRightHandSide(
+            value, potential, gradient, reference_curvature_per_m=curvature[segment],
+            reference_beta=beta,
+        )
+
+    return _track_canonical_segments(result.orbit, initial_state, rhs, **options)
 
 
 @dataclass(frozen=True)
@@ -5052,13 +5075,12 @@ def FourthOrderLieMapFromTrackedOrbit(
     maximum_step_m=1.0e-3,
     maximum_steps=1_000_000,
     factorization_tolerance=1.0e-8,
-    multipole_noise_factor=16.0,
 ) -> TrackedOrbitFourthOrderLieMap:
     """Fit moving-frame multipoles after reference-orbit RK tracking.
 
-    In curved sections the flat-harmonic ring fit biases the higher midplane
-    coefficients and drops the longitudinal field. The resulting nonlinear
-    map can differ from the tracked field starting at second order.
+    The transverse fit retains all three magnetic components. The map uses
+    canonical momentum, with normalized vector potential added to mechanical
+    ``py`` in the axial gauge.
 
     Use :func:`radia.ffag_topopt.RecoverPeriodicPlanarClosedOrbit` (or an
     equivalent Lorentz RK tracker) first.  This function consumes its
@@ -5078,9 +5100,6 @@ def FourthOrderLieMapFromTrackedOrbit(
     _require_earlytimes_grid_function(
         vector_potential, "HCurl", "vector_potential"
     )
-    noise_factor = float(multipole_noise_factor)
-    if not np.isfinite(noise_factor) or noise_factor < 1.0:
-        raise ValueError("multipole_noise_factor must be finite and at least one")
     from .beam import PropagateHCurlGridFunctionMultipoleMap
 
     horizontal_seed = (
@@ -5114,31 +5133,23 @@ def FourthOrderLieMapFromTrackedOrbit(
     expected = (len(orbit.segment_lengths), 5)
     if normal.shape != expected or skew.shape != expected:
         raise RuntimeError("moving-frame field fit returned an invalid multipole shape")
-    fit_residual = _finite_array(
-        fitted["multipole_maximum_fit_residual_t"],
-        name="multipole fit residual",
-    )
-    if fit_residual.shape != (len(orbit.segment_lengths),):
-        raise RuntimeError("moving-frame field fit returned an invalid residual shape")
-    radius = float(sample_radius_m)
-    noise_floor = np.column_stack(
-        [noise_factor * fit_residual / radius**degree for degree in range(5)]
-    )
-    normal_clipped = np.abs(normal) <= noise_floor
-    skew_clipped = np.abs(skew) <= noise_floor
-    normal[normal_clipped] = 0.0
-    skew[skew_clipped] = 0.0
     fitted = dict(fitted)
-    fitted["lie_multipole_noise_factor"] = noise_factor
-    fitted["lie_multipole_noise_floor_t_per_m_power"] = noise_floor
-    fitted["lie_normal_multipole_noise_clipped"] = normal_clipped
-    fitted["lie_skew_multipole_noise_clipped"] = skew_clipped
+    field = fitted["field_taylor_t_per_m_power"]
     reference_curvature = np.ascontiguousarray(orbit.signed_curvature)
-    field_curvature = (
-        float(curvature_sign) * normal[:, 0] / orbit.magnetic_rigidity
-    )
+    field_curvature = fitted["curvature_per_m"]
+    bx, by, bs = np.moveaxis(field, 1, 0)
+    ay = np.zeros((len(bx), 6, 6))
+    as_cov = np.zeros_like(ay)
+    for i in range(5):
+        for j in range(5 - i):
+            ay[:, i + 1, j] = bs[:, i, j] / (i + 1)
+            metric_term = field_curvature * by[:, i - 1, j] if i else 0.0
+            as_cov[:, i + 1, j] = -(by[:, i, j] + metric_term) / (i + 1)
+        as_cov[:, 0, i + 1] = bx[:, 0, i] / (i + 1)
+    fitted["lie_Ay_coefficients_t_m"] = ay
+    fitted["lie_As_covariant_coefficients_t_m"] = as_cov
     curvature_residual = reference_curvature - field_curvature
-    fitted["reference_curvature_source"] = "design-orbit-tangent-turning"
+    fitted["reference_curvature_source"] = "fitted-reference-field"
     fitted["reference_curvature_per_m"] = reference_curvature.copy()
     fitted["field_curvature_per_m"] = np.ascontiguousarray(field_curvature)
     fitted["reference_force_residual_per_m"] = np.ascontiguousarray(
@@ -5164,17 +5175,20 @@ def FourthOrderLieMapFromTrackedOrbit(
             skew[:, 4],
         )
     ).reshape(-1)
-    transfer = FourthOrderLieMapFromMultipoles(
-        response,
+    transfer = _fourth_order_lie_map_from_vector_potential_polynomials(
+        ay,
+        as_cov,
         orbit.segment_lengths,
         orbit.magnetic_rigidity,
         curvature_sign=curvature_sign,
         reference_beta=reference_beta,
-        reference_curvature_per_m=reference_curvature,
+        reference_curvature_per_m=field_curvature,
+        longitudinal_component="covariant",
         maximum_step_m=maximum_step_m,
         maximum_steps=maximum_steps,
         factorization_tolerance=factorization_tolerance,
-    )
+        parameter_jacobians=False,
+    ).transfer
     return TrackedOrbitFourthOrderLieMap(
         orbit=orbit,
         multipole_response=np.ascontiguousarray(response),
@@ -5430,9 +5444,16 @@ def CompareTrackedLieMapToRungeKutta(
         ClassicalRK4(),
     )
 
+    ay = result.field_fit["lie_Ay_coefficients_t_m"]
+    normalization = result.field_fit["lie_curvature_sign"] / result.orbit.magnetic_rigidity
+
     def direct_track(value):
+        mechanical = value.copy()
+        mechanical[3] -= normalization * np.polynomial.polynomial.polyval2d(
+            value[0], value[2], ay[0]
+        )
         cartesian = _cartesian_state_on_entry(
-            value,
+            mechanical,
             origin=entry_origin,
             horizontal=frame.horizontal[0],
             vertical=frame.vertical[0],
@@ -5456,6 +5477,9 @@ def CompareTrackedLieMapToRungeKutta(
             horizontal=frame.horizontal[-1],
             vertical=frame.vertical[-1],
             reference_momentum=reference_momentum,
+        )
+        coordinates[3] += normalization * np.polynomial.polynomial.polyval2d(
+            coordinates[0], coordinates[2], ay[-1]
         )
         initial_momentum = np.linalg.norm(cartesian.kinetic_momentum_kg_m_s)
         momentum_error = abs(

@@ -2,6 +2,7 @@
 
 #include "rad_beam_dynamics.h"
 #include "rad_beam_transfer.h"
+#include "rad_truncated_lie_map.h"
 
 #include <gridfunction.hpp>
 
@@ -37,6 +38,8 @@ struct GridFunctionLinearizationOptions {
     std::size_t maximum_steps = 1000000;
 };
 
+inline constexpr std::size_t kGridFunctionSampleCount = 25;
+
 struct GridFunctionSegmentLinearization {
     Vector3 reference_position_m{};
     Vector3 horizontal_axis{};
@@ -47,8 +50,8 @@ struct GridFunctionSegmentLinearization {
     // Row-major [field component Bx, By, Bs][derivative x, y].
     std::array<double, 6> field_gradient_local_t_per_m{};
     // Row-major [sample][global xyz] and [sample][local Bx, By, Bs].
-    std::array<double, 27> sample_positions_m{};
-    std::array<double, 27> sample_fields_local_t{};
+    std::array<double, 3 * kGridFunctionSampleCount> sample_positions_m{};
+    std::array<double, 3 * kGridFunctionSampleCount> sample_fields_local_t{};
     double curvature_per_m = 0.0;
     double normal_gradient_per_m2 = 0.0;
     double skew_gradient_per_m2 = 0.0;
@@ -60,6 +63,7 @@ struct GridFunctionSegmentLinearization {
     std::size_t fit_rank = 3;
     double scaled_design_condition = 1.5;
     TransverseMagneticMultipoleExpansion multipoles;
+    rad_lie::truncated::Field field;
     double multipole_rms_fit_residual_t = 0.0;
     double multipole_maximum_fit_residual_t = 0.0;
     std::size_t multipole_fit_rank = 2;

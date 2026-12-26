@@ -1,4 +1,5 @@
 #include "rad_beam_ngsolve.h"
+#include "rad_blas.h"
 
 #include <core/taskmanager.hpp>
 #include <elementtransformation.hpp>
@@ -7,8 +8,8 @@
 
 #include <algorithm>
 #include <cmath>
-#include <complex>
 #include <limits>
+#include <numeric>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -16,7 +17,7 @@
 namespace radia::beam {
 namespace {
 
-constexpr std::size_t kSampleCount = 9;
+constexpr std::size_t kSampleCount = kGridFunctionSampleCount;
 
 bool Finite(const Vector3& value) {
     return std::all_of(value.begin(), value.end(), [](double item) {
@@ -225,13 +226,8 @@ void BuildDynamicsJet(GridFunctionSegmentLinearization& output,
     const double d_bx_dy = output.field_gradient_local_t_per_m[1];
     const double d_by_dx = output.field_gradient_local_t_per_m[2];
     const double d_by_dy = output.field_gradient_local_t_per_m[3];
-    const double normal_gradient_t_per_m =
-        0.5 * (d_by_dx + d_bx_dy);
-    const double skew_gradient_t_per_m =
-        0.5 * (d_bx_dx - d_by_dy);
-
     output.curvature_per_m = options.curvature_sign *
-        output.center_field_local_t[1] /
+        output.field.by[0][0] /
         options.magnetic_rigidity_t_m;
     output.normal_gradient_per_m2 = options.curvature_sign *
         output.multipoles.normal_t_per_m_power[1] /
@@ -243,14 +239,46 @@ void BuildDynamicsJet(GridFunctionSegmentLinearization& output,
     output.transverse_curl_mismatch_t_per_m =
         0.5 * (d_by_dx - d_bx_dy);
 
-    // Keep the affine Maxwell diagnostics independently inspectable. The map
-    // itself is generated from the harmonic multipole fit below.
-    (void)normal_gradient_t_per_m;
-    (void)skew_gradient_t_per_m;
-    output.dynamics_jet = BuildParaxialMagneticDynamicsJet(
-        output.multipoles, options.magnetic_rigidity_t_m,
-        options.curvature_sign,
-        options.maximum_map_order);
+    output.field.curvature = output.curvature_per_m;
+    const unsigned order = options.maximum_map_order;
+    const auto hamiltonian = rad_lie::truncated::Hamiltonian(
+        order, output.field,
+        options.curvature_sign / options.magnetic_rigidity_t_m, 1.0);
+    const auto& keys = rad_lie::truncated::Keys(order + 1);
+    constexpr std::array<int, 5> coordinate{0, 1, 2, 3, 5};
+    constexpr std::array<int, 5> conjugate{1, 0, 3, 2, 4};
+    constexpr std::array<double, 5> sign{1, -1, 1, -1, -1};
+    auto derivative = [&](std::initializer_list<int> indices) {
+        rad_lie::truncated::Key key{};
+        double factorial = 1.0;
+        for (int index : indices)
+            factorial *= ++key[index];
+        const auto found = std::lower_bound(keys.begin(), keys.end(), key,
+            [](const auto& lhs, const auto& rhs) {
+                const auto degree = [](const auto& value) {
+                    return std::accumulate(value.begin(), value.end(), 0);
+                };
+                return degree(lhs) == degree(rhs) ? lhs < rhs : degree(lhs) < degree(rhs);
+            });
+        return factorial * hamiltonian[found - keys.begin()];
+    };
+    auto& jet = output.dynamics_jet;
+    for (int row = 0; row < 5; ++row) {
+        const int i = row == 4 ? 4 : coordinate[row];
+        const int c = conjugate[row];
+        for (int j = 0; j < 5; ++j) {
+            jet.a_per_m(i, coordinate[j]) = sign[row] * derivative({c, j});
+            if (order < 2) continue;
+            for (int k = 0; k < 5; ++k) {
+                jet.f2_per_m(i, coordinate[j], coordinate[k]) =
+                    sign[row] * derivative({c, j, k});
+                if (order < 3) continue;
+                for (int l = 0; l < 5; ++l)
+                    jet.f3_per_m(i, coordinate[j], coordinate[k], coordinate[l]) =
+                        sign[row] * derivative({c, j, k, l});
+            }
+        }
+    }
     output.a_per_m = output.dynamics_jet.a_per_m;
 }
 
@@ -259,52 +287,88 @@ void FitTransverseMultipoles(
         const std::array<std::array<double, 2>, kSampleCount>& offsets,
         const std::array<Vector3, kSampleCount>& local_fields,
         unsigned order, double radius) {
-    output.multipoles.order = order;
-    output.multipoles.normal_t_per_m_power[0] = local_fields[0][1];
-    output.multipoles.skew_t_per_m_power[0] = local_fields[0][0];
-    for (unsigned degree = 1; degree <= order; ++degree) {
-        std::complex<double> moment{};
-        for (std::size_t sample = 1; sample < kSampleCount; ++sample) {
-            const std::complex<double> normalized(
-                offsets[sample][0] / radius,
-                offsets[sample][1] / radius);
-            const std::complex<double> field(
-                local_fields[sample][1], local_fields[sample][0]);
-            moment += field * std::conj(std::pow(
-                normalized, static_cast<int>(degree)));
+    struct Term {
+        unsigned x, y;
+        bool longitudinal;
+    };
+    std::vector<Term> terms;
+    for (unsigned degree = 1; degree <= order + 1; ++degree)
+        for (unsigned x = 0; x <= degree; ++x)
+            terms.push_back({x, degree - x, false});
+    for (unsigned degree = 0; degree <= order; ++degree)
+        for (unsigned x = 0; x <= degree; ++x)
+            terms.push_back({x, degree - x, true});
+
+    const auto columns = static_cast<lapack_int>(terms.size());
+    constexpr lapack_int rows = 3 * kSampleCount;
+    std::vector<double> design(rows * columns);
+    std::array<double, rows> rhs{};
+    for (std::size_t sample = 0; sample < kSampleCount; ++sample) {
+        const double x = offsets[sample][0] / radius;
+        const double y = offsets[sample][1] / radius;
+        const auto row = 3 * sample;
+        for (std::size_t component = 0; component < 3; ++component)
+            rhs[row + component] = local_fields[sample][component];
+        for (lapack_int column = 0; column < columns; ++column) {
+            const auto [i, j, longitudinal] = terms[column];
+            if (longitudinal) {
+                design[(row + 2) * columns + column] =
+                    std::pow(x, i) * std::pow(y, j);
+            } else {
+                if (i)
+                    design[row * columns + column] =
+                        i * std::pow(x, i - 1) * std::pow(y, j);
+                if (j)
+                    design[(row + 1) * columns + column] =
+                        j * std::pow(x, i) * std::pow(y, j - 1);
+            }
         }
-        const std::complex<double> coefficient =
-            moment / (8.0 * std::pow(radius, static_cast<int>(degree)));
-        output.multipoles.normal_t_per_m_power[degree] =
-            coefficient.real();
-        output.multipoles.skew_t_per_m_power[degree] =
-            coefficient.imag();
+    }
+    auto factor = design;
+    auto solution = rhs;
+    std::vector<double> singular(columns);
+    lapack_int rank = 0;
+    if (LAPACKE_dgelsd(LAPACK_ROW_MAJOR, rows, columns, 1,
+                       factor.data(), columns, solution.data(), 1,
+                       singular.data(), std::numeric_limits<double>::epsilon(),
+                       &rank) || rank != columns)
+        throw std::runtime_error("transverse field fit is rank deficient");
+    output.multipole_fit_rank = rank;
+    output.multipole_scaled_design_condition = singular.front() / singular.back();
+
+    for (lapack_int column = 0; column < columns; ++column) {
+        const auto [i, j, longitudinal] = terms[column];
+        const unsigned degree = longitudinal ? i + j : i + j - 1;
+        const double coefficient = solution[column] / std::pow(radius, degree);
+        if (longitudinal) {
+            output.field.bs[i][j] = coefficient;
+        } else {
+            if (i) output.field.bx[i - 1][j] = i * coefficient;
+            if (j) output.field.by[i][j - 1] = j * coefficient;
+        }
+    }
+    output.multipoles.order = order;
+    for (unsigned degree = 0; degree <= order; ++degree) {
+        output.multipoles.normal_t_per_m_power[degree] = output.field.by[degree][0];
+        output.multipoles.skew_t_per_m_power[degree] = output.field.bx[degree][0];
     }
 
     double residual_squared = 0.0;
     double maximum_residual = 0.0;
     for (std::size_t sample = 0; sample < kSampleCount; ++sample) {
-        const std::complex<double> coordinate(
-            offsets[sample][0], offsets[sample][1]);
-        std::complex<double> predicted{};
-        for (unsigned degree = 0; degree <= order; ++degree) {
-            const std::complex<double> coefficient(
-                output.multipoles.normal_t_per_m_power[degree],
-                output.multipoles.skew_t_per_m_power[degree]);
-            predicted += coefficient * std::pow(
-                coordinate, static_cast<int>(degree));
+        double sample_residual_squared = 0.0;
+        for (std::size_t component = 0; component < 3; ++component) {
+            const auto row = 3 * sample + component;
+            double residual = rhs[row];
+            for (lapack_int column = 0; column < columns; ++column)
+                residual -= design[row * columns + column] * solution[column];
+            sample_residual_squared += residual * residual;
         }
-        const std::complex<double> actual(
-            local_fields[sample][1], local_fields[sample][0]);
-        const double residual = std::abs(actual - predicted);
-        residual_squared += residual * residual;
-        maximum_residual = std::max(maximum_residual, residual);
+        residual_squared += sample_residual_squared;
+        maximum_residual = std::max(maximum_residual, std::sqrt(sample_residual_squared));
     }
-    output.multipole_rms_fit_residual_t = std::sqrt(
-        residual_squared / static_cast<double>(kSampleCount));
+    output.multipole_rms_fit_residual_t = std::sqrt(residual_squared / kSampleCount);
     output.multipole_maximum_fit_residual_t = maximum_residual;
-    output.multipole_fit_rank = order + 1;
-    output.multipole_scaled_design_condition = 1.0;
 }
 
 GridFunctionSegmentLinearization LinearizeSegment(
@@ -321,14 +385,13 @@ GridFunctionSegmentLinearization LinearizeSegment(
     output.tangent_axis = tangent;
 
     const double radius = options.sample_radius_m;
-    const double diagonal = radius / std::sqrt(2.0);
-    const std::array<std::array<double, 2>, kSampleCount> offsets{{
-        {0.0, 0.0},
-        {radius, 0.0}, {-radius, 0.0},
-        {0.0, radius}, {0.0, -radius},
-        {diagonal, diagonal}, {diagonal, -diagonal},
-        {-diagonal, diagonal}, {-diagonal, -diagonal},
-    }};
+    const double spacing = radius / (2.0 * std::sqrt(2.0));
+    std::array<std::array<double, 2>, kSampleCount> offsets{};
+    std::size_t next = 1;
+    for (int i = -2; i <= 2; ++i)
+        for (int j = -2; j <= 2; ++j)
+            if (i || j)
+                offsets[next++] = {i * spacing, j * spacing};
 
     std::array<Vector3, kSampleCount> local_fields{};
     for (std::size_t sample = 0; sample < kSampleCount; ++sample) {
@@ -349,7 +412,7 @@ GridFunctionSegmentLinearization LinearizeSegment(
     output.center_field_local_t = local_fields[0];
 
     constexpr double sample_count = static_cast<double>(kSampleCount);
-    const double slope_denominator = 4.0 * radius * radius;
+    const double slope_denominator = 50.0 * spacing * spacing;
     for (std::size_t component = 0; component < 3; ++component) {
         double mean = 0.0;
         double x_moment = 0.0;

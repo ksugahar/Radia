@@ -210,16 +210,15 @@ def PropagateGridFunctionLinearMap(
     axes use the fourth-order double-reflection discretization of the
     Bishop/rotation-minimizing frame, seeded by ``initial_horizontal``.  At
     every station the C++ adapter asks NGSolve to evaluate the magnetic field
-    at nine transverse points.  By default, ``field`` must be a real
+    on a 25-point transverse grid.  By default, ``field`` must be a real
     ``HCurl(order=p)`` vector-potential GridFunction and NGSolve evaluates its
     native ``curl(A)`` as the magnetic flux density; no projected HDiv copy is
     made.  Existing direct-B GridFunctions remain available by explicitly
     selecting ``field_representation="magnetic_flux_density"``.
-    A first-order harmonic
-    multipole fit yields
+    A first-order current-free transverse fit yields
     curvature, normal/skew quadrupole gradients, Maxwell-residual diagnostics,
     and the accumulated six-dimensional ``R`` map.  ``curvature_sign`` is the
-    charge sign in ``h=q*B_y/p`` and in every harmonic focusing term; the
+    charge sign in ``h=q*B_y/p`` and in the magnetic focusing terms; the
     local ``y`` axis is ``tangent x x``.  No regular-grid field map
     is created; NGSolve retains ownership of element lookup, transformations,
     and GridFunction evaluation.  Set ``periodic_frame=True`` for a sampled
@@ -228,7 +227,7 @@ def PropagateGridFunctionLinearMap(
 
     This entry point is deliberately first order.  Its returned ``T`` and
     ``U`` tensors are zero.  Use
-    :func:`PropagateGridFunctionMultipoleMap` for the declared paraxial
+    :func:`PropagateGridFunctionMultipoleMap` for the nonlinear
     field expansion through ``A/F2/F3`` and region-attributed ``R/T/U``.
     """
     lengths = _real_finite_array(lengths_m, "lengths_m")
@@ -308,27 +307,17 @@ def PropagateGridFunctionMultipoleMap(
 
     At each supplied reference station the native adapter transports the
     transverse axes with the fourth-order Bishop/RMF double-reflection method,
-    then evaluates the live NGSolve ``GridFunction`` at the center and eight
-    angles on a transverse ring.  The default input is an ``HCurl(order=p)``
-    vector-potential GridFunction, and these samples are NGSolve's native
-    ``curl(A)`` values.  Existing direct-B GridFunctions require the explicit
-    ``field_representation="magnetic_flux_density"`` compatibility mode.  It
-    fits the source-free expansion
-    ``By + 1j*Bx = sum(C[n] * (x + 1j*y)**n)`` through cubic order, converts
-    it to the declared paraxial canonical ``A/F2/F3`` jet (including the
-    chromatic expansion of ``1/(1+delta)``), and returns region-attributed
-    ``R/T/U`` maps.  The raw samples, frames, coefficients, jets, and fit
-    residuals remain inspectable.
-
-    This is a local paraxial body-field model.  The transverse expansion
-    assumes a source-free, current-free cross-section and treats each segment
-    jet as constant over its supplied length.  It does not supply a complete
-    curved-coordinate Hamiltonian, longitudinal/fringe or edge derivatives,
-    closed-orbit finding, or a general high-order symplectic Lie map.  Use
-    :class:`GridFunctionField` with the native tracker as the independent
-    point-evaluation check when those omitted effects may matter.  For a
-    sampled closed loop, ``periodic_frame=True`` distributes the one-turn
-    Bishop holonomy as a constant-twist periodic frame.
+    then evaluates the live GridFunction on a 25-point transverse grid.
+    For HCurl input the samples are the native ``curl(A)`` values. For direct
+    field input set ``field_representation="magnetic_flux_density"``.
+    The fit uses the transverse gradient of a scalar polynomial for Bx and By
+    and an independent polynomial for Bs. The exact canonical Hamiltonian
+    produces the segmentwise ``A/F2/F3`` jets and region-attributed ``R/T/U``
+    maps. Canonical ``py`` includes the normalized axial-gauge vector potential.
+    The report includes midplane coefficients, full transverse field Taylor
+    coefficients, residuals and sample points. Each segment uses its fitted
+    coefficients throughout its length. On a closed loop ``periodic_frame=True``
+    distributes the Bishop holonomy along the orbit.
     """
     lengths = _real_finite_array(lengths_m, "lengths_m")
     if lengths.ndim != 1 or lengths.size == 0:
