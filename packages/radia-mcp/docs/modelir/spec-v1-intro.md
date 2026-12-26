@@ -2429,6 +2429,20 @@ only for frequency studies. Eigenfrequency and transient studies refuse it.
 Acoustic mass refuses four_point and eleven_point, and structural and
 piezoelectric mass refuse five_point.
 
+The `gauss_3x3` stiffness and mass rules use the tensor product of
+abscissae `0, -sqrt(3/5), sqrt(3/5)` with weights `8/9, 5/9, 5/9` on
+the reference square [-1, 1]². This integrates polynomials through
+degree five in each reference coordinate. Multiply each weight by the local
+Jacobian determinant and planar thickness. The rules apply to straight
+and curved eight-node quadrilaterals in planar elasticity and piezoelectricity,
+in plane stress or plane strain. Stiffness uses the small-strain BᵀCB
+integrand with elementwise constant isotropic or anisotropic stiffness.
+The single-field and coupled-pair piezoelectric terms follow the same
+allocation of stiffness rules as for `four_point`. The reader states the
+rule for thermal strain loads. A field with a finite-strain law refuses
+this stiffness rule. The mass rule is independent of the strain law and
+requires a frequency, eigenfrequency or transient study using the field.
+
 `field:massQuadrature = seven_point` uses six-node triangles. Its weights
 are positive and the rule is exact through degree 5. Planar and
 axisymmetric acoustic fields use it only for the volume term p q/(rho c^2)

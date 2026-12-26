@@ -507,3 +507,61 @@ def test_stiffness_rule_refuses_authored_contradiction(rule, fact):
         diagnostic = kind
     with pytest.raises(ValueError, match=f"field:stiffnessQuadrature.*{diagnostic}"):
         validate_field_geometry(stage)
+
+
+@pytest.mark.parametrize("attribute", ["field:stiffnessQuadrature", "field:massQuadrature"])
+@pytest.mark.parametrize("formulation,space,cell,study_kind,error", [
+    ("elastic", "planar", "quad8", "transient", None),
+    ("piezoelectric", "planar", "quad8", "eigenfrequency", None),
+    ("elastic", "planar", "tri6", "transient", "expected quad8"),
+    ("elastic", "axisymmetric", "quad8", "transient", "expected planar"),
+    ("elastic", "three_dimensional", "quad8", "transient", "expected planar"),
+    ("thermal", "planar", "quad8", "transient", "expected elastic or piezoelectric"),
+    ("elastic", "planar", "quad8", "stationary", None),
+])
+def test_gauss_3x3_context(attribute, formulation, space, cell, study_kind, error):
+    from test_modelir_acoustic_laws import api, record, round_trip
+
+    stage = record()
+    version = stage.GetDefaultPrim().GetAttribute("model:irVersion")
+    version.Set("1.2.0")
+    model = stage.GetDefaultPrim()
+    model.ApplyAPI("ModelSpaceAPI")
+    model.GetAttribute("space:kind").Set(space)
+    field = api(stage, "Solid", "FieldAPI", [
+        ("field:formulation", formulation), (attribute, "gauss_3x3"),
+    ], [("field:bodies", ["/Model/Mesh"])])
+    api(stage, "Mesh", "GeometryBindingAPI", [("geometry:elementKind", cell)])
+    api(stage, "Study", "StudyAPI", [("study:kind", study_kind)])
+    stage = round_trip(stage)
+    assert not scan_names(stage)["rejected"]
+    if study_kind == "stationary" and attribute == "field:massQuadrature":
+        error = "requires a frequency"
+    if error:
+        with pytest.raises(ValueError, match=error):
+            validate_field_geometry(stage)
+    else:
+        validate_field_geometry(stage)
+    if formulation == "elastic" and space == "planar" and cell == "quad8":
+        stage.GetPrimAtPath(field.GetPath()).GetAttribute("field:finiteStrainLaw").Set("green_lagrange_linear")
+        if attribute == "field:stiffnessQuadrature":
+            with pytest.raises(ValueError, match="incompatible with field:finiteStrainLaw"):
+                validate_field_geometry(stage)
+        elif not error:
+            validate_field_geometry(stage)
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.1.0")
+    assert any(attribute in finding and "requires ModelIR 1.2.0" in finding
+               for _, finding in scan_names(stage)["rejected"])
+
+
+def test_gauss_3x3_reference_moments():
+    from math import sqrt
+
+    offset = sqrt(3 / 5)
+    rule = [(0, 8 / 9), (-offset, 5 / 9), (offset, 5 / 9)]
+    for i in range(6):
+        for j in range(6):
+            moment = sum(wx * wy * x**i * y**j for x, wx in rule for y, wy in rule)
+            exact = 0 if i % 2 or j % 2 else 4 / ((i + 1) * (j + 1))
+            assert moment == pytest.approx(exact)
+    assert sum(wx * wy * x**6 for x, wx in rule for _, wy in rule) != pytest.approx(4 / 7)

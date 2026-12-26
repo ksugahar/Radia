@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Define ModelIR 1.2 three-by-three Gauss stiffness and mass quadrature for planar eight-node quadrilaterals.
+
 - Extend the ModelIR 1.2 Green–Lagrange linear law to plane stress and allow edge-midpoint stiffness quadrature in plane stress and plane strain.
 
 - Define how ModelIR 1.2 transient elastic studies record the mass contribution of prescribed node accelerations.

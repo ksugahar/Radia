@@ -214,8 +214,8 @@ def _validate_thermal_time_options(study):
 
 
 _RULES = {
-    "field:stiffnessQuadrature": ("four_point", "edge_midpoints", "fourteen_point"),
-    "field:massQuadrature": ("four_point", "eleven_point", "five_point", "seven_point"),
+    "field:stiffnessQuadrature": ("four_point", "edge_midpoints", "fourteen_point", "gauss_3x3"),
+    "field:massQuadrature": ("four_point", "eleven_point", "five_point", "seven_point", "gauss_3x3"),
     "field:bodyForceQuadrature": ("four_point",),
     "field:boundaryMatrixQuadrature": ("edge_midpoints",),
     "field:magneticQuadrature": ("vertices_and_face_centers",),
@@ -240,6 +240,9 @@ def _validate_quadrature(field, study_kinds, materials, prims):
         rule = _value(field, name)
         if rule not in choices:
             _fail(field, name, f"got {rule!r}; expected one of {', '.join(choices)}")
+        if rule == "gauss_3x3":
+            _validate_gauss_3x3(field, name, formulation, study_kinds, prims)
+            continue
         if name == "field:stiffnessQuadrature" and formulation not in (None, *_STIFFNESS):
             _fail(field, name, f"got formulation {formulation!r}; expected one of {', '.join(_STIFFNESS)}")
         if name == "field:stiffnessQuadrature" and rule in ("edge_midpoints", "fourteen_point"):
@@ -330,3 +333,21 @@ def _validate_seven_point(field, name, formulation, study_kinds):
             _fail(field, name, "seven_point requires frequency studies only")
     elif None not in study_kinds and not study_kinds & {"frequency", "eigenfrequency", "transient"}:
         _fail(field, name, "seven_point requires a frequency or eigenfrequency or transient study using this field")
+
+
+def _validate_gauss_3x3(field, name, formulation, study_kinds, prims):
+    mass = name == "field:massQuadrature"
+    if formulation not in (None, *_STRUCTURAL):
+        _fail(field, name, f"got formulation {formulation!r}; expected elastic or piezoelectric")
+    space = _value(_model_space(field), "space:kind")
+    if space not in (None, "planar"):
+        _fail(field, name, f"got space {space!r}; expected planar")
+    kinds = bound_element_kinds(prims, set(_targets(field, "field:bodies")), surface=True)
+    if kinds - {"quad8"}:
+        _fail(field, name, f"got element kinds {sorted(kinds)}; expected quad8")
+    if mass and study_kinds is not None and None not in study_kinds and not (
+        study_kinds & {"frequency", "eigenfrequency", "transient"}
+    ):
+        _fail(field, name, "gauss_3x3 requires a frequency or eigenfrequency or transient study using this field")
+    if not mass and _value(field, "field:finiteStrainLaw") is not None:
+        _fail(field, name, "gauss_3x3 is incompatible with field:finiteStrainLaw")

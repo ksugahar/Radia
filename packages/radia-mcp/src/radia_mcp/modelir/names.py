@@ -196,6 +196,8 @@ def scan_names(stage, *, applies_transforms=False, require_version=False):
                         for word in words:
                             if ((name, word) in {
                                 ("study:timeIntegrationScheme", "backward_euler"),
+                                ("field:stiffnessQuadrature", "gauss_3x3"),
+                                ("field:massQuadrature", "gauss_3x3"),
                                 ("coil:currentDistribution", "stationary_conduction_by_material"),
                             }
                                     and version < (1, 2, 0)):

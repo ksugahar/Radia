@@ -2429,6 +2429,20 @@ only for frequency studies. Eigenfrequency and transient studies refuse it.
 Acoustic mass refuses four_point and eleven_point, and structural and
 piezoelectric mass refuse five_point.
 
+The `gauss_3x3` stiffness and mass rules use the tensor product of
+abscissae `0, -sqrt(3/5), sqrt(3/5)` with weights `8/9, 5/9, 5/9` on
+the reference square [-1, 1]². This integrates polynomials through
+degree five in each reference coordinate. Multiply each weight by the local
+Jacobian determinant and planar thickness. The rules apply to straight
+and curved eight-node quadrilaterals in planar elasticity and piezoelectricity,
+in plane stress or plane strain. Stiffness uses the small-strain BᵀCB
+integrand with elementwise constant isotropic or anisotropic stiffness.
+The single-field and coupled-pair piezoelectric terms follow the same
+allocation of stiffness rules as for `four_point`. The reader states the
+rule for thermal strain loads. A field with a finite-strain law refuses
+this stiffness rule. The mass rule is independent of the strain law and
+requires a frequency, eigenfrequency or transient study using the field.
+
 `field:massQuadrature = seven_point` uses six-node triangles. Its weights
 are positive and the rule is exact through degree 5. Planar and
 axisymmetric acoustic fields use it only for the volume term p q/(rho c^2)
@@ -3445,9 +3459,9 @@ above and reads the typed OpenBoundaryAPI block.
 | `field:thickness` | double | m | Optional | — | — | Thickness |
 | `field:incrementalPermeabilityEvaluation` | token | — | Optional | — | `element_centroid` | Incremental permeability evaluation |
 | `field:finiteStrainLaw` | token | — | Optional | — | `green_lagrange_linear` | Finite strain law |
-| `field:stiffnessQuadrature` | token | — | Optional | — | `four_point`, `edge_midpoints`, `fourteen_point` | Stiffness quadrature |
+| `field:stiffnessQuadrature` | token | — | Optional | — | `four_point`, `edge_midpoints`, `fourteen_point`, `gauss_3x3` | Stiffness quadrature |
 | `field:inertia` | token | — | Optional | — | `neglected` | Inertia |
-| `field:massQuadrature` | token | — | Optional | — | `four_point`, `eleven_point`, `five_point`, `seven_point` | Mass quadrature |
+| `field:massQuadrature` | token | — | Optional | — | `four_point`, `eleven_point`, `five_point`, `seven_point`, `gauss_3x3` | Mass quadrature |
 | `field:edgeSpace` | token | — | Optional | — | `second_order_serendipity` | Edge space |
 | `field:edgeVolumeQuadrature` | token | — | Optional | — | `eleven_and_twenty_four_point` | Edge volume quadrature |
 | `field:bodyForceQuadrature` | token | — | Optional | — | `four_point` | Body force quadrature |
