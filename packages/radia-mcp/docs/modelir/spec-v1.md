@@ -2682,8 +2682,10 @@ treatment. On each connected part with no fixed potential, the potential
 is determined up to a constant and the load is unique.
 
 Both treatments keep a discretely divergence-free load unchanged.
-Both treatments act on the load alone, so their definitions are
-independent of the study kind and the material law.
+Both treatments act on the load alone and are independent of the
+material law. They are defined for stationary studies. When conductors
+carry eddy currents, the treatment inside them is not defined here, and
+the reader states its choice.
 
 Units are free text checked by the unit rules, and `output:quantity`, `table:independentQuantity`, and `physical:classification` (including its plural form) use open vocabularies.
 
