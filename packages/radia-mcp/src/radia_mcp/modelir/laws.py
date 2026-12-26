@@ -695,7 +695,8 @@ def validate_boundary_laws(stage):
     equilibrium = "boundary:electrodeEquilibriumPotential"
     tafel = ("boundary:electrodeExchangeCurrentDensity", "boundary:electrodeTafelSlope")
     linear = ("boundary:electrodeOverpotentialOffset", "boundary:electrodeArealResistance")
-    electrode = (law_name, equilibrium, *tafel, *linear)
+    surface_potential = "boundary:electrodeSurfacePotential"
+    electrode = (surface_potential, law_name, equilibrium, *tafel, *linear)
     defaults = _defaults(prims)
     for prim in prims:
         kind = _value(prim, "boundary:kind")
@@ -746,6 +747,12 @@ def validate_boundary_laws(stage):
             potential, current = "boundary:electricPotential", "boundary:current"
             has_potential = _value(prim, potential) is not None
             has_current = _value(prim, current) is not None
+            if _value(prim, surface_potential) is not None:
+                _token(prim, surface_potential, ("uniform_electrolyte",))
+                if is_tafel:
+                    _fail(prim, surface_potential, "requires a linear electrode law")
+                if not has_current or has_potential:
+                    _fail(prim, surface_potential, "requires boundary:current without boundary:electricPotential")
             if has_potential == has_current:
                 _fail(prim, f"{potential}/{current}", "requires exactly one excitation")
             if has_potential:

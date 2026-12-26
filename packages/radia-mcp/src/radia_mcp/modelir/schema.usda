@@ -664,6 +664,10 @@ class "BoundaryConditionAPI" (
     double boundary:specificAcousticImpedanceImaginary (
         customData = { string unit = "Pa s/m" }
     )
+    token boundary:electrodeSurfacePotential (
+        allowedTokens = ["uniform_electrolyte"]
+        doc = "Share one unknown electrolyte potential across a current-controlled linear electrode."
+    )
     token boundary:electrodeKineticsLaw (
         allowedTokens = ["tafel_anodic", "tafel_cathodic", "linear_anodic", "linear_cathodic"]
     )

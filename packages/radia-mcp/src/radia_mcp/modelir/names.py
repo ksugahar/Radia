@@ -4,6 +4,7 @@ from .registration import require_schema_registration
 
 
 _INTRODUCED_IN = {
+    "boundary:electrodeSurfacePotential": (1, 2, 0),
     "geometry:sheetMagneticFields": (1, 2, 0),
     "coil:sheetCurrentQuadrature": (1, 2, 0),
     "incidentWave:evaluation": (1, 2, 0),

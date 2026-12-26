@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Define ModelIR 1.2 uniform electrolyte potential for current-controlled linear electrodes.
+
 - Make the ModelIR solve entry refuse every name introduced in ModelIR 1.2; it had ignored fourteen of them, among them the element integration rules.
 
 - Define ModelIR 1.2 fourteen-point stiffness quadrature for elastic rectangular bricks.

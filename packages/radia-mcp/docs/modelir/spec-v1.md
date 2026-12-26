@@ -510,6 +510,22 @@ evaluation below the offset or with the opposite overpotential sign.
 Pressure requires existing support faces or an exclusive field default.
 Electrode kinetics requires existing electrode faces and cannot be a field default.
 
+### Uniform electrolyte potential
+
+With `boundary:electrodeSurfacePotential` = `uniform_electrolyte`, a
+linear electrode shares one unknown electrolyte potential u_s on all its
+supports. `boundary:current` gives the total current I entering the
+electrolyte. The local current density follows from the field solution.
+Another condition must fix the potential level. Readers refuse the model
+when that level is free.
+
+The kinetics coefficients give the metal potential
+φ_m = u_s + E_eq + sign (η₀ + R_c |I|/A), where A is the area of all
+supports and sign is +1 for the anodic law and −1 for the cathodic law.
+The coefficients do not affect the electrolyte field. Without this word,
+the current-controlled condition shares one unknown metal potential and
+imposes the kinetics locally.
+
 ## Total heat power
 
 `distributedSource:totalHeatPower` states heat input in W, uniform over the
@@ -3174,6 +3190,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:acousticPressureAmplitude` | double | Pa | Required for prescribed_acoustic_pressure | — | — | Acoustic pressure amplitude |
 | `boundary:acousticPressurePhase` | double | rad | Required for prescribed_acoustic_pressure | — | — | Acoustic pressure phase |
 | `boundary:specificAcousticImpedanceImaginary` | double | Pa s/m | Optional | — | — | Specific acoustic impedance imaginary |
+| `boundary:electrodeSurfacePotential` | token | — | Optional | — | `uniform_electrolyte` | Share one unknown electrolyte potential across a current-controlled linear electrode. |
 | `boundary:electrodeKineticsLaw` | token | — | Required for electrode_kinetics | — | `tafel_anodic`, `tafel_cathodic`, `linear_anodic`, `linear_cathodic` | Electrode kinetics law |
 | `boundary:electrodeExchangeCurrentDensity` | double | A/m^2 | Required for Tafel branches only | — | — | Electrode exchange current density |
 | `boundary:electrodeTafelSlope` | double | V | Required for Tafel branches only | — | — | Electrode tafel slope |
