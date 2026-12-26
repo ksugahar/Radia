@@ -385,6 +385,7 @@ set(RADIA_CORE_SOURCES
 	${CORE_DIR}/rad_hdiv_field_evaluator.cpp  # Persistent direct/tree BDM1 exterior-field evaluator
 	${CORE_DIR}/rad_lie_map_batch.cpp         # Batched Dragt-Finn Lie-map ensemble tracking
 	${CORE_DIR}/rad_lie_map_kernel.cpp        # Fourth-order Lie-map construction (jets + stage RK4 + composition)
+	${CORE_DIR}/rad_truncated_lie_map.cpp     # Static Lie maps through order six
 	${CORE_DIR}/rad_orbit_tracker.cpp         # Native 3D reference-orbit RK4 with measured planarity gate
 	${CORE_DIR}/rad_hacapk_hdiv.cpp           # HACApK H-matrix for the HDiv-type VIM demag operator
 	${CORE_DIR}/rad_hacapk_hdiv_entry.cpp     # Element-specific ChargeGram entry strategies
@@ -440,6 +441,20 @@ if(BUILD_TESTING)
 		target_compile_options(test_rad_beam_transfer PRIVATE -Wall -Wextra -Wpedantic)
 	endif()
 	add_test(NAME radia.beam_transfer.cpp COMMAND test_rad_beam_transfer)
+
+	add_executable(test_rad_truncated_lie_map
+		tests/cpp/test_rad_truncated_lie_map.cpp
+		${CORE_DIR}/rad_truncated_lie_map.cpp
+		${CORE_DIR}/rad_lie_map_kernel.cpp)
+	target_include_directories(test_rad_truncated_lie_map PRIVATE ${CORE_DIR})
+	target_compile_features(test_rad_truncated_lie_map PRIVATE cxx_std_17)
+	add_test(NAME radia.truncated_lie_map.cpp COMMAND test_rad_truncated_lie_map)
+
+	add_executable(validate_rad_truncated_lie_map EXCLUDE_FROM_ALL
+		validation_test/lie_map_order/validate.cpp
+		${CORE_DIR}/rad_truncated_lie_map.cpp)
+	target_include_directories(validate_rad_truncated_lie_map PRIVATE ${CORE_DIR})
+	target_compile_features(validate_rad_truncated_lie_map PRIVATE cxx_std_17)
 
 	add_executable(test_rad_beam_dynamics
 		${CMAKE_CURRENT_SOURCE_DIR}/tests/cpp/test_rad_beam_dynamics.cpp
