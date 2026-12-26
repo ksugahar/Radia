@@ -145,7 +145,7 @@ std::vector<int> spatial_partition(const ElementProblem& p, const BuildRows& bui
         executor.for_each(ranges.size(), [&](std::size_t i, std::size_t) {
             split_blocks(centers, order, ranges[i], block);
         });
-    
+
     });
     communicator.broadcast_from_leader(block);
     const auto graph_start = Clock::now();
@@ -272,7 +272,7 @@ std::vector<int> spatial_partition(const ElementProblem& p, const BuildRows& bui
             group.push_back(e);
             totals[piece[e]] += weights[e];
         }
-    
+
         double cumulative = 0;
         const double total = std::accumulate(totals.begin(), totals.end(), 0.0);
         std::vector<int> offsets(pieces + 1);
