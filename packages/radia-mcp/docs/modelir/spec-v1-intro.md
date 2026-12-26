@@ -2304,8 +2304,9 @@ touches a conducting part outside the coil.
 A sheet with `geometry:sheetThickness` t carries K = -sigma t grad_S phi.
 The surface divergence of K equals the net normal inflow from both sides.
 The same potential is used on the sheet and in the adjoining volumes on both
-sides. The current through an edge of a sheet away from terminals is zero.
-Where several sheets meet in an edge, their outward edge currents sum to zero.
+sides. The current through a free edge of a sheet, one that meets no other
+sheet and belongs to no terminal, is zero. Where several sheets meet in an
+edge away from terminals, their outward edge currents sum to zero.
 The weak form adds the surface integral of sigma t grad_S phi dot grad_S psi to
 the volume integral of sigma grad phi dot grad psi.
 This is a continuous problem. The interpolation of phi is the reader's
@@ -2318,11 +2319,16 @@ edges. The current through an edge terminal integrates K dot n_edge along
 the edge, with n_edge the outward in-surface normal. With N I the product of
 `coil:turnCount` and `coil:current`, the outward integral is -N I at the
 positive terminal and +N I at the negative one: positive current enters the
-conductor at the positive terminal.
+conductor at the positive terminal. A sheet edge lying on a terminal face is
+part of that terminal, and N I is the total over its faces and edges. When
+several separate pieces join the two terminals, N I is their total and the
+division follows from the conduction problem.
 
 A reader refuses missing terminals, a coil part whose conductivity is missing
-or not positive, a missing sheet thickness, a sheet that touches a volume part
-of the coil only along an edge, and any study that is not stationary. USD
+or not positive, a missing sheet thickness, a connected piece of the coil that
+does not reach both terminals, and any study that is not stationary. It also
+refuses parts that touch only along an edge or at a point, except sheets that
+meet in an edge. USD
 validation accepts missing facts and refuses `coil:returnConvention =
 closed_loop`, authored `coil:cutSurfaces` and authored `coil:cutCondition` with
 this distribution. Earlier versions refuse the new token.
