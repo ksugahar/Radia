@@ -47,7 +47,7 @@ def test_root_readme_and_metadata_state_cpu_gpu_and_matlab_ownership():
     distribution_section = readme.split("### Related distributions", 1)[1].split("\n### ", 1)[0]
     paragraphs = [" ".join(paragraph.split()) for paragraph in distribution_section.split("\n\n")]
     assert any(all(term in paragraph for term in (
-        "Windows", "manylinux x86_64", "Radia wheels", "CPU execution", "pybind11",
+        "Windows", "manylinux x86_64", "Radia wheels", "CPU execution", "nanobind",
         "NGSolve", "CPU route remains the GPU agreement reference",
     )) for paragraph in paragraphs)
     assert any(all(term in paragraph for term in (
