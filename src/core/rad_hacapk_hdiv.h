@@ -92,6 +92,8 @@ struct RadMassRieszCache;
 // conforming mesh are always that close. Shared by the CPU and the device route.
 long long HexNarrowGapPairs(const double* targets, size_t targetCount, const double* sources, size_t sourceCount, bool sameSet, double ratio);
 
+namespace radia_hdiv_typed { struct HexAdjacency; }
+
 class RadHACApKChargeGram : public RadHACApKBase {
 public:
     // MONOPOLE mode: centroids [n*3] charge centroids; measures [n] cell volumes / face areas;
@@ -1019,14 +1021,6 @@ private:
     // distorted host converges only ~10x per two points (sector lattice: 7e-5 at 6, 6e-6 at 8), so
     // affine-affine pairs -- most pairs of a real magnet -- take the cheaper count.
     std::vector<double> m_glPairAffine, m_gwPairAffine;
-    // Separate 1D rule for the DOMINANT (cone-radius w) direction of the pair-domain Duffy rule.  After
-    // the substitution the 1/r singularity is cancelled exactly by the Duffy Jacobian w^(kcone-1), and
-    // within one subdomain the reference coordinates are affine in w, so this direction carries a smooth
-    // -- for affine host pairs polynomial -- integrand and needs fewer points than the angular ones.
-    // Empty means "use the pair rule", which is the historical uniform-N behaviour.
-    std::vector<double> m_glPairW, m_gwPairW, m_glPairAffineW, m_gwPairAffineW;
-    const std::vector<double>& PairRuleWNodes(int kindT, int hT, int kindS, int hS) const;
-    const std::vector<double>& PairRuleWWeights(int kindT, int hT, int kindS, int hS) const;
     bool HexHostAffine(int kind, int h) const;
     bool m_hexFlatClosedForm = false;   // BDM2: every near pair of affine hosts takes the closed-form source potential
     const std::vector<double>& PairRuleNodes(int kindT, int hT, int kindS, int hS) const;
@@ -1344,12 +1338,7 @@ private:
     // 3 identical cells (-1 = not touching) and the canonical frames (axis permutation + flips) that put
     // the shared entity at zeta_k = 1 (target) / zeta_k = 0 (source) for k >= entity_dim with matching
     // in-entity coordinates, derived from the coincident Q2 lattice nodes after the image transform.
-    struct HexPairAdjacency {
-        int entity_dim = -1;
-        int permT[3] = {0, 1, 2}, flipT[3] = {0, 0, 0};
-        int permS[3] = {0, 1, 2}, flipS[3] = {0, 0, 0};
-    };
-    HexPairAdjacency HexPairAdjacencyOf(int kindT, int hT, int kindS, int hS, int img) const;
+    radia_hdiv_typed::HexAdjacency HexPairAdjacencyOf(int kindT, int hT, int kindS, int hS, int img) const;
     enum class HexLineUse { none, whole, divided };
     HexLineUse HexLineRoute(int kindT, int hT, int kindS, int hS, int img, std::vector<double>* block) const;
     // Physical lengths of a host's reference axes from its Q2 lattice corners: shortest and longest.

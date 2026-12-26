@@ -44,8 +44,9 @@ RAD_HEX_PAIR_HD inline double InverseSqrt(double v) { return 1.0/std::sqrt(v); }
 RAD_HEX_PAIR_HD inline float InverseSqrt(float v) { return 1.0f/sqrtf(v); }
 
 // Real is double, or a pack of radial nodes evaluated together.
-template<int E, int NT, int NS, class Real> struct HexPairIntegral {
-    static constexpr int Shared = IntPow(3, E);
+// P: coefficients per axis of the geometry, 3 for a Q2 map and 2 where the squares vanish (straight edges).
+template<int E, int NT, int NS, class Real, int P = 3> struct HexPairIntegral {
+    static constexpr int Shared = IntPow(P, E);
     static constexpr int FreeMoments = IntPow(5, E);
     static constexpr int PairMoments = IntPow(9, E);
     static constexpr int SourceMoments = PairMoments*IntPow(3, NS);
@@ -64,41 +65,46 @@ template<int E, int NT, int NS, class Real> struct HexPairIntegral {
 
     template<int Size> RAD_HEX_PAIR_HD static void Contract(const Real* in, Real z, Real* out)
     {
-        for (int k = 0; k < Size; ++k) out[k] = in[k] + z*(in[Size + k] + z*in[2*Size + k]);
+        if constexpr (P == 2) for (int k = 0; k < Size; ++k) out[k] = in[k] + z*in[Size + k];
+        else for (int k = 0; k < Size; ++k) out[k] = in[k] + z*(in[Size + k] + z*in[2*Size + k]);
     }
 
     // Innermost line: distance quadratic in the free coordinate, moments 0..Degree of 1/r.
     template<int Degree> RAD_HEX_PAIR_HD void Line(const Real* dx, const Real* dy, const Real* dz,
         int n, const Real* z, const Real* wz, Real* moments) const
     {
-        Real f[HexPairMaxOrder];
+        Real sum[Degree + 1];
+        for (int k = 0; k <= Degree; ++k) sum[k] = Real(0.0);
+        const Real x0 = dx[0], x1 = dx[1], y0 = dy[0], y1 = dy[1], v0 = dz[0], v1 = dz[1];
         for (int q = 0; q < n; ++q) {
-            const Real x = dx[0] + z[q]*(dx[1] + z[q]*dx[2]);
-            const Real y = dy[0] + z[q]*(dy[1] + z[q]*dy[2]);
-            const Real v = dz[0] + z[q]*(dz[1] + z[q]*dz[2]);
-            f[q] = wz[q]*InverseSqrt(x*x + y*y + v*v);
+            const Real zq = z[q];
+            Real x, y, v;
+            if constexpr (P == 2) { x = x0 + zq*x1; y = y0 + zq*y1; v = v0 + zq*v1; }
+            else { x = x0 + zq*(x1 + zq*dx[2]); y = y0 + zq*(y1 + zq*dy[2]); v = v0 + zq*(v1 + zq*dz[2]); }
+            Real f = wz[q]*InverseSqrt(x*x + y*y + v*v);
+            sum[0] += f;
+            if constexpr (Degree >= 1) { f *= zq; sum[1] += f; }
+            if constexpr (Degree >= 2) { f *= zq; sum[2] += f; }
+            if constexpr (Degree >= 3) { f *= zq; sum[3] += f; }
+            if constexpr (Degree >= 4) { f *= zq; sum[4] += f; }
         }
-        for (int k = 0; k <= Degree; ++k) {
-            Real sum = Real(0.0);
-            for (int q = 0; q < n; ++q) { sum += f[q]; f[q] *= z[q]; }
-            moments[k] = sum;
-        }
+        for (int k = 0; k <= Degree; ++k) moments[k] = sum[k];
     }
 
     // Free coordinate of shared axis A; D holds 3 components of 3^(A+1) coefficients.
     template<int A> RAD_HEX_PAIR_HD void Free(const Real* D, Real* moments) const
     {
-        constexpr int size = IntPow(3, A), child = IntPow(5, A);
+        constexpr int size = IntPow(P, A), child = IntPow(5, A);
         if constexpr (A == 0) {
             Real z[HexPairMaxOrder], wz[HexPairMaxOrder];
             for (int q = 0; q < rule.n; ++q) { z[q] = lo[0] + len[0]*Real(rule.x[q]) - Real(0.5); wz[q] = len[0]*Real(rule.w[q]); }
-            Line<4>(D, D + 3, D + 6, rule.n, z, wz, moments);
+            Line<4>(D, D + P, D + 2*P, rule.n, z, wz, moments);
         } else {
             for (int k = 0; k < 5*child; ++k) moments[k] = Real(0.0);
             for (int i = 0; i < rule.n; ++i) {
                 const Real z = lo[A] + len[A]*Real(rule.x[i]) - Real(0.5);
                 Real inner[3*size], m[child];
-                for (int c = 0; c < 3; ++c) Contract<size>(D + 3*size*c, z, inner + size*c);
+                for (int c = 0; c < 3; ++c) Contract<size>(D + P*size*c, z, inner + size*c);
                 Free<A - 1>(inner, m);
                 Real p = len[A]*Real(rule.w[i]);
                 for (int a = 0; a < 5; ++a) {
@@ -112,7 +118,7 @@ template<int E, int NT, int NS, class Real> struct HexPairIntegral {
     // Relative coordinate u of shared axis A: source z_S = z_T + u.
     template<int A> RAD_HEX_PAIR_HD void Relative(const Real* T, const Real* S, Real* out)
     {
-        constexpr int post = IntPow(9, A), pre = IntPow(5, E - 1 - A), stride = IntPow(3, A);
+        constexpr int post = IntPow(9, A), pre = IntPow(5, E - 1 - A), stride = IntPow(P, A);
         for (int k = 0; k < pre*9*post; ++k) out[k] = Real(0.0);
         for (int i = 0; i < Count(A); ++i) {
             const Real distance = Node(A, i), u = sign[A]*distance;
@@ -121,10 +127,13 @@ template<int E, int NT, int NS, class Real> struct HexPairIntegral {
             len[A] = Real(1.0) - distance;
             Real shifted[3*Shared], child[pre*5*post];
             for (int k = 0; k < 3*Shared; ++k) {
-                const int digit = (k/stride)%3;
+                const int digit = (k/stride)%P;
                 shifted[k] = S[k];
-                if (digit == 0) shifted[k] += u*(S[k + stride] + u*S[k + 2*stride]);
-                if (digit == 1) shifted[k] += Real(2.0)*u*S[k + stride];
+                if constexpr (P == 2) { if (digit == 0) shifted[k] += u*S[k + stride]; }
+                else {
+                    if (digit == 0) shifted[k] += u*(S[k + stride] + u*S[k + 2*stride]);
+                    if (digit == 1) shifted[k] += Real(2.0)*u*S[k + stride];
+                }
             }
             if constexpr (A > 0) Relative<A - 1>(T, shifted, child);
             else {
@@ -151,22 +160,23 @@ template<int E, int NT, int NS, class Real> struct HexPairIntegral {
         if constexpr (L == 0) {
             if constexpr (E > 0) Relative<E - 1>(T, S, out);
         } else {
-            constexpr int size = Shared*IntPow(3, L - 1), child = PairMoments*IntPow(3, L - 1);
+            constexpr int size = Shared*IntPow(P, L - 1), child = PairMoments*IntPow(3, L - 1);
             const int axis = E + NT + L - 1;
             if constexpr (E == 0 && L == 1) {
-                Real D[9], z[HexPairMaxOrder], wz[HexPairMaxOrder];
+                Real D[3*P], z[HexPairMaxOrder], wz[HexPairMaxOrder];
                 for (int c = 0; c < 3; ++c) {
-                    D[3*c] = T[c] - S[3*c]; D[3*c + 1] = -S[3*c + 1]; D[3*c + 2] = -S[3*c + 2];
+                    D[P*c] = T[c] - S[P*c];
+                    for (int k = 1; k < P; ++k) D[P*c + k] = -S[P*c + k];
                 }
                 const int n = Count(axis);
                 for (int q = 0; q < n; ++q) { z[q] = Node(axis, q) - Real(0.5); wz[q] = Weight(axis, q); }
-                Line<2>(D, D + 3, D + 6, n, z, wz, out);
+                Line<2>(D, D + P, D + 2*P, n, z, wz, out);
             } else {
                 for (int k = 0; k < 3*child; ++k) out[k] = Real(0.0);
                 for (int i = 0; i < Count(axis); ++i) {
                     const Real z = Node(axis, i) - Real(0.5);
                     Real inner[3*size], m[child];
-                    for (int c = 0; c < 3; ++c) Contract<size>(S + 3*size*c, z, inner + size*c);
+                    for (int c = 0; c < 3; ++c) Contract<size>(S + P*size*c, z, inner + size*c);
                     Source<L - 1>(T, inner, m);
                     Real p = Weight(axis, i);
                     for (int a = 0; a < 3; ++a) {
@@ -183,13 +193,13 @@ template<int E, int NT, int NS, class Real> struct HexPairIntegral {
     {
         if constexpr (L == 0) Source<NS>(T, S, out);
         else {
-            constexpr int size = Shared*IntPow(3, L - 1), child = SourceMoments*IntPow(3, L - 1);
+            constexpr int size = Shared*IntPow(P, L - 1), child = SourceMoments*IntPow(3, L - 1);
             const int axis = E + L - 1;
             for (int k = 0; k < 3*child; ++k) out[k] = Real(0.0);
             for (int i = 0; i < Count(axis); ++i) {
                 const Real z = Real(0.5) - Node(axis, i);
                 Real inner[3*size], m[child];
-                for (int c = 0; c < 3; ++c) Contract<size>(T + 3*size*c, z, inner + size*c);
+                for (int c = 0; c < 3; ++c) Contract<size>(T + P*size*c, z, inner + size*c);
                 Target<L - 1>(inner, S, m);
                 Real p = Weight(axis, i);
                 for (int a = 0; a < 3; ++a) {
@@ -229,8 +239,8 @@ RAD_HEX_PAIR_HD inline void HexPairCoefficients(const double* nodes, int dim, co
 // Work items of a pair: subdomains (dominant axis, sign pattern) times packs of radial nodes. They are
 // independent; the pair's moments are the sum over all items. A disjoint pair (E = 0, cone = false)
 // takes the plain product rule: one subdomain, no cone.
-template<class Real, int E, int NT, int NS> struct HexPairItems {
-    using Pair = HexPairIntegral<E, NT, NS, Real>;
+template<class Real, int E, int NT, int NS, int P = 3> struct HexPairItems {
+    using Pair = HexPairIntegral<E, NT, NS, Real, P>;
     static constexpr int Patterns = 1 << E;
     RAD_HEX_PAIR_HD static int Packs(const HexPairRule& rule)
     {
@@ -294,21 +304,55 @@ RAD_HEX_PAIR_HD void HexPairReferenceMoments(const Adjacency& adj, double* momen
     }
 }
 
-template<class Real, int E, int NT, int NS, class Adjacency, class Workspace>
-RAD_HEX_PAIR_HD void HexPairDuffyMoments(const double* target, const double* source, const Adjacency& adj,
-    HexPairRule rule, Workspace& work, int* strideT, int* strideS)
+// Squares up to this fraction of the largest linear coefficient are left out: the geometry moves by no more than that.
+constexpr double HexPairStraightTolerance = 1e-12;
+
+RAD_HEX_PAIR_HD inline bool HexPairIsStraight(const double* coefficient, int dim)
 {
-    using Items = HexPairItems<Real, E, NT, NS>;
-    const bool cone = adj.entity_dim >= 0;
-    HexPairCoefficients(target, E + NT, adj.permT, adj.flipT, target, work.moments);
-    for (int k = 0; k < 81; ++k) work.target[k] = Real(work.moments[k]);
-    HexPairCoefficients(source, E + NS, adj.permS, adj.flipS, target, work.moments);
-    for (int k = 0; k < 81; ++k) work.source[k] = Real(work.moments[k]);
+    const int count = dim == 3 ? 27 : 9;
+    double square = 0.0, linear = 0.0;
+    for (int k = 0; k < 3*count; ++k) {
+        const int i = k%count;
+        const double size = std::fabs(coefficient[k]);
+        if (i%3 == 2 || (i/3)%3 == 2 || i/9 == 2) { if (size > square) square = size; }
+        else if (i && size > linear) linear = size;
+    }
+    return square <= HexPairStraightTolerance*linear;
+}
+// In place: 3^dim -> 2^dim coefficients per component.
+RAD_HEX_PAIR_HD inline void HexPairDropSquares(double* coefficient, int dim)
+{
+    const int count = dim == 3 ? 27 : 9;
+    int to = 0;
+    for (int k = 0; k < 3*count; ++k) {
+        const int i = k%count;
+        if (i%3 < 2 && (i/3)%3 < 2 && i/9 < 2) coefficient[to++] = coefficient[k];
+    }
+}
+
+template<class Real, int E, int NT, int NS, int P, class Workspace>
+RAD_HEX_PAIR_HD void HexPairSumItems(const HexPairRule& rule, bool cone, Workspace& work)
+{
+    using Items = HexPairItems<Real, E, NT, NS, P>;
     for (int k = 0; k < Items::Pair::Moments; ++k) work.moments[k] = 0.0;
     for (int item = 0; item < Items::Count(rule, cone); ++item) {
         const Real weight = Items::Evaluate(rule, cone, item, work.target, work.source, work.part);
         for (int k = 0; k < Items::Pair::Moments; ++k) work.moments[k] += SumPack(weight*work.part[k]);
     }
+}
+
+template<class Real, int E, int NT, int NS, class Adjacency, class Workspace>
+RAD_HEX_PAIR_HD void HexPairDuffyMoments(const double* target, const double* source, const Adjacency& adj,
+    HexPairRule rule, Workspace& work, int* strideT, int* strideS)
+{
+    double coefficient[2][81];
+    HexPairCoefficients(target, E + NT, adj.permT, adj.flipT, target, coefficient[0]);
+    HexPairCoefficients(source, E + NS, adj.permS, adj.flipS, target, coefficient[1]);
+    const bool straight = HexPairIsStraight(coefficient[0], E + NT) && HexPairIsStraight(coefficient[1], E + NS);
+    if (straight) { HexPairDropSquares(coefficient[0], E + NT); HexPairDropSquares(coefficient[1], E + NS); }
+    for (int k = 0; k < 81; ++k) { work.target[k] = Real(coefficient[0][k]); work.source[k] = Real(coefficient[1][k]); }
+    if (straight) HexPairSumItems<Real, E, NT, NS, 2>(rule, adj.entity_dim >= 0, work);
+    else HexPairSumItems<Real, E, NT, NS, 3>(rule, adj.entity_dim >= 0, work);
     HexPairReferenceMoments<E, NT, NS>(adj, work.moments, strideT, strideS);
 }
 

@@ -1015,19 +1015,6 @@ static bool HexTransCacheEnabled()
 
 // Translation-congruent shared cache of the expensive near blocks (see HexSharedBlockKey).  A
 // performance switch: the blocks are the same quadrature either way; the latch exists for A/B timing.
-// Diagnostic A/B of the dominant-direction point count (performance class; the effective value is
-// published in hmat_stats as hex_glpair_w_n / hex_glpair_affine_w_n).
-static int HexPairWOverride()
-{
-    static const int value = []() -> int {
-        const char* text = std::getenv("RADIA_HDIV_HEX_GLPAIR_W_N");
-        if (text == nullptr) return 0;
-        const int parsed = std::atoi(text);
-        return (parsed >= 2 && parsed <= 32) ? parsed : 0;
-    }();
-    return value;
-}
-
 static bool HexCongruentCacheEnabled()
 {
     static const bool enabled = []() -> bool {
@@ -3686,10 +3673,8 @@ RadHACApKChargeGram::RadHACApKChargeGram(
     if (m_glPairAffine.size() != m_gwPairAffine.size())
         throw std::invalid_argument("HEX ChargeGram gl_pair_affine/gw_pair_affine sizes differ");
     if (m_glPairAffine.empty()) GaussLegendre01(6, m_glPairAffine, m_gwPairAffine);   // affine-affine pairs
-    if (const int w_override = HexPairWOverride()) {
-        GaussLegendre01(w_override, m_glPairW, m_gwPairW);
-        m_glPairAffineW = m_glPairW; m_gwPairAffineW = m_gwPairW;
-    }
+    if (std::max(m_glPair.size(), m_glPairAffine.size()) > (size_t)rad_hdiv::HexPairMaxOrder)
+        throw std::invalid_argument("HEX ChargeGram pair rules take at most " + std::to_string(rad_hdiv::HexPairMaxOrder) + " points");
     if (m_glOut.empty() || m_glIn.empty())
         throw std::invalid_argument("HEX ChargeGram needs non-empty gl_out and gl_in rules");
     if (!m_hostType.empty()) {
@@ -4552,7 +4537,7 @@ std::vector<std::pair<std::string, double>> RadHACApKChargeGram::HexCacheStats()
         !ho_analytic_enabled || !ho_image_enabled || !ho_image_far_enabled ||
         !curved_direct_enabled || (m_hexmode && !m_nearInnerExact) ||
         (m_hexmode && !HexClusterRadiusEnabled()) ||
-        (m_hexmode && !HexPairDuffyEnabled()) || (m_hexmode && HexPairWOverride() != 0)
+        (m_hexmode && !HexPairDuffyEnabled())
         || (m_hexmode && HexExponentialRuleMaxAnisotropy()
                          != HEX_EXPONENTIAL_RULE_MAX_ANISOTROPY_DEFAULT);
     const bool congruent_cache_enabled = HexCongruentCacheEnabled();
@@ -4591,9 +4576,6 @@ std::vector<std::pair<std::string, double>> RadHACApKChargeGram::HexCacheStats()
     }
     out.emplace_back("hex_glpair_n", (double)m_glPair.size());
     out.emplace_back("hex_glpair_affine_n", (double)m_glPairAffine.size());
-    out.emplace_back("hex_glpair_w_n", (double)(m_glPairW.empty() ? m_glPair.size() : m_glPairW.size()));
-    out.emplace_back("hex_glpair_affine_w_n",
-                     (double)(m_glPairAffineW.empty() ? m_glPairAffine.size() : m_glPairAffineW.size()));
     out.emplace_back("hex_pair_nonconforming", ld(m_hexPairNonconforming));
     out.emplace_back("hex_pair_anisotropy_graded", ld(m_hexPairAnisotropyGraded));
     out.emplace_back("hex_line_blocks", ld(m_hexBlkLine));
@@ -5448,7 +5430,7 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHexDirectionalDerivative(
     // self blocks held to 2e-16.  The branch conditions here mirror the
     // primal dispatch exactly, so the two rules cannot diverge again.
     if(m_hexAffineOrder==1&&HexPairDuffyEnabled()){
-        const HexPairAdjacency adj=HexPairAdjacencyOf(kindT,hT,kindS,hS,0);
+        const radia_hdiv_typed::HexAdjacency adj=HexPairAdjacencyOf(kindT,hT,kindS,hS,0);
         if(adj.entity_dim>=0)
             return QuadBlockHexPairDuffy(kindT,hT,kindS,hS,0,velocityT,velocityS);
         // NON-touching pairs inside the near band take the primal product
@@ -5858,6 +5840,21 @@ void HexLineBlock(const rad_hdiv::HexPart& target, const rad_hdiv::HexPart& sour
             block[i*sourceCharges.size() + j] +=
                 work.moments[offset(targetCharges[i], targetStep) + offset(sourceCharges[j], sourceStep)]*RAD_INV_FOUR_PI;
 }
+
+void HexLinePair(const rad_hdiv::HexPart& t, const rad_hdiv::HexPart& s, const radia_hdiv_typed::HexAdjacency& contact,
+                 const rad_hdiv::HexPairRule& rule, const std::vector<int>& targetCharges, const std::vector<int>& sourceCharges,
+                 const std::vector<int>& exponents, bool whole, double* block)
+{
+    switch (std::max(0, contact.entity_dim)*4 + (t.dim == 3 ? 2 : 0) + (s.dim == 3 ? 1 : 0)) {
+#define RAD_HEX_LINE(E, DT, DS) case E*4 + (DT - 2)*2 + DS - 2: \
+        HexLineBlock<E, DT, DS>(t, s, contact, rule, targetCharges, sourceCharges, exponents, whole, block); break;
+    RAD_HEX_LINE(0,2,2) RAD_HEX_LINE(0,2,3) RAD_HEX_LINE(0,3,2) RAD_HEX_LINE(0,3,3)
+    RAD_HEX_LINE(1,2,2) RAD_HEX_LINE(1,2,3) RAD_HEX_LINE(1,3,2) RAD_HEX_LINE(1,3,3)
+    RAD_HEX_LINE(2,2,2) RAD_HEX_LINE(2,2,3) RAD_HEX_LINE(2,3,2) RAD_HEX_LINE(2,3,3) RAD_HEX_LINE(3,3,3)
+#undef RAD_HEX_LINE
+    default: throw std::logic_error("HEX line kernel: unsupported host contact");
+    }
+}
 }
 
 // How the line kernel serves a BDM2 HEX pair, in both directions alike: whole hosts, divided hosts, or not at all.
@@ -5887,15 +5884,7 @@ RadHACApKChargeGram::HexLineUse RadHACApKChargeGram::HexLineRoute(
             if (!block) return;
             const bool whole = t.len[0]*t.len[1]*t.len[2]*s.len[0]*s.len[1]*s.len[2] == 1.0;
             const rad_hdiv::HexPairRule rule{rad_hdiv::HexPairOrders[separation], rules.x[separation], rules.w[separation]};
-            switch (std::max(0, contact.entity_dim)*4 + (kindT == 0 ? 2 : 0) + (kindS == 0 ? 1 : 0)) {
-#define RAD_HEX_LINE(E, DT, DS) case E*4 + (DT - 2)*2 + DS - 2: \
-                HexLineBlock<E, DT, DS>(t, s, contact, rule, targetCharges, sourceCharges, m_expo, whole, block->data()); break;
-            RAD_HEX_LINE(0,2,2) RAD_HEX_LINE(0,2,3) RAD_HEX_LINE(0,3,2) RAD_HEX_LINE(0,3,3)
-            RAD_HEX_LINE(1,2,2) RAD_HEX_LINE(1,2,3) RAD_HEX_LINE(1,3,2) RAD_HEX_LINE(1,3,3)
-            RAD_HEX_LINE(2,2,2) RAD_HEX_LINE(2,2,3) RAD_HEX_LINE(2,3,2) RAD_HEX_LINE(2,3,3) RAD_HEX_LINE(3,3,3)
-#undef RAD_HEX_LINE
-            default: throw std::logic_error("HEX line kernel: unsupported host contact");
-            }
+            HexLinePair(t, s, contact, rule, targetCharges, sourceCharges, m_expo, whole, block->data());
         }, affine ? rad_hdiv::HexSplitMaxFlatParts : rad_hdiv::HexSplitMaxParts);
     if (resolved) return parts == 1 ? HexLineUse::whole : HexLineUse::divided;
     if (affine) return HexLineUse::none;
@@ -6005,7 +5994,7 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHex(int kindT, int hT, int kin
         if (!exponential_ok) m_hexPairAnisotropyGraded.fetch_add(1, std::memory_order_relaxed);
     }
     if (m_hexAffineOrder == 1 && touching_hosts && HexPairDuffyEnabled() && exponential_ok) {
-        const HexPairAdjacency adj = HexPairAdjacencyOf(kindT, hT, kindS, hS, img);
+        const radia_hdiv_typed::HexAdjacency adj = HexPairAdjacencyOf(kindT, hT, kindS, hS, img);
         if (adj.entity_dim >= 0)
             return timed(m_hexBlkGeneralNear, m_hexNsGeneralNear,
                          [&]{ return QuadBlockHexPairDuffy(kindT, hT, kindS, hS, img); });
@@ -6938,25 +6927,18 @@ bool RadHACApKChargeGram::HexPairTakesGeneralPath(int kindT, int hT, int kindS, 
     return sep <= fac*(m_size[repA] + m_size[repB]);
 }
 
-RadHACApKChargeGram::HexPairAdjacency RadHACApKChargeGram::HexPairAdjacencyOf(
+radia_hdiv_typed::HexAdjacency RadHACApKChargeGram::HexPairAdjacencyOf(
     int kindT, int hT, int kindS, int hS, int img) const
 {
-    HexPairAdjacency adj;
     const std::vector<int>& tgtG = (kindT == 0) ? m_cellCharges[hT] : m_faceCharges[hT];
     const std::vector<int>& srcG = (kindS == 0) ? m_cellCharges[hS] : m_faceCharges[hS];
-    if (tgtG.empty() || srcG.empty()) return adj;
+    if (tgtG.empty() || srcG.empty()) return {-1, {0, 1, 2}, {0, 0, 0}, {0, 1, 2}, {0, 0, 0}};
     const int dT = (kindT == 0) ? 3 : 2, dS = (kindS == 0) ? 3 : 2;
     const double* ndT = (kindT == 0) ? &m_hexNodes[(size_t)hT*81] : &m_quadNodes[(size_t)hT*27];
     const double* ndS = (kindS == 0) ? &m_hexNodes[(size_t)hS*81] : &m_quadNodes[(size_t)hS*27];
-    const auto shared = radia_hdiv_typed::FindHexAdjacency(
+    return radia_hdiv_typed::FindHexAdjacency(
         ndT, dT, ndS, dS, m_size[tgtG[0]] + m_size[srcG[0]],
         [&](const double* node, double* out){ ImageApplyVector(img, node, out); });
-    adj.entity_dim = shared.entity_dim;
-    std::copy_n(shared.permT, 3, adj.permT);
-    std::copy_n(shared.flipT, 3, adj.flipT);
-    std::copy_n(shared.permS, 3, adj.permS);
-    std::copy_n(shared.flipS, 3, adj.flipS);
-    return adj;
 }
 
 bool RadHACApKChargeGram::HexHostAffine(int kind, int h) const
@@ -6974,20 +6956,6 @@ const std::vector<double>& RadHACApKChargeGram::PairRuleNodes(int kindT, int hT,
 const std::vector<double>& RadHACApKChargeGram::PairRuleWeights(int kindT, int hT, int kindS, int hS) const
 {
     return (HexHostAffine(kindT, hT) && HexHostAffine(kindS, hS)) ? m_gwPairAffine : m_gwPair;
-}
-
-const std::vector<double>& RadHACApKChargeGram::PairRuleWNodes(int kindT, int hT, int kindS, int hS) const
-{
-    const bool affine = HexHostAffine(kindT, hT) && HexHostAffine(kindS, hS);
-    const std::vector<double>& rule = affine ? m_glPairAffineW : m_glPairW;
-    return rule.empty() ? PairRuleNodes(kindT, hT, kindS, hS) : rule;
-}
-
-const std::vector<double>& RadHACApKChargeGram::PairRuleWWeights(int kindT, int hT, int kindS, int hS) const
-{
-    const bool affine = HexHostAffine(kindT, hT) && HexHostAffine(kindS, hS);
-    const std::vector<double>& rule = affine ? m_gwPairAffineW : m_gwPairW;
-    return rule.empty() ? PairRuleWeights(kindT, hT, kindS, hS) : rule;
 }
 
 // Neumaier's compensated addition: sum += x with the rounding error of the add kept in comp.  The
@@ -7093,7 +7061,7 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHexPairDuffy(
     const int nT = (int)tgtG.size(), nS = (int)srcG.size();
     std::vector<double> blk((size_t)nT*nS, 0.0);
     if (nT == 0 || nS == 0) return blk;
-    const HexPairAdjacency adj = HexPairAdjacencyOf(kindT, hT, kindS, hS, img);
+    const radia_hdiv_typed::HexAdjacency adj = HexPairAdjacencyOf(kindT, hT, kindS, hS, img);
     if (adj.entity_dim < 0)
         throw std::logic_error("QuadBlockHexPairDuffy: the host pair does not share a lattice node");
     const int dT = (kindT == 0) ? 3 : 2, dS = (kindS == 0) ? 3 : 2, e = adj.entity_dim;
@@ -7104,10 +7072,15 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHexPairDuffy(
     const double* ndS = (kindS == 0) ? &m_hexNodes[(size_t)hS*81] : &m_quadNodes[(size_t)hS*27];
     const std::vector<double>& gl = PairRuleNodes(kindT, hT, kindS, hS);     // angular / free directions
     const std::vector<double>& gw = PairRuleWeights(kindT, hT, kindS, hS);
-    const std::vector<double>& glw = PairRuleWNodes(kindT, hT, kindS, hS);   // dominant (cone-radius) direction
-    const std::vector<double>& gww = PairRuleWWeights(kindT, hT, kindS, hS);
     const int N = (int)gl.size();
-    const int Nw = (int)glw.size();
+    if (!directional) {
+        double moved[81], x[rad_hdiv::HexPairMaxOrder], w[rad_hdiv::HexPairMaxOrder];   // the source host moves with its image
+        for (int i = 0; i < (dS == 3 ? 27 : 9); ++i) ImageApplyVector(img, ndS + 3*i, moved + 3*i);
+        for (int i = 0; i < rad_hdiv::HexPairMaxOrder; ++i) { x[i] = i < N ? gl[(size_t)i] : 1.0; w[i] = i < N ? gw[(size_t)i] : 0.0; }
+        HexLinePair(rad_hdiv::HexPart(ndT, dT), rad_hdiv::HexPart(moved, dS), adj, rad_hdiv::HexPairRule{N, x, w}, tgtG, srcG, m_expo, true, blk.data());
+        return blk;
+    }
+    // The derivative takes the same points one by one.
     std::vector<int> idx((size_t)ndim, 0);
     std::vector<double> qT((size_t)nT), qS((size_t)nS);
     const HexMonomialBlock target_basis(dT == 3, tgtG, m_expo);
@@ -7129,27 +7102,24 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHexPairDuffy(
         while (true) {
             double xi[3], eta[3];
             double weight = radia_hdiv_typed::HexDuffyPoint(
-                dT, dS, adj, domain, idx.data(), gl.data(), gw.data(), glw.data(), gww.data(), xi, eta);
-            double XT[3], XTr[3], XS[3];
+                dT, dS, adj, domain, idx.data(), gl.data(), gw.data(), gl.data(), gw.data(), xi, eta);
+            double XT[3], XS[3];
             if (dT == 3) HexQ2MapX(ndT, xi, XT); else { const double uv[2] = {xi[0], xi[1]}; QuadQ2MapX(ndT, uv, XT); }
-            ImageEvalPoint(img, XT, XTr);
             if (dS == 3) HexQ2MapX(ndS, eta, XS); else { const double uv[2] = {eta[0], eta[1]}; QuadQ2MapX(ndS, uv, XS); }
-            const double dx = XTr[0]-XS[0], dy = XTr[1]-XS[1], dz = XTr[2]-XS[2];
+            const double dx = XT[0]-XS[0], dy = XT[1]-XS[1], dz = XT[2]-XS[2];
             const double r = std::sqrt(dx*dx + dy*dy + dz*dz);
             if (r > 1e-300) {
                 weight /= r;
-                if (directional) {
-                    // Piola charge measures and reference-domain quadrature stay
-                    // fixed. Differentiate only 1/|X_T-X_S| on exactly the same
-                    // Duffy points as the primal block, including curved maps.
-                    double VT[3], VS[3];
-                    if (dT == 3) HexQ2MapX(velocityT, xi, VT);
-                    else { const double uv[2] = {xi[0], xi[1]}; QuadQ2MapX(velocityT, uv, VT); }
-                    if (dS == 3) HexQ2MapX(velocityS, eta, VS);
-                    else { const double uv[2] = {eta[0], eta[1]}; QuadQ2MapX(velocityS, uv, VS); }
-                    weight *= -(dx*(VT[0]-VS[0]) + dy*(VT[1]-VS[1])
-                                + dz*(VT[2]-VS[2]))/(r*r);
-                }
+                // Piola charge measures and reference-domain quadrature stay
+                // fixed. Differentiate only 1/|X_T-X_S| on exactly the same
+                // Duffy points as the primal block, including curved maps.
+                double VT[3], VS[3];
+                if (dT == 3) HexQ2MapX(velocityT, xi, VT);
+                else { const double uv[2] = {xi[0], xi[1]}; QuadQ2MapX(velocityT, uv, VT); }
+                if (dS == 3) HexQ2MapX(velocityS, eta, VS);
+                else { const double uv[2] = {eta[0], eta[1]}; QuadQ2MapX(velocityS, uv, VS); }
+                weight *= -(dx*(VT[0]-VS[0]) + dy*(VT[1]-VS[1])
+                            + dz*(VT[2]-VS[2]))/(r*r);
                 target_basis.Evaluate(xi, qT.data());
                 source_basis.Evaluate(eta, qS.data());
                 for (int lt = 0; lt < nT; ++lt) {
@@ -7160,8 +7130,7 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHexPairDuffy(
             }
             int p = 0;
             while (p < ndim) {
-                const int limit = (p == 0) ? Nw : N;
-                if (++idx[(size_t)p] < limit) break;
+                if (++idx[(size_t)p] < N) break;
                 idx[(size_t)p] = 0; ++p;
             }
             if (p == ndim) break;
@@ -7170,7 +7139,7 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHexPairDuffy(
         }
     }
     for (size_t k = 0; k < blk.size(); ++k) blk[k] = (blk[k] + comp[k]) * RAD_INV_FOUR_PI;
-    if (directional && kindT == kindS && hT == hS) {
+    if (kindT == kindS && hT == hS) {
         // Preserve the public self-derivative's exact symmetry contract;
         // opposite directed entries differ only in floating-point summation.
         for (int i = 0; i < nT; ++i)
@@ -7394,7 +7363,15 @@ const std::vector<double>& RadHACApKChargeGram::GetHexSymBlock(int kindA, int hA
         // The line kernel treats both hosts alike, so one direction serves a pair whose image is its own
         // inverse (none or a mirror). A rotation is not its own inverse and keeps both directions.
         const bool selfInverse = img == 0 || (size_t)img > m_image_rot_angle.size() || m_image_rot_angle[(size_t)img - 1] == 0.0;
-        if (selfInverse && !(kindA == kindB && hA == hB) && HexLineRoute(kindA, hA, kindB, hB, img, nullptr) != HexLineUse::none) {
+        const auto lineKernel = [&] {
+            if (m_hexAffineOrder == 1)
+                return m_hexmode && !m_d2 && !m_wedgemode && m_hostType.empty() && HexPairDuffyEnabled()
+                    && HexHostsTouch(kindA, hA, kindB, hB, img)
+                    && HexPairExponentialRulesResolve(kindA, hA, kindB, hB, img, true, nullptr)
+                    && HexPairAdjacencyOf(kindA, hA, kindB, hB, img).entity_dim >= 0;
+            return HexLineRoute(kindA, hA, kindB, hB, img, nullptr) != HexLineUse::none;
+        };
+        if (selfInverse && !(kindA == kindB && hA == hB) && lineKernel()) {
             if (kindA < kindB || (kindA == kindB && hA < hB)) return GetHexBlock(kindA, hA, kindB, hB, img);
             const std::vector<double> ba = GetHexBlock(kindB, hB, kindA, hA, img);
             std::vector<double> sym((size_t)nA0 * (size_t)nB0);
@@ -8352,11 +8329,18 @@ void RadHACApKChargeGram::ComputeChargeSigma()
         // build's own region, so it stands up its own.
         ngcore::RegionTaskManager rtm(
             std::max(1, (int)ngcore::TaskManager::GetMaxThreads()));
-        // Fine tasks (not one chunk per thread): the self-entries are host-ordered and on a HEX mesh
-        // the first touch of each near block class is the whole cost, so a static split leaves the
-        // workers that drew already-cached classes idle.
-        const int sigma_tasks = std::max(1, std::min(m_n, 32 * std::max(1, ngcore::TaskManager::GetNumThreads())));
-        ngcore::ParallelFor(ngcore::IntRange(m_n), [&](size_t p) {
+        // One host per step: its charges share one self block, so splitting them between tasks makes the
+        // workers wait for each other. Fine tasks, because a congruent block that is already stored is free.
+        std::vector<std::vector<int>> hosts;
+        size_t grouped = 0;
+        for (const auto* family : {&m_cellCharges, &m_faceCharges})
+            for (const auto& charges : *family)
+                if (!charges.empty()) { hosts.push_back(charges); grouped += charges.size(); }
+        if (grouped != (size_t)m_n) {
+            hosts.assign((size_t)m_n, {});
+            for (int p = 0; p < m_n; ++p) hosts[(size_t)p] = {p};
+        }
+        const auto visit = [&](size_t p) {
             const double d = GetInteractionMatrixElementRaw((int)p, (int)p);
             if (images_folded) {
                 const double direct = EvaluateDirectSelfEntry((int)p);
@@ -8376,6 +8360,10 @@ void RadHACApKChargeGram::ComputeChargeSigma()
             int expected = -1;
             if (bad_charge.compare_exchange_strong(expected, (int)p))
                 bad_value = d;
+        };
+        const int sigma_tasks = std::max(1, std::min((int)hosts.size(), 32 * std::max(1, ngcore::TaskManager::GetNumThreads())));
+        ngcore::ParallelFor(ngcore::IntRange(hosts.size()), [&](size_t host) {
+            for (const int p : hosts[host]) visit((size_t)p);
         }, sigma_tasks);
     }
     if (bad_charge.load() >= 0)

@@ -194,7 +194,7 @@ struct FlatBlock {
             throw std::invalid_argument("HEX host carries more charges than its tensor monomials");
         // CPU diagnostic knobs that change the HEX dispatch have no device route.
         for(const char* knob:{"RADIA_HDIV_HEX_PAIR_DUFFY","RADIA_HDIV_HEX_DISTORTED_FAR_FACTOR","RADIA_HDIV_HEX_MAX_ANISOTROPY",
-                              "RADIA_HDIV_HEX_FAR_ONESIDED","RADIA_HDIV_HEX_GLPAIR_W_N"}){const char* value=std::getenv(knob);
+                              "RADIA_HDIV_HEX_FAR_ONESIDED"}){const char* value=std::getenv(knob);
             if(value&&value[0]!='\0')throw std::invalid_argument(std::string(knob)+" has no device HEX Gram route");}
     }
 };

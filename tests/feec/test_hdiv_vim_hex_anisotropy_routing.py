@@ -160,3 +160,30 @@ def test_the_dilation_identity_still_holds_below_the_limit():
     n = scaling.shape[0]
     value = np.array([[gram.entry(i, j) for j in range(n)] for i in range(n)])
     np.testing.assert_allclose(scaling, -value, rtol=3e-10, atol=3e-13)
+
+
+@pytest.mark.parametrize("curvature", [0.0, 1e-8, 0.1])
+def test_touching_pairs_equal_their_pointwise_derivative(curvature):
+    """Guards: the sum-factorized touching rule, on straight and on slightly curved edges. Assumes: a kernel 1/r under
+    dilation, so that the derivative, which takes the same points one by one, is minus the matrix."""
+    from radia.vim import _vim
+
+    mesh = MakeStructured3DMesh(hexes=True, nx=2, ny=2, nz=1,
+                                mapping=lambda x, y, z: (x + 0.2 * x * y, y + 0.2 * y * z, z + 0.2 * z * x))
+    with ng.TaskManager():
+        basis = dict(_vim._charge_basis_hex(ng.HDiv(mesh, order=1), cob_quad=3))
+        for name in ("cell_nodes", "face_nodes"):
+            nodes = np.array(basis[name], dtype=float).reshape(-1, 3)
+            nodes[:, 0] += curvature * nodes[:, 1]**2
+            basis[name] = nodes.reshape(np.shape(basis[name]))
+        gram = _vim._new_hex_gram(basis, glout_n=4, glin_n=5, glnear_n=8, glin_self_n=8, glpair_n=6, glpair_affine_n=6)
+        scaling = np.asarray(gram.hex_charge_gram_directional_derivative(
+            np.asarray(basis["cell_nodes"]).reshape(-1, 27, 3), np.asarray(basis["face_nodes"]).reshape(-1, 9, 3)))
+        value = np.array([[gram.entry(i, j) for j in range(len(scaling))] for i in range(len(scaling))])
+    assert gram.stats()["hex_pair_anisotropy_graded"] == 0.0
+    hosts = [np.asarray(basis["cell_nodes"]).reshape(-1, 27, 3), np.asarray(basis["face_nodes"]).reshape(-1, 9, 3)]
+    corners = [{tuple(p) for p in np.round(hosts[k][h], 9)} for k, h in zip(np.asarray(basis["kind"]), np.asarray(basis["host"]))]
+    touching = np.array([[not a.isdisjoint(b) for b in corners] for a in corners])
+    assert 0 < touching.sum() < touching.size
+    error = np.abs(scaling + value) / np.sqrt(np.outer(np.diag(value), np.diag(value))) * touching
+    assert error.max() < 1e-12, (error.max(), np.unravel_index(error.argmax(), error.shape))

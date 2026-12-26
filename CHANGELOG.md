@@ -8,6 +8,8 @@
 - Add `FieldGradient` to the prepared GPU solves, for HEX and mixed meshes in FP64.
 - Order 1 HEX meshes take `Precision="fp32"` on the GPU. Flat elements, gaps beyond a length ratio of 5 and contacts over a part of a face raise: use FP64 or order 2 there.
 - Build the matrix of order 1 HEX meshes with flat elements about 1.5 to 2.5 times faster on the CPU, with the same rule and the same values to rounding.
+- Build the matrix of distorted HEX meshes faster on the CPU, with the same rules: about 18 times at order 1 (216 elements) and 1.4 times at order 2 (125 elements) in the compared cases.
+- The pair rules of the HEX charge Gram take at most 16 points per dimension. Remove the diagnostic variable `RADIA_HDIV_HEX_GLPAIR_W_N`.
 - Fix the gradient of flat TET meshes on such faces: it raises instead of returning a value.
 
 ## 5.8.1
