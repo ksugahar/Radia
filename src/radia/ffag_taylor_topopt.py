@@ -19,6 +19,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from .accelerator_magnet_topopt import (
+    _check_orbit_charge,
     CoilBuilderHDivSource,
     PlanarDesignOrbit,
 )
@@ -239,6 +240,7 @@ def BuildFFAGSecondOrderTaylorObjective(
         raise TypeError("target_family must be an FFAGCellTargetFamily")
     objectives = []
     for index, reference in enumerate(target_family.references):
+        _check_orbit_charge(reference.orbit, target_family.objective.curvature_sign)
         count = len(reference.orbit.segment_lengths)
         ideal = np.zeros((5, count), dtype=float)
         ideal[0] = reference.field_response[:count]

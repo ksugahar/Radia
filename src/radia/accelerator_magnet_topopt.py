@@ -96,6 +96,12 @@ def _finite_array(value, *, shape=None, name):
     return array
 
 
+def _check_orbit_charge(orbit, curvature_sign):
+    if (orbit.charge_sign is not None
+            and orbit.charge_sign != np.sign(curvature_sign)):
+        raise ValueError("orbit charge_sign conflicts with curvature_sign")
+
+
 @dataclass(frozen=True)
 class PlanarDesignOrbit:
     """Piecewise-smooth planar design orbit used by the magnet objective.
@@ -615,8 +621,7 @@ class PlanarTransferMatrixObjective:
         entries = tuple(tuple(int(value) for value in pair)
                         for pair in self.response_entries)
         curvature_sign = float(self.curvature_sign)
-        if self.orbit.charge_sign is not None and self.orbit.charge_sign != curvature_sign:
-            raise ValueError("orbit charge_sign conflicts with curvature_sign")
+        _check_orbit_charge(self.orbit, curvature_sign)
         if (not entries or len(set(entries)) != len(entries)
                 or any(len(pair) != 2 for pair in entries)
                 or any(row < 0 or row >= 6 or column < 0 or column >= 6

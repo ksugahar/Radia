@@ -20,6 +20,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from .accelerator_magnet_topopt import (
+    _check_orbit_charge,
     CoilBuilderHDivSource,
     CoilHDivTotalField,
     MultiMomentumAcceleratorMagnetTopologyResult,
@@ -1103,6 +1104,7 @@ def DifferentiateRecoveredPlanarOrbitShapeNative(
     rigidity = float(recovered.magnetic_rigidity_tm)
     iron_scale = float(iron_scale)
     curvature_sign = float(curvature_sign)
+    _check_orbit_charge(recovered.orbit, curvature_sign)
     segment_count = len(recovered.orbit.segment_lengths)
     if (modes < 1 or state_jacobian.shape[1:] != state.shape
             or cells.shape[0] != modes or faces.shape[0] != modes
@@ -1348,10 +1350,8 @@ def DifferentiateRecoveredPlanarOrbitShapeNative(
         observation_fixed_shape, observation_jacobian)
 
 
-def _integrate_cartesian_orbit(field, state, length, signed_rigidity, **options):
+def _cartesian_orbit_rhs(field, signed_rigidity):
     """Integrate the magnetic Lorentz equation with path length as parameter."""
-    from scipy.integrate import solve_ivp
-
     def ode(_path_length, state):
         rows = state.reshape(-1, 6)
         tangent = rows[:, 3:]
@@ -1363,7 +1363,14 @@ def _integrate_cartesian_orbit(field, state, length, signed_rigidity, **options)
         return np.column_stack((
             tangent, np.cross(tangent, magnetic_field) / signed_rigidity)).ravel()
 
-    return solve_ivp(ode, (0.0, length), state, method="DOP853", **options)
+    return ode
+
+
+def _integrate_cartesian_orbit(field, state, length, signed_rigidity, **options):
+    from scipy.integrate import solve_ivp
+
+    return solve_ivp(_cartesian_orbit_rhs(field, signed_rigidity),
+                     (0.0, length), state, method="DOP853", **options)
 
 
 def RecoverPeriodicPlanarClosedOrbit(
@@ -1388,7 +1395,8 @@ def RecoverPeriodicPlanarClosedOrbit(
     about +z, so the default :data:`FFAG_CELL_CHARGE_SIGN` closes the orbit
     in the positive-``B_z`` FFAG fixtures; a proton needs negative ``B_z``.
     """
-    from scipy.optimize import least_squares
+    from scipy.integrate import DOP853
+    from scipy.optimize import brentq
 
     rigidity = float(magnetic_rigidity)
     theta = float(cell_angle_rad)
@@ -1431,79 +1439,112 @@ def RecoverPeriodicPlanarClosedOrbit(
     tangent_1 = rotation @ tangent_0
     radius_scale = max(radius_guess, 1.0e-6)
 
-    def integrate(radius, alpha, *, dense_output=False):
-        start_position = radius * radial_0
-        start_tangent = (
-            np.cos(alpha) * tangent_0 + np.sin(alpha) * radial_0)
-        state_0 = np.r_[start_position, start_tangent]
+    signed_rigidity = rigidity / curvature_sign
+    failure_context = f" with signed magnetic_rigidity={signed_rigidity:g} T m"
+    difference = np.sqrt(np.finfo(float).eps)
+    probes = difference * np.eye(2)
 
-        def next_boundary(_path_length, state):
-            return float(state[:3] @ tangent_1)
-
-        next_boundary.direction = 1.0
-        next_boundary.terminal = True
-        return _integrate_cartesian_orbit(
-            field, state_0, max_path, rigidity / curvature_sign,
-            events=next_boundary, dense_output=dense_output,
+    def track(parameters):
+        # One adaptive step sequence and one field evaluation per stage for
+        # the base orbit and both columns of the closure Jacobian.
+        trial = np.vstack((parameters, parameters + probes))
+        radii = trial[:, 0] * radius_scale
+        angles = trial[:, 1]
+        entrance = (np.cos(angles[:, None]) * tangent_0
+                    + np.sin(angles[:, None]) * radial_0)
+        initial = np.column_stack((radii[:, None] * radial_0, entrance))
+        solver = DOP853(
+            _cartesian_orbit_rhs(field, signed_rigidity), 0.0,
+            initial.ravel(), max_path,
             rtol=min(1.0e-10, 0.1 * tangent_tolerance),
             atol=min(1.0e-12, 0.1 * position_tolerance),
-            max_step=max_path / max(segments, 32))
+            # Bound exit-plane event bracketing independently of output sampling.
+            max_step=radius_guess * theta / 4.0)
+        terminal = np.empty_like(initial)
+        crossings = np.full(len(trial), np.nan)
+        pieces = []
+        while solver.status == "running":
+            before = solver.y.reshape(-1, 6)[:, :3] @ tangent_1
+            solver.step()
+            if solver.status == "failed":
+                break
+            after = solver.y.reshape(-1, 6)[:, :3] @ tangent_1
+            dense = solver.dense_output()
+            pieces.append((solver.t, dense))
+            for index in np.flatnonzero(np.isnan(crossings)
+                                       & (before < 0.) & (after >= 0.)):
+                def distance(path):
+                    return dense(path).reshape(-1, 6)[index, :3] @ tangent_1
 
-    def terminal_state(radius, alpha, *, dense_output=False):
-        solution = integrate(radius, alpha, dense_output=dense_output)
-        if (not solution.success or len(solution.t_events) != 1
-                or len(solution.t_events[0]) != 1):
-            return None, solution
-        terminal = np.asarray(solution.y_events[0][0], dtype=float)
-        if terminal[:3] @ radial_1 <= 0.0:
-            return None, solution
-        terminal[3:] /= np.linalg.norm(terminal[3:])
-        return terminal, solution
+                path = brentq(distance, solver.t_old, solver.t,
+                              xtol=4 * np.finfo(float).eps)
+                state = dense(path).reshape(-1, 6)[index]
+                if state[:3] @ radial_1 <= 0.0:
+                    continue
+                crossings[index] = path
+                terminal[index] = state
+            if np.all(np.isfinite(crossings)):
+                break
+        if np.any(np.isnan(crossings)):
+            return None
+        tangent_back = terminal[:, 3:] @ rotation
+        tangent_back /= np.linalg.norm(tangent_back, axis=1)[:, None]
+        residual = np.column_stack((
+            (terminal[:, :3] @ radial_1 - radii) / radius_scale,
+            np.arctan2(np.cross(entrance, tangent_back) @ axis,
+                       np.sum(entrance * tangent_back, axis=1))))
+        return residual, terminal[0], crossings[0], pieces
 
-    def residual(parameters):
-        radius, alpha = parameters
-        terminal, _ = terminal_state(radius, alpha)
-        if terminal is None:
-            return np.array([1.0e3, 1.0e3])
-        position_back = rotation.T @ terminal[:3]
-        tangent_back = rotation.T @ terminal[3:]
-        entrance_tangent = (
-            np.cos(alpha) * tangent_0 + np.sin(alpha) * radial_0)
-        tangent_cross = float(axis @ np.cross(
-            entrance_tangent, tangent_back))
-        tangent_dot = float(entrance_tangent @ tangent_back)
-        return np.array([
-            (position_back @ radial_0 - radius) / radius_scale,
-            np.arctan2(tangent_cross, tangent_dot),
-        ])
+    parameters = np.array([radius_guess / radius_scale, alpha_guess])
+    lower = np.array([0.2 * radius_guess / radius_scale, -0.45 * np.pi])
+    upper = np.array([5.0 * radius_guess / radius_scale, 0.45 * np.pi])
+    if np.any(parameters < lower) or np.any(parameters > upper):
+        raise ValueError("initial periodic orbit seed is outside recovery bounds")
+    evaluations = 1
+    result = track(parameters)
+    if result is None:
+        raise RuntimeError("periodic orbit did not reach the exit plane"
+                           + failure_context)
+    while True:
+        residuals, terminal, path_length, pieces = result
+        residual = residuals[0]
+        position_residual = abs(float(residual[0])) * radius_scale
+        tangent_residual = abs(float(residual[1]))
+        if (position_residual <= position_tolerance
+                and tangent_residual <= tangent_tolerance):
+            break
+        jacobian = ((residuals[1:] - residual) / difference).T
+        correction = np.linalg.lstsq(jacobian, -residual, rcond=None)[0]
+        norm = np.linalg.norm(residual)
+        accepted = False
+        for backtrack in range(12):
+            if evaluations >= max_evaluations:
+                break
+            candidate = np.clip(parameters + correction * 0.5**backtrack,
+                                lower, upper)
+            if np.array_equal(candidate, parameters):
+                break
+            attempted = track(candidate)
+            evaluations += 1
+            if attempted is not None and np.linalg.norm(attempted[0][0]) < norm:
+                parameters, result = candidate, attempted
+                accepted = True
+                break
+        if not accepted:
+            raise RuntimeError(
+                "periodic orbit closure residual stopped decreasing"
+                f" (position {position_residual:.6e} m,"
+                f" tangent {tangent_residual:.6e})" + failure_context)
 
-    root = least_squares(
-        residual, np.array([radius_guess, alpha_guess]),
-        bounds=(np.array([0.2 * radius_guess, -0.45 * np.pi]),
-                np.array([5.0 * radius_guess, 0.45 * np.pi])),
-        xtol=min(1.0e-12, position_tolerance / radius_scale),
-        ftol=min(1.0e-12, tangent_tolerance),
-        gtol=min(1.0e-12, tangent_tolerance),
-        max_nfev=max_evaluations)
-    radius, alpha = (float(value) for value in root.x)
-    terminal, solution = terminal_state(radius, alpha, dense_output=True)
-    if terminal is None:
-        raise RuntimeError(
-            "periodic orbit did not reach the next radial boundary")
-    final_residual = residual((radius, alpha))
-    position_residual = abs(float(final_residual[0])) * radius_scale
-    tangent_residual = abs(float(final_residual[1]))
+    radius = float(parameters[0] * radius_scale)
+    alpha = float(parameters[1])
     position_back = rotation.T @ terminal[:3]
     tangent_back = rotation.T @ terminal[3:]
-    if (not root.success or position_residual > position_tolerance
-            or tangent_residual > tangent_tolerance):
-        raise RuntimeError(
-            "periodic orbit closure failed: position residual "
-            f"{position_residual:.6e} m, tangent residual "
-            f"{tangent_residual:.6e}")
-    path_length = float(solution.t_events[0][0])
+    tangent_back /= np.linalg.norm(tangent_back)
     path_stations = np.linspace(0.0, path_length, segments + 1)
-    states = np.asarray(solution.sol(path_stations), dtype=float).T
+    piece_indices = np.searchsorted([end for end, _ in pieces], path_stations)
+    states = np.array([pieces[index][1](station)[:6]
+                       for station, index in zip(path_stations, piece_indices)])
     tangents = states[:, 3:]
     tangents /= np.linalg.norm(tangents, axis=1)[:, None]
     orbit = PlanarDesignOrbit(
@@ -1514,7 +1555,7 @@ def RecoverPeriodicPlanarClosedOrbit(
         return FullFieldClosedOrbit(
             rigidity, orbit, path_length, radius, alpha,
             position_residual, tangent_residual,
-            float(position_back[2]), float(tangent_back[2]), int(root.nfev),
+            float(position_back[2]), float(tangent_back[2]), evaluations,
             None, None)
     response = SamplePlanarOrbitFieldResponse(
         field, orbit, gradient_offset=gradient_offset)
@@ -1525,7 +1566,7 @@ def RecoverPeriodicPlanarClosedOrbit(
     return FullFieldClosedOrbit(
         rigidity, orbit, path_length, radius, alpha,
         position_residual, tangent_residual,
-        float(position_back[2]), float(tangent_back[2]), int(root.nfev),
+        float(position_back[2]), float(tangent_back[2]), evaluations,
         response, transfer)
 
 
@@ -1771,7 +1812,8 @@ def RecoverPeriodicPlanarClosedOrbitNative(
     orbit = PlanarDesignOrbit(
         positions, tangents, magnetic_rigidity=rigidity,
         bend_axis=axis, path_length_stations=path_stations,
-        signed_curvature_per_m=curvature)
+        signed_curvature_per_m=curvature,
+        charge_sign=float(np.sign(curvature_sign)))
     response = SamplePlanarOrbitFieldResponse(
         field, orbit, gradient_offset=gradient_offset)
     transfer = CombinedFunctionTransferMapFromFieldResponse(
@@ -1823,6 +1865,8 @@ def RecoverFFAGClosedOrbit(
         entrance_tangent = seed_orbit.tangents[0]
         alpha = float(np.arctan2(
             entrance_tangent @ radial_0, entrance_tangent @ tangent_0))
+    recovery_options.setdefault("curvature_sign", FFAG_CELL_CHARGE_SIGN)
+    _check_orbit_charge(seed_orbit, recovery_options["curvature_sign"])
     recovery_options.setdefault(
         "max_path_length_m", 2.5 * spec.cell_length_m)
     return RecoverPeriodicPlanarClosedOrbit(
@@ -1875,6 +1919,8 @@ def RecoverFFAGClosedOrbitNative(
         entrance_tangent = seed_orbit.tangents[0]
         alpha = float(np.arctan2(
             entrance_tangent @ radial_0, entrance_tangent @ tangent_0))
+    recovery_options.setdefault("curvature_sign", FFAG_CELL_CHARGE_SIGN)
+    _check_orbit_charge(seed_orbit, recovery_options["curvature_sign"])
     recovery_options.setdefault(
         "max_path_length_m", 2.5 * spec.cell_length_m)
     return RecoverPeriodicPlanarClosedOrbitNative(
@@ -1897,6 +1943,9 @@ def RecoverFFAGClosedOrbitFamily(
     """Recover all momentum orbits from one shared realized magnet field."""
     if not isinstance(target_family, FFAGCellTargetFamily):
         raise TypeError("target_family must be an FFAGCellTargetFamily")
+    recovery_options.setdefault("curvature_sign", target_family.objective.curvature_sign)
+    for orbit in target_family.objective.orbits:
+        _check_orbit_charge(orbit, recovery_options["curvature_sign"])
     references = (target_family.references if initial_references is None
                   else tuple(initial_references))
     if len(references) != len(target_family.references):
@@ -1920,6 +1969,9 @@ def RecoverFFAGClosedOrbitFamilyNative(
     """Recover a momentum family using the C++ trajectory integrator."""
     if not isinstance(target_family, FFAGCellTargetFamily):
         raise TypeError("target_family must be an FFAGCellTargetFamily")
+    recovery_options.setdefault("curvature_sign", target_family.objective.curvature_sign)
+    for orbit in target_family.objective.orbits:
+        _check_orbit_charge(orbit, recovery_options["curvature_sign"])
     references = (target_family.references if initial_references is None
                   else tuple(initial_references))
     if len(references) != len(target_family.references):
@@ -1942,6 +1994,7 @@ def _realized_ffag_band_ratios(
     field_ratios = []
     matrix_ratios = []
     for recovered, target in zip(recovered_orbits, objective.objectives):
+        _check_orbit_charge(recovered.orbit, target.curvature_sign)
         count = len(recovered.orbit.segment_lengths)
         if count != len(target.bend_field_band):
             raise ValueError(

@@ -35,27 +35,26 @@ def _track(obj, position, tangent, rigidity, stations):
     return result.y[:3].T, result.y[3:].T
 
 
-def _check_orbit(obj, orbit, rigidity, stations, tolerance):
-    widths = np.diff(stations)
-    starts = np.column_stack((orbit.positions[:-1], orbit.tangents[:-1]))
-
-    # Integrate on a common unit interval so every stage batches all stations,
-    # including orbits with unequal lengths between successive stations.
+def _advance_stations(obj, starts, widths, rigidity):
     from scipy.integrate import solve_ivp
-    field = _field(obj)
+    from .ffag_topopt import _cartesian_orbit_rhs
 
-    def rhs(_u, state):
-        rows = state.reshape(-1, 6)
-        tangent = rows[:, 3:]
-        tangent = tangent / np.linalg.norm(tangent, axis=1)[:, None]
-        bend = np.cross(tangent, field(rows[:, :3])) / rigidity
-        return (widths[:, None] * np.column_stack((tangent, bend))).ravel()
+    lorentz = _cartesian_orbit_rhs(_field(obj), rigidity)
+
+    def rhs(u, state):
+        derivatives = lorentz(u, state).reshape(-1, 6)
+        return (widths[:, None] * derivatives).ravel()
 
     solution = solve_ivp(rhs, (0, 1), starts.ravel(), method="DOP853",
                          t_eval=[1], atol=1e-13, rtol=1e-11)
     if not solution.success:
-        raise RuntimeError(f"orbit verification failed: {solution.message}")
-    ends = solution.y[:, -1].reshape(-1, 6)
+        raise RuntimeError(f"orbit station integration failed: {solution.message}")
+    return solution.y[:, -1].reshape(-1, 6)
+
+
+def _check_orbit(obj, orbit, rigidity, stations, tolerance):
+    starts = np.column_stack((orbit.positions[:-1], orbit.tangents[:-1]))
+    ends = _advance_stations(obj, starts, np.diff(stations), rigidity)
     displacement = np.linalg.norm(ends[:, :3] - orbit.positions[1:], axis=1)
     angular = np.linalg.norm(ends[:, 3:] - orbit.tangents[1:], axis=1)
     if np.sum(displacement) + stations[-1] * np.sum(angular) > tolerance:
@@ -186,8 +185,9 @@ def LieMapFromField(obj, orbit, order=6, radius=None, breaks=(), *,
 
     For an array of points, supply signed magnetic rigidity. Distances along
     the tracked curve give path stations after fitting the entrance tangent.
-    Supply PlanarDesignOrbit for explicit curved path stations and tangents. Each supplied position must agree with the tracked trajectory
-    within orbit_tolerance metres. Breaks are interior distances in metres
+    Supply PlanarDesignOrbit for explicit curved path stations and tangents.
+    Each supplied position must agree with the tracked trajectory within
+    orbit_tolerance metres. Breaks are interior distances in metres
     and share the magnetic Taylor data at their endpoints. For sampled
     sources, radius is the derivative sampling sphere radius in metres.
     """
@@ -242,8 +242,17 @@ def LieMapFromField(obj, orbit, order=6, radius=None, breaks=(), *,
         for start, stop, count in zip(edges[:-1], edges[1:], steps, strict=True)
     ] + [edges[-1:]])
     if curve is None:
-        positions, tangents = _track(
-            obj, orbit.positions[0], orbit.tangents[0], rigidity, stations)
+        right = np.minimum(np.searchsorted(supplied, stations), count - 1)
+        left = np.maximum(right - 1, 0)
+        nearest = np.where(stations - supplied[left] <= supplied[right] - stations,
+                           left, right)
+        offsets = stations - supplied[nearest]
+        moved = np.abs(offsets) > 8 * np.finfo(float).eps * length
+        states = np.column_stack((orbit.positions[nearest], orbit.tangents[nearest]))
+        if np.any(moved):
+            states[moved] = _advance_stations(
+                obj, states[moved], offsets[moved], rigidity)
+        positions, tangents = states[:, :3], states[:, 3:]
     else:
         states = curve(stations)
         positions, tangents = states[:3].T, states[3:].T

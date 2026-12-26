@@ -1,6 +1,6 @@
-"""Guards field-to-map assembly on exact uniform magnetic orbits.
+"""Guards: field-to-map assembly on exact uniform magnetic orbits.
 
-Assumes the FieldDerivatives-enabled build and a current-free background field.
+Assumes: the FieldDerivatives-enabled build and a current-free background field.
 """
 import numpy as np
 import pytest
@@ -10,8 +10,6 @@ from radia import beam
 
 @pytest.fixture
 def vertical_field():
-    if not hasattr(radia, "FieldDerivatives"):
-        pytest.skip("requires the FieldDerivatives-enabled build")
     return radia.BackgroundField(lambda point: (0., 0., 1.))
 
 
@@ -27,6 +25,11 @@ def test_curved_points_and_breaks(vertical_field):
     np.testing.assert_allclose(direct.map.matrix, points.map.matrix, atol=1e-9)
     np.testing.assert_allclose(direct.map.coefficients, split.map.coefficients,
                                atol=1e-8, rtol=1e-8)
+    shifted = beam.LieMapFromField(vertical_field, orbit, order=2, radius=.01,
+                                   breaks=(.093,))
+    assert .093 in shifted.stations
+    np.testing.assert_array_equal(direct.stations, orbit.path_length_stations)
+    np.testing.assert_allclose(shifted.map.matrix, direct.map.matrix, atol=1e-9)
     assert direct.field_taylor.shape == (17, 3, 3, 3)
     assert direct.residual.shape == direct.stations.shape
     assert len(direct.uncertainty) == 3
@@ -59,9 +62,52 @@ def test_rejects_invalid_orbits_and_breaks(vertical_field):
 
 
 def test_rejects_field_jump_at_break():
-    if not hasattr(radia, "FieldDerivatives"):
-        pytest.skip("requires the FieldDerivatives-enabled build")
     field = radia.BackgroundField(lambda point: (float(point[0] > .1), 0., 0.))
     orbit = beam.DesignOrbit(field, (0., 0., 0.), (1., 0., 0.), 1., .2, 8)
     with pytest.raises(ValueError, match="discontinuous"):
         beam.LieMapFromField(field, orbit, order=1, radius=.01, breaks=(.1,))
+
+
+@pytest.mark.parametrize("route", [
+    "PlanarTransferMatrixObjective",
+    "PlanarSecondOrderTaylorMapObjective",
+    "PlanarThirdOrderTaylorMapObjective",
+    "FourthOrderLieMapFromHCurlTransverse",
+    "TrackHCurlVectorPotentialCanonicalArcLength",
+    "TrackFluxDensityCoefficientCartesianArcLength",
+    "TrackCanonicalHamiltonianArcLength",
+    "FourthOrderLieMapFromTrackedOrbit",
+    "HCurlTransverseFourthOrderLieMap",
+    "TrackedOrbitFourthOrderLieMap",
+])
+def test_conflicting_charge_sign(vertical_field, route):
+    import inspect
+    from radia import accelerator_lie_topopt, accelerator_magnet_topopt
+    from radia import accelerator_taylor_topopt
+
+    orbit = beam.DesignOrbit(vertical_field, (0., 0., 0.), (1., 0., 0.),
+                             -1., .2, 8)
+    modules = (accelerator_lie_topopt, accelerator_magnet_topopt,
+               accelerator_taylor_topopt)
+    entry = next(getattr(module, route) for module in modules
+                 if hasattr(module, route))
+    arguments = {
+        name: None for name, parameter in inspect.signature(entry).parameters.items()
+        if parameter.default is inspect.Parameter.empty
+    }
+    arguments["orbit"] = orbit
+    if route == "PlanarTransferMatrixObjective":
+        arguments.update(target_matrix=np.eye(6), transfer_matrix_band=1.,
+                         bend_field_band=1.)
+    if route == "TrackedOrbitFourthOrderLieMap":
+        arguments["field_fit"] = {"lie_curvature_sign": 1.}
+    else:
+        arguments["curvature_sign"] = 1.
+    with pytest.raises(ValueError, match="orbit charge_sign conflicts"):
+        entry(**arguments)
+
+
+def test_periodic_stalled_closure_reports_signed_rigidity():
+    field = radia.BackgroundField(lambda point: (0., 0., 0.))
+    with pytest.raises(RuntimeError, match="signed magnetic_rigidity=1"):
+        beam.PeriodicDesignOrbit(field, 1., np.pi / 4, 1., steps=8)

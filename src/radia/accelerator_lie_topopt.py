@@ -35,6 +35,7 @@ from scipy.linalg import expm, expm_frechet
 
 from . import _radia_pybind as _native
 from .accelerator_magnet_topopt import (
+    _check_orbit_charge,
     PlanarDesignOrbit,
     DifferentiateTransferMatrixFieldResponse,
 )
@@ -2436,6 +2437,9 @@ class HCurlTransverseFourthOrderLieMap:
     reference_beta: float
     maximum_step_m: float
 
+    def __post_init__(self):
+        _check_orbit_charge(self.orbit, self.curvature_sign)
+
     @property
     def field_certificate(self):
         """Return the HCurl gauge/order/median-plane acceptance certificate."""
@@ -2846,6 +2850,7 @@ def FourthOrderLieMapFromHCurlTransverse(
     """
     if not isinstance(orbit, PlanarDesignOrbit):
         raise TypeError("orbit must be a PlanarDesignOrbit")
+    _check_orbit_charge(orbit, curvature_sign)
     from .beam import (
         FitTransverseVectorPotentialPolynomials,
         SampleTransverseVectorPotential,
@@ -3249,6 +3254,10 @@ class TrackedOrbitFourthOrderLieMap:
     multipole_response: np.ndarray
     transfer: FourthOrderLieMap
     field_fit: dict
+
+    def __post_init__(self):
+        if "lie_curvature_sign" in self.field_fit:
+            _check_orbit_charge(self.orbit, self.field_fit["lie_curvature_sign"])
 
 
 @dataclass(frozen=True)
@@ -3927,6 +3936,7 @@ def TrackHCurlVectorPotentialCanonicalArcLength(
     """
     if not isinstance(orbit, PlanarDesignOrbit):
         raise TypeError("orbit must be a PlanarDesignOrbit")
+    _check_orbit_charge(orbit, curvature_sign)
     _require_earlytimes_grid_function(
         vector_potential, "HCurl", "vector_potential"
     )
@@ -4231,6 +4241,7 @@ def TrackFluxDensityCoefficientCartesianArcLength(
     """
     if not isinstance(orbit, PlanarDesignOrbit):
         raise TypeError("orbit must be a PlanarDesignOrbit")
+    _check_orbit_charge(orbit, curvature_sign)
     _require_earlytimes_grid_function(
         vector_potential, "HCurl", "vector_potential"
     )
@@ -4769,6 +4780,7 @@ def TrackCanonicalHamiltonianArcLength(
     """
     if not isinstance(orbit, PlanarDesignOrbit):
         raise TypeError("orbit must be a PlanarDesignOrbit")
+    _check_orbit_charge(orbit, curvature_sign)
     coefficients = _unpack_fourth_order_multipoles(
         multipole_response, len(orbit.segment_lengths)
     )
@@ -4893,6 +4905,7 @@ def TrackTrackedLieMapCanonicalArcLength(
     if not isinstance(result, TrackedOrbitFourthOrderLieMap):
         raise TypeError("result must be a TrackedOrbitFourthOrderLieMap")
     sign = float(options.pop("curvature_sign", result.field_fit["lie_curvature_sign"]))
+    _check_orbit_charge(result.orbit, sign)
     beta = float(options.pop("reference_beta", result.field_fit["lie_reference_beta"]))
     normalize = sign / result.orbit.magnetic_rigidity
     ay = normalize * result.field_fit["lie_Ay_coefficients_t_m"]
@@ -5152,6 +5165,7 @@ def FourthOrderLieMapFromTrackedOrbit(
     """
     if not isinstance(orbit, PlanarDesignOrbit):
         raise TypeError("orbit must be an RK-tracked PlanarDesignOrbit")
+    _check_orbit_charge(orbit, curvature_sign)
     _require_earlytimes_grid_function(
         vector_potential, "HCurl", "vector_potential"
     )
@@ -5481,6 +5495,7 @@ def CompareTrackedLieMapToRungeKutta(
     )
 
     particle = ParticleSpecies.proton() if species is None else species
+    _check_orbit_charge(result.orbit, particle.charge_c)
     reference_momentum = (
         abs(float(particle.charge_c)) * result.orbit.magnetic_rigidity
     )

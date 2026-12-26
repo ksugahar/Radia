@@ -20,6 +20,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from .accelerator_magnet_topopt import (
+    _check_orbit_charge,
     PlanarDesignOrbit,
     TransferMatrixAutomaticDifferentiation,
     TransferMatrixFieldCorrection,
@@ -664,6 +665,7 @@ class PlanarSecondOrderTaylorMapObjective:
     def __post_init__(self):
         if not isinstance(self.orbit, PlanarDesignOrbit):
             raise TypeError("orbit must be a PlanarDesignOrbit")
+        _check_orbit_charge(self.orbit, self.curvature_sign)
         target_R = _finite_array(self.target_R, shape=(6, 6), name="target_R")
         target_T = _finite_array(self.target_T, shape=(6, 6, 6), name="target_T")
         symmetry = float(np.max(np.abs(target_T - np.swapaxes(target_T, 1, 2))))
@@ -792,6 +794,7 @@ class PlanarThirdOrderTaylorMapObjective:
     def __post_init__(self):
         if not isinstance(self.orbit, PlanarDesignOrbit):
             raise TypeError("orbit must be a PlanarDesignOrbit")
+        _check_orbit_charge(self.orbit, self.curvature_sign)
         target_R = _finite_array(self.target_R, shape=(6, 6), name="target_R")
         target_T = _finite_array(self.target_T, shape=(6, 6, 6), name="target_T")
         target_U = _finite_array(self.target_U, shape=(6, 6, 6, 6), name="target_U")
