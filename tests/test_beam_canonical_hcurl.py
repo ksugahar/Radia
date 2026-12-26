@@ -100,6 +100,51 @@ def test_uniform_vertical_field_exact_in_curved_chart():
     assert float(np.max(np.abs(b - [0.0, 0.375, 0.0]))) < 1.0e-12
 
 
+def test_uniform_vertical_field_exact_under_varying_curvature():
+    """Guards: the d_s g term of the vacuum identities (B_y equation).
+    Assumes: a uniform vertical field is current free in every planar chart.
+    """
+    chain = CanonicalHCurlChain(
+        np.array([0.0, 0.01]), HW, HH, order_x=4, order_s=2,
+        curvature_per_m=lambda s: 2.0 + 400.0 * s)
+    rng = np.random.default_rng(7)
+    n = 4 * chain.chain_dimension + 200
+    x = rng.uniform(-HW, HW, n)
+    y = rng.uniform(-HH, HH, n)
+    s = rng.uniform(0.0, 0.01, n)
+    fit = chain.FitFrameSamples(x, y, s, np.zeros(n),
+                                  np.full(n, 0.375), np.zeros(n))
+    assert fit.maximum_residual_t < 1.0e-12, fit.maximum_residual_t
+
+
+def test_global_quadrupole_under_varying_curvature():
+    """Guards: the d_s g terms of the vacuum identities (B_x and B_s).
+    Assumes: B = (Y, X, 0) in global axes is curl and divergence free, so
+    its components in the frame of a planar curve are an exact vacuum field.
+    """
+    h0, h1, length = 2.0, 400.0, 0.01
+    nodes, weights = np.polynomial.legendre.leggauss(20)
+
+    def angle(s):
+        return h0 * s + 0.5 * h1 * s**2
+
+    chain = CanonicalHCurlChain(
+        np.array([0.0, length]), HW, HH, order_x=6, order_s=4,
+        curvature_per_m=lambda s: h0 + h1 * s)
+    rng = np.random.default_rng(13)
+    n = 4 * chain.chain_dimension + 400
+    x = rng.uniform(-HW, HW, n)
+    y = rng.uniform(-HH, HH, n)
+    s = rng.uniform(0.0, length, n)
+    # n' = h t and t' = -h n give g = 1 + h x with n = (cos, sin)(angle).
+    quadrature = 0.5 * s[:, None] * (nodes[None, :] + 1.0)
+    centre = np.sum(-np.sin(angle(quadrature)) * weights, axis=1) * 0.5 * s
+    position = centre + x * np.cos(angle(s))
+    fit = chain.FitFrameSamples(
+        x, y, s, y * np.cos(angle(s)), position, -y * np.sin(angle(s)))
+    assert fit.maximum_residual_t < 1.0e-7, fit.maximum_residual_t
+
+
 def test_two_dimensional_multipoles_machine_precision():
     element_chain = CanonicalHCurlChain(
         np.array([-0.005, 0.005]), HW, HH, order_x=6, order_s=0)

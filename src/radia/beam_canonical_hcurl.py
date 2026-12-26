@@ -375,12 +375,20 @@ class CanonicalHCurlElement:
             return poly.times_monomial_sum(
                 [((0, 0, k), float(c)) for k, c in enumerate(curvature)])
 
+        def gs_times(poly):
+            # d_s g = x*htilde'(s); zero for a constant curvature.
+            return poly.times_monomial_sum(
+                [((1, 0, k - 1), k * float(c) * scales[0] * inv[2])
+                 for k, c in enumerate(curvature) if k > 0])
+
         N = d(a_s, 1).minus(d(ay, 2))      # g*Bx
         M = d(a_s, 0)                      # -g*By
         P = d(ay, 0)                       # Bs
         gP = g_times(P)
-        c1 = g_times(d(gP, 1)).plus(d(M, 2))
-        c2 = d(N, 2).minus(g_times(d(gP, 0)))
+        # The covariant B is (N/g, -M/g, g*P) and g depends on s through
+        # htilde(s), so curl B = 0 times g**2 (c1, c2) keeps d_s g.
+        c1 = g_times(g_times(d(gP, 1)).plus(d(M, 2))).minus(gs_times(M))
+        c2 = g_times(d(N, 2).minus(g_times(d(gP, 0)))).minus(gs_times(N))
         c3 = g_times(d(M, 0)).minus(h_times(M)).plus(g_times(d(N, 1)))
 
         flat = (
