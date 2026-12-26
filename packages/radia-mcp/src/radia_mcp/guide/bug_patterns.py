@@ -730,7 +730,7 @@ PATTERNS: list[dict] = [
                       "that silently treats any other value as the "
                       "default branch.",
         "detection": "Code review.  No automated gate.",
-        "prevention": "Validate at the setter (pybind layer or C "
+        "prevention": "Validate at the setter (Python binding or C "
                       "side): raise ValueError if outside the allowed "
                       "set.  Per CLAUDE.md 'No Fallbacks -- Fail Fast, "
                       "Fail Loud' policy.",
@@ -1041,7 +1041,7 @@ PATTERNS: list[dict] = [
         "detection": "Run the example; check rad.<Ctor>.__doc__ for the "
                      "current signature. Sites: simple_problems/arc_current_*, "
                      "smco_array, background_fields/*.",
-        "prevention": "Read the pybind __doc__ signature before porting an "
+        "prevention": "Read the constructor __doc__ signature before porting an "
                       "old script; ArcCurrent('man','z'); Prism(verts,[0,0,0]); "
                       "NonlinearMaterial(formula=[[...],[...],[...]]).",
         "related": ["src/lib/radia_pybind.cpp",

@@ -106,66 +106,6 @@ def _radia_repo_root():
     return next((root for root in candidates if (root / "src/lib/radia_pybind.cpp").is_file()), None)
 
 
-def _pybind_public_names():
-    root = _radia_repo_root()
-    if root is None:
-        return []
-    source = root / "src" / "lib" / "radia_pybind.cpp"
-    if not source.is_file():
-        return []
-    text = source.read_text(encoding="utf-8")
-    return [
-        name for name in re.findall(r'\bm\.def\s*\(\s*"([^"]+)"', text)
-        if not name.startswith("_")
-    ]
-
-
-def _pybind_all_top_level_names():
-    root = _radia_repo_root()
-    if root is None:
-        return []
-    source = root / "src" / "lib" / "radia_pybind.cpp"
-    if not source.is_file():
-        return []
-    text = source.read_text(encoding="utf-8")
-    return re.findall(r'(?m)^\s{4}m\.def\s*\(\s*"([^"]+)"', text)
-
-
-def _pybind_class_surface():
-    """Return class/member names declared by the Radia pybind translation unit."""
-    root = _radia_repo_root()
-    if root is None:
-        return []
-    source = root / "src" / "lib" / "radia_pybind.cpp"
-    if not source.is_file():
-        return []
-    text = source.read_text(encoding="utf-8")
-    starts = list(re.finditer(r'(?m)^\s{4}(?=py::class_|m\.def\s*\()', text))
-    surface = []
-    for index, start in enumerate(starts):
-        end = starts[index + 1].start() if index + 1 < len(starts) else len(text)
-        chunk = text[start.start():end]
-        if not chunk.lstrip().startswith("py::class_"):
-            continue
-        match = re.search(r'\bm\s*,\s*"([^"]+)"', chunk)
-        if match is None:
-            continue
-        class_name = match.group(1)
-        surface.append(f"{class_name}.__binding__")
-        if re.search(r'\.def\s*\(\s*py::init', chunk):
-            surface.append(f"{class_name}.__init__")
-        for pattern in (
-            r'\.def\s*\(\s*"([^"]+)"',
-            r'\.def_static\s*\(\s*"([^"]+)"',
-            r'\.def_property(?:_readonly)?\s*\(\s*"([^"]+)"',
-            r'\.def_read(?:only|write)?\s*\(\s*"([^"]+)"',
-        ):
-            surface.extend(
-                f"{class_name}.{member}" for member in re.findall(pattern, chunk)
-            )
-    return sorted(set(surface))
-
-
 def matlab_radia_mex_contract(topic="all"):
     """Describe supported GPU execution and the retired CPU MEX boundary."""
     topic = str(topic).lower().strip()
@@ -179,7 +119,7 @@ def matlab_radia_mex_contract(topic="all"):
                 "matlab_entrypoint": "radia.gpu.csrPCG", "kernel": "CUDA FP64 CSR Jacobi-PCG",
                 "argument_contract": "GPU int32 CSR indices, GPU FP64 values/RHS/inverse diagonal, host tolerance/max iterations",
                 "native_build": "Build.ps1 -CudaMexOnly -RequireNativeProvenance"},
-        "ngsolve": {"owner": "NGSolve", "distribution": "radia", "cpu_execution": "Python/pybind11/NGSolve",
+        "ngsolve": {"owner": "NGSolve", "distribution": "radia", "cpu_execution": "Python/nanobind/NGSolve",
                     "gpu_boundary": "Caller-assembled CSR operators; NGSolve retains FE ownership",
                     "true_relative_residual_limit": 1e-6},
         "simulink": {"owner": "radia-simulink", "builder": "radia.simulink.buildCudaPCGBlock",

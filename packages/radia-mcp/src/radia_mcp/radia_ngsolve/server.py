@@ -941,7 +941,7 @@ def hdiv_vim(topic: str = "overview") -> str:
             "overview"       - what it is + why (symmetric, loops field-null, mu_r-independent) [DEFAULT]
             "eddy_bubble"    - BDM-MMM + HCurl eddy-bubble coupling, topology blocks,
                                response-basis completeness, and port-residue modal selection
-            "implementation" - C++/pybind/Python files + APIs (rad_hdiv_vim, _ChargeGramHMatrix, ...)
+            "implementation" - C++/nanobind/Python files + APIs (rad_hdiv_vim, _ChargeGramHMatrix, ...)
             "scaling"        - charge-Gram H-matrix + persistent rad.Field direct/tree scaling
             "verification"   - golden tests (tests/feec/) + the verify-first bug catches
             "nonlinear"      - damped Newton on the exact C++ charge Gram; C-yoke vs Radia;

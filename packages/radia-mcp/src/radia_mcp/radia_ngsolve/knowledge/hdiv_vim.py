@@ -460,7 +460,7 @@ Core pieces:
 TaskManager is assumed.  NGSolve assembly should run under
 `with ngsolve.TaskManager():`, and the C++ kernels use parallel loops for
 charge gather, dot products, preconditioner/vector updates, and sparse scatters.
-The assembled NGSolve mass matrices are extracted directly in pybind; the
+The assembled NGSolve mass matrices are extracted directly in the C++ binding; the
 persistent C++ operator owns B/BT, mass CSR, Krylov iterations, and the immutable
 field source.  NumPy appears only at vector/target API boundaries, not inside the
 iteration loop.  This is the same Python-declaration/C++-execution split used by

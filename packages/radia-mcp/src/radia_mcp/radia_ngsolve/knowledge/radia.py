@@ -10,7 +10,7 @@ RADIA_OVERVIEW = """
 
 Radia is a boundary element method (BEM) / integral method library for
 computing magnetostatic fields in unbounded domains. Written in C++ with
-Python bindings (pybind11).
+Python bindings (nanobind).
 
 ## Key Advantages over FEM
 
@@ -33,7 +33,7 @@ Note: Radia always uses meters. All coordinates are in meters.
 ## Module Structure
 
 - `import radia` - Main module (re-exports from _radia_pybind)
-- C++ backend: pybind11 bindings in _radia_pybind.pyd
+- C++ backend: nanobind bindings in _radia_pybind.pyd
 """
 
 RADIA_GEOMETRY = """
@@ -682,7 +682,7 @@ Cubit or Netgen; Radia consumes the resulting `.vol` via `radia.Compound.FromMes
 | `radia.ObjMltExtTri(...)` | Same; the Triangle-backed implementation is no longer bundled. |
 
 The C ABI declarations, definitions, and exports were deleted together with
-the pybind11 and MATLAB MEX entries. No compatibility shim remains.
+the Python and MATLAB MEX entries. No compatibility shim remains.
 
 ## Policy
 
@@ -2691,7 +2691,7 @@ radia-simulink: independent package-owned CPU MEX and Simulink targets
 radia-mcp: `cubit_export_vol` worker (uses radia.cubit_to_netgen)
 ```
 
-The `radia` CPU wheel contains Python/pybind11 artifacts. CPU MEX and Simulink
+The `radia` CPU wheel contains Python/nanobind artifacts. CPU MEX and Simulink
 artifacts belong to `radia-simulink` and follow its own release gate.
 
 ### Prerequisites
@@ -2704,7 +2704,7 @@ artifacts belong to `radia-simulink` and follow its own release gate.
   Unsupported compiler XML edits or environment overrides are not permitted.
 - **Intel MKL** from `python -m pip install mkl-devel`
 - **NGSolve / Netgen** at the exact versions pinned in `pyproject.toml`
-- **Python 3.12** with pybind11
+- **Python 3.12** with nanobind
 
 Physical toolchain installation and a stock tiny-MEX interoperability pass
 establish only that installation's basic interoperability. They do not prove
@@ -2741,7 +2741,7 @@ phase on the build host. The CUDA MEX build is paused for releases.
 ### NGSolve for hosted Windows CI
 
 The hosted Windows native job creates a run-local virtual environment and installs the
-exact `ngsolve`, `netgen-mesher`, `mkl-devel`, pybind11, and Ninja versions for
+exact `ngsolve`, `netgen-mesher`, `mkl-devel`, nanobind, and Ninja versions for
 that job. It derives `NGSOLVE_DIR`, `Netgen_DIR`, and `MKLROOT` from that venv.
 Do not maintain a copied `C:\\NGSolve` tree and do not build against shared
 developer site-packages.
@@ -3290,7 +3290,7 @@ inventory is exposed by the `matlab_radia_mex_contract` MCP tool and by
 
 The bridge is intentionally contract-based:
 
-* Python keeps pybind11 objects and NumPy arrays.
+* Python keeps nanobind objects and NumPy arrays.
 * MATLAB uses MEX handles plus numeric matrices, vectors, and diagnostic
   structs.
 * NGSolve remains the owner of meshes, finite-element spaces, Piola maps,
@@ -3341,7 +3341,7 @@ Windows `libngsolve.dll` has a transitive `python312.dll` dependency. A truly
 Python-DLL-free deployment requires rebuilding NGSolve/Netgen without Python
 support.
 The MCP contract audits retired unsafe constructors and fails if
-`ObjMltExtPgn`, `ObjMltExtRtg`, or `ObjMltExtTri` reappears in pybind11, MEX, or
+`ObjMltExtPgn`, `ObjMltExtRtg`, or `ObjMltExtTri` reappears in the Python bindings, MEX, or
 the legacy C ABI source and export table.
 """
 

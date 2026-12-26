@@ -11,7 +11,7 @@ finite-element spaces, assembly, geometry, orientation, quadrature, and mapped
 evaluation; `ngsolve.bem` owns Helmholtz boundary operators. Radia supplies
 readable analytical scattering references, FEM-BEM/FSI coupling conventions,
 spherical DtN closure, and Lubich convolution quadrature. The references remain
-outside C++/pybind11/MEX so they can judge the numerical path independently.
+outside C++/nanobind/MEX so they can judge the numerical path independently.
 This server does not execute or
 manage MATLAB and does not duplicate the educational MATLAB solver.
 """,

@@ -573,7 +573,7 @@ src/ext/axifem/                          # C++ source (built into the radia whee
   axi_henrotte_diffop.hpp                 # DifferentialOperators (value, gradient)
   axi_henrotte_integrators.{hpp,cpp}      # closed-form K and σ-mass BFI
   q2_henrotte_generated.hpp               # auto-generated, do not edit
-  axifem.cpp                       # pybind11 entry -> radia.axifem
+  axifem.cpp                       # nanobind entry -> radia.axifem
 validation_test/axifem/research/          # runnable research verification assets
   validate_q2_codegen.py                  # closed-form vs Gauss prototype
   q2_henrotte_test_values.json            # numerical reference values
@@ -764,7 +764,7 @@ src/axi_henrotte_fespace.{hpp,cpp}
     + GetDofNrs(NodeId, Array<DofId>&)
     + GetVertexDofNrs / GetEdgeDofNrs / GetFaceDofNrs
 src/axifem.cpp
-    + pybind exports of the new overloads
+    + Python exports of the new overloads
 ```
 
 Test: `validation_test/axifem/research/verification/test_magnetized_sphere.py`

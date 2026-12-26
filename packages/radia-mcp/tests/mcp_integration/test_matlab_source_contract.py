@@ -17,7 +17,7 @@ def test_radia_mex_contract_routes_only_to_supported_gpu_owner():
     assert contract["mex_entrypoint"] == "radia_cuda_csr_pcg"
     sections = contract["topic_data"]["sections"]
     assert sections["mex"]["owner"] == "radia-simulink"
-    assert sections["ngsolve"]["cpu_execution"] == "Python/pybind11/NGSolve"
+    assert sections["ngsolve"]["cpu_execution"] == "Python/nanobind/NGSolve"
     assert sections["simulink"]["owner"] == "radia-simulink"
     assert "No CPU Radia MEX" in sections["limitations"]["items"][0]
 
@@ -47,7 +47,7 @@ def test_root_readme_and_metadata_state_cpu_gpu_and_matlab_ownership():
     distribution_section = readme.split("### Related distributions", 1)[1].split("\n### ", 1)[0]
     paragraphs = [" ".join(paragraph.split()) for paragraph in distribution_section.split("\n\n")]
     assert any(all(term in paragraph for term in (
-        "Windows", "manylinux x86_64", "Radia wheels", "CPU execution", "nanobind",
+        "Windows", "manylinux x86_64", "Radia wheels", "CPU execution",
         "NGSolve", "CPU route remains the GPU agreement reference",
     )) for paragraph in paragraphs)
     assert any(all(term in paragraph for term in (

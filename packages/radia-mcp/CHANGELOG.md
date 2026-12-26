@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Describe Radia's Python bindings as nanobind, matching the next Radia release.
+
 - Define ModelIR 1.2 joint loads with uniform traction over the mesh area.
 
 - Define ModelIR 1.2 frictionless penalty contact for matched triangular faces.

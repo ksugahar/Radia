@@ -69,8 +69,6 @@ def test_missing_sources_never_report_complete_parity(monkeypatch):
     from radia_mcp.matlab import runtime
 
     monkeypatch.setattr(runtime, "_radia_repo_root", lambda: None)
-    monkeypatch.setattr(runtime, "_pybind_public_names", lambda: [])
-    monkeypatch.setattr(runtime, "_pybind_all_top_level_names", lambda: [])
     contract = runtime.matlab_radia_mex_contract("mex")
     assert contract["status"] == "source_unavailable"
     assert contract["parity_status"] == "incomplete"

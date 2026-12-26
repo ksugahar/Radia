@@ -451,7 +451,7 @@ class, and change factory return type to `shared_ptr<AMGPreconditioner>`. This p
 C++ class that overrides virtual methods and is used as a Python preconditioner.
 
 **Lesson**: All ams preconditioner/solver C++ classes that override
-`BaseMatrix::Mult` must be registered with pybind11. Compare: `AMSPreconditioner` was
+`BaseMatrix::Mult` must be registered in the Python bindings (nanobind). Compare: `AMSPreconditioner` was
 registered as `AMSPreconditionerImpl` and worked; `AMGPreconditioner` was not
 registered and failed silently until used in `CGSolver`.
 
@@ -688,8 +688,8 @@ direct stdout redirection (`> log.txt 2>&1`) and check `$?` afterwards.
 
 When NGSolve's BaseVector / SparseMatrix layout changes between minor
 releases, a stale ams compiled against the older NGSolve
-header set will pass type checks at construction (the .pyd's pybind11
-binding accepts whatever pybind11 thinks is a valid argument) but
+header set will pass type checks at construction (the .pyd's
+binding checks the Python type, not the C++ memory layout) but
 crashes at apply time when it walks the C++ vtable layouts.
 
 **Workarounds**:

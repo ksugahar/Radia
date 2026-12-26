@@ -322,15 +322,15 @@ H = nfs.EvaluateStaticMagneticField(obs, use_cpp=True, n_threads=0)
 
 ## When to release the GIL
 
-If the C++ kernel is bound via pybind11 and runs for more than a few
+If the C++ kernel is bound via nanobind and runs for more than a few
 microseconds, release the GIL so other Python threads (e.g. the
 panel GUI) stay responsive:
 
 ```cpp
 m.def("_EquivalenceSourceStaticH",
-    [](py::array_t<double> centroids, ...) {
+    [](ngcore::NumpyArray<double> centroids, ...) {
         // ... unpack args ...
-        py::gil_scoped_release release;        // ← release GIL
+        nb::gil_scoped_release release;        // ← release GIL
         radia::eqsrc::EvaluateStaticH(...);    // C++ runs without GIL
         // GIL re-acquired automatically here
     });

@@ -43,7 +43,7 @@ reviewed safe reload. Root, dependency, entry-point and schema changes require
 reconnecting, not just reloading Python modules.
 
 Native extensions are built locally against the selected Python environment.
-That environment owns NGSolve, Netgen, pybind11, and pip `mkl-devel`. Do not
+That environment owns NGSolve, Netgen, nanobind, and pip `mkl-devel`. Do not
 copy `.pyd`, `.dll`, or `.mex*` files between machines to update an editable
 installation.
 
