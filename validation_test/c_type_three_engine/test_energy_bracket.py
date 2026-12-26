@@ -63,3 +63,6 @@ def test_golden_is_consistent_with_its_own_records(mode):
     assert golden["schema"] == "radia.validation.c-type-energy-bracket-golden.v2"
     assert analyze.summarize(golden["scale"], golden["edge"]) == golden["summary"]
     assert all(golden["summary"]["checks"].values())
+    for record in golden["scale"] + golden["edge"]:     # the upper value is a bound only for one global potential
+        equilibration = record["bracket"]["equilibration"]
+        assert abs(equilibration["reaction_orthogonality_J"]) <= 1e-9 and equilibration["discontinuity_rel"] <= 1e-8

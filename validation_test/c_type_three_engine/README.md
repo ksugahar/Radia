@@ -391,24 +391,24 @@ H_Omega is equilibrated first, because the upper value is a bound only if H_Omeg
 becomes phi_t - Phi_p, with Phi_p the coil field potential projected in the iron at order `--source-order` (default 3), and a
 harmonic lift carries the remaining jump into the air. The solved fields and the lower bound do not change.
 
-The recorded goldens below predate this step: their upper values used the solved -grad phi_t and are not strict bounds.
-Recomputed from the same fields, the 1 mm mesh gives 0.0616 % (nonlinear) and 0.0577 % (linear), so the recorded finest
-widths stand. On that mesh the quadrature orders 6 and 8 agree within 1e-7 J, the seam of the Kelvin sphere contributes about
+Until 2026-12-26 the goldens used the solved -grad phi_t for the upper value, which is not a strict bound. The records were
+evaluated again from the stored fields of the same solves: lower bounds and fields are unchanged, and the finest widths moved
+from 0.0615 % to 0.0616 % (nonlinear) and stayed at 0.0577 % (linear). On the 1 mm mesh the quadrature orders 6 and 8 agree within 1e-7 J, the seam of the Kelvin sphere contributes about
 1e-7 J, and U agrees within 1e-7 J with int r . (J x B_s) over the winding (virial theorem).
 
-The width needs no reference solution. As a check of the recorded values, the scale meshes also integrate w*(H_Omega) directly; it differs from
-the upper bound by at most 1.3 % of the width. The bounds hold up to quadrature, the geometry of the mesh and the solver
+The width needs no reference solution. As a check, every mesh also integrates w*(H_Omega) directly; it differs from
+the upper bound by at most 0.6 % of the width, and by less than 0.1 % of it on the 1 mm mesh. The bounds hold up to quadrature, the geometry of the mesh and the solver
 tolerance. U moves both bounds together and does not enter the width in joules. Its value, 0.118630 J, comes from the
 372,614-tetrahedra mesh at quadrature order 10; other meshes and orders of 10 and above agree within 0.00005 J.
 
 | Mesh (tetrahedra) | Nonlinear, lower / upper (J) | Width | Bz(0) A / Omega (mT) | Linear mu_r = 1000, lower / upper (J) | Width |
 |---|---|---|---|---|---|
-| coarse (23 284) | 1.793606 / 1.832349 | 2.114 % | 249.436 / 249.344 | 1.685652 / 1.721960 | 2.109 % |
-| medium (35 102) | 1.796021 / 1.828585 | 1.781 % | 249.429 / 249.432 | 1.687910 / 1.718579 | 1.785 % |
-| fine (52 170) | 1.798110 / 1.825142 | 1.481 % | 249.414 / 249.432 | 1.689943 / 1.715315 | 1.479 % |
-| finer (91 794) | 1.800879 / 1.820169 | 1.060 % | 249.414 / 249.420 | 1.692551 / 1.710690 | 1.060 % |
-| edge 2 mm (372 614) | 1.807332 / 1.809790 | 0.136 % | 249.411 / 249.394 | 1.698749 / 1.700929 | 0.128 % |
-| edge 1 mm (828 074) | 1.807855 / 1.808968 | **0.0615 %** | 249.419 / 249.397 | 1.699220 / 1.700201 | **0.0577 %** |
+| coarse (23 284) | 1.793606 / 1.842701 | 2.664 % | 249.436 / 249.344 | 1.685652 / 1.723088 | 2.173 % |
+| medium (35 102) | 1.796021 / 1.834199 | 2.081 % | 249.429 / 249.432 | 1.687910 / 1.719256 | 1.823 % |
+| fine (52 170) | 1.798110 / 1.828416 | 1.658 % | 249.414 / 249.432 | 1.689943 / 1.715701 | 1.501 % |
+| finer (91 794) | 1.800879 / 1.821155 | 1.113 % | 249.414 / 249.420 | 1.692551 / 1.710812 | 1.067 % |
+| edge 2 mm (372 614) | 1.807332 / 1.809792 | 0.136 % | 249.411 / 249.394 | 1.698749 / 1.700929 | 0.128 % |
+| edge 1 mm (828 074) | 1.807855 / 1.808969 | **0.0616 %** | 249.419 / 249.397 | 1.699220 / 1.700201 | **0.0577 %** |
 
 All fields are order 2. The last two meshes add `--edge-size` to `build_cubit_meshes.py`, which refines along the sharp
 iron edges. Uniform refinement alone is slow because the error sits at those edges. The bounds cover the coenergy only,
