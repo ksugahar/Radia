@@ -50,17 +50,21 @@ def validate_finite_strain(stage):
 def _thermal_strain_refusal(prims, materials, plane_stress):
     if plane_stress:
         return "thermal strain requires three dimensions, plane strain or axisymmetry"
-    properties = {
-        material.GetPath().AppendProperty(name)
-        for material in materials if material
-        for name in ("material:thermalExpansionCoefficient",
-                     "material:thermalExpansionCoefficientTensor",
-                     "elastic:youngModulus", "elastic:poissonRatio", "elastic:stiffnessTensor")
+    tabulated = {
+        path for prim in prims
+        if prim.HasAPI("PropertyTableAPI") and _value(prim, "table:independentQuantity") == "temperature"
+        for path in _targets(prim, "table:dependentProperty")
     }
-    if any(prim.HasAPI("PropertyTableAPI")
-           and _value(prim, "table:independentQuantity") == "temperature"
-           and properties.intersection(_targets(prim, "table:dependentProperty"))
-           for prim in prims):
+
+    def depends_on_temperature(*names):
+        return any(material.GetPath().AppendProperty(name) in tabulated
+                   for material in materials if material for name in names)
+
+    expansion = ("material:thermalExpansionCoefficient", "material:thermalExpansionCoefficientTensor")
+    expands = depends_on_temperature(*expansion) or any(_has_expansion(material) for material in materials)
+    if not expands and any(_value(material, "prony:shiftLaw") not in (None, "none") for material in materials):
+        return None  # Temperature acts through the shift factor alone.
+    if depends_on_temperature(*expansion, "elastic:youngModulus", "elastic:poissonRatio", "elastic:stiffnessTensor"):
         return "thermal strain requires constant expansion and elastic coefficients"
     for material in materials:
         tensor = _value(material, "material:thermalExpansionCoefficientTensor")
@@ -70,15 +74,17 @@ def _thermal_strain_refusal(prims, materials, plane_stress):
             return "thermal strain requires temperature-independent elastic stiffness"
         if _value(material, "elastic:stiffnessTensor") is not None:
             return "thermal strain requires isotropic elastic stiffness"
-    prony = [material for material in materials
-             if _value(material, "prony:deviatoricRatios") is not None
-             or _value(material, "prony:shiftLaw") not in (None, "none")]
-    if prony and any(_value(material, "material:thermalExpansionCoefficient") for material in materials):
-        return "thermal strain with nonzero expansion is incompatible with Prony materials"
-    if prony and not any(_value(material, "prony:shiftLaw") not in (None, "none")
-                         for material in prony):
-        return "temperature with Prony materials requires a temperature-dependent shift law"
+    if any(_value(material, "prony:deviatoricRatios") is not None
+           or _value(material, "prony:shiftLaw") not in (None, "none") for material in materials):
+        return ("thermal strain with nonzero expansion is incompatible with Prony materials" if expands
+                else "temperature with Prony materials requires a temperature-dependent shift law")
     return None
+
+
+def _has_expansion(material):
+    coefficient = _value(material, "material:thermalExpansionCoefficient")
+    tensor = _value(material, "material:thermalExpansionCoefficientTensor")
+    return bool(coefficient) or (tensor is not None and any(value for row in tensor for value in row))
 
 
 def _validate_strain_region(stage, region, name):

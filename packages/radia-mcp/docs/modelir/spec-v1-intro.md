@@ -2440,7 +2440,9 @@ and curved eight-node quadrilaterals in planar elasticity and piezoelectricity,
 in plane stress or plane strain. Stiffness uses the small-strain BᵀCB
 integrand with elementwise constant isotropic or anisotropic stiffness.
 The single-field and coupled-pair piezoelectric terms follow the same
-allocation of stiffness rules as for `four_point`. The reader states the
+allocation of stiffness rules as for `four_point`. An electrostatic field
+on the same element shape accepts the stiffness rule for grad v · ε grad φ,
+so the electric half of a pair can state it. The reader states the
 rule for thermal strain loads. A field with a finite-strain law refuses
 this stiffness rule. The mass rule is independent of the strain law and
 requires a frequency, eigenfrequency or transient study using the field.
@@ -2926,9 +2928,9 @@ is the usual plane-stress stiffness and
 area times the authored undeformed thickness throughout equilibrium.
 Prony materials are excluded in plane stress.
 
-With a temperature coupling, an imported temperature load,
-`study:mechanicalConstantTemperature = true`, or `study:loadStepTemperatures`,
-the law uses e_th = alpha (T - T0) I, S = C : (E - e_th), and
+Thermal strain enters with a temperature coupling, an imported temperature load,
+`study:mechanicalConstantTemperature = true` or `study:loadStepTemperatures`.
+The law then uses e_th = alpha (T - T0) I, S = C : (E - e_th), and
 W = (E - e_th) : C : (E - e_th) / 2 per undeformed volume. Use the
 existing stress-free temperature T0 and evaluate T at the points used for
 S : δE. The consistent geometric tangent includes the thermal contribution
@@ -2936,19 +2938,19 @@ to S, including in eigenfrequency analysis about the deformed state.
 In plane strain E33 is zero and thermal strain contributes to S33. In
 axisymmetry thermal strain contributes to the hoop stress.
 
-A temperature load requires three dimensions, plane strain or axisymmetry,
+Thermal strain requires three dimensions, plane strain or axisymmetry,
 constant isotropic elastic coefficients and constant scalar thermal
 expansion. It is incompatible with a nonzero thermal expansion tensor,
 temperature tables of expansion or elastic coefficients, and
 `elastic:stiffnessTemperatureValues`.
 
-Shells, plates,
-initial strain, initial stress and combinations with hyperelasticity,
+Shells, plates, initial strain, initial stress and combinations with hyperelasticity,
 plasticity or creep are excluded. For a Prony material, the same hereditary
 update uses \(S_0=C:E\) and the ordinary trace of \(E\) in the undeformed
-frame to obtain the second Piola–Kirchhoff stress. With a Prony material, temperature requires zero or absent thermal
-expansion in all region materials and a temperature-dependent shift law
-in at least one region material. Thermoelastic damping remains excluded.
+frame to obtain the second Piola–Kirchhoff stress. With a Prony material,
+temperature acts only through the shift factor. It requires a shift law
+other than `none` in at least one region material and zero or absent
+thermal expansion in all of them. Thermoelastic damping remains excluded.
 
 A study using the field must state `study:geometricNonlinearity = true`.
 For eigenfrequency analysis about a deformed state, this requirement

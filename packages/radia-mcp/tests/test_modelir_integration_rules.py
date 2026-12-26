@@ -516,8 +516,9 @@ def test_stiffness_rule_refuses_authored_contradiction(rule, fact):
     ("elastic", "planar", "tri6", "transient", "expected quad8"),
     ("elastic", "axisymmetric", "quad8", "transient", "expected planar"),
     ("elastic", "three_dimensional", "quad8", "transient", "expected planar"),
-    ("thermal", "planar", "quad8", "transient", "expected elastic or piezoelectric"),
+    ("thermal", "planar", "quad8", "transient", "expected one of elastic"),
     ("elastic", "planar", "quad8", "stationary", None),
+    ("electrostatic", "planar", "quad8", "transient", None),
 ])
 def test_gauss_3x3_context(attribute, formulation, space, cell, study_kind, error):
     from test_modelir_acoustic_laws import api, record, round_trip
@@ -537,6 +538,8 @@ def test_gauss_3x3_context(attribute, formulation, space, cell, study_kind, erro
     assert not scan_names(stage)["rejected"]
     if study_kind == "stationary" and attribute == "field:massQuadrature":
         error = "requires a frequency"
+    if formulation == "electrostatic" and attribute == "field:massQuadrature":
+        error = "expected one of elastic"
     if error:
         with pytest.raises(ValueError, match=error):
             validate_field_geometry(stage)

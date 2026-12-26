@@ -337,8 +337,9 @@ def _validate_seven_point(field, name, formulation, study_kinds):
 
 def _validate_gauss_3x3(field, name, formulation, study_kinds, prims):
     mass = name == "field:massQuadrature"
-    if formulation not in (None, *_STRUCTURAL):
-        _fail(field, name, f"got formulation {formulation!r}; expected elastic or piezoelectric")
+    allowed = _STRUCTURAL if mass else _STRUCTURAL + FORMULATIONS_BY_PHYSICS["electrostatics"]
+    if formulation not in (None, *allowed):
+        _fail(field, name, f"got formulation {formulation!r}; expected one of {', '.join(allowed)}")
     space = _value(_model_space(field), "space:kind")
     if space not in (None, "planar"):
         _fail(field, name, f"got space {space!r}; expected planar")

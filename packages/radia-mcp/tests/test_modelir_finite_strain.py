@@ -288,7 +288,6 @@ def test_curved_triangle_edge_midpoint_force_is_energy_gradient():
     np.testing.assert_allclose(force, numerical, rtol=1e-7, atol=1e-9)
 
 
-
 @pytest.mark.parametrize("route,value", [
     ("study:loadStepTemperatures", [300.]),
     ("study:mechanicalConstantTemperature", True),
@@ -338,6 +337,22 @@ def test_temperature_material_refusals(name, value, schema, reason):
     validate_finite_strain(stage)
     study.GetAttribute("study:mechanicalConstantTemperature").Set(True)
     with pytest.raises(ValueError, match=reason):
+        validate_finite_strain(stage)
+
+
+def test_temperature_through_shift_factor_keeps_elastic_choices():
+    stage, _, study = strain_record()
+    api(stage, "SolidRegion", "RegionAPI", targets=[("region:material", ["/Model/Mat"])])
+    api(stage, "Mat", "MaterialAPI")
+    api(stage, "Mat", "ElasticMaterialAPI", [("elastic:stiffnessTensor", [1.] * 21)])
+    material = api(stage, "Mat", "PronyViscoelasticAPI", [("prony:shiftLaw", "wlf")])
+    study.GetAttribute("study:mechanicalConstantTemperature").Set(True)
+    validate_finite_strain(stage)
+    material.GetAttribute("material:thermalExpansionCoefficient").Set(1e-5)
+    with pytest.raises(ValueError, match="isotropic elastic stiffness"):
+        validate_finite_strain(stage)
+    material.GetAttribute("elastic:stiffnessTensor").Clear()
+    with pytest.raises(ValueError, match="Prony materials"):
         validate_finite_strain(stage)
 
 
