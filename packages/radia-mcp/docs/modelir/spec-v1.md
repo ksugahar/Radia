@@ -2551,6 +2551,12 @@ are given below for a < b and k = 0, 1.
 | 4 | h_k L_3 w_12 and h_k L_1 w_23 |
 | 6 | h_0 h_1 w_ab and L_a L_b grad z |
 
+Map the reference prism to physical space by x = Σₐ Σₖ Lₐ hₖ Xₐₖ,
+where Xₐₖ is the physical vertex at triangle vertex a and axial end k.
+Use the affine vertex map on a tetrahedron. Map the reference functions
+by the covariant transformation J⁻ᵀ, where J is the derivative of the
+corresponding map. Use that map’s Jacobian determinant for quadrature.
+
 The prism space contains the gradients of the 15-node functions and has
 14 independent curls. Both cell shapes have two unknowns per edge and
 two per face, and share the same eight tangential functions on a triangle.
@@ -2558,8 +2564,12 @@ Tangential components are continuous between cells. The two functions of a
 face depend on the vertex numbering, so adjacent cells use one global vertex
 order. On each triangle take L_c w_ab and L_a w_bc with a < b < c in that
 order, separately for the two triangles of a prism. On a quadrilateral, the
-direction of h_0 h_1 w_ab and L_a L_b grad z along the face follows from its
-vertex with the lowest global number. This convention does not change the space.
+function h_0 h_1 w_ab belongs to the pair of opposite triangle edges,
+and L_a L_b grad z belongs to the pair of opposite axial edges. Join
+functions associated with the same pair across adjacent cells, including
+where one cell’s axial direction is the other cell’s triangle direction.
+Orient each function along the edge of its pair leaving the face vertex
+with the lowest global number.
 
 Outside conductors the gradient part of A is undetermined. The reader chooses
 and states a gauge that leaves B unchanged. It may, for example, remove the
