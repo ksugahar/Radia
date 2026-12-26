@@ -2354,6 +2354,8 @@ sheet, and the term does not vanish for a sheet with the permeability of its
 surroundings. The rule leaves out the energy of the tangential field in the
 sheet. This is a choice of the approximation, and a reader does not add it.
 The sheet current K loads the field by the surface integral of K dot v.
+Magnetic energy, and an inductance derived from it, include the sheet energy:
+half the surface integral of (t/mu_s)(n dot curl A)^2.
 
 The relation is verified for vacuum permeability mu_s = mu0 and sheets with
 volume elements on both sides. A reader refuses other or missing
