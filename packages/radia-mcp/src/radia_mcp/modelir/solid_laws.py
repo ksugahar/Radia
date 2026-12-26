@@ -2,9 +2,53 @@
 
 from math import hypot, isfinite
 
+import numpy as np
+
+from .exterior import bound_element_kinds
 from .laws import _STRUCTURAL, _attribute_number, _fail, _model_space, _prim, _require_fields, _targets, _token, _value, _vector
 from .materials import FORMULATIONS_BY_PHYSICS
 from .registration import require_schema_registration
+
+
+def _mean_motion_samples(points, weights, point):
+    points = np.asarray(points, dtype=float)
+    point = np.asarray(point, dtype=float)
+    weights = np.asarray(weights, dtype=float)
+    if (point.shape != (3,) or points.shape != (weights.size, 3)
+            or weights.ndim != 1 or not np.all(np.isfinite(points))
+            or not np.all(np.isfinite(point))
+            or not np.all(np.isfinite(weights)) or np.any(weights <= 0)):
+        raise ValueError("requires finite three-dimensional points and positive finite weights")
+    return points - point, weights
+
+
+def mean_motion(points, weights, point, displacements):
+    """Fit the translation at point and small rotation by weighted least squares."""
+    offsets, weights = _mean_motion_samples(points, weights, point)
+    displacements = np.asarray(displacements, dtype=float)
+    if displacements.shape != offsets.shape or not np.all(np.isfinite(displacements)):
+        raise ValueError("requires a finite three-component displacement at each point")
+    if len(offsets) < 3:
+        raise ValueError("requires at least three noncollinear quadrature points")
+    center = np.average(offsets, axis=0, weights=weights)
+    mean = np.average(displacements, axis=0, weights=weights)
+    basis = np.cross(np.eye(3), (offsets - center)[:, None, :]).transpose(0, 2, 1)
+    scale = np.sqrt(weights)[:, None]
+    rotation, _, rank, _ = np.linalg.lstsq(
+        (basis * scale[:, :, None]).reshape(-1, 3),
+        ((displacements - mean) * scale).ravel(), rcond=None,
+    )
+    if rank != 3:
+        raise ValueError("requires at least three noncollinear quadrature points")
+    return mean - np.cross(rotation, center), rotation
+
+
+def mean_motion_forces(points, weights, point, a, b):
+    """Return weighted point forces for traction coefficients a and b."""
+    offsets, weights = _mean_motion_samples(points, weights, point)
+    if not _vector(a) or not _vector(b):
+        raise ValueError("requires two finite three-component traction coefficients")
+    return weights[:, None] * (a + np.cross(b, offsets))
 
 
 def joint_load_forces(primary, secondary, force):
@@ -120,13 +164,50 @@ def _rigid_coupling(stage, boundary, studies):
             continue
         if not _vector(_value(boundary, "boundary:remotePoint")):
             _fail(boundary, "boundary:remotePoint", "requires a finite point")
-        space = _model_space(field)
-        if _value(space, "space:kind") not in (None, "three_dimensional"):
-            _fail(boundary, "boundary:kind", "rigid_coupling requires three_dimensional space")
-        for study in studies:
-            selected = _targets(study, "study:fields")
-            if (not selected or path in selected) and _value(study, "study:geometricNonlinearity") is True:
-                _fail(study, "study:geometricNonlinearity", "incompatible with rigid_coupling")
+        _check_linear_support(boundary, field, path, studies, "rigid_coupling")
+
+
+def _check_linear_support(boundary, field, path, studies, kind):
+    if _value(_model_space(field), "space:kind") not in (None, "three_dimensional"):
+        _fail(boundary, "boundary:kind", f"{kind} requires three_dimensional space")
+    for study in studies:
+        selected = _targets(study, "study:fields")
+        if (not selected or path in selected) and _value(study, "study:geometricNonlinearity") is True:
+            _fail(study, "study:geometricNonlinearity", f"incompatible with {kind}")
+
+
+def _remote_mean_support(stage, boundary, studies, *, current_rules):
+    kind = _value(boundary, "boundary:kind")
+    quadrature = "boundary:remoteMeanQuadrature"
+    rule = _value(boundary, quadrature)
+    if rule is not None:
+        _token(boundary, quadrature, ("edge_midpoints",))
+        if kind != "remote_displacement":
+            _fail(boundary, quadrature, "requires boundary:kind remote_displacement")
+    if kind != "remote_displacement":
+        return
+    for name in ("boundary:remoteTranslationMask", "boundary:remoteRotationMask"):
+        mask = _value(boundary, name)
+        if mask is not None and len(mask) != 3:
+            _fail(boundary, name, "requires three entries")
+    for name in ("boundary:remotePoint", "boundary:remoteDisplacement"):
+        value = _value(boundary, name)
+        if (value is not None or (rule is not None and name == "boundary:remotePoint")) and not _vector(value):
+            _fail(boundary, name, "requires a finite three-component vector")
+    if not current_rules and rule is None:
+        return
+    if rule is not None:
+        supports = set(_targets(boundary, "boundary:supports"))
+        kinds = bound_element_kinds(stage.Traverse(), supports, surface=True)
+        if kinds - {"tri6"}:
+            _fail(boundary, quadrature, f"got support element kinds {sorted(kinds)}, expected tri6")
+    if _value(_model_space(boundary), "space:kind") not in (None, "three_dimensional"):
+        _fail(boundary, "boundary:kind", "remote_displacement requires three_dimensional space")
+    for path in _targets(boundary, "boundary:field"):
+        field = _prim(stage, path)
+        if _value(field, "field:formulation") not in (None, "elastic"):
+            _fail(boundary, "boundary:field", "remote_displacement requires an elastic field")
+        _check_linear_support(boundary, field, path, studies, kind)
 
 
 def _buckling_linearization(study):
@@ -235,6 +316,7 @@ def validate_solid_laws(stage):
             _buckling_linearization(study)
     for prim in prims:
         _initial_acceleration(stage, prim, studies)
+        _remote_mean_support(stage, prim, studies, current_rules=current_rules)
         if _value(prim, "boundary:pairedSpringLaw") is not None:
             _paired_spring(stage, prim)
         if current_rules and _value(prim, "boundary:kind") == "rigid_coupling":

@@ -269,6 +269,7 @@ BoundaryConditionAPI.boundary:resultStep
 BoundaryConditionAPI.boundary:resultTime
 BoundaryConditionAPI.boundary:remoteForce
 BoundaryConditionAPI.boundary:remoteDisplacement
+BoundaryConditionAPI.boundary:remoteMeanQuadrature
 BoundaryConditionAPI.boundary:remoteTranslationMask
 BoundaryConditionAPI.boundary:remoteRotationMask
 BoundaryConditionAPI.boundary:remotePoint

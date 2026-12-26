@@ -1410,6 +1410,40 @@ default is zero. The support reactions balance the resultant force and
 the moment about p. If an eigenfrequency study has a remote force without
 stated prestress, the reader reports that the force is omitted from the result.
 
+## Mean-motion support
+
+From ModelIR 1.2.0, all supports of one elastic `remote_displacement` record
+form one undeformed surface S. With finite `boundary:remotePoint` p, the
+translation t at p and the small rotation r minimise
+∫ₛ |u(x) − (t + r × (x − p))|² dA. Changing p changes the point at which t
+is expressed and preserves the fitted rigid motion. The surface can still
+deform. Each record defines a separate condition.
+
+The translation and rotation masks (`boundary:remoteTranslationMask` and
+`boundary:remoteRotationMask`) each have three entries. True prescribes the
+corresponding component of t to `boundary:remoteDisplacement` or the
+corresponding component of r to zero. False leaves that component free.
+Nonzero prescribed rotation is undefined. A reader refuses a missing mask
+or a true translation entry with missing displacement.
+
+The support traction has the adjoint form a + b × (x − p), where a and b are
+constant vectors. Its resultant does work with t and its moment about p does
+work with r. Each free translation component has zero resultant unless it
+balances the optional `boundary:remoteForce` applied at p. Each free rotation
+component has zero moment about p. Force on a prescribed translation leaves
+the displacement unchanged and the reader reports any such nonzero force.
+
+`boundary:remoteMeanQuadrature = edge_midpoints` uses the same three reference
+edge midpoints on each flat six-node triangle for the fit and the traction.
+Each point has weight one sixth of the local surface Jacobian, equal to a
+third of the face area. A reader refuses curved faces and other shapes under
+this rule. The reader states its rule when the attribute is absent.
+`field:surfaceQuadrature` does not govern this condition.
+
+The condition requires three-dimensional space and at least three
+noncollinear quadrature points. It is incompatible with
+`study:geometricNonlinearity = true`.
+
 ## Equal displacement
 
 In ModelIR 1.2, on `fixed_displacement`, each true entry of
@@ -3515,6 +3549,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:resultTime` | double | s | Optional | — | — | Result time |
 | `boundary:remoteForce` | double3 | N | Optional | — | — | Remote force |
 | `boundary:remoteDisplacement` | double3 | m | Optional | — | — | Remote displacement |
+| `boundary:remoteMeanQuadrature` | token | — | Optional | — | `edge_midpoints` | Quadrature for the surface mean-motion fit and traction. |
 | `boundary:remoteTranslationMask` | bool[] | — | Optional | — | — | Remote translation mask |
 | `boundary:remoteRotationMask` | bool[] | — | Optional | — | — | Remote rotation mask |
 | `boundary:remotePoint` | point3d | m | Optional | — | — | Remote point |

@@ -278,3 +278,130 @@ def test_buckling_unspecified(buckling):
     stage, _ = buckling
     require_known_names(stage)
     validate_laws(stage)
+
+
+@pytest.fixture
+def mean_support(rigid):
+    stage, boundary = rigid
+    assert stage.GetPrimAtPath("/Model/Static").GetAttribute("study:inertiaRelief").Clear()
+    assert boundary.GetAttribute("boundary:kind").Set("remote_displacement")
+    assert boundary.GetAttribute("boundary:remoteMeanQuadrature").Set("edge_midpoints")
+    binding = stage.DefinePrim("/Model/FaceBinding", "Scope")
+    assert binding.AddAppliedSchema("GeometryBindingAPI")
+    assert binding.GetRelationship("geometry:body").SetTargets(["/Model/Support"])
+    assert binding.GetAttribute("geometry:elementKind").Set("tri6")
+    return stage, boundary, binding
+
+
+def test_mean_support_and_missing_facts(mean_support):
+    stage, boundary, binding = mean_support
+    for mask in ("remoteTranslationMask", "remoteRotationMask"):
+        assert boundary.GetAttribute("boundary:" + mask).Set([True, False, True])
+    assert boundary.GetAttribute("boundary:remoteDisplacement").Set(Gf.Vec3d(1, 0, 2))
+    require_known_names(stage)
+    validate_laws(stage)
+    assert boundary.GetAttribute("boundary:remoteDisplacement").Clear()
+    validate_laws(stage)
+    assert boundary.GetAttribute("boundary:remoteRotationMask").Clear()
+    assert boundary.GetAttribute("boundary:remoteTranslationMask").Clear()
+    assert binding.GetAttribute("geometry:elementKind").Clear()
+    validate_laws(stage)
+
+
+@pytest.mark.parametrize("name,value", [
+    ("remoteMeanQuadrature", "other"),
+    ("kind", "fixed_displacement"),
+    ("remoteTranslationMask", [True]),
+    ("remoteRotationMask", [True] * 4),
+    ("remotePoint", None),
+    ("remotePoint", Gf.Vec3d(float("inf"), 0, 0)),
+    ("remoteDisplacement", Gf.Vec3d(0, float("nan"), 0)),
+])
+def test_mean_support_attribute_refusals(mean_support, name, value):
+    stage, boundary, _ = mean_support
+    attr = boundary.GetAttribute("boundary:" + name)
+    assert attr.Clear() if value is None else attr.Set(value)
+    expected = "remoteMeanQuadrature" if name == "kind" else name
+    with pytest.raises(ValueError, match="boundary:" + expected):
+        validate_laws(stage)
+    if name in ("remoteTranslationMask", "remoteRotationMask", "remotePoint", "remoteDisplacement"):
+        stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.1.0")
+        assert boundary.RemoveProperty("boundary:remoteMeanQuadrature")
+        if value is None:
+            validate_laws(stage)
+        else:
+            with pytest.raises(ValueError, match="boundary:" + expected):
+                validate_laws(stage)
+
+
+@pytest.mark.parametrize("case,match", [
+    ("planar", "three_dimensional"), ("axisymmetric", "three_dimensional"),
+    ("nonlinear", "geometricNonlinearity"), ("field", "boundary:field"),
+    ("shape", "expected tri6"),
+])
+def test_mean_support_context_refusals(mean_support, case, match):
+    stage, boundary, binding = mean_support
+    root = stage.GetDefaultPrim()
+    if case in ("planar", "axisymmetric"):
+        assert root.AddAppliedSchema("ModelSpaceAPI")
+        assert root.GetAttribute("space:kind").Set(case)
+    elif case == "nonlinear":
+        assert stage.GetPrimAtPath("/Model/Static").GetAttribute("study:geometricNonlinearity").Set(True)
+    elif case == "field":
+        assert boundary.GetRelationship("boundary:field").SetTargets(["/Model/Acoustic"])
+    else:
+        assert binding.GetAttribute("geometry:elementKind").Set("tri3")
+    with pytest.raises(ValueError, match=match):
+        validate_laws(stage)
+    assert root.GetAttribute("model:irVersion").Set("1.1.0")
+    with pytest.raises(ValueError, match="boundary:remoteMeanQuadrature"):
+        require_known_names(stage)
+    assert boundary.RemoveProperty("boundary:remoteMeanQuadrature")
+    require_known_names(stage)
+    validate_laws(stage)
+
+
+def test_solve_refuses_mean_support_rule(mean_support, monkeypatch, tmp_path):
+    stage, _, _ = mean_support
+    assert_solve_refusal(monkeypatch, tmp_path, stage, "boundary:remoteMeanQuadrature=edge_midpoints")
+
+
+@pytest.fixture
+def quadrature_samples():
+    # Edge midpoints of triangles with areas 1/2 and 2.
+    points = np.array([[.5, 0, 0], [.5, .5, 0], [0, .5, 0],
+                       [3, 0, 0], [3, 1, 0], [2, 1, 0]])
+    return points, np.repeat([1/6, 2/3], 3)
+
+
+def test_mean_motion_recovers_rigid_motion(quadrature_samples):
+    from radia_mcp.modelir.solid_laws import mean_motion
+
+    points, weights = quadrature_samples
+    translation, rotation = np.array([2., -1., 3.]), np.array([.3, .2, -.4])
+    u = translation + np.cross(rotation, points)
+    for point in ([0, 0, 0], [4, 2, -3]):
+        t, r = mean_motion(points, weights, point, u)
+        assert r == pytest.approx(rotation)
+        assert t == pytest.approx(translation + np.cross(rotation, point))
+        assert t + np.cross(r, points - point) == pytest.approx(u)
+    with pytest.raises(ValueError, match="noncollinear"):
+        mean_motion(np.outer(np.arange(6), [1, 2, 3]), weights, [0, 0, 0], u)
+
+
+def test_mean_motion_virtual_work_and_resultant(quadrature_samples):
+    from radia_mcp.modelir.solid_laws import mean_motion, mean_motion_forces
+
+    points, weights = quadrature_samples
+    point = np.array([1., -2., 3.])
+    u = points**2
+    traction, slope = np.array([1., 2., 4.]), np.array([3., -1., 2.])
+    t, r = mean_motion(points, weights, point, u)
+    forces = mean_motion_forces(points, weights, point, traction, slope)
+    a = sum(forces)
+    b = sum(np.cross(points - point, forces))
+    assert a @ t + b @ r == pytest.approx(np.sum(forces * u))
+    first_moment = sum(w * (x - point) for x, w in zip(points, weights))
+    assert a == pytest.approx(traction * sum(weights) + np.cross(slope, first_moment))
+    equal_t, _ = mean_motion(points, np.ones(len(points)), point, u)
+    assert t != pytest.approx(equal_t)

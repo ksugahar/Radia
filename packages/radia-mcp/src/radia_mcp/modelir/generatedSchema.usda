@@ -736,6 +736,10 @@ class "BoundaryConditionAPI"
     double3 boundary:remoteDisplacement (
         customData = { string unit = "m" }
     )
+    token boundary:remoteMeanQuadrature (
+        allowedTokens = ["edge_midpoints"]
+        doc = "Quadrature for the surface mean-motion fit and traction."
+    )
     bool[] boundary:remoteTranslationMask
     bool[] boundary:remoteRotationMask
     point3d boundary:remotePoint (
