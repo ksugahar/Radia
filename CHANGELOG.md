@@ -14,7 +14,7 @@
 - Build the matrix of distorted HEX meshes faster on the CPU, with the same rules: about 18 times at order 1 (216 elements) and 1.4 times at order 2 (125 elements) in the compared cases.
 - The pair rules of the HEX charge Gram take at most 16 points per dimension. Remove the diagnostic variable `RADIA_HDIV_HEX_GLPAIR_W_N`.
 - Fix the gradient of flat TET meshes on such faces: it raises instead of returning a value.
-- Solve nonlinear mixed Omega problems faster and with less memory: about 25 to 38 % less time and 30 % less peak memory in the compared cases, with the same field. The change of B is computed only where the residual has converged (`relative_B_change` is `None` in the other rows of the history), and the matching trace is eliminated with sparse matrices of NGSolve instead of SciPy.
+- Solve nonlinear mixed Omega problems faster and with less memory: about 25 to 38 % less time and 30 % less peak memory in the compared cases, with the same field, and faster still with a Kelvin exterior on the CPU, where the linear part is assembled once. The change of B is computed only where the residual has converged and for the last step (`relative_B_change` is `None` in the other rows of the history), and the matching trace is eliminated with sparse matrices of NGSolve instead of SciPy.
 
 ## 5.8.1
 

@@ -86,6 +86,9 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
     tangent and its preconditioner on the device. The constitutive tensor is evaluated
     at the quadrature points on the host and crosses as coefficient data; the nonlinear
     residual stays a host quadrature evaluation with no matrix. There is no fallback.
+    History and progress callbacks report None for accepted steps that skip
+    the field-change measurement. The summary measures the last accepted step
+    even if its history entry was emitted before that measurement.
     """
     if inverse != "sparsecholesky":
         raise ValueError("direct FE solves require inverse='sparsecholesky'")
@@ -204,12 +207,18 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
     energy = ng.SymbolicEnergy(correction.Compile(), definedon=selector,
                                bonus_intorder=material_bonus_intorder)
     residual_form = tangent
+    constant_residual = None
+    if Backend == "cpu" and kelvin and not condense_matching_trace:
+        constant_residual = tangent
+        constant_residual.Assemble()
+        residual_form = ng.BilinearForm(fes, symmetric=True)
     residual_form += energy
     if Backend == "cpu":
         from ._isotropic_newton import radial_hessian_form
 
         tangent = ng.BilinearForm(fes, symmetric=True)
-        for integrator in residual_form.integrators[:-1]:
+        for integrator in (constant_residual.integrators if constant_residual is not None
+                           else residual_form.integrators[:-1]):
             tangent += integrator
         state = -ng.grad(solution if condense_matching_trace else solution.components[1])
         constitutive = radial_hessian_form(
@@ -227,6 +236,8 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
 
     def evaluate(vector):
         residual_form.Apply(vector, residual)
+        if constant_residual is not None:
+            residual.data += constant_residual.mat * vector
         residual.data -= rhs
         value = float(np.linalg.norm(residual.FV().NumPy()[free]))
         if not math.isfinite(value):
@@ -254,6 +265,19 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
     physical_mu = mesh.MaterialCF({name: secant for name in nonlinear}, default=result["mu_cf"])
     field_b = physical_mu * field_h
     previous = ng.GridFunction(fes)
+    last_step_unmeasured = False
+
+    def measure_field_change():
+        before_h = -ng.grad(previous if condense_matching_trace else previous.components[1])
+        before_mag = ng.sqrt(ng.InnerProduct(before_h, before_h) + 1e-24)
+        before_b = (b_of(before_mag) / before_mag * before_h).Compile()
+        delta = (iron_b - before_b).Compile()
+        numerator = float(ng.Integrate(ng.InnerProduct(delta, delta), mesh,
+                                      definedon=selector, order=integration_order))
+        denominator = float(ng.Integrate(ng.InnerProduct(iron_b, iron_b), mesh,
+                                        definedon=selector, order=integration_order))
+        return math.sqrt(max(numerator, 0.) / max(denominator, 1e-60))
+
     reason = "iteration limit"
     trace_factor_cache = {}
     device = None
@@ -349,20 +373,11 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
         t0 = time.perf_counter()
         residual_relative = trial_norm / reference_norm
         check_field_change = residual_relative <= residual_tolerance
-        if check_field_change:
-            previous.vec.data = solution.vec
-            before_h = -ng.grad(previous if condense_matching_trace else previous.components[1])
-            before_mag = ng.sqrt(ng.InnerProduct(before_h, before_h) + 1e-24)
-            before_b = (b_of(before_mag) / before_mag * before_h).Compile()
+        previous.vec.data = solution.vec
         solution.vec.data = trial
         norm = trial_norm
-        if check_field_change:
-            delta = (iron_b - before_b).Compile()
-            numerator = float(ng.Integrate(ng.InnerProduct(delta, delta), mesh,
-                                          definedon=selector, order=integration_order))
-            denominator = float(ng.Integrate(ng.InnerProduct(iron_b, iron_b), mesh,
-                                            definedon=selector, order=integration_order))
-            relative_change = math.sqrt(max(numerator, 0.) / max(denominator, 1e-60))
+        last_step_unmeasured = not check_field_change
+        relative_change = measure_field_change() if check_field_change else None
         row["field_change_s"] = time.perf_counter() - t0
         row.update(residual_relative=residual_relative,
                    relative_B_change=relative_change if check_field_change else None)
@@ -370,6 +385,9 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
         if progress_callback is not None:
             progress_callback(dict(row))
         converged = check_field_change and relative_change <= tolerance
+
+    if last_step_unmeasured:
+        relative_change = measure_field_change()
 
     stats = dict(method="quadrature_pchip_newton", material_sampling="integration_point",
                  matching_trace_condensed=bool(condense_matching_trace), linear_solver=linear_solver,

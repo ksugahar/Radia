@@ -750,15 +750,54 @@ def test_sparse_direct_saddle_solve_satisfies_original_system(order):
     entries = assembled.tocoo()
     primal_end = fes.Range(2).start
     is_primal = (entries.row < primal_end) & (entries.col < primal_end)
+    class SpaceWithFreeMask:
+        def __init__(self, space):
+            self.space = space
+            self.mask = space.FreeDofs()
+
+        def __getattr__(self, name):
+            return getattr(self.space, name)
+
+        def FreeDofs(self):
+            return self.mask
+
+    symmetric_form = ng.BilinearForm(fes, symmetric=True, symmetric_storage=True)
+    for integrator in result["system"]["bilinear_form"].integrators:
+        symmetric_form += integrator
+    with ng.TaskManager():
+        symmetric_form.Assemble()
+    symmetric_matrix = symmetric_form.mat
+    assert isinstance(symmetric_matrix, RealSparseMatrixType(symmetric=True))
+    symmetric_rows, symmetric_cols, symmetric_values = map(np.asarray, symmetric_matrix.COO())
+    symmetric_values = symmetric_values.copy()
+    symmetric_primal = (symmetric_rows < primal_end) & (symmetric_cols < primal_end)
+    space = SpaceWithFreeMask(fes)
     cache = {}
-    for primal_scale, trace_scale in ((1., 1.), (2., 1.), (.5, 3.)):
-        scaled = entries.data * np.where(is_primal, primal_scale, trace_scale)
-        changed = RealSparseMatrixType().CreateFromCOO(
-            entries.row, entries.col, scaled, *assembled.shape)
+    for index, (primal_scale, trace_scale, symmetric) in enumerate(
+            ((1., 1., False), (2., 1., True), (.5, 3., False), (.5, 3., True))):
+        if index == 2:
+            constrained = next(int(d) for d in np.flatnonzero(free[:primal_end])
+                               if not np.any((entries.row >= primal_end) & (entries.col == d)))
+            space.mask[constrained] = False
+            free[constrained] = False
+            exact.FV().NumPy()[constrained] = 0.
+        if symmetric:
+            symmetric_matrix.AsVector().FV().NumPy()[:] = (
+                symmetric_values * np.where(symmetric_primal, primal_scale, trace_scale))
+            changed = symmetric_matrix
+        else:
+            scaled = entries.data * np.where(is_primal, primal_scale, trace_scale)
+            changed = RealSparseMatrixType().CreateFromCOO(
+                entries.row, entries.col, scaled, *assembled.shape)
         rhs.data = changed * exact
         with ng.TaskManager():
             computed = _matching_trace_direct_inverse(
-                changed, fes, order=order, cache=cache) * rhs
+                changed, space, order=order, cache=cache) * rhs
+            fresh = _matching_trace_direct_inverse(changed, space, order=order) * rhs
+        # Multiplier recovery amplifies rounding relative to the primal solution.
+        reference = fresh.FV().NumPy()
+        difference = computed.FV().NumPy() - reference
+        assert np.linalg.norm(difference) <= 1e-8 * np.linalg.norm(reference)
         residual.data = changed * computed - rhs
         assert np.linalg.norm(residual.FV().NumPy()[free]) / np.linalg.norm(
             rhs.FV().NumPy()[free]) < 1e-10

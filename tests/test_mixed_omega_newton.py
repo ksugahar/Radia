@@ -207,7 +207,39 @@ def test_hybrid_linear_total_material_keeps_its_permeability(order):
 def test_iteration_limit_never_returns_an_accepted_field(case):
     with pytest.raises(MixedOmegaNewtonNotConverged) as exc:
         run(case, max_iterations=1)
-    assert not exc.value.state['nonlinear_stats']['converged']
+    stats = exc.value.state['nonlinear_stats']
+    assert not stats['converged']
+    assert stats['history'][-1]['relative_B_change'] is None
+    assert stats['relative_B_change'] > 0
+
+
+def test_iteration_limit_measures_last_step_after_a_measured_step(case):
+    class ResidualGate(float):
+        limit = 1e-9
+
+        def __ge__(self, residual):
+            return self.limit >= residual
+
+    gate = ResidualGate(1e-9)
+    rows = []
+
+    def progress(row):
+        rows.append(row)
+        gate.limit = 0.0
+
+    # Select a gate between the initial residual and the first accepted residual.
+    with pytest.raises(MixedOmegaNewtonNotConverged) as first:
+        run(case, max_iterations=1)
+    step = first.value.state['nonlinear_stats']['history'][0]
+    gate.limit = (step['residual_relative_before'] + step['residual_relative']) / 2
+    with pytest.raises(MixedOmegaNewtonNotConverged) as exc:
+        run(case, max_iterations=2, residual_tolerance=gate, tolerance=1e-15,
+            progress_callback=progress)
+    assert rows[0]['relative_B_change'] > 0
+    assert rows[1]['relative_B_change'] is None
+    summary = exc.value.state['nonlinear_stats']['relative_B_change']
+    assert summary > 0
+    assert summary != rows[0]['relative_B_change']
 
 
 def test_invalid_law_is_rejected_before_assembly(case):
