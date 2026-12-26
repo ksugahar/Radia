@@ -6,6 +6,7 @@ license expressions describe combined distribution contents, not a choice of
 licenses for each file. See the root LICENSE and package license files.
 
 ESRF core, HACApK, sparseSolv, the GNU C Library sorting code in METIS,
+the Cubit-to-Netgen mesh conversion,
 Optuna/Rustuna notices, SciPy Sobol data, NVIDIA CUB notices, Bootstrap Icons,
 and GUST fonts retain their original terms and attributions. MPL file-level
 obligations remain applicable. External runtimes are dependencies rather than

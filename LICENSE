@@ -9,6 +9,8 @@ Components:
 - HACApK: MIT; original text below.
 - sparseSolv: MPL-2.0; full text in src/ext/ams/LICENSE.
   Its file-level obligations remain applicable.
+- Cubit-to-Netgen mesh conversion: LGPL-2.1-only; full text in
+  src/cubit_to_netgen/LICENSE.
 - Sorting code of METIS in the HDDM extension: LGPL-2.1-or-later; notice in
   THIRD_PARTY_NOTICES.md, full text in src/cubit_to_netgen/LICENSE.
 

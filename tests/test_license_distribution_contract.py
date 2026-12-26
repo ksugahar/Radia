@@ -67,7 +67,8 @@ def test_hddm_notice_covers_the_lgpl_sorting_code_of_metis():
     assert "Version 2.1, February 1999" in license_text
     assert "END OF TERMS AND CONDITIONS" in license_text
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
-    assert "LGPL-2.1-or-later" in project["license"].split(" AND "), project["license"]
+    expression = project["license"].split(" AND ")
+    assert {"LGPL-2.1-only", "LGPL-2.1-or-later"} <= set(expression), expression
 
 
 def test_no_external_runtime_dlls_in_package_sources():

@@ -8,7 +8,7 @@ version = "5.8.1"
 description = "Radia 3D Magnetostatics with NGSolve Integration and TaskManager Parallelization"
 readme = "README.md"
 requires-python = ">=3.12"
-license = "Apache-2.0 AND LicenseRef-ESRF-Radia AND MIT AND MPL-2.0 AND LGPL-2.1-or-later"
+license = "Apache-2.0 AND LicenseRef-ESRF-Radia AND MIT AND MPL-2.0 AND LGPL-2.1-only AND LGPL-2.1-or-later"
 license-files = ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "LICENSE-APACHE-2.0", "src/ext/ams/LICENSE", "src/cubit_to_netgen/LICENSE", "packages/radia-gpu/NOTICE", "packages/radia-gpu/THIRD_PARTY_NOTICES.md", "packages/radia-gpu/LICENSE", "packages/radia-gpu/LICENSE-APACHE-2.0"]
 authors = [
     {name = "Oleg Chubar", email = "chubar@bnl.gov"},
