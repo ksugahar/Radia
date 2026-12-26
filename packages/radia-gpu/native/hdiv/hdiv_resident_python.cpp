@@ -6,6 +6,7 @@
 #include <climits>
 #include <cstdint>
 #include <algorithm>
+#include <variant>
 namespace py=nanobind;
 using namespace radia_hdiv_python;
 template<class T>using Array=radia::ConstNumpyArray<T>;
@@ -23,10 +24,16 @@ std::size_t integer(const py::dict& d,const char* key) {
     if(!py::isinstance<py::int_>(value)||py::isinstance<py::bool_>(value))throw py::value_error("Leaf dimensions require nonnegative integers");
     return py::cast<std::size_t>(value);
 }
+template<class T>
+Array<T> typed(py::handle value, const char* name, T) {
+    Array<T> array;
+    if (!py::try_cast(value, array, false))
+        throw py::value_error((std::string(name) + " requires a contiguous array of the declared dtype").c_str());
+    return array;
+}
 radia_hdiv_bh::Law lawFromDict(py::dict lawData,std::size_t& bytes){
     for(const char* key:{"knots","coefficients","integral_base","cap","barrier_slope","last_field","initial_reluctivity"})if(!lawData.contains(key))throw py::value_error("Incomplete inverse BH law");
-    if(!py::isinstance<Array<double>>(lawData["knots"])||!py::isinstance<Array<double>>(lawData["coefficients"])||!py::isinstance<Array<double>>(lawData["integral_base"]))throw py::value_error("Inverse BH arrays require contiguous float64");
-    auto knots=py::cast<Array<double>>(lawData["knots"]),coefficients=py::cast<Array<double>>(lawData["coefficients"]),base=py::cast<Array<double>>(lawData["integral_base"]);
+    auto knots=typed(lawData["knots"],"knots",double{}), coefficients=typed(lawData["coefficients"],"coefficients",double{}), base=typed(lawData["integral_base"],"integral_base",double{});
     if(knots.ndim()!=1||knots.size()<2||knots.size()>65536||coefficients.ndim()!=1||coefficients.size()!=4*(knots.size()-1)||base.ndim()!=1||base.size()!=knots.size())throw py::value_error("Inverse BH law shape exceeded");
     return radia_hdiv_bh::Law{snapshot<double,radia_hmatrix_cuda::HostFaultAllocator<double>>(knots,bytes),snapshot<double,radia_hmatrix_cuda::HostFaultAllocator<double>>(coefficients,bytes),snapshot<double,radia_hmatrix_cuda::HostFaultAllocator<double>>(base,bytes),py::cast<double>(lawData["cap"]),py::cast<double>(lawData["barrier_slope"]),py::cast<double>(lawData["last_field"]),py::cast<double>(lawData["initial_reluctivity"])};
 }
@@ -59,12 +66,20 @@ radia_hdiv_bh::FlatEvaluationInput flatEvaluationInput(Array<double> rule,Array<
     return input;
 }
 // Groups of one mesh: every entry takes the from_flat_tables arrays, and every group's points is the mesh total.
-radia_hdiv_bh::FlatEvaluationGroups flatEvaluationGroups(py::list tables,std::size_t dofs){
+using EvaluationArrays = std::vector<std::variant<Array<double>, Array<std::int32_t>>>;
+radia_hdiv_bh::FlatEvaluationGroups flatEvaluationGroups(py::list tables,std::size_t dofs, EvaluationArrays& owners){
     radia_hdiv_bh::FlatEvaluationGroups groups;std::size_t points=0;
-    // The groups borrow the data. Only a NumPy array in the caller's dict keeps it alive; an imported DLPack tensor would not.
     const py::object numpyArray=py::module_::import_("numpy").attr("ndarray");
     for(py::handle item:tables){const auto d=radia::CheckedContainer<py::dict>(item,"evaluation tables must be dicts");
-        auto field=[&](const char* name,auto tag){using T=decltype(tag);if(!d.contains(name)||!py::isinstance(d[name],numpyArray)||!py::isinstance<Array<T>>(d[name]))throw std::invalid_argument(std::string("Evaluation group requires a contiguous array ")+name);return py::cast<Array<T>>(d[name]);};
+        auto field=[&](const char* name,auto tag){
+            if(!d.contains(name))throw py::value_error((std::string("Missing evaluation group array ")+name).c_str());
+            const py::handle value=d[name];
+            if(!py::isinstance(value,numpyArray))
+                throw py::value_error((std::string("Evaluation group requires a contiguous array ")+name).c_str());
+            auto array=typed(value,name,tag);
+            owners.emplace_back(array);
+            return array;
+        };
         groups.push_back(flatEvaluationInput(field("rule",double{}),field("reference_shapes",double{}),field("vertices",double{}),
             field("element_class",std::int32_t{}),field("element_dofs",std::int32_t{}),field("element_points",std::int32_t{}),dofs));
         groups.back().periodicTrace=d.contains("periodic_trace")&&py::cast<bool>(d["periodic_trace"]);
@@ -75,16 +90,19 @@ radia_hdiv_bh::FlatEvaluationGroups flatEvaluationGroups(py::list tables,std::si
 std::shared_ptr<radia_hdiv_bh::MaterialOperator> constructFlatMaterial(py::list tables,std::size_t dofs,py::dict lawData,const std::string& backend){
     if(backend!="gpu")throw py::value_error("Material context requires explicit backend='gpu'");
     std::size_t bytes=0;auto law=lawFromDict(lawData,bytes);
-    auto input=flatEvaluationGroups(tables,dofs);
+    EvaluationArrays owners;
+    auto input=flatEvaluationGroups(tables,dofs,owners);
     auto owner=radia_hdiv_bh::createFlatMaterial(input,law);return owner;
 }
 std::shared_ptr<radia_hdiv_bh::MassOperator> constructFlatMass(py::list tables,std::size_t dofs,const std::string& backend){
     if(backend!="gpu")throw py::value_error("Mass context requires explicit backend='gpu'");
-    auto input=flatEvaluationGroups(tables,dofs);
+    EvaluationArrays owners;
+    auto input=flatEvaluationGroups(tables,dofs,owners);
     auto owner=radia_hdiv_bh::createFlatMass(input);return owner;
 }
 py::dict validateFlatTables(py::list tables,std::size_t dofs){
-    const auto budget=radia_hdiv_bh::validateFlatEvaluationScope(flatEvaluationGroups(tables,dofs));
+    EvaluationArrays owners;
+    const auto budget=radia_hdiv_bh::validateFlatEvaluationScope(flatEvaluationGroups(tables,dofs,owners));
     py::dict terms;for(std::size_t i=0;i<budget.count;++i)terms[radia_hdiv_bh::FlatEvaluationBudget::names[i]]=budget.bytes[i];
     py::dict out;out["schema"]="radia.hdiv-flat-material-budget.v1";out["terms"]=terms;out["total_bytes"]=budget.total();
     out["limiting_term"]=radia_hdiv_bh::FlatEvaluationBudget::names[budget.limiting()];
@@ -141,9 +159,6 @@ std::shared_ptr<DeviceOperator> constructFlat(Array<double> cells,Array<double> 
     if(fp32Pairs&&((family=="hex"&&compression!="aca")||lattice||compression=="fmm"||compression=="hca"))
         throw py::value_error("FP32 requires tetrahedral touching/near blocks in a dense or ACA Gram, or a pure HEX ACA Gram");
     input.fp32Pairs=fp32Pairs;
-    auto typed=[](const py::object& value,const char* what,auto tag){using T=decltype(tag);
-        if(!py::isinstance<Array<T>>(value))throw std::invalid_argument(std::string(what)+" requires a contiguous array of the declared dtype");
-        return py::cast<Array<T>>(value);};
     if(curved){
         input.cellNumbers=integers(typed(cellNumbers,"cell_numbers",std::int32_t{}));input.faceNumbers=integers(typed(faceNumbers,"face_numbers",std::int32_t{}));
         input.gl=flat(typed(curveGl,"curve_gl",double{}));input.gw=flat(typed(curveGw,"curve_gw",double{}));
@@ -274,7 +289,8 @@ NB_MODULE(_hdiv_cuda,m) {
         auto result=radia::NumpyOutput<double>({static_cast<std::ptrdiff_t>(points.shape(0)),6});
         std::copy(values.begin(),values.end(),result.data());
         return result;
-    });
+    }, py::arg("geometry").noconvert(), py::arg("transforms").noconvert(),
+       py::arg("repair").noconvert(), py::arg("points").noconvert(), py::arg("precision"));
 
     py::class_<LatticeChargeOperator>(m, "_LatticeChargeGram")
         .def(py::new_([](py::tuple padded, std::size_t count, std::size_t budget, double pitch,
@@ -457,14 +473,14 @@ NB_MODULE(_hdiv_cuda,m) {
         FlatInput input{snapshot(cells,bytes),snapshot(faces,bytes),flat(tet),flat(tri),flat(tetLow),flat(triLow),
             integers(host),integers(kind),integers(expo),farFactor,"dense"};
         input.family=family;
-        if(curved){input.cellNumbers=integers(py::cast<Array<std::int32_t>>(cellNumbers));input.faceNumbers=integers(py::cast<Array<std::int32_t>>(faceNumbers));
-            input.gl=flat(py::cast<Array<double>>(curveGl));input.gw=flat(py::cast<Array<double>>(curveGw));}
-        if(hex){input.hexRules=flat(py::cast<Array<double>>(hexRules));input.hexBands=flat(py::cast<Array<double>>(hexBands));}
+        if(curved){input.cellNumbers=integers(typed(cellNumbers,"cellNumbers",std::int32_t{}));input.faceNumbers=integers(typed(faceNumbers,"faceNumbers",std::int32_t{}));
+            input.gl=flat(typed(curveGl,"curveGl",double{}));input.gw=flat(typed(curveGw,"curveGw",double{}));}
+        if(hex){input.hexRules=flat(typed(hexRules,"hexRules",double{}));input.hexBands=flat(typed(hexBands,"hexBands",double{}));}
         if(hostTypes.is_none()==mixed)throw py::value_error("host_types is required for family='mixed' and rejected otherwise");
-        if(mixed)input.hostTypes=integers(py::cast<Array<std::int32_t>>(hostTypes));
+        if(mixed)input.hostTypes=integers(typed(hostTypes,"hostTypes",std::int32_t{}));
         if(imageMasks.is_none()!=imageSigns.is_none())throw py::value_error("image_masks and image_signs go together");
-        if(!imageMasks.is_none()){input.imageMasks=integers(py::cast<Array<std::int32_t>>(imageMasks));input.imageSigns=flat(py::cast<Array<double>>(imageSigns));
-            if(!imageRotations.is_none())input.imageAngles=flat(py::cast<Array<double>>(imageRotations));}
+        if(!imageMasks.is_none()){input.imageMasks=integers(typed(imageMasks,"imageMasks",std::int32_t{}));input.imageSigns=flat(typed(imageSigns,"imageSigns",double{}));
+            if(!imageRotations.is_none())input.imageAngles=flat(typed(imageRotations,"imageRotations",double{}));}
         else if(!imageRotations.is_none())throw py::value_error("image_rotations requires image_masks");
         const auto r=snapshot(rows,bytes),c=snapshot(cols,bytes);
         radia_hmatrix_cuda::HostVector<std::size_t> rr(r.begin(),r.end()),cc(c.begin(),c.end());radia_hmatrix_cuda::HostVector<double> values;

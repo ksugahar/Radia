@@ -2,6 +2,8 @@
 
 ## Unreleased (6.0.0)
 
+- Complex input to radia.Field raises an error instead of discarding the imaginary part with a warning.
+
 - Require the Netgen/NGSolve r24 pair (6.2.2608.post2005) and use nanobind for the native Python bindings. Pickles from older Radia releases cannot be read. Native bindings reject None and incompatible objects where an NGSolve or Netgen object is required.
 
 - Fix `CanonicalBodyHamiltonianJet`, `CanonicalBodyHamiltonianRightHandSide`, and `ThirdOrderLieMapFromMultipoles` / `FourthOrderLieMapFromMultipoles` for curved references with gradient or higher multipoles. In 5.5.3–5.8.1, map terms from second order were wrong, including in the Lie objectives, material inverse pipelines, optimizers, and canonical trackers that use them. `FourthOrderLieMapFromTrackedOrbit` and its convergence and tracking helpers still use a flat-harmonic ring fit that limits curved-field accuracy. Paraxial Taylor maps retain the previous field model.

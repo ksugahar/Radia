@@ -171,7 +171,7 @@
         "tools/prequalify_workstation_gpu.py",
         "packages/radia-gpu/agreement_routes.json"
       ],
-      "audit_sha256": "811eed58136a3f443e08beecf87d6ca2e0846374a9b2d0dddbae575c42a56e36",
+      "audit_sha256": "35bc7bfac06b5949a547caac87cdd9cb9919d1cd77e1a9ae6e93eb8490b2a0e1",
       "deferred_or_mocked_imports": {
         "tools/verify_cpu_wheel.py": [
           "radia",
@@ -186,10 +186,6 @@
         ],
         "src/radia/ih_heat_transient.py": [
           "ngsolve"
-        ],
-        "packages/radia-gpu/build_python_gpu.py": [
-          "ngsolve",
-          "netgen"
         ],
         "packages/radia-gpu/src/radia_gpu/hdiv_gpu.py": [
           "ngsolve"

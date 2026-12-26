@@ -459,6 +459,348 @@
       "pytest_node": "tests/test_hdiv_gpu_images_device.py::test_fp32_hex_matches_cpu_m_and_b[cut-2--x-nonlinear]",
       "criterion": "nonlinear M <= 1e-3, B <= 1e-5 relative",
       "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "binding-contract-1",
+      "module": "_gpu_csr",
+      "entry": "_gpu_csr Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_csr_argument_contract[<lambda>-TypeError-incompatible0]",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_NATIVE_BINDING_TEST"
+    },
+    {
+      "route": "binding-contract-2",
+      "module": "_gpu_csr",
+      "entry": "_gpu_csr Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_csr_argument_contract[<lambda>-TypeError-incompatible1]",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_NATIVE_BINDING_TEST"
+    },
+    {
+      "route": "binding-contract-3",
+      "module": "_gpu_csr",
+      "entry": "_gpu_csr Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_csr_argument_contract[<lambda>-ValueError-one-dimensional]",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_NATIVE_BINDING_TEST"
+    },
+    {
+      "route": "binding-contract-4",
+      "module": "_gpu_csr",
+      "entry": "_gpu_csr Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_csr_argument_contract[<lambda>-TypeError-incompatible2]",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_NATIVE_BINDING_TEST"
+    },
+    {
+      "route": "binding-contract-5",
+      "module": "_gpu_csr",
+      "entry": "_gpu_csr Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_csr_argument_contract[<lambda>-TypeError-incompatible3]",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_NATIVE_BINDING_TEST"
+    },
+    {
+      "route": "binding-contract-6",
+      "module": "_gpu_csr",
+      "entry": "_gpu_csr Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_csr_argument_contract[<lambda>-TypeError-incompatible4]",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_NATIVE_BINDING_TEST"
+    },
+    {
+      "route": "binding-contract-7",
+      "module": "_gpu_csr",
+      "entry": "_gpu_csr Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_csr_argument_contract[<lambda>-TypeError-incompatible5]",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_NATIVE_BINDING_TEST"
+    },
+    {
+      "route": "binding-contract-8",
+      "module": "_gpu_csr",
+      "entry": "_gpu_csr Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_csr_argument_contract[readonly-ValueError-lengths disagree]",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_NATIVE_BINDING_TEST"
+    },
+    {
+      "route": "binding-contract-9",
+      "module": "_gpu_ams",
+      "entry": "_gpu_ams Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_host_refusals[_gpu_ams-<lambda>-TypeError]",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_NATIVE_BINDING_TEST"
+    },
+    {
+      "route": "binding-contract-10",
+      "module": "_gpu_ams",
+      "entry": "_gpu_ams Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_host_refusals[_gpu_ams-<lambda>-ValueError0]",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_NATIVE_BINDING_TEST"
+    },
+    {
+      "route": "binding-contract-11",
+      "module": "_gpu_ams",
+      "entry": "_gpu_ams Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_host_refusals[_gpu_ams-<lambda>-ValueError1]",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_NATIVE_BINDING_TEST"
+    },
+    {
+      "route": "binding-contract-12",
+      "module": "_gpu_resident_amg",
+      "entry": "_gpu_resident_amg Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_host_refusals[_gpu_resident_amg-<lambda>-ValueError]",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_NATIVE_BINDING_TEST"
+    },
+    {
+      "route": "binding-contract-13",
+      "module": "_gpu_resident_amg",
+      "entry": "_gpu_resident_amg Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_host_refusals[_gpu_resident_amg-<lambda>-TypeError]",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_NATIVE_BINDING_TEST"
+    },
+    {
+      "route": "binding-contract-14",
+      "module": "_peec_fin_cuda",
+      "entry": "_peec_fin_cuda Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_host_refusals[_peec_fin_cuda-<lambda>-TypeError0]",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_PEEC_FIN_GPU_TEST"
+    },
+    {
+      "route": "binding-contract-15",
+      "module": "_peec_fin_cuda",
+      "entry": "_peec_fin_cuda Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_host_refusals[_peec_fin_cuda-<lambda>-ValueError0]",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_PEEC_FIN_GPU_TEST"
+    },
+    {
+      "route": "binding-contract-16",
+      "module": "_peec_fin_cuda",
+      "entry": "_peec_fin_cuda Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_host_refusals[_peec_fin_cuda-<lambda>-TypeError1]",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_PEEC_FIN_GPU_TEST"
+    },
+    {
+      "route": "binding-contract-17",
+      "module": "_peec_fin_cuda",
+      "entry": "_peec_fin_cuda Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_host_refusals[_peec_fin_cuda-<lambda>-ValueError1]",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_PEEC_FIN_GPU_TEST"
+    },
+    {
+      "route": "binding-contract-18",
+      "module": "_peec_hacapk_cuda",
+      "entry": "_peec_hacapk_cuda Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_hacapk_checks_geometry_before_device_use",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_NATIVE_BINDING_TEST"
+    },
+    {
+      "route": "binding-contract-19",
+      "module": "_peec_bem_cuda",
+      "entry": "_peec_bem_cuda Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_bem_checks_geometry_before_device_use",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_NATIVE_BINDING_TEST"
+    },
+    {
+      "route": "binding-contract-20",
+      "module": "_gpu_resident_amg",
+      "entry": "_gpu_resident_amg Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_amg_does_not_convert_a_hierarchy[row-int64]",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_NATIVE_BINDING_TEST"
+    },
+    {
+      "route": "binding-contract-21",
+      "module": "_gpu_resident_amg",
+      "entry": "_gpu_resident_amg Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_amg_does_not_convert_a_hierarchy[col-float64]",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_NATIVE_BINDING_TEST"
+    },
+    {
+      "route": "binding-contract-22",
+      "module": "_gpu_resident_amg",
+      "entry": "_gpu_resident_amg Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_amg_does_not_convert_a_hierarchy[val-float32]",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_NATIVE_BINDING_TEST"
+    },
+    {
+      "route": "binding-contract-23",
+      "module": "_gpu_resident_amg",
+      "entry": "_gpu_resident_amg Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_amg_does_not_convert_a_hierarchy[smoother-float32]",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_NATIVE_BINDING_TEST"
+    },
+    {
+      "route": "binding-contract-24",
+      "module": "_hdiv_cuda",
+      "entry": "_hdiv_cuda Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_hdiv_optional_and_scalar_arguments[1-1.0-False]",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "binding-contract-25",
+      "module": "_hdiv_cuda",
+      "entry": "_hdiv_cuda Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_hdiv_optional_and_scalar_arguments[integer1-1.0-True]",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "binding-contract-26",
+      "module": "_fem_cuda",
+      "entry": "_fem_cuda Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_fem_optional_and_scalar_arguments[1-False-1]",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_FEM_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "binding-contract-27",
+      "module": "_fem_cuda",
+      "entry": "_fem_cuda Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_fem_optional_and_scalar_arguments[ndof1-True-nv1]",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_FEM_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "binding-contract-28",
+      "module": "_fem_cuda",
+      "entry": "_fem_cuda Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_fem_accepts_no_mask_and_names_a_wrong_container",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_FEM_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "binding-contract-29",
+      "module": "_hdiv_cuda",
+      "entry": "_hdiv_cuda Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_hdiv_refuses_borrowed_foreign_tensors",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "binding-contract-30",
+      "module": "_hdiv_cuda",
+      "entry": "_hdiv_cuda Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_classic_field_rejects_array_conversion[float32-0]",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "binding-contract-31",
+      "module": "_hdiv_cuda",
+      "entry": "_hdiv_cuda Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_classic_field_rejects_array_conversion[float32-1]",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "binding-contract-32",
+      "module": "_hdiv_cuda",
+      "entry": "_hdiv_cuda Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_classic_field_rejects_array_conversion[float32-2]",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "binding-contract-33",
+      "module": "_hdiv_cuda",
+      "entry": "_hdiv_cuda Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_classic_field_rejects_array_conversion[float32-3]",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "binding-contract-34",
+      "module": "_hdiv_cuda",
+      "entry": "_hdiv_cuda Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_classic_field_rejects_array_conversion[complex128-0]",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "binding-contract-35",
+      "module": "_hdiv_cuda",
+      "entry": "_hdiv_cuda Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_classic_field_rejects_array_conversion[complex128-1]",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "binding-contract-36",
+      "module": "_hdiv_cuda",
+      "entry": "_hdiv_cuda Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_classic_field_rejects_array_conversion[complex128-2]",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "binding-contract-37",
+      "module": "_hdiv_cuda",
+      "entry": "_hdiv_cuda Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_classic_field_rejects_array_conversion[complex128-3]",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "binding-contract-38",
+      "module": "_hdiv_cuda",
+      "entry": "_hdiv_cuda Python arguments",
+      "cpu_oracle": "Native Python argument contract",
+      "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_flat_charge_diagnostic_rejects_fractional_image_masks",
+      "criterion": "Expected host-side exception before CUDA work",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
     }
   ]
 }

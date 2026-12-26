@@ -85,7 +85,7 @@ struct LatticeWeight {
     std::size_t channel, charge, index;
     double value;
 };
-class LatticeChargeOperator {
+class LatticeChargeOperator : public std::enable_shared_from_this<LatticeChargeOperator> {
 public:
     virtual ~LatticeChargeOperator() = default;
     virtual radia_hmatrix_cuda::HostVector<double>

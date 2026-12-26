@@ -105,7 +105,7 @@ def test_outgoing_commit_messages_are_checked(guard, tmp_path, monkeypatch, caps
     def git(*arguments):
         return subprocess.check_output(
             ["git", "-c", "user.name=test", "-c", "user.email=test@example.invalid", *arguments],
-            cwd=repository, text=True).strip()
+            cwd=repository, encoding="utf-8").strip()
 
     def commit(message):
         git("commit", "-q", "--allow-empty", "--no-gpg-sign", "-m", message)

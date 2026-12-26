@@ -346,7 +346,13 @@ public:
         std::lock_guard<std::mutex> lock(mutex);
         return {dimension,resident?resident->ownedBytes:0,resident?resident->applications:0,!resident};
     }
-    void close()override {std::lock_guard<std::mutex> lock(mutex);resident.reset();}
+    void close() override {
+        decltype(resident) released;
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            released = std::move(resident);
+        }
+    }
 };
 }
 namespace {

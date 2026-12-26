@@ -3554,6 +3554,7 @@
         "src/core/rad_charge_quadrature.h",
         "src/core/rad_field_cloud_kernel.h",
         "src/core/rad_field_source_kernel.inc",
+        "src/lib/rad_nanobind_array.h",
         "src/core/rad_field_sources.h",
         "src/core/rad_hdiv_field_evaluator.h",
         "src/core/rad_hdiv_field_kernel_api.inc",

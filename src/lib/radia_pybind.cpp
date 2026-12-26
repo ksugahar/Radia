@@ -2595,7 +2595,22 @@ NB_MODULE(_radia_pybind, m) {
     BindHDivReducedMaterial(m);
     m.def("_cubit_mesh_identity", [](const std::shared_ptr<netgen::Mesh>& mesh) {
         const auto address = reinterpret_cast<std::size_t>(mesh.get());
-        auto alive = [owner = std::weak_ptr<netgen::Mesh>(mesh)] { return !owner.expired(); };
+        // The mesh owns its update signal even when its Python wrapper changes.
+        struct Lifetime : std::enable_shared_from_this<Lifetime> {};
+        static std::unordered_map<std::size_t, std::weak_ptr<Lifetime>> lifetimes;
+        for (auto it = lifetimes.begin(); it != lifetimes.end();) {
+            if (it->second.expired())
+                it = lifetimes.erase(it);
+            else
+                ++it;
+        }
+        auto& owner = lifetimes[address];
+        if (owner.expired()) {
+            auto token = std::make_shared<Lifetime>();
+            mesh->updateSignal.Connect(token.get(), [token] {});
+            owner = token;
+        }
+        auto alive = [owner] { return !owner.expired(); };
         return nanobind::make_tuple(address, nanobind::cpp_function(alive));
     });
 
@@ -4432,18 +4447,18 @@ NB_MODULE(_radia_pybind, m) {
              "Symmetry removes ACA transpose mismatch; positive-semidefinite certification remains a separate contract.")
 #ifdef RADIA_BLAS_MKL
         .def("_FillLatticeKernels", [](const RadHACApKChargeGram& self,
-                                       const std::array<int, 3>& shape, F64Array output) {
+                                       const std::array<int, 3>& shape, radia::MutableNumpyArray<double> output) {
             if (output.ndim() != 2 || output.shape(0) != 210 ||
                 output.shape(1) > std::numeric_limits<int>::max())
                 throw std::invalid_argument("Invalid lattice generator shape");
             const int width = static_cast<int>(output.shape(1));
-            auto* values = output.mutable_data();
+            auto* values = output.data();
             py::gil_scoped_release release;
             if (shape[0] == shape[1] && shape[1] == shape[2])
                 self.FillSymmetricLatticeKernels(shape, width, values);
             else
                 self.FillLatticeKernels(width, values);
-        })
+        }, py::arg("shape"), py::arg("output").noconvert())
 #endif
         .def("entry", &RadHACApKChargeGram::GetInteractionMatrixElement, py::arg("i"), py::arg("j"),
              "Charge-Gram entry G[i,j] from the analytic / polytope / high-order kernel.")
@@ -6265,7 +6280,7 @@ NB_MODULE(_radia_pybind, m) {
              py::arg("w_axis") = py::none(),
              py::arg("precision") = py::none(),
              py::arg("units") = "m",
-             py::keep_alive<1, 2>(),
+             py::keep_alive<0, 2>(),
              R"pbdoc(
                  NGSolve CoefficientFunction for Radia field evaluation.
 
@@ -6390,7 +6405,7 @@ NB_MODULE(_radia_pybind, m) {
              py::arg("radia_obj"), py::arg("kelvin_center"),
              py::arg("radius"),
              py::arg("physical_center") = std::array<double, 3>{0.0, 0.0, 0.0},
-             py::keep_alive<1, 2>(),
+             py::keep_alive<0, 2>(),
              R"pbdoc(
                  Kelvin-pulled-back vector potential of a compact Radia source.
 
@@ -6423,7 +6438,7 @@ NB_MODULE(_radia_pybind, m) {
              py::arg("radia_obj"), py::arg("kelvin_center"),
              py::arg("radius"),
              py::arg("physical_center") = std::array<double, 3>{0.0, 0.0, 0.0},
-             py::keep_alive<1, 2>(),
+             py::keep_alive<0, 2>(),
              R"pbdoc(
                  Kelvin-pulled-back magnetic flux density of a compact Radia source.
 
@@ -6448,7 +6463,7 @@ NB_MODULE(_radia_pybind, m) {
              py::arg("radia_obj"), py::arg("kelvin_center"),
              py::arg("radius"),
              py::arg("physical_center") = std::array<double, 3>{0.0, 0.0, 0.0},
-             py::keep_alive<1, 2>(),
+             py::keep_alive<0, 2>(),
              R"pbdoc(
                  Kelvin-pulled-back magnetic field strength of a compact Radia source.
 
@@ -6474,7 +6489,7 @@ NB_MODULE(_radia_pybind, m) {
              py::arg("radia_obj"), py::arg("kelvin_center"),
              py::arg("radius"),
              py::arg("physical_center") = std::array<double, 3>{0.0, 0.0, 0.0},
-             py::keep_alive<1, 2>(),
+             py::keep_alive<0, 2>(),
              R"pbdoc(
                  Kelvin-pulled-back scalar magnetic potential of a Radia source.
 

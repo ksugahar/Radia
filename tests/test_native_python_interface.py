@@ -1,10 +1,7 @@
 """Guards: Python argument conversion and array ownership at native bindings."""
 from __future__ import annotations
 
-from importlib.machinery import EXTENSION_SUFFIXES
-import importlib.metadata
-import importlib.util
-from pathlib import Path
+import gc
 
 import ngsolve as ng
 import numpy as np
@@ -39,7 +36,7 @@ def test_peec_array_arguments(convert):
 
 
 @pytest.mark.parametrize(("point", "error"), [
-    (None, ValueError),
+    (None, TypeError),
     (2, ValueError),
     ([1, 2], ValueError),
     (["bad", 2, 3], TypeError),
@@ -92,122 +89,73 @@ def test_ngsolve_coupled_interfaces():
     assert batch.shape == (1, 3)
     np.testing.assert_array_equal(single, batch[0])
 
-def cuda_binding(name):
-    """Skip only when this installation has no GPU parts or no CUDA runtime."""
-    if importlib.util.find_spec("radia._gpu") is None:
-        pytest.skip("this radia build has no GPU parts")
-    from radia._gpu import gpu
 
-    if not list(Path(gpu.__file__).parent.glob(f"{name}.*{EXTENSION_SUFFIXES[-1]}")):
-        pytest.skip(f"this radia build does not contain {name}")
-    try:
-        importlib.metadata.version("nvidia-cuda-runtime-cu12")
-    except importlib.metadata.PackageNotFoundError:
-        pytest.skip("the pinned CUDA runtime packages are not installed")
-    # A present module that does not load is a defect, not a missing option.
-    return gpu._native(name)
+@pytest.mark.parametrize("from_ngsolve", [False, True])
+def test_cubit_mesh_identity_tracks_native_lifetime(from_ngsolve):
+    from netgen.meshing import Mesh
+
+    if from_ngsolve:
+        owner = ng.Mesh(ng.unit_cube.GenerateMesh(maxh=0.8))
+        mesh = owner.ngmesh
+    else:
+        owner = None
+        mesh = Mesh()
+    address, alive = native._cubit_mesh_identity(mesh)
+    assert address and alive()
+    del mesh
+    gc.collect()
+    if from_ngsolve:
+        assert alive()
+        assert native._cubit_mesh_identity(owner.ngmesh)[0] == address
+        del owner
+        gc.collect()
+    assert not alive()
 
 
-@pytest.mark.parametrize(("convert", "error", "message"), [
-    (lambda _: None, TypeError, "incompatible"),
-    (lambda _: "invalid", TypeError, "incompatible"),
-    (lambda a: a.reshape(1, -1), ValueError, "one-dimensional"),
-    (lambda a: a.astype(np.int32), TypeError, "incompatible"),
-    (lambda a: a.astype(np.float32), TypeError, "incompatible"),
-    (lambda a: a.astype(np.complex128), TypeError, "incompatible"),
-    (lambda a: np.repeat(a, 2)[::2], TypeError, "incompatible"),
-    (readonly, ValueError, "lengths disagree"),
+@pytest.mark.parametrize("name", [
+    "FieldCoefficient",
+    "KelvinRadiaVectorPotential",
+    "KelvinRadiaFluxDensity",
+    "KelvinRadiaFieldStrength",
+    "KelvinRadiaScalarPotential",
 ])
-def test_cuda_csr_argument_contract(convert, error, message):
-    csr = cuda_binding('_gpu_csr')
-    # The intentionally short row pointer array makes every accepted RHS
-    # fail host validation before device allocation.
-    with pytest.raises(error, match=message):
-        csr.solve(np.array([0], dtype=np.int32), np.array([0], dtype=np.int32),
-                  np.array([1.0]), convert(np.array([1.0, 2.0])),
-                  np.array([1.0, 1.0]), 1e-8, 5)
+def test_coefficient_releases_source_with_last_owner(name):
+    import radia
+
+    gc.collect()
+    before = native._test_registry_size()
+    magnet = radia.Hexahedron(
+        [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0],
+         [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]],
+        [0, 0, 1e5],
+    )
+    args = ("b",) if name == "FieldCoefficient" else ((3., 3., 3.), 1.)
+    coefficient = getattr(radia, name)(magnet, *args)
+    del magnet
+    gc.collect()
+    assert native._test_registry_size() > before
+    del coefficient
+    gc.collect()
+    assert native._test_registry_size() == before
 
 
-@pytest.mark.parametrize(("module", "call", "error"), [
-    ("_gpu_ams", lambda m: m.Resident(None), TypeError),
-    ("_gpu_ams", lambda m: m.Resident({"invalid": np.array([1j])}), ValueError),
-    ("_gpu_ams", lambda m: m.Resident({"invalid": np.ones((1, 1))}), ValueError),
-    ("_gpu_resident_amg", lambda m: m.Resident([], np.ones((1, 1))), ValueError),
-    ("_gpu_resident_amg", lambda m: m.Resident(None, np.ones((1, 1))), TypeError),
-    ("_peec_fin_cuda", lambda m: m.energy_gate(None), TypeError),
-    ("_peec_fin_cuda", lambda m: m.energy_gate(np.array([1.])), ValueError),
-    ("_peec_fin_cuda", lambda m: m.energy_gate(np.array([[1]], dtype=np.int32)), TypeError),
-    ("_peec_fin_cuda", lambda m: m.energy_gate(readonly(np.array([[np.nan]]))), ValueError),
+@pytest.mark.parametrize("convert", [
+    lambda a: a.astype(np.float32),
+    np.asfortranarray,
+    lambda a: np.repeat(a, 2, axis=1)[:, ::2],
+    readonly,
 ])
-def test_cuda_host_refusals(module, call, error):
-    with pytest.raises(error):
-        call(cuda_binding(module))
+def test_lattice_kernel_output_requires_writable_contiguous_float64(convert):
+    from radia.vim import _lattice, _vim
 
-def test_cuda_hacapk_checks_geometry_before_device_use():
-    resident = cuda_binding("_peec_hacapk_cuda").ResidentPEEC
-    with pytest.raises(ValueError, match="three-dimensional center"):
-        resident([0, 0, 0], [[1, 0, 0]], [1], [1], [1], [1], 8, 1e-6)
-
-
-def test_cuda_bem_checks_geometry_before_device_use():
-    bem = cuda_binding("_peec_bem_cuda")
-    with pytest.raises(ValueError, match="vertices has the wrong shape"):
-        bem.solve_weak([0, 0, 0], [], [], [], [], [], [], [],
-                       bem.Excitation(), 1, np.empty(0, dtype=np.complex128))
-
-@pytest.mark.parametrize("name, dtype", [
-    ("row", np.int64), ("col", np.float64), ("val", np.float32), ("smoother", np.float32),
-])
-def test_cuda_amg_does_not_convert_a_hierarchy(name, dtype):
-    """Guards: a cast would wrap 64-bit or truncate float indices without a message."""
-    level = {"a": {"n": 1, "m": 1, "row": np.array([0, 1], np.int32),
-                   "col": np.array([0], np.int32), "val": np.ones(1)}, "smoother": np.ones(1)}
-    owner = level if name in level else level["a"]
-    owner[name] = owner[name].astype(dtype)
-    with pytest.raises(ValueError, match="exact dtype"):
-        cuda_binding("_gpu_resident_amg").Resident([level], np.ones((1, 1)))
-
-
-@pytest.mark.parametrize("integer, real, boolean", [
-    (1, 1.0, False),
-    (np.int64(1), np.float64(1), True),
-])
-def test_cuda_hdiv_optional_and_scalar_arguments(integer, real, boolean):
-    binding = cuda_binding("_hdiv_cuda")
-    floats = np.empty(0, dtype=np.float64)
-    integers = np.empty(0, dtype=np.int32)
-    # The backend guard runs after argument conversion and before any CUDA work.
-    with pytest.raises(ValueError, match="explicit backend"):
-        binding._ResidentHDiv.from_flat_charges(
-            floats, floats, integers, integers, integers, floats, floats, floats,
-            floats, real, integer, integers, integers, floats, integers, integers,
-            integers, floats, integers, "dense", None, "cpu", "affine-tet",
-            cell_numbers=None, face_numbers=None, curve_gl=None, curve_gw=None,
-            cell_mass_rule=None, face_mass_rule=None, hex_rules=None, hex_bands=None,
-            host_types=None, mixed_charges=None, image_masks=None, image_signs=None,
-            image_rotations=None, periodic_trace=boolean, point_fmm=None,
-            aca_partition=None, lattice=None, fp32_pairs=boolean, patch_dofs=None,
-        )
-
-
-@pytest.mark.parametrize("ndof, complex_values, nv", [(1, False, 1), (np.int64(1), True, np.int32(1))])
-def test_cuda_fem_optional_and_scalar_arguments(ndof, complex_values, nv):
-    binding = cuda_binding("_fem_cuda")
-    with pytest.raises(ValueError, match="invalid mesh coordinates"):
-        binding.System(ndof, complex_values, [], np.ones(1, np.int32), nv, None)
-
-
-def test_cuda_fem_accepts_no_mask_and_names_a_wrong_container():
-    system = cuda_binding("_fem_cuda").System
-    with pytest.raises(ValueError, match="invalid mesh coordinates"):
-        system(1, False, [], None, 1, None)
-    with pytest.raises(TypeError, match="a group must be a dict"):
-        system(1, False, [[]], None, 0, None)
-
-
-def test_cuda_hdiv_refuses_borrowed_foreign_tensors():
-    """Guards: the evaluation groups keep pointers, so only NumPy owners are accepted."""
-    material = cuda_binding("_hdiv_cuda")._ResidentBHMaterial
-    tables = {"rule": np.ones((1, 4)).__dlpack__()}
-    with pytest.raises(ValueError, match="contiguous array rule"):
-        material.validate_flat_tables([tables], 1)
+    shape = (3, 1, 1)
+    reference = _vim._new_hex_gram(
+        _lattice._canonical_geometry(1., shape), glout_n=2, glin_n=2,
+        glnear_n=2, glin_self_n=2, glpair_n=2, glpair_affine_n=2,
+    )
+    output = np.full((210, 3), np.nan)
+    with pytest.raises(TypeError, match="incompatible"):
+        reference._FillLatticeKernels(shape, convert(output))
+    with ng.TaskManager():
+        reference._FillLatticeKernels(shape, output)
+    assert np.isfinite(output).all()

@@ -463,7 +463,7 @@ def main():
             runtime = spec.module_from_spec(runtime_spec)
             runtime_spec.loader.exec_module(runtime)
             libraries = runtime._library_paths(runtime._pins(companion_dependencies()))
-            command = [args.host_compiler, "-shared", "-fPIC", "-O2", "-std=c++20", "-DNDEBUG", "-I" + str(sdk),
+            command = [args.host_compiler, "-shared", "-fPIC", "-fvisibility=hidden", "-fno-strict-aliasing", "-O2", "-std=c++20", "-DNDEBUG", "-I" + str(sdk),
                        "-I" + sysconfig.get_path("include")]
             if cpp is not None:
                 command.append(CORE / cpp)

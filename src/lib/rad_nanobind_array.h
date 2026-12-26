@@ -23,7 +23,11 @@ ConstNumpyArray<T> ContiguousNumpyInput(nanobind::handle input) {
         return array;
     }
 
-    // asarray preserves the dimensionality of scalars and None.
+    if (input.is_none()) {
+        throw nb::type_error("expected an array-like argument, got None");
+    }
+
+    // asarray preserves the dimensionality of scalars.
     const char* dtype;
     if constexpr (std::is_same_v<T, double>) {
         dtype = "float64";
@@ -51,7 +55,7 @@ ConstNumpyArray<T> ContiguousNumpyInput(nanobind::handle input) {
 }
 
 template <typename T>
-using MutableNumpyArray = nanobind::ndarray<nanobind::numpy, T, nanobind::c_contig>;
+using MutableNumpyArray = nanobind::ndarray<nanobind::numpy, T, nanobind::c_contig, nanobind::device::cpu>;
 
 template <typename T>
 MutableNumpyArray<T> NumpyOutput(std::initializer_list<std::ptrdiff_t> shape) {

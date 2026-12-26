@@ -141,10 +141,15 @@ def test_windows_release_requires_exact_architecture_list(tmp_path, monkeypatch)
 def test_shared_source_closure_resolves_without_legacy_search():
     import re
     core = ROOT / "packages/radia-gpu/native"
-    for source in core.iterdir():
-        if source.is_file():
-            for include in re.findall(r'^#include "([^"\n]+)"', source.read_text(), re.M):
-                assert any((root / include).is_file() for root in (source.parent, ROOT / "src/core", ROOT / "src/lib")), (source, include)
+    peec_bindings = ("peec_bem_binding.cu", "peec_hacapk_binding.cu")
+    sources = [source for source in core.iterdir() if source.is_file()]
+    sources += [core / "peec_bem" / name for name in peec_bindings]
+    for source in sources:
+        roots = [source.parent, ROOT / "src/core"]
+        if source.name.endswith("_python.cpp") or source.name in peec_bindings:
+            roots.append(ROOT / "src/lib")
+        for include in re.findall(r'^#include "([^"\n]+)"', source.read_text(), re.M):
+            assert any((root / include).is_file() for root in roots), (source, include)
     native = ROOT / "packages/radia-simulink/native"
     for name in ("radia_cuda_ams.cu", "radia_cuda_csr_pcg.cu"):
         source = native / name
