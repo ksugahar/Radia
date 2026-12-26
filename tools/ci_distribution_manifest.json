@@ -3102,6 +3102,7 @@
             "src/core/rad_field_cloud_kernel.h",
             "src/core/rad_field_source_kernel.inc",
             "src/lib/rad_nanobind_array.h",
+            "src/ext/ams/include/**",
             "src/core/rad_field_sources.h",
             "src/core/hdiv_*",
             "src/core/rad_classic_*",

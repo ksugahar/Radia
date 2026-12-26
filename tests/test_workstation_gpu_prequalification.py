@@ -75,6 +75,7 @@ def test_workflow_accepts_only_main_pushes_or_manual_dispatch():
     ("M\0src/core/radentry.cpp\0", False),
     ("M\0docs/gpu.md\0", False),
     ("M\0src/lib/rad_nanobind_array.h\0", True),
+    ("M\0src/ext/ams/include/ams/preconditioners/compact_ams.hpp\0", True),
     ("M\0kernel.cu\0", True),
     ("M\0nested/kernel.cuh\0", True),
     ("M\0packages/radia-gpu/native/hdiv/CMakeLists.txt\0", True),
