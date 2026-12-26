@@ -382,10 +382,10 @@ def main():
         finally:
             record["seconds"] = time.monotonic() - started
 
-    def tests(name, nodes):
+    def tests(name, nodes, *, timeout=None):
         report = work / (name + ".xml")
-        options = ("--radia-gpu-device",) if name == "gpu_agreement" else ()
-        log = run(sys.executable, "-m", "pytest", "-q", *options, "-o", "junit_family=xunit1", "--junitxml", report, *nodes)
+        options = ("--radia-gpu-device", "--durations=15") if name == "gpu_agreement" else ()
+        log = run(sys.executable, "-m", "pytest", "-q", *options, "-o", "junit_family=xunit1", "--junitxml", report, *nodes, timeout=timeout)
         details = {"count": require_test_passes(report, nodes if options else None), "output": log}
         if name == "gpu_agreement":
             details.update(planned=len(nodes), executed=details["count"], passed=details["count"])
@@ -477,7 +477,7 @@ def main():
             for switch in switches:
                 env[switch] = str(installed) if switch.endswith("_DIR") else "1"
             run(sys.executable, "-m", "pip", "check")
-            return tests("gpu_agreement", selections)
+            return tests("gpu_agreement", selections, timeout=2700)
 
     def build_cpu():
         build_log = ROOT / "build-msvc/build.log"
