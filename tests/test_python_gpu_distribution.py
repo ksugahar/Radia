@@ -29,7 +29,7 @@ def record(name, data, source="a" * 40):
                 architectures=["75"], ptx_architectures=["75"],
                 fault_injection=False, device_fault_injection=False, lifecycle_diagnostic=False,
                 source_hashes={"packages/radia-gpu/native/kernel.cu": "b" * 64},
-                pybind_header_hashes={"pybind11/header.h": "c" * 64})
+                nanobind_header_hashes={"nanobind/header.h": "c" * 64})
 
 
 @pytest.mark.parametrize("module", (*load("python_gpu_payload").MODULES,
@@ -74,10 +74,8 @@ def test_builder_compiles_windows_release_targets_with_compute75_ptx(tmp_path, m
     monkeypatch.setattr(builder, "admission", lambda *a: {"owner": "fixture"})
     monkeypatch.setattr(builder.platform, "system", lambda: "Windows")
     monkeypatch.setattr(builder, "check_toolchain", lambda root, *a: (root / "bin/nvcc.exe", "release 12.8, V12.8.61", "MSVC14.44"))
-    sdk = tmp_path / "headers"; (sdk / "pybind11").mkdir(parents=True)
-    (sdk / "pybind11/header.h").write_text("fixture")
     monkeypatch.setattr(builder, "verify_windows_fork", lambda: {})
-    monkeypatch.setattr(builder, "headers", lambda: sdk)
+    monkeypatch.setattr(builder, "verify_sdk", lambda: None)
     monkeypatch.setattr(builder, "cpu_sdk", lambda *_: (ROOT / "src/core", {}))
     commands = []
     def execute(cmd, out, label, saved):
@@ -175,10 +173,11 @@ def test_hdiv_host_cmake_values_do_not_reinterpret_windows_path_escapes(tmp_path
     monkeypatch.setattr(builder, "execute", execute)
     cuda = tmp_path / "cuda toolkit"
     (out / "hdiv.obj").write_bytes(b"not a real object")
+    monkeypatch.setitem(sys.modules, "nanobind", SimpleNamespace(cmake_dir=lambda: str(sdk)))
     builder.build_hdiv_host(SimpleNamespace(host_compiler=compiler), binary,
-                            out / "hdiv.obj", sdk, cuda, out, [])
+                            out / "hdiv.obj", cuda, out, [])
     expected = {"CMAKE_CXX_COMPILER": compiler, "NGSolve_DIR": sdk, "Netgen_DIR": sdk,
-                "Python3_EXECUTABLE": Path(sys.executable), "RADIA_PYBIND_INCLUDE": sdk,
+                "Python3_EXECUTABLE": Path(sys.executable), "nanobind_DIR": sdk,
                 "RADIA_CUDA_OBJECT": out / "hdiv.obj", "RADIA_OUTPUT": out,
                 **{"RADIA_"+name.upper():cuda / "lib/x64" / (name+".lib") for name in ("cudart","cublas","cusolver","cufft")}}
     values = dict(arg[2:].split("=",1) for arg in commands[0] if isinstance(arg,str) and arg.startswith("-D"))

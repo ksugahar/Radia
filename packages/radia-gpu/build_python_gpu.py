@@ -1,4 +1,4 @@
-"""Build optional Radia pybind CUDA modules from one shared numerical core.
+"""Build optional Radia nanobind CUDA modules from one shared numerical core.
 
 No packages are installed, no CUDA context is created, and no numerical test
 is run. Windows uses MSVC 14.44 and MATLAB-bundled CUDA 12.8; Linux uses an
@@ -196,22 +196,6 @@ def verify_sdk():
     return identity.verify_fork_distributions()
 
 
-def headers():
-    # The installed NGSolve/Netgen ABI owns pybind headers.
-    import netgen
-    import ngsolve
-    verify_sdk()
-    candidates = {Path(netgen.__file__).resolve().parent / "include"}
-    dist = metadata.distribution("netgen-mesher-radia")
-    for item in dist.files or ():
-        if str(item).replace("\\", "/").endswith("/pybind11/pybind11.h"):
-            candidates.add(Path(dist.locate_file(item)).resolve().parents[1])
-    found = {p.resolve() for p in candidates if (p / "pybind11/pybind11.h").is_file()}
-    if len(found) != 1:
-        raise RuntimeError("Missing or ambiguous installed Netgen pybind development headers")
-    return found.pop()
-
-
 def admission(path, digest, commit):
     if sha(path) != digest:
         raise RuntimeError("Admission hash mismatch")
@@ -380,7 +364,7 @@ def main():
         version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
         cpu_commit = capture(["git", "-C", ROOT, "rev-parse", "--verify", f"refs/tags/v{version}^{{commit}}"])
     sdk, sdk_files = cpu_sdk(cpu_commit, windows)
-    include = headers()
+    verify_sdk()
     out = args.output.resolve()
     if out == ROOT or ROOT in out.parents:
         raise RuntimeError("Build output must be outside the source checkout")
@@ -400,17 +384,19 @@ def main():
             for path in (CORE / "peec_bem").iterdir()
             if path.is_file() and path.suffix in (".cu", ".cuh")
         })
-    header_hashes = {p.relative_to(include).as_posix(): sha(p) for p in (include / "pybind11").rglob("*") if p.is_file()}
     commands = []
-    nanobind_modules = {"_gpu_csr", "_gpu_resident_amg", "_gpu_ams", "_peec_fin_cuda"} | linux_peec_names
+    nanobind_modules = {"_gpu_csr", "_gpu_resident_amg", "_gpu_ams", "_peec_fin_cuda", "_fem_cuda"} | linux_peec_names
     nanobind_object = None
-    if nanobind_modules.intersection(args.components) and not args.compile_only:
+    if not args.compile_only or linux_peec_names.intersection(args.components):
         import nanobind
 
         if metadata.version("nanobind") != "3.1.0":
             raise RuntimeError("GPU host bindings require nanobind==3.1.0")
         nb_root = Path(nanobind.__file__).resolve().parent
         nb_includes = [nb_root / "include", nb_root / "ext/robin_map/include"]
+        header_hashes = {p.relative_to(nb_root).as_posix(): sha(p)
+                         for directory in nb_includes for p in directory.rglob("*") if p.is_file()}
+    if nanobind_modules.intersection(args.components) and not args.compile_only:
         nb_source = nb_root / "src/nb_combined.cpp"
         nanobind_object = out / ("nanobind.obj" if windows else "nanobind.o")
         if windows:
@@ -425,8 +411,8 @@ def main():
             python_include = "-I" + sysconfig.get_path("include")
         execute([args.host_compiler, *nb_flags, *nb_include_flags, python_include, nb_source],
                 out, "nanobind-host", commands)
-        helper = ROOT / "src/lib/rad_nanobind_array.h"
-        source_hashes[helper.relative_to(ROOT).as_posix()] = sha(helper)
+    helper = ROOT / "src/lib/rad_nanobind_array.h"
+    source_hashes[helper.relative_to(ROOT).as_posix()] = sha(helper)
     objects = {}
     ptx_architectures = list(payload.WINDOWS_PTX_ARCHITECTURES) if windows and not args.workstation_validation else []
     for module, cpp, cu in components:
@@ -460,7 +446,7 @@ def main():
             hdiv_artifacts = build_hdiv_host(args, binary, obj, cuda, out, commands)
         elif windows:
             command = [args.host_compiler, "/nologo", "/LD", "/EHsc", "/MD", "/O2", "/fp:precise", "/std:c++20", "/utf-8",
-                       "/I" + str(sdk), "/I" + str(include), "/I" + sysconfig.get_path("include"),
+                       "/I" + str(sdk), "/I" + sysconfig.get_path("include"),
                        "/Fo" + str(out / (module + "-host.obj")), CORE / cpp, obj,
                        "/link", "/OUT:" + str(binary), "/IMPLIB:" + str(out / (module + ".lib")),
                        Path(sys.base_prefix) / "libs" / f"python{sys.version_info.major}{sys.version_info.minor}.lib",
@@ -478,7 +464,7 @@ def main():
             runtime = spec.module_from_spec(runtime_spec)
             runtime_spec.loader.exec_module(runtime)
             libraries = runtime._library_paths(runtime._pins(companion_dependencies()))
-            command = [args.host_compiler, "-shared", "-fPIC", "-O2", "-std=c++20", "-I" + str(sdk), "-I" + str(include),
+            command = [args.host_compiler, "-shared", "-fPIC", "-O2", "-std=c++20", "-I" + str(sdk),
                        "-I" + sysconfig.get_path("include")]
             if cpp is not None:
                 command.append(CORE / cpp)
@@ -503,14 +489,14 @@ def main():
         private_receipt = Path(str(binary) + ".private-build.json")
         private_receipt.write_text(json.dumps(dict(source_commit=commit, binary_sha256=sha(binary),
             admission=record, commands=commands[:], source_root=str(ROOT), cuda_root=str(cuda),
-            host_compiler_path=str(args.host_compiler), pybind_include=str(include),
+            host_compiler_path=str(args.host_compiler), nanobind_include=str(nb_root / "include"),
             ngsolve_sdk_sha256=sha(out / "hdiv-sdk-private.json") if module == "_hdiv_cuda" else None,
             hdiv_kernel_artifacts=hdiv_artifacts if module == "_hdiv_cuda" else None,
             cuda_sdk_identity=cuda_sdk_identity), indent=2) + "\n", encoding="utf-8")
         receipt = dict(schema="radia.native-build-provenance.v1", source_commit=commit, source_dirty=False,
                        cpu_sdk_source_commit=cpu_commit,
                        binary_name=binary.name, binary_sha256=sha(binary), source_hashes=source_hashes | sdk_hashes,
-                       pybind_header_hashes=header_hashes, python=sys.version, platform=platform.platform(),
+                       nanobind_header_hashes=header_hashes, python=sys.version, platform=platform.platform(),
                        nvcc=nvcc_version, host_compiler=host_version, architectures=args.architectures, ptx_architectures=ptx_architectures,
                        fault_injection=False, device_fault_injection=False, lifecycle_diagnostic=False,
                        private_receipt_sha256=sha(private_receipt), runtime_import_checked=False,

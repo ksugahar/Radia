@@ -2,15 +2,15 @@
 // Python binding of the FEM device route. It checks every array against the
 // declared shape and passes pointers on; all numerics are on the device.
 #include "fem_api.hpp"
-#include <pybind11/pybind11.h>
-#include <pybind11/numpy.h>
-#include <pybind11/stl.h>
+#include "rad_nanobind_array.h"
+#include <nanobind/stl/string.h>
+#include <nanobind/stl/vector.h>
 #include <cstdint>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
-namespace py = pybind11;
+namespace py = nanobind;
 using namespace radia_fem;
 
 namespace {
@@ -20,25 +20,23 @@ class Arrays {
 public:
     template <class T> const T* get(py::handle value, long long expected, const char* name) {
         if (value.is_none()) return nullptr;
-        if (!py::isinstance<py::array_t<T>>(value))
-            throw py::value_error(std::string(name) + " has the wrong type or dtype");
-        auto array = py::reinterpret_borrow<py::array>(value);
-        if (!array.dtype().is(py::dtype::of<T>()) || !(array.flags() & py::array::c_style))
-            throw py::value_error(std::string(name) + " must be a C-contiguous array of the exact dtype");
+        radia::ConstNumpyArray<T> array;
+        if (!py::try_cast(value, array, false))
+            throw std::invalid_argument(std::string(name) + " must be a C-contiguous array of the exact dtype");
         if (array.size() != expected)
-            throw py::value_error(std::string(name) + " holds " + std::to_string(array.size()) + " values, expected " + std::to_string(expected));
-        held_.push_back(array);
+            throw std::invalid_argument(std::string(name) + " holds " + std::to_string(array.size()) + " values, expected " + std::to_string(expected));
+        held_.push_back(py::borrow<py::object>(value));
         return static_cast<const T*>(array.data());
     }
 
 private:
-    std::vector<py::array> held_;
+    std::vector<py::object> held_;
 };
 
 FormInput form_input(Arrays& arrays, py::handle value, const GroupInput& group, const char* name) {
     FormInput form;
     if (value.is_none()) return form;
-    py::dict d = py::reinterpret_borrow<py::dict>(value);
+    py::dict d = py::borrow<py::dict>(value);
     form.law = py::cast<int>(d["law"]);
     form.nq = py::cast<int>(d["nq"]);
     form.affine = py::cast<bool>(d["affine"]);
@@ -54,7 +52,7 @@ FormInput form_input(Arrays& arrays, py::handle value, const GroupInput& group, 
 std::vector<GroupInput> group_inputs(Arrays& arrays, const py::list& groups) {
     std::vector<GroupInput> inputs;
     for (py::handle item : groups) {
-        py::dict d = py::reinterpret_borrow<py::dict>(item);
+        py::dict d = py::borrow<py::dict>(item);
         GroupInput group;
         group.dim = py::cast<int>(d["dim"]);
         group.ne = py::cast<int>(d["ne"]);
@@ -81,11 +79,11 @@ py::dict amg_dict(const AmgReport& report) {
     return d;
 }
 
-py::array_t<double> vector_of(int n) { return py::array_t<double>(py::ssize_t(n)); }
+radia::MutableNumpyArray<double> vector_of(int n) { return radia::NumpyOutput<double>({n}); }
 
 class PySystem {
 public:
-    PySystem(int ndof, bool complex_values, const py::list& groups, const py::array& free_dofs,
+    PySystem(int ndof, bool complex_values, const py::list& groups, const py::object& free_dofs,
              int nv, const py::object& coordinates) : n_(ndof), complex_(complex_values) {
         Arrays arrays;
         std::vector<GroupInput> inputs = group_inputs(arrays, groups);
@@ -104,7 +102,7 @@ public:
         }
         return amg_dict(report);
     }
-    py::list setup_ams(int nedge, const py::array& edges, int min_coarse, double theta, bool beta_zero) {
+    py::list setup_ams(int nedge, const py::object& edges, int min_coarse, double theta, bool beta_zero) {
         Arrays arrays;
         const int* edge_vertices = arrays.get<int>(edges, (long long)(nedge) * 2, "edge_vertices");
         std::vector<AmgReport> reports;
@@ -118,12 +116,12 @@ public:
         for (const AmgReport& report : reports) out.append(amg_dict(report));
         return out;
     }
-    py::list setup_bddc(const py::list& split, const py::array& wb_of_dof, int nw, int nedge, const py::object& edges,
+    py::list setup_bddc(const py::list& split, const py::object& wb_of_dof, int nw, int nedge, const py::object& edges,
                         int cycles, int min_coarse, double theta) {
         Arrays arrays;
         std::vector<BddcGroupInput> inputs;
         for (py::handle item : split) {
-            py::dict d = py::reinterpret_borrow<py::dict>(item);
+            py::dict d = py::borrow<py::dict>(item);
             BddcGroupInput input;
             input.nw = py::cast<int>(d["nw"]);
             input.ni = py::cast<int>(d["ni"]);
@@ -153,45 +151,45 @@ public:
         py::gil_scoped_release release;
         system_->update_tensors(pointers, reuse_ams);
     }
-    py::array_t<double> probe_action(int which, const py::array& x) {
+    radia::MutableNumpyArray<double> probe_action(int which, const py::object& x) {
         Arrays arrays;
         const double* in = arrays.get<double>(x, n_, "x");
         if (!in) throw py::value_error("probe input is required");
-        py::array_t<double> y = vector_of(n_);
-        double* out = y.mutable_data();
+        radia::MutableNumpyArray<double> y = vector_of(n_);
+        double* out = y.data();
         {
             py::gil_scoped_release release;
             system_->probe_action(which, in, out);
         }
         return y;
     }
-    py::tuple probe_preconditioner(const py::array& x_re, const py::object& x_im) {
+    py::tuple probe_preconditioner(const py::object& x_re, const py::object& x_im) {
         Arrays arrays;
         const double* re = arrays.get<double>(x_re, n_, "x_re");
         const double* im = arrays.get<double>(x_im, n_, "x_im");
-        py::array_t<double> y_re = vector_of(n_), y_im = vector_of(complex_ ? n_ : 0);
-        double* out_re = y_re.mutable_data();
-        double* out_im = y_im.mutable_data();
+        radia::MutableNumpyArray<double> y_re = vector_of(n_), y_im = vector_of(complex_ ? n_ : 0);
+        double* out_re = y_re.data();
+        double* out_im = y_im.data();
         {
             py::gil_scoped_release release;
             system_->probe_preconditioner(re, im, out_re, out_im);
         }
         return py::make_tuple(y_re, y_im);
     }
-    py::array_t<double> probe_ams_transfer(int space, bool transpose, const py::array& x) {
+    radia::MutableNumpyArray<double> probe_ams_transfer(int space, bool transpose, const py::object& x) {
         const std::pair<int, int> shape = system_->ams_transfer_shape();
         Arrays arrays;
         const double* in = arrays.get<double>(x, transpose ? shape.first : shape.second, "x");
         if (!in) throw py::value_error("probe input is required");
-        py::array_t<double> y = vector_of(transpose ? shape.second : shape.first);
-        double* out = y.mutable_data();
+        radia::MutableNumpyArray<double> y = vector_of(transpose ? shape.second : shape.first);
+        double* out = y.data();
         {
             py::gil_scoped_release release;
             system_->probe_ams_transfer(space, transpose, in, out);
         }
         return y;
     }
-    py::dict solve(const py::array& rhs_re, const py::object& rhs_im, const py::object& lift_re, const py::object& lift_im,
+    py::dict solve(const py::object& rhs_re, const py::object& rhs_im, const py::object& lift_re, const py::object& lift_im,
                    double tolerance, int max_iterations, double relative_limit) {
         Arrays arrays;
         const double* f_re = arrays.get<double>(rhs_re, n_, "rhs_re");
@@ -199,9 +197,9 @@ public:
         const double* g_re = arrays.get<double>(lift_re, n_, "lift_re");
         const double* g_im = arrays.get<double>(lift_im, n_, "lift_im");
         if (!f_re) throw py::value_error("a right-hand side is required");
-        py::array_t<double> x_re = vector_of(n_), x_im = vector_of(complex_ ? n_ : 0);
-        double* out_re = x_re.mutable_data();
-        double* out_im = x_im.mutable_data();
+        radia::MutableNumpyArray<double> x_re = vector_of(n_), x_im = vector_of(complex_ ? n_ : 0);
+        double* out_re = x_re.data();
+        double* out_im = x_im.data();
         SolveReport report;
         {
             py::gil_scoped_release release;
@@ -232,7 +230,7 @@ public:
     uint64_t peak_device_bytes() const { return system_->peak_device_bytes(); }
     py::dict timings() const {
         py::dict d;
-        for (const auto& item : system_->timings()) d[py::str(item.first)] = item.second;
+        for (const auto& item : system_->timings()) d[py::str(item.first.c_str())] = item.second;
         return d;
     }
 
@@ -245,7 +243,7 @@ private:
 
 }  // namespace
 
-PYBIND11_MODULE(_fem_cuda, m) {
+NB_MODULE(_fem_cuda, m) {
     m.doc() = "Device-built FEM operators, AMG, AMS and BDDC. No matrix crosses this boundary.";
     m.def("device_name", &device_name);
     m.attr("LAW_NONE") = int(LAW_NONE);
@@ -254,15 +252,20 @@ PYBIND11_MODULE(_fem_cuda, m) {
     m.attr("LAW_CURL") = int(LAW_CURL);
     m.attr("LAW_COVARIANT") = int(LAW_COVARIANT);
     py::class_<PySystem>(m, "System")
-        .def(py::init<int, bool, const py::list&, const py::array&, int, const py::object&>())
+        .def(py::init<int, bool, const py::list&, const py::object&, int, const py::object&>(), py::arg("ndof"), py::arg("complex_values"), py::arg("groups"),
+             py::arg("free_dofs"), py::arg("nv"), py::arg("coordinates").none())
         .def("setup_amg", &PySystem::setup_amg)
         .def("setup_ams", &PySystem::setup_ams, py::arg("nedge"), py::arg("edges"), py::arg("min_coarse"), py::arg("theta"), py::arg("beta_zero") = false)
-        .def("setup_bddc", &PySystem::setup_bddc)
+        .def("setup_bddc", &PySystem::setup_bddc, py::arg("split"), py::arg("wb_of_dof"),
+             py::arg("nw"), py::arg("nedge"), py::arg("edges").none(), py::arg("cycles"),
+             py::arg("min_coarse"), py::arg("theta"))
         .def("update_tensors", &PySystem::update_tensors, py::arg("tensors"), py::arg("reuse_ams") = false)
         .def("probe_action", &PySystem::probe_action)
-        .def("probe_preconditioner", &PySystem::probe_preconditioner)
+        .def("probe_preconditioner", &PySystem::probe_preconditioner, py::arg("x_re"), py::arg("x_im").none())
         .def("probe_ams_transfer", &PySystem::probe_ams_transfer)
-        .def("solve", &PySystem::solve)
+        .def("solve", &PySystem::solve, py::arg("rhs_re"), py::arg("rhs_im").none(),
+             py::arg("lift_re").none(), py::arg("lift_im").none(), py::arg("tolerance"),
+             py::arg("max_iterations"), py::arg("relative_limit"))
         .def("ledger", &PySystem::ledger)
         .def("nonzeros", &PySystem::nonzeros)
         .def("peak_device_bytes", &PySystem::peak_device_bytes)

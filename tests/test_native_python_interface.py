@@ -164,3 +164,9 @@ def test_cuda_hdiv_optional_and_scalar_arguments(integer, real, boolean):
             aca_partition=None, lattice=None, fp32_pairs=boolean, patch_dofs=None,
         )
 
+
+@pytest.mark.parametrize("ndof, complex_values, nv", [(1, False, 1), (np.int64(1), True, np.int32(1))])
+def test_cuda_fem_optional_and_scalar_arguments(ndof, complex_values, nv):
+    binding = cuda_binding("_fem_cuda")
+    with pytest.raises(ValueError, match="invalid mesh coordinates"):
+        binding.System(ndof, complex_values, [], np.ones(1, np.int32), nv, None)

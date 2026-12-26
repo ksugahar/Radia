@@ -38,7 +38,7 @@ def verify_payload(binary_name, data, record, source_commit, architectures=WINDO
             or record.get("ptx_architectures") != list(ptx_architectures)
             or any(record.get(k) is not False for k in DIAGNOSTIC_FLAGS)):
         raise ValueError("Python GPU artifact source/hash/architecture/build-mode mismatch: " + binary_name)
-    for field in ("source_hashes", "pybind_header_hashes"):
+    for field in ("source_hashes", "nanobind_header_hashes"):
         values = record.get(field)
         if (not isinstance(values, dict) or not values
                 or any(not isinstance(k, str) or not isinstance(v, str)

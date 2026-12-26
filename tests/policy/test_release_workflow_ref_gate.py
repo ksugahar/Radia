@@ -212,7 +212,7 @@ def test_hosted_promotion_dry_run_verifies_both_receipts_without_staging(tmp_pat
                         "fault_injection": False, "device_fault_injection": False,
                         "lifecycle_diagnostic": False,
                         "source_hashes": {"kernel.cu": "b" * 64},
-                        "pybind_header_hashes": {"pybind11/header.h": "c" * 64},
+                        "nanobind_header_hashes": {"nanobind/header.h": "c" * 64},
                     }))
         sha = hashlib.sha256(wheel.read_bytes()).hexdigest()
         evidence = tmp_path / "candidate" / "evidence" / lane
