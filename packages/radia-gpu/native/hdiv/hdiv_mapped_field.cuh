@@ -40,10 +40,10 @@ template<int N,int D> __global__ void mappedFarRows(HexDevice d,const rad_hdiv::
     double target[3];hexImagePoint(d,img,probes+3*(row/terms),target);
     const auto image=mappedImage(d,img);rad_hdiv::MappedTotal<N> total;
     for(int g=int(threadIdx.x);g<d.hosts;g+=mappedFieldThreads){
-        const bool distant=rad_hdiv::MappedHostFar(hosts[g],target);bool remains=!distant&&(state[g]==mappedCharged||(N==6&&state[g]==mappedUncharged));
-        if(distant&&state[g]==mappedCharged){
-            rad_hdiv::MappedPart<N> part;rad_hdiv::IntegrateMappedWhole(hosts[g],*rules,0,target,part);
-            if(rad_hdiv::MappedConverged(part))total.Add(part,image,false);else remains=true;
+        const bool distant=rad_hdiv::MappedHostFar(hosts[g],target);bool remains=!distant&&N==6&&state[g]==mappedUncharged;
+        if(state[g]==mappedCharged){
+            rad_hdiv::MappedPart<N> part;remains=!rad_hdiv::MappedWholeLadder(hosts[g],*rules,target,part);
+            if(!remains)total.Add(part,image,false);
         }
         left[row*d.hosts+g]=remains;
     }
@@ -57,7 +57,7 @@ template<int N,int D> __global__ void mappedNearPairs(HexDevice d,const rad_hdiv
     double target[3],reference[3];hexImagePoint(d,img,probes+3*std::size_t(row/terms),target);
     const bool held=rad_hdiv::MappedHostHolds(hosts[g],target,reference);
     rad_hdiv::MappedPart<N> part;
-    if(held||state[g]==mappedCharged)for(int rung=1;rung<rad_hdiv::mappedRungs;++rung){
+    if(held||state[g]==mappedCharged)for(int rung=rad_hdiv::MappedFirstRung(hosts[g],target,held);rung<rad_hdiv::mappedRungs;++rung){
         part=rad_hdiv::MappedPart<N>();
         rad_hdiv::IntegrateMappedHost(hosts[g],*rules,rung,target,held?reference:nullptr,part,int(threadIdx.x),mappedFieldThreads);
         mappedReduce(part,raw,[](auto& a,const auto& b){rad_hdiv::MergeMappedLanes(a,b);});
