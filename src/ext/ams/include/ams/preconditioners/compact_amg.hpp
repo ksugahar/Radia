@@ -32,6 +32,7 @@
 #include <algorithm>
 #include <stdexcept>
 #include <exception>
+#include <mutex>
 #include <iostream>
 #include <atomic>
 #include <array>
@@ -52,29 +53,53 @@ inline int CheckedAMSHeight(size_t height) {
 }
 
 inline void ValidateAMSMatrix(const SparseMatrix<double>& A, const BitArray* free = nullptr) {
-    double scale = 0, suspect = 0;
-    size_t suspect_row = 0;
-    for (size_t row = 0; row < A.Height(); ++row) {
-        auto cols = A.GetRowIndices(row);
-        auto vals = A.GetRowValues(row);
-        double diagonal = 0, largest = 0;
-        for (size_t j = 0; j < cols.Size(); ++j) {
-            const double value = vals[j];
-            if (!FiniteAMGCoefficient(value))
-                throw std::runtime_error("Nonfinite AMS matrix coefficient at row " + std::to_string(row));
-            largest = std::max(largest, std::abs(value));
-            if (cols[j] == row) diagonal = value;
+    const size_t end = A.Height();
+    struct Summary {
+        double scale = 0, suspect = 0;
+        size_t suspect_row, nonfinite_row;
+    } result{0, 0, end, end};
+    auto prefer = [](double magnitude, size_t row, const Summary& current) {
+        return magnitude > current.suspect ||
+               (magnitude == current.suspect && row < current.suspect_row);
+    };
+    std::mutex merge;
+    CompactParallelForRange(end, [&](IntRange range) {
+        Summary local{0, 0, end, end};
+        for (size_t row : range) {
+            auto cols = A.GetRowIndices(row);
+            auto vals = A.GetRowValues(row);
+            double diagonal = 0, largest = 0;
+            for (size_t j = 0; j < cols.Size(); ++j) {
+                const double value = vals[j];
+                if (!FiniteAMGCoefficient(value)) {
+                    local.nonfinite_row = row;
+                    break;
+                }
+                largest = std::max(largest, std::abs(value));
+                if (cols[j] == row) diagonal = value;
+            }
+            if (local.nonfinite_row != end) break;
+            local.scale = std::max(local.scale, largest);
+            if ((!free || free->Test(row)) && diagonal <= 0 && prefer(largest, row, local)) {
+                local.suspect = largest;
+                local.suspect_row = row;
+            }
         }
-        scale = std::max(scale, largest);
-        if ((!free || free->Test(row)) && diagonal <= 0 && largest > suspect) {
-            suspect = largest;
-            suspect_row = row;
+        std::lock_guard<std::mutex> lock(merge);
+        result.scale = std::max(result.scale, local.scale);
+        result.nonfinite_row = std::min(result.nonfinite_row, local.nonfinite_row);
+        if (prefer(local.suspect, local.suspect_row, result)) {
+            result.suspect = local.suspect;
+            result.suspect_row = local.suspect_row;
         }
-    }
+    });
+    if (result.nonfinite_row != end)
+        throw std::runtime_error("Nonfinite AMS matrix coefficient at row " +
+                                 std::to_string(result.nonfinite_row));
     // A Galerkin cancellation can leave a row at the scale of a few rounding errors.
     constexpr double rounding = 8 * std::numeric_limits<double>::epsilon();
-    if (suspect > rounding * scale)
-        throw std::runtime_error("Invalid AMS smoother diagonal at row " + std::to_string(suspect_row));
+    if (result.suspect > rounding * result.scale)
+        throw std::runtime_error("Invalid AMS smoother diagonal at row " + std::to_string(result.suspect_row));
 }
 
 template<class Values>

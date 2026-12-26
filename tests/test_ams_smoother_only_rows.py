@@ -295,3 +295,21 @@ def test_amg_accepts_rounding_size_row(diagonal, coupling):
     with TaskManager():
         pre.Mult(rhs, result)
     assert np.isfinite(result.FV().NumPy()).all()
+
+
+@pytest.mark.parametrize("bad,expected", [
+    ((np.nan, np.inf), 17),
+    ((-2.0, -4.0), 5971),
+    ((-4.0, -4.0), 17),
+])
+def test_amg_reports_deterministic_bad_row(bad, expected):
+    """Guards: Validation selects the same offending row across worker counts.
+    Assumes: The two bad rows lie far enough apart to reach separate ranges.
+    """
+    n = 6000
+    rows = list(range(n))
+    values = [1.0] * n
+    values[17], values[5971] = bad
+    matrix = RealSparseMatrixType().CreateFromCOO(rows, rows, values, n, n)
+    with pytest.raises(RuntimeError, match=rf"row {expected}$"):
+        ams.AMGPreconditioner(matrix)

@@ -192,9 +192,10 @@ public:
         Mult(f, u);
     }
 
-    /// Seconds per stage of the one-sweep 01210 cycle: split and initial/middle sweeps, gradient
-    /// residual / restrict / AMG / prolong, nodal residual / restrict / AMG /
-    /// prolong, final sweep; and the number of such cycles.
+    /// Seconds per stage: input split and initial/middle sweeps, gradient
+    /// residual and restriction, unused gradient restriction bucket, gradient
+    /// AMG and prolongation, nodal residual / restriction / AMG / prolongation,
+    /// and final sweep.
     std::vector<double> StageSeconds() const { return std::vector<double>(t_stage_, t_stage_ + 10); }
     long CyclesRun() const { return cycles_run_; }
     const AMSPreconditioner& Real() const { return *ams_; }

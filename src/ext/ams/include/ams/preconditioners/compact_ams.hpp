@@ -634,7 +634,6 @@ private:
     // Called on every Update() — geometry is preserved.
     // =====================================================================
     void RebuildMatrix(bool allow_reuse = true) {
-        ValidateAMSMatrix(*mat_, freedofs_.get());
         setup_workers_ = 0;
         auto t_rebuild = std::chrono::high_resolution_clock::now();
 
@@ -646,6 +645,7 @@ private:
 #ifndef RADIA_AMS_SERIAL_AMS_SETUP
         ngcore::RegionTaskManager tasks;
 #endif
+            ValidateAMSMatrix(*mat_, freedofs_.get());
             // A SparseMatrix never changes its pattern, so the matrix object
             // A_bc was last built from needs no comparison.
             in_place = allow_reuse && reuse_hierarchy_ && A_bc_ && A_Pix_ && A_Piy_ && A_Piz_
