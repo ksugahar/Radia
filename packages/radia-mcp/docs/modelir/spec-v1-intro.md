@@ -2868,19 +2868,20 @@ time integration scheme and `field:massQuadrature`. It is incompatible
 with `field:inertia = neglected`. Initial acceleration from equilibrium
 uses the same measure. Without the token, the reader states its choice.
 
-From ModelIR 1.2.0, a transient elastic study can set
-`study:prescribedNodeInertia` to `consistent` or `omitted`. With free
-displacement components \(f\) and prescribed components \(p\), both
-retain \(M_{ff}a_f\) in the free equations. The first also retains
-\(M_{fp}a_p\), while the second drops it. This choice applies at every
-solved time, including initial acceleration found from equilibrium.
-It is a discrete convention that depends on the mesh and mass integration.
-Both choices give the same solution with a diagonal mass matrix or zero
-prescribed acceleration. The reader states its choice for velocity terms
-such as mass-proportional damping and for reactions at prescribed
-components. The reader also states its choice when the attribute is absent.
-At least one elastic field must allow inertia when the field settings
-are known.
+From ModelIR 1.2.0, a transient elastic study can state
+`study:prescribedNodeInertia` as `consistent` or `omitted`. Let f be the free
+displacement components and p the components with prescribed motion. In the
+equations of the free components, `consistent` keeps the mass term M_fp a_p
+of the prescribed accelerations and `omitted` drops it. Both keep M_ff a_f.
+The choice applies at every solved time, including an initial acceleration
+found from equilibrium. It is a convention of the discrete equations that
+depends on the mesh and the mass integration, and `omitted` is not a
+physical law. With a diagonal mass matrix or zero prescribed acceleration
+both give the same solution. The word does not cover velocity terms, such as
+mass-proportional damping, or the reactions at prescribed components, and
+the reader states its choice for them. A reader refuses the word in other
+study kinds and when every elastic field of the study has
+`field:inertia = neglected`. Without the word, the reader states its choice.
 
 Load definitions independently specify whether traction or
 pressure follows deformation. When stated, `field:stiffnessQuadrature`
