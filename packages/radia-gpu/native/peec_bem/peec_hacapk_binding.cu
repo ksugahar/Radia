@@ -1,12 +1,11 @@
 #include "resident_peec_fixed.cuh"
 
-#include <pybind11/complex.h>
-#include <pybind11/numpy.h>
-#include <pybind11/pybind11.h>
+#include "rad_nanobind_array.h"
+#include <nanobind/stl/vector.h>
 
 #include <memory>
 
-namespace py = pybind11;
+namespace py = nanobind;
 
 namespace {
 using radia_peec_device::ResidentPEEC;
@@ -15,10 +14,10 @@ using radia_device_aca::Buffer;
 using radia_device_krylov::DeviceScalar;
 using radia_device_krylov::check;
 
-template<class T> using Array = py::array_t<T,py::array::c_style|py::array::forcecast>;
+template<class T> using Array = radia::ConstNumpyArray<T>;
 
 template<class T>
-void check_vector(const Array<T>& input, py::ssize_t n, const char* name) {
+void check_vector(const Array<T>& input, std::ptrdiff_t n, const char* name) {
     if (input.ndim()!=1 || input.shape(0)!=n)
         throw std::invalid_argument(std::string(name)+" must have one value per segment");
 }
@@ -35,7 +34,7 @@ std::vector<Segment> geometry(const Array<double>& centers,const Array<double>& 
     check_vector(heights,n,"heights");
     check_vector(sigmas,n,"sigmas");
     std::vector<Segment> input(n);
-    for (py::ssize_t i=0;i<n;++i) {
+    for (std::ptrdiff_t i=0;i<n;++i) {
         const auto* c=centers.data()+3*i;
         const auto* d=directions.data()+3*i;
         input[i]={{c[0],c[1],c[2]},{d[0],d[1],d[2]},lengths.data()[i],
@@ -60,10 +59,11 @@ public:
         : n(lengths.size()), model(geometry(centers,directions,lengths,widths,heights,sigmas),
                                    leaf_size,epsilon) {}
 
-    py::array_t<double> apply(const Array<double>& input) const {
+    radia::MutableNumpyArray<double> apply(py::handle value) const {
+        auto input = radia::ContiguousNumpyInput<double>(value);
         check_vector(input,n,"input");
-        py::array_t<double> result(n);
-        double* const output=result.mutable_data();
+        auto result = radia::NumpyOutput<double>({n});
+        double* const output=result.data();
         const double* const source=input.data();
         {
             py::gil_scoped_release release;
@@ -75,15 +75,19 @@ public:
         return result;
     }
 
-    py::tuple solve(double omega,const Array<std::complex<double>>& rhs,
-                    const Array<double>& resistance,const Array<std::complex<double>>& added_z,
-                    const Array<std::complex<double>>& seed,int max_iterations,double rtol) const {
+    py::tuple solve(double omega, py::handle rhs_input, py::handle resistance_input,
+                    py::handle added_z_input, py::handle seed_input,
+                    int max_iterations, double rtol) const {
+        auto rhs = radia::ContiguousNumpyInput<std::complex<double>>(rhs_input);
+        auto resistance = radia::ContiguousNumpyInput<double>(resistance_input);
+        auto added_z = radia::ContiguousNumpyInput<std::complex<double>>(added_z_input);
+        auto seed = radia::ContiguousNumpyInput<std::complex<double>>(seed_input);
         check_vector(rhs,n,"rhs");
         check_vector(resistance,n,"resistance");
         check_vector(added_z,n,"surface impedance");
         check_vector(seed,n,"initial current");
         std::vector<DeviceScalar> host_rhs(n),host_seed(n),host_z(n);
-        for (py::ssize_t i=0;i<n;++i) {
+        for (std::ptrdiff_t i=0;i<n;++i) {
             host_rhs[i]=radia_device_krylov::convert(rhs.data()[i]);
             host_seed[i]=radia_device_krylov::convert(seed.data()[i]);
             host_z[i]=radia_device_krylov::convert(added_z.data()[i]);
@@ -99,9 +103,9 @@ public:
                                48,max_iterations,rtol);
             check(cudaMemcpy(host_seed.data(),d_x.data(),n*sizeof(DeviceScalar),cudaMemcpyDeviceToHost));
         }
-        py::array_t<std::complex<double>> current(n);
-        for (py::ssize_t i=0;i<n;++i)
-            current.mutable_data()[i]={cuCreal(host_seed[i]),cuCimag(host_seed[i])};
+        auto current = radia::NumpyOutput<std::complex<double>>({n});
+        for (std::ptrdiff_t i=0;i<n;++i)
+            current.data()[i]={cuCreal(host_seed[i]),cuCimag(host_seed[i])};
         py::dict ledger;
         ledger["solve_inputs_H2D_bytes"]=3*n*sizeof(DeviceScalar)+n*sizeof(double);
         ledger["solve_result_D2H_bytes"]=n*sizeof(DeviceScalar);
@@ -123,15 +127,23 @@ public:
     }
 
 private:
-    py::ssize_t n;
+    std::ptrdiff_t n;
     ResidentPEEC model;
 };
 } // namespace
 
-PYBIND11_MODULE(_peec_hacapk_cuda,m) {
+NB_MODULE(_peec_hacapk_cuda,m) {
     py::class_<PythonPEEC>(m,"ResidentPEEC")
-        .def(py::init<const Array<double>&,const Array<double>&,const Array<double>&,
-                      const Array<double>&,const Array<double>&,const Array<double>&,int,double>(),
+         .def("__init__", [](PythonPEEC* self, py::handle centers, py::handle directions,
+                            py::handle lengths, py::handle widths, py::handle heights,
+                            py::handle sigmas, int leaf_size, double epsilon) {
+            new (self) PythonPEEC(radia::ContiguousNumpyInput<double>(centers),
+                radia::ContiguousNumpyInput<double>(directions),
+                radia::ContiguousNumpyInput<double>(lengths),
+                radia::ContiguousNumpyInput<double>(widths),
+                radia::ContiguousNumpyInput<double>(heights),
+                radia::ContiguousNumpyInput<double>(sigmas), leaf_size, epsilon);
+        },
              py::arg("centers"),py::arg("directions"),py::arg("lengths"),
              py::arg("widths"),py::arg("heights"),py::arg("sigmas"),
              py::arg("leaf_size"),py::arg("aca_eps"))
