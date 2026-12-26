@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Define ModelIR 1.2 dielectric nodal force for stationary electrostatic coupling.
+
 - Define isotropic thermal strain for the ModelIR Green–Lagrange linear elastic law in three dimensions, plane strain and axisymmetry.
 
 - Define ModelIR 1.2 three-by-three Gauss stiffness and mass quadrature for planar eight-node quadrilaterals.

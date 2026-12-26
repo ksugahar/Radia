@@ -650,3 +650,82 @@ def test_sinusoidal_joule_step_mean():
     assert mean_heat != pytest.approx(end_heat)
     assert mean_heat != pytest.approx(square_mean)
     assert end_heat != pytest.approx(square_mean)
+
+@pytest.mark.parametrize("issue,error", [
+    (None, None), ("magnetic", "electrostatic_force"), ("hb", "magnetic_force"),
+    ("representation", "nodal_force"), ("regions", "forceStressRegions"),
+    ("quadrature", "forceQuadrature"), ("two_way", "direction"),
+    ("bodies", "field:bodies"), ("coverage_regions", "field:regions"),
+    ("piezo", "piezoelectric"), ("transient", "study:kind"),
+    ("geometry", "geometricNonlinearity"), ("tensor", "relativePermittivityTensor"),
+    ("table", "dependentProperty"), ("mixed", "equal source permittivities"),
+    ("version", "requires ModelIR 1.2.0"),
+])
+def test_dielectric_force_stress(issue, error):
+    """Guards: dielectric stress restrictions and the version gate.
+
+    Assumes: stationary fields with a shared dielectric and matching domains.
+    """
+    from pxr import Gf
+
+    stage = record()
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set(
+        "1.1.0" if issue == "version" else "1.2.0")
+    source, target = fields(stage, "magnetostatic" if issue == "magnetic" else "electrostatic",
+                            "piezoelectric" if issue == "piezo" else "elastic")
+    coupling(stage, "magnetic_force" if issue == "magnetic" else "electrostatic_force",
+             source, target, forceStress="maxwell_hb" if issue == "hb" else "maxwell_de",
+             forceRepresentation="surface_traction" if issue == "representation" else "nodal_force",
+             forceStressRegions="nonmagnetic" if issue == "regions" else "all",
+             forceQuadrature="unknown" if issue == "quadrature" else "four_point",
+             direction="two_way" if issue == "two_way" else "one_way")
+    api(stage, "Study", "StudyAPI", [
+        ("study:kind", "transient" if issue == "transient" else "stationary"),
+        ("study:geometricNonlinearity", issue == "geometry"),
+    ], [("study:fields", [source, target])])
+    material = api(stage, "Dielectric", "MaterialAPI", [("material:relativePermittivity", 2)])
+    first = api(stage, "First", "RegionAPI", targets=[("region:material", [material.GetPath()])])
+    other = api(stage, "Other", "MaterialAPI", [
+        ("material:relativePermittivityTensor", Gf.Matrix3d(1, 0, 0, 0, 2, 0, 0, 0, 2)
+         if issue == "tensor" else Gf.Matrix3d(3 if issue == "mixed" else 2)),
+    ])
+    second = api(stage, "Second", "RegionAPI", targets=[("region:material", [other.GetPath()])])
+    if issue == "table":
+        api(stage, "Dielectric/Table", "PropertyTableAPI", targets=[
+            ("table:dependentProperty", [material.GetPath().AppendProperty("material:relativePermittivity")]),
+        ])
+    for path in (source, target):
+        field = stage.GetPrimAtPath(path)
+        selected = [first.GetPath(), second.GetPath()]
+        if issue == "coverage_regions" and path == target:
+            selected.pop()
+        field.GetRelationship("field:regions").SetTargets(selected)
+        field.GetRelationship("field:bodies").SetTargets(
+            ["/Model/B"] if issue == "bodies" and path == target else ["/Model/A"])
+    if error:
+        with pytest.raises(ValueError, match=error):
+            validate_laws(round_trip(stage, check_names=issue in ("version", "quadrature")))
+    else:
+        validate_laws(round_trip(stage))
+
+
+def test_dielectric_force_integrals():
+    """Guards: dielectric force signs, conservation and four-point underintegration.
+
+    Assumes: unit tetrahedron and a quadratic corner shape function for the cubic integrand.
+    """
+    from radia_mcp.modelir.coupling_laws import (
+        magnetic_nodal_force_density, maxwell_de_stress, tetrahedron_four_point_rule,
+    )
+
+    stress = maxwell_de_stress((2, 0, 0), 3)
+    assert [stress[i][i] for i in range(3)] == [-x for x in (-6, 6, 6)]
+    gradients = ((-1, -1, -1), (1, 0, 0), (0, 1, 0), (0, 0, 1))
+    forces = [tuple(value / 6 for value in magnetic_nodal_force_density(stress, grad))
+              for grad in gradients]
+    assert forces[1:] == [(-1, 0, 0), (0, 1, 0), (0, 0, 1)]
+    assert tuple(map(sum, zip(*forces))) == (0, 0, 0)
+    approx = sum(weight * magnetic_nodal_force_density(
+        maxwell_de_stress((x, 0, 0), 2), (4 * x - 1, 0, 0))[0] / 6
+        for (_, x, _, _), weight in tetrahedron_four_point_rule())
+    assert approx != pytest.approx(-4 / 120 + 1 / 60)

@@ -96,20 +96,24 @@ def _validate_options(prim, quantity, source, frequency_studies):
                     _token(study, "study:phasorAmplitude", _PHASOR_AMPLITUDES)
 
 
-def _validate_force_stress(stage, prims, coupling, quantity, source):
+def _validate_force_stress(stage, prims, coupling, quantity, source, target, studies):
     stress = "coupling:forceStress"
     regions = "coupling:forceStressRegions"
     quadrature = "coupling:forceQuadrature"
     options = {prop.GetName() for prop in coupling.GetAuthoredProperties()}
     if not options.intersection((stress, regions, quadrature)):
         return
-    _token(coupling, stress, ("maxwell_hb",))
-    if quantity != "magnetic_force" or _value(coupling, "coupling:forceRepresentation") != "nodal_force":
-        _fail(coupling, stress, "requires magnetic_force with nodal_force")
+    law = _token(coupling, stress, ("maxwell_hb", "maxwell_de"))
+    expected = "electrostatic_force" if law == "maxwell_de" else "magnetic_force"
+    if quantity != expected or _value(coupling, "coupling:forceRepresentation") != "nodal_force":
+        _fail(coupling, stress, f"{law} requires {expected} with nodal_force")
     if regions in options:
-        _token(coupling, regions, ("all", "nonmagnetic"))
+        _token(coupling, regions, ("all",) if law == "maxwell_de" else ("all", "nonmagnetic"))
     if quadrature in options:
         _token(coupling, quadrature, ("four_point",))
+    if law == "maxwell_de":
+        _validate_dielectric_stress(stage, prims, coupling, source, target, studies)
+        return
     field = _prim(stage, source)
     region_paths = _targets(field, "field:regions")
     for region in prims:
@@ -119,6 +123,58 @@ def _validate_force_stress(stage, prims, coupling, quantity, source):
             material = _prim(stage, path)
             if material and _targets(material, "magnetic:bhCurve"):
                 _fail(coupling, stress, "source field uses a nonlinear magnetic B-H law")
+
+
+def _validate_dielectric_stress(stage, prims, coupling, source, target, studies):
+    source_field, target_field = (_prim(stage, path) for path in (source, target))
+    for field in (source_field, target_field):
+        if _value(field, "field:formulation") in FORMULATIONS["piezoelectricity"]:
+            _fail(coupling, "coupling:forceStress", "maxwell_de excludes piezoelectric fields")
+    for name in ("field:bodies", "field:regions"):
+        source_members = set(_targets(source_field, name))
+        target_members = set(_targets(target_field, name))
+        if source_members and target_members and source_members - target_members:
+            _fail(coupling, name, "maxwell_de requires the target to cover the source")
+    if _value(coupling, "coupling:direction") == "two_way":
+        _fail(coupling, "coupling:direction", "maxwell_de requires one-way transfer")
+    for study, fields in studies:
+        if (source in fields or target in fields) and _value(study, "study:kind") not in (None, "stationary"):
+            _fail(study, "study:kind", "maxwell_de requires a stationary study")
+        if target in fields and _value(study, "study:geometricNonlinearity") is True:
+            _fail(study, "study:geometricNonlinearity", "maxwell_de uses the undeformed shape")
+
+    scalar = "material:relativePermittivity"
+    tensor = "material:relativePermittivityTensor"
+    region_paths = _targets(source_field, "field:regions")
+    bodies = set(_targets(source_field, "field:bodies"))
+    values = set()
+    for region in prims:
+        if not region.HasAPI("RegionAPI"):
+            continue
+        if region_paths and region.GetPath() not in region_paths:
+            continue
+        if not region_paths and bodies and not bodies.intersection(_targets(region, "region:supports")):
+            continue
+        for path in _targets(region, "region:material"):
+            material = _prim(stage, path)
+            if not material:
+                continue
+            for table in material.GetChildren():
+                for property_path in _targets(table, "table:dependentProperty"):
+                    if property_path.name in (scalar, tensor):
+                        _fail(table, "table:dependentProperty", "maxwell_de requires constant permittivity")
+            value = _value(material, scalar)
+            if value is not None:
+                values.add(value)
+            matrix = _value(material, tensor)
+            if matrix is not None:
+                diagonal = matrix[0][0]
+                if any(matrix[i][j] != (diagonal if i == j else 0)
+                       for i in range(3) for j in range(3)):
+                    _fail(material, tensor, "maxwell_de requires isotropic permittivity")
+                values.add(diagonal)
+    if len(values) > 1:
+        _fail(coupling, "coupling:forceStress", "maxwell_de requires equal source permittivities")
 
 
 def _validate_heat_quadrature(stage, coupling, quantity, source, *, volume_joule):
@@ -276,16 +332,17 @@ def validate_coupling_laws(stage):
                         and _value(prim, "coupling:heatQuadrature") == "four_point")
         source_time = ((version is None or version >= (1, 2, 0))
                        and prim.GetAttribute(_SOURCE_TIME).HasAuthoredValueOpinion())
+        dielectric = _value(prim, "coupling:forceStress") == "maxwell_de"
         source = _endpoint(stage, prim, "coupling:sourceField", source_forms,
-                           allow_unknown=volume_joule or source_time)
+                           allow_unknown=volume_joule or source_time or dielectric)
         target = _endpoint(stage, prim, "coupling:targetField", target_forms,
-                           allow_unknown=volume_joule or source_time)
+                           allow_unknown=volume_joule or source_time or dielectric)
         if source_time:
             _validate_source_time(stage, prim, quantity, source, target, studies)
         if source == target:
             _fail(prim, "coupling:targetField", "requires a field different from the source")
         _validate_options(prim, quantity, source, frequency_studies)
-        _validate_force_stress(stage, prims, prim, quantity, source)
+        _validate_force_stress(stage, prims, prim, quantity, source, target, studies)
         _validate_temperature_evaluation(stage, prim, quantity, source, target)
         _validate_heat_quadrature(stage, prim, quantity, source, volume_joule=volume_joule)
         if version is None or version >= (1, 2, 0):
@@ -346,6 +403,13 @@ def maxwell_hb_stress(magnetic_field, flux_density):
     return tuple(tuple(h * b - (trace / 2 if i == j else 0)
                        for j, b in enumerate(flux_density))
                  for i, h in enumerate(magnetic_field))
+
+
+def maxwell_de_stress(electric_field, permittivity):
+    """Return D_i E_j minus half D dot E on the diagonal for full permittivity."""
+    electric_field = tuple(electric_field)
+    displacement = tuple(permittivity * component for component in electric_field)
+    return maxwell_hb_stress(displacement, electric_field)
 
 
 def magnetic_nodal_force_density(stress, shape_gradient):

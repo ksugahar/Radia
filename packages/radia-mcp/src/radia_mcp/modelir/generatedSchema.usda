@@ -974,7 +974,7 @@ class "CouplingAPI"
     token[] coupling:lossComponents (
         doc = "Distinct contributions to electromagnetic loss, including total_core_loss for combined core loss."
     )
-    token coupling:forceStress (allowedTokens = ["maxwell_hb"])
+    token coupling:forceStress (allowedTokens = ["maxwell_hb", "maxwell_de"])
     token coupling:forceStressRegions (allowedTokens = ["all", "nonmagnetic"])
     token coupling:forceQuadrature (allowedTokens = ["four_point"])
     token coupling:temperatureEvaluation (allowedTokens = ["first_vertex_point"])

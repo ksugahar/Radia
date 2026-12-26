@@ -2243,6 +2243,29 @@ a = (5 + 3 sqrt(5))/20 and b = (5 - sqrt(5))/20. At each point use
 stress, and evaluate the shape gradients. A reader refuses other shapes.
 When the quadrature word is absent the reader selects its rule.
 
+### Dielectric nodal force
+
+From ModelIR 1.2.0, use `coupling:forceStress = maxwell_de` with
+`electrostatic_force` and `coupling:forceRepresentation = nodal_force`.
+Use `maxwell_hb` only for `magnetic_force`. For the dielectric law,
+D = eps E with full permittivity eps = eps0 eps_r. The stress is
+T_ij = D_i E_j - (D dot E) delta_ij / 2. Integrate -T_ij d_j N over
+each source element incident to the node to obtain its force component.
+
+The reader requires constant isotropic permittivity shared by the entire
+source field. Tensors must be exact scalar multiples of the identity.
+Permittivity tables and piezoelectric fields are excluded. The law assumes
+zero remanent polarization and no electrostriction. The schema has no
+separate attributes for these two assumptions.
+
+The reader requires `coupling:forceStressRegions = all` and source bodies
+or regions covered by the receiving field. This excludes surrounding air
+and a second dielectric. The reader requires stationary studies and
+evaluates the load once on the undeformed shape in one-way coupling.
+Geometric nonlinearity of the target study is excluded. Use
+`coupling:forceQuadrature = four_point` on straight tetrahedra with E
+evaluated from the shape gradients at every quadrature point.
+
 ### Field thickness and surface quadrature
 
 From ModelIR 1.1.0, `field:thickness` is a positive depth in metres

@@ -195,6 +195,7 @@ def scan_names(stage, *, applies_transforms=False, require_version=False):
                         )
                         for word in words:
                             if ((name, word) in {
+                                ("coupling:forceStress", "maxwell_de"),
                                 ("study:timeIntegrationScheme", "backward_euler"),
                                 ("field:stiffnessQuadrature", "gauss_3x3"),
                                 ("field:massQuadrature", "gauss_3x3"),
