@@ -96,13 +96,6 @@ struct Result {
     std::vector<int> subdomains_per_rank, unknowns_per_rank;
     double setup_seconds = 0;
     double solve_seconds = 0;
-    double verification_seconds = 0;
-    double orthogonalization_seconds = 0;
-    std::vector<double> operator_seconds, preconditioner_seconds;
-    std::vector<double> iteration_coarse_seconds;
-    std::vector<double> iteration_communication_seconds;
-    std::vector<double> iteration_orthogonalization_seconds;
-    std::vector<double> iteration_outside_kernels_seconds;
     // Interior assembly and factorization, weights, coarse assembly, top factor.
     std::vector<std::array<double, 4>> setup_phases_per_level;
     // Classification wall time followed by worker-seconds for assembly, ordering,

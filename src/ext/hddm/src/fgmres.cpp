@@ -5,7 +5,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <chrono>
 #include <stdexcept>
 #include <utility>
 
@@ -14,8 +13,7 @@ namespace radia::hddm::detail {
 int fgmres(const Apply& op, const Apply& precondition, const InnerProduct& dot,
            const Vector& rhs, double target, int limit, Vector& solution,
            const Communicator& communicator, const Executor& executor,
-           double* orthogonalization_seconds, const Projection& project,
-           const IterationObserver& observe)
+           const Projection& project)
 {
     const auto norm = [&](const Vector& v) {
         const double value = std::sqrt(dot(v, v).real());
@@ -54,9 +52,7 @@ int fgmres(const Apply& op, const Apply& precondition, const InnerProduct& dot,
     if (initial_norm == 0) {
         return 0;
     }
-    double orthogonalization = 0;
     const auto orthogonalize = [&](Vector& value, Vector& coefficients) {
-        const auto start = std::chrono::steady_clock::now();
         Vector projection;
         collective_phase(communicator, [&] { projection.resize(basis.size()); });
         for (int pass = 0; pass < 2; ++pass) {
@@ -80,11 +76,6 @@ int fgmres(const Apply& op, const Apply& precondition, const InnerProduct& dot,
                 });
             });
         }
-        const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
-        orthogonalization += seconds;
-        if (orthogonalization_seconds) {
-            *orthogonalization_seconds += seconds;
-        }
     };
     const auto append_basis = [&](Vector candidate, double length) {
         collective_phase(communicator, [&] {
@@ -104,25 +95,11 @@ int fgmres(const Apply& op, const Apply& precondition, const InnerProduct& dot,
     double previous_residual = initial_norm;
     int augmentations = 0;
     for (int iteration = 0; iteration < limit; ++iteration) {
-        const auto start = std::chrono::steady_clock::now();
-        orthogonalization = 0;
-        double kernels = 0;
-        const auto timed = [&](const Apply& kernel, const Vector& in, Vector& out) {
-            const auto begin = std::chrono::steady_clock::now();
-            kernel(in, out);
-            kernels += std::chrono::duration<double>(std::chrono::steady_clock::now() - begin).count();
-        };
-        const auto report = [&] {
-            if (observe) {
-                const double wall = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
-                collective_phase(communicator, [&] { observe(orthogonalization, wall - kernels - orthogonalization); });
-            }
-        };
         collective_phase(communicator, [&] { directions.emplace_back(size); });
-        timed(precondition, basis.back(), directions.back());
+        precondition(basis.back(), directions.back());
         Vector image;
         collective_phase(communicator, [&] { image.resize(size); });
-        timed(op, directions.back(), image);
+        op(directions.back(), image);
 
         bool has_direction = false;
         double estimate = 0;
@@ -183,7 +160,6 @@ int fgmres(const Apply& op, const Apply& precondition, const InnerProduct& dot,
             }
         });
         if (!dependent && estimate > target && has_direction && iteration + 1 < limit) {
-            report();
             continue;
         }
 
@@ -201,7 +177,7 @@ int fgmres(const Apply& op, const Apply& precondition, const InnerProduct& dot,
         });
         Vector residual;
         collective_phase(communicator, [&] { residual.resize(size); });
-        timed(op, candidate, residual);
+        op(candidate, residual);
         collective_phase(communicator, [&] {
             parallel_ranges([&](std::size_t first, std::size_t last) {
                 for (std::size_t i = first; i < last; ++i) {
@@ -226,7 +202,6 @@ int fgmres(const Apply& op, const Apply& precondition, const InnerProduct& dot,
                 append_basis(std::move(residual), independent);
             }
         }
-        report();
         if (finished) {
             return iteration + 1;
         }

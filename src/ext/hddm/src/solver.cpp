@@ -512,9 +512,7 @@ public:
             partial.assign(1, value);
         });
         if (communicator.size() > 1) {
-            const auto start = Clock::now();
             communicator.sum(partial);
-            communication_seconds += elapsed(start);
         }
         return partial.front();
     }
@@ -548,15 +546,8 @@ public:
             }
         });
         if (communicator.size() > 1) {
-            const auto start = Clock::now();
             communicator.sum(projection);
-            communication_seconds += elapsed(start);
         }
-    }
-
-    double coarse_time() const { return coarse_solve_seconds; }
-    double communication_time() const {
-        return communication_seconds + (child ? child->communication_time() : 0);
     }
 
     Vector condense(const Vector& rhs, bool local_rhs = false) const
@@ -645,7 +636,6 @@ public:
                 }
             });
         });
-        const auto coarse_start = Clock::now();
         if (child) {
             Vector correction;
             Vector condensed;
@@ -657,9 +647,7 @@ public:
             primal = std::move(expanded);
         } else {
             if (communicator.size() > 1) {
-                const auto start = Clock::now();
                 communicator.sum(primal);
-                communication_seconds += elapsed(start);
             }
             std::exception_ptr failure;
             try {
@@ -670,11 +658,8 @@ public:
                 failure = std::current_exception();
             }
             communicator.synchronize_error(failure);
-            const auto start = Clock::now();
             communicator.broadcast_from_leader(primal);
-            communication_seconds += elapsed(start);
         }
-        coarse_solve_seconds += elapsed(coarse_start);
         collective_phase(communicator, [&] {
             for_subdomain([&](const Subdomain& sub, Work& scratch) {
                 const auto* gauge = gauge_for(sub);
@@ -720,7 +705,6 @@ private:
     using Sources = std::vector<std::vector<std::pair<std::size_t, std::size_t>>>;
     mutable std::vector<Work> work;
     Sources shared, coarse_sources;
-    mutable double coarse_solve_seconds = 0, communication_seconds = 0;
     std::vector<int> local_index, local_edges, local_owner;
     std::vector<std::vector<std::size_t>> peer_indices;
     std::vector<std::size_t> shared_indices, shared_offsets{0};
@@ -739,9 +723,7 @@ private:
                 }
             });
         });
-        const auto start = Clock::now();
         const auto incoming = communicator.exchange(outgoing);
-        communication_seconds += elapsed(start);
         collective_phase(communicator, [&] {
             for (std::size_t rank = 0; rank < peer_indices.size(); ++rank) {
                 if (incoming[rank].size() != peer_indices[rank].size()) {
@@ -1345,35 +1327,18 @@ Result PreparedSolver::Impl::run(View<Complex> source)
     Apply op, prec;
     InnerProduct inner;
     Projection projection;
-    IterationObserver observer;
-    double previous_coarse = level->coarse_time();
-    double previous_communication = level->communication_time();
     collective_phase(communicator, [&] {
         op = [&](const Vector& input, Vector& output) {
-            const auto start = Clock::now();
             level->apply(input, output);
-            collective_phase(communicator, [&] { result.operator_seconds.push_back(elapsed(start)); });
         };
         prec = [&](const Vector& input, Vector& output) {
-            const auto start = Clock::now();
             level->precondition(input, output);
-            collective_phase(communicator, [&] { result.preconditioner_seconds.push_back(elapsed(start)); });
         };
         inner = [&](const Vector& left, const Vector& right) {
             return level->inner(left, right);
         };
         projection = [&](const std::vector<Vector>& basis, const Vector& value, Vector& output) {
             level->project(basis, value, output);
-        };
-        observer = [&](double orthogonalization, double outside_kernels) {
-            const auto coarse = level->coarse_time();
-            const auto communication = level->communication_time();
-            result.iteration_coarse_seconds.push_back(coarse - previous_coarse);
-            result.iteration_communication_seconds.push_back(communication - previous_communication);
-            result.iteration_orthogonalization_seconds.push_back(orthogonalization);
-            result.iteration_outside_kernels_seconds.push_back(outside_kernels);
-            previous_coarse = coarse;
-            previous_communication = communication;
         };
     });
     Vector residual, correction;
@@ -1393,7 +1358,7 @@ Result PreparedSolver::Impl::run(View<Complex> source)
         sequential_blas([&] {
             result.iterations += fgmres(op, prec, inner, compact_rhs,
                 target, options.iteration_limit - result.iterations, interface_solution,
-                communicator, executor, &result.orthogonalization_seconds, projection, observer);
+                communicator, executor, projection);
         });
         if (cycle == 0) {
             level->expand(current_rhs, interface_solution, result.solution);
@@ -1411,9 +1376,7 @@ Result PreparedSolver::Impl::run(View<Complex> source)
                 });
             });
         }
-        const auto verify_start = Clock::now();
         residual = verify_solution(problem, result, owned_offsets, communicator, executor);
-        result.verification_seconds += elapsed(verify_start);
         if (result.true_residual <= options.tolerance) {
             result.stop_reason = StopReason::converged;
             break;
