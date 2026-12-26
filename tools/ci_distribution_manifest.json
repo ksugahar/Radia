@@ -1516,6 +1516,18 @@
       "selection": "all_owners"
     },
     {
+      "pattern": "src/core/rad_hdiv_field_tree.h",
+      "owners": [
+        "radia",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "shared_abi",
+        "detail": "CPU field/quadrature source included by GPU native kernels."
+      },
+      "selection": "all_owners"
+    },
+    {
       "pattern": "src/core/rad_classic_solid_angle.inc",
       "owners": [
         "radia",
@@ -2852,6 +2864,18 @@
       "selection": "all_owners"
     },
     {
+      "pattern": "packages/radia-gpu/native/hdiv/hdiv_field_tree.cuh",
+      "owners": [
+        "radia-gpu",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "shared_abi",
+        "detail": "Single Radia-owned HDiv numerical/material implementation consumed by Python and MEX."
+      },
+      "selection": "all_owners"
+    },
+    {
       "pattern": "packages/radia-gpu/native/hdiv/hdiv_hex_gram.cuh",
       "owners": [
         "radia-gpu",
@@ -3568,6 +3592,7 @@
         "src/core/rad_hdiv_field_evaluator.h",
         "src/core/rad_hdiv_field_kernel_api.inc",
         "src/core/rad_hdiv_field_math.inc",
+        "src/core/rad_hdiv_field_tree.h",
         "src/core/rad_classic_current_block_kernel.h",
         "src/core/rad_classic_hexahedron_kernel.h",
         "src/core/rad_classic_field_kernel.h",

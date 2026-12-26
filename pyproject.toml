@@ -193,6 +193,7 @@ radia = [
     "src/core/rad_field_sources.h",
     "src/core/rad_hdiv_field_kernel_api.inc",
     "src/core/rad_hdiv_field_math.inc",
+    "src/core/rad_hdiv_field_tree.h",
     "src/core/rad_hdiv_vim.h",
     "src/core/rad_host_parallel.h",
 ]

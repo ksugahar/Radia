@@ -6,6 +6,7 @@
 
 #include "rad_hdiv_field_tree.h"
 #include "rad_hdiv_mapped_field.h"
+#include <cmath>
 #include <type_traits>
 
 #ifdef __CUDACC__

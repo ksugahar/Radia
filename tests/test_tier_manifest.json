@@ -1296,6 +1296,7 @@
         "tests/test_hdiv_gpu_cyclic_midplane_device.py",
         "tests/test_hdiv_gpu_device_guards.py",
         "tests/test_hdiv_gpu_energy_reduction_device.py",
+        "tests/test_hdiv_gpu_field_tree_device.py",
         "tests/test_hdiv_gpu_hex_device.py",
         "tests/test_hdiv_gpu_images_connected_device.py",
         "tests/test_hdiv_gpu_images_device.py",

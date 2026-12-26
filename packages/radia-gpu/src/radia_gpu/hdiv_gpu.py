@@ -1099,7 +1099,9 @@ def _expected_hex_field_ledger(result, arguments):
         expected[("field_polynomial_flag", "D2H")] = 4
     elif route == ("device-mixed-mapped" if arguments["family"] == _MIXED else "device-hex-mapped"):
         expected.update({("field_rules", "H2D"): _MAPPED_RULE_BYTES, ("field_host_state", "H2D"): 4*hosts,
-                         ("field_host_geometry", "H2D"): _MAPPED_HOST_BYTES[route]*hosts, ("field_near_pairs", "D2H"): None})
+                         ("field_host_geometry", "H2D"): _MAPPED_HOST_BYTES[route]*hosts,
+                         # The count of near pairs is read back only in a pass that has hosts to integrate.
+                         ("field_near_pairs", "D2H"): 0 if result["exact_pairs"] == 0 else None})
     else:
         raise RuntimeError("Unexpected device field route: %r" % (result["route"],))
     return expected
@@ -1115,6 +1117,33 @@ def _evaluate_device_field(operator, state, probes, algorithm, backend, precisio
     raise ValueError("Precision must be fp64, mixed or fp32")
 
 
+# Bytes of one node of the shared field tree (rad_hdiv::FieldTreeNode) and the (probe, image) rows of one pass.
+_FIELD_TREE_NODE_BYTES = 3696
+_FIELD_TREE_ROWS = 1 << 14
+
+
+def _expected_field_tree(result, arguments, probes):
+    """The tree has one leaf per host. Its lists stay on the device; each pass returns their length."""
+    if arguments["family"] == _MIXED:
+        hosts = arguments["host_types"].size
+    elif arguments["family"] == _HEX:
+        hosts = arguments["cell_class"].size + arguments["face_class"].size
+    else:
+        hosts = arguments["cell_vertices"].size//12 + arguments["face_vertices"].size//9
+    masks = arguments.get("image_masks")
+    terms = 1 + (0 if masks is None else masks.size)
+    mapped = result["route"] in _MAPPED_HOST_BYTES
+    if mapped:   # whole probes per pass
+        passes = -(-probes//max(1, min(_FIELD_TREE_ROWS//terms, (2**31 - 1)//(terms*hosts))))
+    else:
+        passes = -(-probes*terms//_FIELD_TREE_ROWS)
+    expected = {("field_tree_nodes", "H2D"): _FIELD_TREE_NODE_BYTES*(2*hosts - 1), ("field_tree_order", "H2D"): 4*(3*hosts - 1),
+                ("field_tree_pairs", "D2H"): 4*passes}
+    if not mapped:
+        expected[("field_multipole_flag", "D2H")] = 4
+    return expected
+
+
 def _checked_device_field(result, arguments, state, probes):
     """Reject a field evaluation whose ledger holds anything but geometry, the state, probes and values."""
     expected = (_expected_hex_field_ledger if arguments["family"] in (_HEX, _MIXED) else _expected_tet_field_ledger)(result, arguments)
@@ -1123,9 +1152,8 @@ def _checked_device_field(result, arguments, state, probes):
                      ("field_values", "D2H"): (3 if "gradient" in result else 1)*probes.nbytes})
     if result["route"] not in _MAPPED_HOST_BYTES:
         expected[("field_far_gauss", "H2D")] = None
-    affine_routes = {"device-flat-tet-polynomial", "device-hex-polynomial"}
-    if result.get("field_rule") == "multipole" and result["route"] in affine_routes:
-        expected.update({("field_multipole_flag", "D2H"): 4, ("field_far_pairs", "D2H"): 8})
+    if result.get("field_rule") == "multipole":
+        expected.update(_expected_field_tree(result, arguments, len(probes)))
     seen = {}
     for row in result["transfer_ledger"]:
         key, size = (row["payload"], row["direction"]), row["bytes"]

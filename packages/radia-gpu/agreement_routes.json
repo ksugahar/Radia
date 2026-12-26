@@ -245,6 +245,24 @@
       "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
     },
     {
+      "route": "hdiv-hex-field-tree",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.Field and hdiv_gpu.PreparedHDivLinear.FieldGradient",
+      "cpu_oracle": "the direct CPU field and field_gradient sums added over the images",
+      "pytest_node": "tests/test_hdiv_gpu_field_tree_device.py::test_tree_field_and_gradient_match_the_direct_cpu_sum[warped-hex-mirror]",
+      "criterion": "1e-7 for the field and 2e-7 for the gradient at every probe",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-mixed-field-tree",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.Field and hdiv_gpu.PreparedHDivLinear.FieldGradient",
+      "cpu_oracle": "the direct CPU field and field_gradient sums added over the images",
+      "pytest_node": "tests/test_hdiv_gpu_field_tree_device.py::test_tree_field_and_gradient_match_the_direct_cpu_sum[mixed-cyclic]",
+      "criterion": "1e-7 for the field and 2e-7 for the gradient at every probe",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
       "route": "hdiv-nonlinear-field-gradient",
       "module": "_hdiv_cuda",
       "entry": "hdiv_gpu.PreparedHDivNonlinear.FieldGradient",

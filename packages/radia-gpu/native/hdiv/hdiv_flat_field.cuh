@@ -189,22 +189,13 @@ __device__ inline void flatFieldHost(const FlatDevice& d,std::size_t cellCount,s
     for(int k=0;k<3;++k)out[k]+=value[k];
 }
 __global__ void flatFieldMoments(FlatDevice d,std::size_t cellCount,std::size_t count,
-    const double* poly,rad_hdiv::FieldMultipole* hosts,int* invalid){
+    const double* poly,rad_hdiv::FieldTreeNode* tree,const int* leaf,int* invalid){
     const auto g=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;
     if(g>=count)return;
     const double* p=poly+g*flatFieldStride;
-    auto& host=hosts[g];
+    auto& host=fieldTreeLeaf(tree,leaf,g);
     const bool cell=g<cellCount;
     const double* nodes=cell?d.cellNodes+12*g:d.faceNodes+9*(g-cellCount);
-    const int vertices=cell?4:3;
-    for(int axis=0;axis<3;++axis){
-        host.center[axis]=0;
-        for(int i=0;i<vertices;++i)host.center[axis]+=nodes[3*i+axis]/vertices;
-    }
-    host.radius2=0;
-    for(int i=0;i<vertices;++i)host.radius2=fmax(host.radius2,rad_hdiv::FieldSquaredDistance(nodes+3*i,host.center));
-    if(!(host.radius2>0&&isfinite(host.radius2))){atomicExch(invalid,1);return;}
-    for(double& value : host.moments)value=0;
     if(cell){
         double v[4][3];
         for(int i=0;i<4;++i)for(int axis=0;axis<3;++axis)v[i][axis]=nodes[3*i+axis];
@@ -217,19 +208,15 @@ __global__ void flatFieldMoments(FlatDevice d,std::size_t cellCount,std::size_t 
     for(double value : host.moments)if(!isfinite(value))atomicExch(invalid,1);
 }
 // One block per (probe, term); its threads share the hosts, then reduce.
-__global__ void flatFieldRows(FlatDevice d,std::size_t cellCount,std::size_t hosts,const double* poly,const double* probes,std::size_t firstRow,double* rows,const rad_hdiv::FieldMultipole* moments,unsigned long long* farPairs,bool mixed,int* invalid,bool fp32){
+__global__ void flatFieldRows(FlatDevice d,std::size_t cellCount,std::size_t hosts,const double* poly,const double* probes,std::size_t firstRow,double* rows,FieldNear exact,int* invalid,bool fp32){
     __shared__ double shared[hexFieldThreads];
     const auto row=firstRow+std::size_t(blockIdx.x);const std::size_t terms=1+std::size_t(d.imageCount),probe=row/terms;const int img=int(row%terms);
     double rm[3];if(img)hexImagePoint(d.images[img-1],probes+3*probe,rm);else for(int k=0;k<3;++k)rm[k]=probes[3*probe+k];
     double sum[3]={0.0,0.0,0.0};
-    double farCount=0;
-    for(std::size_t g=threadIdx.x;g<hosts;g+=hexFieldThreads){
-        if(moments&&(mixed?rad_hdiv::AddFarHostFieldMixed(moments[g],rm,sum):rad_hdiv::AddFarHostField(moments[g],rm,sum))){++farCount;continue;}
-        flatFieldHost(d,cellCount,hosts,g,poly,rm,sum,invalid,fp32);
-    }
-    if(moments){farCount=hexFieldBlockSum(farCount,shared);if(threadIdx.x==0&&farCount>0)atomicAdd(farPairs,static_cast<unsigned long long>(farCount));}
+    for(int k=int(threadIdx.x),count=exact.size(blockIdx.x,hosts);k<count;k+=hexFieldThreads)
+        flatFieldHost(d,cellCount,hosts,std::size_t(exact.at(blockIdx.x,k)),poly,rm,sum,invalid,fp32);
     for(int k=0;k<3;++k)sum[k]=hexFieldBlockSum(sum[k],shared);
-    if(threadIdx.x==0){double image[3];
+    if(threadIdx.x==0){double image[3];exact.addFar(blockIdx.x,sum);
         if(img)hexImageVector(d.images[img-1],sum,image);else for(int k=0;k<3;++k)image[k]=sum[k];
         const double sign=img?d.images[img-1].sign:1.0;
         for(int k=0;k<3;++k)rows[3*row+k]=sign*image[k];}
@@ -258,8 +245,7 @@ inline HexFieldResult flatDeviceField(const FlatBlock& block,Resident& resident,
         for(std::size_t a=0;a<n;++a)order[next[std::size_t(block.host[a])+(block.kind[a]?cellCount:0)]++]=int(a);}
     result.ownedBytes=flatSum(FlatPrepared::workspaceBytes(block),flatSum(checkedProduct(rowCount,3*sizeof(double)),
         checkedProduct(checkedProduct(hosts,flatFieldStride)+n+x.size()+2*points.size()+block.cellMassRule.size()+block.faceMassRule.size(),sizeof(double))));
-    if(expand)result.ownedBytes=flatSum(result.ownedBytes,flatSum(checkedProduct(hosts,sizeof(rad_hdiv::FieldMultipole)),sizeof(unsigned long long)));
-    flatReserve(result.ownedBytes,"Device field evaluation would exceed the GPU reserve");
+    flatReserve(expand?flatSum(result.ownedBytes,checkedProduct(2*hosts,sizeof(rad_hdiv::FieldTreeNode))):result.ownedBytes,"Device field evaluation would exceed the GPU reserve");
     uploadHexFieldFarGauss();
     std::size_t gaussBytes=sizeof(rad_hdiv_cuda::GaussLegendreTable);
     if (fp32) {
@@ -292,25 +278,26 @@ inline HexFieldResult flatDeviceField(const FlatBlock& block,Resident& resident,
             faceRule.data,int(block.faceMassRule.size()/4),poly.data,prepared.invalid.data);check(cudaGetLastError());++result.launches;
     }
     if(prepared.flag(stream,result.transfers,"field_polynomial_flag")!=0)throw std::runtime_error("Device field polynomial is nonfinite");
-    Buffer<rad_hdiv::FieldMultipole> moments;
-    Buffer<unsigned long long> farPairs;
+    FieldTreeStage tree;
     if (expand) {
-        moments.allocate(hosts);
-        farPairs.allocate(1);
-        check(cudaMemsetAsync(farPairs.data,0,sizeof(unsigned long long),stream));
-        flatFieldMoments<<<unsigned((hosts+127)/128),128,0,stream>>>(d,cellCount,hosts,poly.data,moments.data,prepared.invalid.data);
+        std::vector<rad_hdiv::FieldMultipole> balls(hosts);
+        for(std::size_t g=0;g<hosts;++g){const bool cell=g<cellCount;const double* nodes=cell?block.cells.data()+12*g:block.faces.data()+9*(g-cellCount);
+            rad_hdiv::FieldVertexBall(balls[g],cell?4:3,[&](int i){return nodes+3*i;});}
+        tree.prepare(balls,record);
+        flatFieldMoments<<<unsigned((hosts+127)/128),128,0,stream>>>(d,cellCount,hosts,poly.data,tree.nodes.data,tree.leaf.data,prepared.invalid.data);
         check(cudaGetLastError());++result.launches;
+        tree.sum(prepared.invalid.data,stream,result.launches);
         if (prepared.flag(stream,result.transfers,"field_multipole_flag")!=0) throw std::runtime_error("Invalid device field multipole");
     }
     result.farPairs=0;
     result.exactPairs=checkedProduct(rowCount,hosts);
     result.fieldRule=expand?"multipole":"direct";
     rows.allocate(checkedProduct(rowCount,3));field.allocate(points.size());
-    // A curved host integrates its map at every probe, so its launches stay one row long.
-    const std::size_t launchRows=block.curved?1:fieldLaunchRows(rowCount);
-    for(std::size_t begin=0;begin<rowCount;begin+=launchRows){const auto here=std::min(launchRows,rowCount-begin);
-        flatFieldRows<<<unsigned(here),hexFieldThreads,0,stream>>>(d,cellCount,hosts,poly.data,probe.data,begin,rows.data,moments.data,farPairs.data,mixed,prepared.invalid.data,fp32);
-        check(cudaGetLastError());if(block.curved)check(cudaStreamSynchronize(stream));++result.launches;}
+    const auto launch=[&](std::size_t firstRow,std::size_t here,const FieldNear& exact){
+        flatFieldRows<<<unsigned(here),hexFieldThreads,0,stream>>>(d,cellCount,hosts,poly.data,probe.data,firstRow,rows.data,exact,prepared.invalid.data,fp32);};
+    if(block.curved)for(std::size_t row=0;row<rowCount;++row){   // a curved host integrates its map at every probe: one row per launch
+        launch(row,1,FieldNear{});check(cudaGetLastError());check(cudaStreamSynchronize(stream));++result.launches;}
+    else fieldRowPasses(expand?&tree:nullptr,rowCount,terms,d.images,probe.data,mixed,stream,record,result.launches,launch);
     hexFieldReduce<<<unsigned((probes+63)/64),64,0,stream>>>(probes,terms,rows.data,field.data,prepared.invalid.data);check(cudaGetLastError());++result.launches;
     const int fieldStatus=prepared.flag(stream,result.transfers,"field_flag");
     if(fieldStatus&2)throw std::runtime_error("Device field: undefined charged edge or vertex field");
@@ -318,15 +305,7 @@ inline HexFieldResult flatDeviceField(const FlatBlock& block,Resident& resident,
     result.field.resize(points.size());
     check(cudaMemcpyAsync(result.field.data(),field.data,points.size()*sizeof(double),cudaMemcpyDeviceToHost,stream));check(cudaStreamSynchronize(stream));
     record("field_values","D2H",points.size()*sizeof(double));
-    if (expand) {
-        unsigned long long count=0;
-        check(cudaMemcpyAsync(&count,farPairs.data,sizeof(count),cudaMemcpyDeviceToHost,stream));
-        check(cudaStreamSynchronize(stream));
-        record("field_far_pairs","D2H",sizeof(count));
-        if(count>result.exactPairs)throw std::runtime_error("Invalid device field pair count");
-        result.farPairs=std::size_t(count);
-        result.exactPairs-=result.farPairs;
-    }
+    if(expand){tree.close(record);result.ownedBytes=flatSum(result.ownedBytes,tree.ownedBytes());result.farPairs=tree.farPairs;result.exactPairs=tree.nearPairs;}
     return result;
 }
 } // namespace radia_hmatrix_cuda
