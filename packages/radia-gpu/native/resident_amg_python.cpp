@@ -6,22 +6,25 @@
 #include <algorithm>
 #include <climits>
 #include <cmath>
-#include <pybind11/numpy.h>
-#include <pybind11/pybind11.h>
-#include <pybind11/stl.h>
+#include "rad_nanobind_array.h"
 #include <stdexcept>
-namespace py = pybind11;
+namespace nb = nanobind;
 namespace radia_gpu_resident_amg_python {
-template <class T> std::vector<T> array(py::handle o) {
-  auto a = py::array_t<T, py::array::c_style>::ensure(o);
-  if (!a || a.ndim() != 1)
+template <class T> std::vector<T> array(const radia::ConstNumpyArray<T>& a) {
+  if (a.ndim() != 1)
     throw std::invalid_argument("contiguous typed vector required");
   return {a.data(), a.data() + a.size()};
 }
-AmgCSR csr(py::dict d) {
+template <class T> std::vector<T> array(nb::handle o) {
+  radia::ConstNumpyArray<T> a;
+  if (!nb::try_cast(o, a))
+    throw std::invalid_argument("contiguous typed vector required");
+  return array(a);
+}
+AmgCSR csr(nb::dict d) {
   AmgCSR a;
-  a.n = d["n"].cast<int>();
-  a.m = d["m"].cast<int>();
+  a.n = nb::cast<int>(d["n"]);
+  a.m = nb::cast<int>(d["m"]);
   a.row = array<int>(d["row"]);
   a.col = array<int>(d["col"]);
   a.val = array<double>(d["val"]);
@@ -46,12 +49,12 @@ AmgCSR csr(py::dict d) {
 struct Resident {
   void *p = nullptr;
   int n;
-  Resident(py::list input, py::array_t<double, py::array::c_style> inverse) {
+  Resident(nb::list input, radia::ConstNumpyArray<double> inverse) {
     std::vector<AmgLevel> levels;
     for (auto item : input) {
-      auto d = py::cast<py::dict>(item);
+      auto d = nb::cast<nb::dict>(item);
       AmgLevel l;
-      l.a = csr(d["a"].cast<py::dict>());
+      l.a = csr(nb::cast<nb::dict>(d["a"]));
       if (l.a.n != l.a.m)
         throw std::invalid_argument("square level required");
       l.smoother = array<double>(d["smoother"]);
@@ -61,8 +64,8 @@ struct Resident {
         if (!std::isfinite(v) || v <= 0)
           throw std::invalid_argument("positive finite smoother");
       if (d.contains("p")) {
-        l.p = csr(d["p"].cast<py::dict>());
-        l.r = csr(d["r"].cast<py::dict>());
+        l.p = csr(nb::cast<nb::dict>(d["p"]));
+        l.r = csr(nb::cast<nb::dict>(d["r"]));
       }
       levels.push_back(std::move(l));
     }
@@ -95,7 +98,7 @@ struct Resident {
       p = nullptr;
     }
   }
-  py::tuple solve(py::array_t<double, py::array::c_style> b, double tol,
+  nb::tuple solve(radia::ConstNumpyArray<double> b, double tol,
                   int limit) {
     if (!p)
       throw std::runtime_error("released AMG context");
@@ -105,10 +108,10 @@ struct Resident {
     for (auto v : array<double>(b))
       if (!std::isfinite(v))
         throw std::invalid_argument("RHS nonfinite");
-    py::array_t<double> x(n);
+    auto x = radia::NumpyOutput<double>({n});
     AmgStats s;
-    s = amg_solve(p, b.data(), x.mutable_data(), tol, limit);
-    py::dict info;
+    s = amg_solve(p, b.data(), x.data(), tol, limit);
+    nb::dict info;
     info["backend"] = "gpu";
     info["preconditioner"] = "smoothed-aggregation AMG V-cycle";
     info["iterations"] = s.iterations;
@@ -122,15 +125,15 @@ struct Resident {
     info["graph_batch_iterations"] = 8;
     info["iteration_host_syncs"] = s.graph_batches;
     info["matrix_and_work_vectors_resident"] = true;
-    return py::make_tuple(x, info);
+    return nb::make_tuple(x, info);
   }
 };
 }  // namespace radia_gpu_resident_amg_python
-PYBIND11_MODULE(RADIA_AMG_PYTHON_MODULE, m) {
+NB_MODULE(RADIA_AMG_PYTHON_MODULE, m) {
   using Resident = radia_gpu_resident_amg_python::Resident;
-  py::class_<Resident>(m, "Resident")
-      .def(py::init<py::list, py::array_t<double, py::array::c_style>>())
-      .def("solve", &Resident::solve, py::arg("rhs").noconvert(),
-           py::arg("tolerance") = 1e-12, py::arg("max_iterations") = 10000)
+  nb::class_<Resident>(m, "Resident")
+      .def(nb::init<nb::list, radia::ConstNumpyArray<double>>())
+      .def("solve", &Resident::solve, nb::arg("rhs").noconvert(),
+           nb::arg("tolerance") = 1e-12, nb::arg("max_iterations") = 10000)
       .def("close", &Resident::close);
 }
