@@ -139,3 +139,22 @@ def test_stale_form_and_parameter():
     del form
     with pytest.raises(RuntimeError, match="residual check"):
         retained.Solve(rhs.vec)
+
+
+def test_unconverged_solve_raises():
+    mesh = ng.Mesh(unit_cube.GenerateMesh(maxh=.3))
+    space = ng.HCurl(mesh, order=0, complex=True)
+    u, v = space.TnT()
+    form = ng.BilinearForm(space)
+    form += (ng.curl(u) * ng.curl(v) + (1 + 2j) * u * v) * ng.dx
+    rhs = ng.LinearForm(space)
+    rhs += ng.CF((1, 2, 3)) * v * ng.dx
+    form.Assemble()
+    rhs.Assemble()
+    solver = HDDM(form, Tolerance=1e-18, EdgesPerSubdomain=60)
+    with pytest.raises(RuntimeError, match="did not converge"):
+        solver.Solve(rhs.vec)
+    report = solver.Report
+    assert report["status"] == "not_converged", report
+    assert "did not converge" in report["reason"], report
+    assert solver.TrueResidual > 1e-18
