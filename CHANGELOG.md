@@ -2,6 +2,8 @@
 
 ## Unreleased (6.0.0)
 
+- Build order-one through order-six Lie maps from solved magnets and planar reference orbits with `radia.beam.LieMapFromField`. The result retains the transverse field Taylor coefficients and derivative diagnostics.
+
 ### Results to check from versions up to 5.8.1
 
 These results can be wrong, and those versions gave no error or warning. Recalculate them.

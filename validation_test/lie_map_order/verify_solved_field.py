@@ -55,7 +55,7 @@ def verify(steps, reference_steps):
     start = perf_counter()
     orbit = beam.DesignOrbit(obj, [-.12, 0, 0], [1, 0, 0], rigidity, length, steps)
     orbit_seconds = perf_counter() - start
-    amplitudes = np.array([1., .8, .64, .512, .4096, .32768])
+    amplitudes = np.array([1., .8, .64, .512, .4096, .32768, .24, .16, .10, .06, .04])
     states = amplitudes[:, None] * np.array([.011, .035, .007, -.018, 0., .018])
     coarse = cartesian_reference(obj, orbit, states, reference_steps)
     reference = cartesian_reference(obj, orbit, states, 2*reference_steps)
@@ -71,10 +71,12 @@ def verify(steps, reference_steps):
     report["orbit_errors"] = {}
     for order in (2, 4, 6):
         field = np.ascontiguousarray(fine.field_taylor[:, :, :order+1, :order+1])
+        map_start = perf_counter()
         transfer = beam.LieMap(field, length, rigidity, order)
+        map_seconds = perf_counter() - map_start
         errors = np.max(np.abs(transfer.Evaluate(states) - reference), axis=1)
         slopes = np.diff(np.log(errors)) / np.diff(np.log(amplitudes))
-        record = dict(errors=errors.tolist(), slopes=slopes.tolist(),
+        record = dict(map_seconds=map_seconds, errors=errors.tolist(), slopes=slopes.tolist(),
                       symplectic_defects=symplectic_defects(transfer, states[0]))
         for name in ("without_bs", "without_highest_degree"):
             mutation = field.copy()
