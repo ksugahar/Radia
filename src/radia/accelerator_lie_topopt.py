@@ -2100,6 +2100,9 @@ def ThirdOrderLieMapFromMultipoles(
     ):
         raise ValueError("Lie integration/factorization limits are invalid")
 
+    # Coarser RK4 steps can make the propagated tensors fail the
+    # Dragt-Finn integrability gate even for a valid Hamiltonian.
+    step_limit = min(step_limit, 1.0e-3)
     parameter_count = coefficients.size
     accumulated = _identity_third_order(parameter_count)
     A_values = np.empty((lengths.size, 6, 6))
