@@ -14,7 +14,7 @@ build inputs into that environment:
 ```powershell
 python -m pip install --upgrade pip
 python -m pip install ngsolve-radia==6.2.2608.post2003 netgen-mesher-radia==6.2.2608.post2003 `
-  "mkl-devel>=2026,<2027" pybind11==3.0.2 ninja cmake build wheel
+  "mkl-devel>=2026,<2027" pybind11==3.0.2 nanobind==3.1.0 ninja cmake build wheel
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\Build.ps1 -Rebuild -Test -BuildJobs 1
 ```
 
@@ -46,7 +46,7 @@ imports it after initializing headless Cubit. Nothing is installed into Cubit.
 - Visual Studio Build Tools 2022 / MSVC 14.44 with the x64 toolchain are required.
 - Python 3.12 is the supported wheel ABI.
 - NGSolve and Netgen must match the exact pins in `pyproject.toml`.
-- `pybind11==3.0.2` is the checked adapter toolchain version.
+- The checked adapter toolchain uses `pybind11==3.0.2` and `nanobind==3.1.0`.
 - `mkl-devel>=2026,<2027` provides headers, import libraries, and runtime DLLs.
 - MATLAB is required only for MEX and Simulink native targets.
 

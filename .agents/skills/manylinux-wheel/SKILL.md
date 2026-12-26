@@ -62,7 +62,7 @@ NGSolve/Netgen fork manylinux wheels (fork repository:
 - Run `tools/build_linux.py --profile t1-deploy-intel`. Use the fork
   `build==1.6.1`, `cmake==3.31.10`, `ninja==1.13.2`,
   `auditwheel==6.8.2`, and `patchelf==0.19.3.0` pins with
-  `pybind11==3.0.2` and `mkl-devel==2026.2.2`. When only the
+  `pybind11==3.0.2`, `nanobind==3.1.0` and `mkl-devel==2026.2.2`. When only the
   versioned MKL shared object is installed, the build environment supplies
   the unversioned linker symlink. Preserve the exact fork SDK wheel lock.
 - Rewrite native RUNPATH entries to wheel-relative dependency paths and
