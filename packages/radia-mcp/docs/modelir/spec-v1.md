@@ -2417,8 +2417,14 @@ grad(L_a L_b) on tetrahedra, and grad(L_a L_b h_k) and grad(L_a h_0 h_1) on
 prisms. A Lagrange multiplier or a consistent singular system is equally
 valid. The load must be discretely divergence-free. When A alone carries the
 eddy current, the gradients on every conductor edge, including its surface
-edges, are part of the solution and stay in the space. Compare B and the
-conductor current density between readers, not A.
+edges, are part of the solution and stay in the space, except on edges where
+the tangential component of A is prescribed. Compare B and the conductor
+current density between readers, not A.
+
+`field:edgeSpace` does not select the functions of a separately solved coil
+potential; the reader states them. The 10-node functions on tetrahedra and
+the 15-node functions on prisms have gradients in this space. The 18-node
+prism functions do not, and can give a different source load.
 
 The space applies to straight-edged tetrahedra and prisms, including tapered
 prisms. A reader refuses other shapes and curved cells. When the word is
