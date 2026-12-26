@@ -11,6 +11,9 @@ import pytest
 
 from radia.hddm import HDDM
 
+pytestmark = pytest.mark.usefixtures("ngsolve_taskmanager")
+
+
 def mesh_case(mixed):
     if not mixed:
         return ng.Mesh(unit_cube.GenerateMesh(maxh=1))
