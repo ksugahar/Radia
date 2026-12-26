@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Define ModelIR 1.2 rigid coupling.
+
 - Define ModelIR 1.2 distributed point-pair spring.
 
 - Define ModelIR 1.2 extruded electrode films on six-node triangles.

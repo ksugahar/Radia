@@ -1335,6 +1335,20 @@ the force on A along d is K d · (t_B - t_A), with opposite force on B.
 The reader refuses `global_xyz` with this law. Without the law token the
 reader refuses the spring or states its chosen law.
 
+## Rigid coupling
+
+In ModelIR 1.2, all supports of one elastic `rigid_coupling` record move as
+one rigid body. In three-dimensional space, u(x) = t + r × (x - p), where
+p is the finite `boundary:remotePoint` and t and r each have three unknown
+components. This small-rotation law is incompatible with
+`study:geometricNonlinearity = true`. Separate records define separate
+bodies. The coupling adds no mass.
+
+The optional `boundary:remoteForce` acts at p and does work with t. Its
+default is zero. The support reactions balance the resultant force and
+the moment about p. If an eigenfrequency study has a remote force without
+stated prestress, the reader reports that the force is omitted from the result.
+
 ## Structural joint load and thermoelastic damping
 
 A `joint_load` uses `boundary:supports` for the primary supports and

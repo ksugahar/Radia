@@ -2,7 +2,7 @@
 
 from math import hypot, isfinite
 
-from .laws import _STRUCTURAL, _attribute_number, _fail, _prim, _require_fields, _targets, _token, _value, _vector
+from .laws import _STRUCTURAL, _attribute_number, _fail, _model_space, _prim, _require_fields, _targets, _token, _value, _vector
 from .materials import FORMULATIONS_BY_PHYSICS
 from .registration import require_schema_registration
 
@@ -104,6 +104,22 @@ def _study_fields(stage, study, fields):
     return fields
 
 
+def _rigid_coupling(stage, boundary, studies):
+    for path in _targets(boundary, "boundary:field"):
+        field = _prim(stage, path)
+        if _value(field, "field:formulation") != "elastic":
+            continue
+        if not _vector(_value(boundary, "boundary:remotePoint")):
+            _fail(boundary, "boundary:remotePoint", "requires a finite point")
+        space = _model_space(field)
+        if _value(space, "space:kind") not in (None, "three_dimensional"):
+            _fail(boundary, "boundary:kind", "rigid_coupling requires three_dimensional space")
+        for study in studies:
+            selected = _targets(study, "study:fields")
+            if (not selected or path in selected) and _value(study, "study:geometricNonlinearity") is True:
+                _fail(study, "study:geometricNonlinearity", "incompatible with rigid_coupling")
+
+
 def _structural_study_options(stage, study, fields, *, thermal_mass):
     words = {prop.GetName() for prop in study.GetAuthoredProperties()}
     restraints = _value(study, _RESTRAINTS)
@@ -167,16 +183,19 @@ def validate_solid_laws(stage):
     version = _stage_version(stage, optional=True)
     if version is not None and version < (1, 1, 0):
         return
+    current_rules = version is None or version >= (1, 2, 0)
     prims = list(stage.Traverse())
     studies = [p for p in prims if p.HasAPI("StudyAPI")]
     regions = [p for p in prims if p.HasAPI("RegionAPI")]
     fields = [p for p in prims if p.HasAPI("FieldAPI")]
     for study in studies:
-        _structural_study_options(stage, study, fields, thermal_mass=version is None or version >= (1, 2, 0))
+        _structural_study_options(stage, study, fields, thermal_mass=current_rules)
     for prim in prims:
         _initial_acceleration(stage, prim, studies)
         if _value(prim, "boundary:pairedSpringLaw") is not None:
             _paired_spring(stage, prim)
+        if current_rules and _value(prim, "boundary:kind") == "rigid_coupling":
+            _rigid_coupling(stage, prim, studies)
         if _value(prim, "boundary:kind") == "joint_load":
             _joint_load(stage, prim)
         else:

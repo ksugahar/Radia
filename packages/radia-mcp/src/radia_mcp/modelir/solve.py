@@ -188,7 +188,7 @@ def _solve_modelir(path, out_path, handles):
     usd_boundary_kinds = {"surface_radiation"}
     current_rules = _stage_version(stage) >= (1, 2, 0)
     if current_rules:
-        usd_boundary_kinds.update(("floating_conductor", "prescribed_current"))
+        usd_boundary_kinds.update(("floating_conductor", "prescribed_current", "rigid_coupling"))
     for prim in stage.Traverse():
         distribution = prim.GetAttribute("coil:currentDistribution")
         if current_rules and distribution and any(

@@ -1,4 +1,6 @@
-"""Guards for solid-condition semantics and USD law validation."""
+"""Guards: solid-condition semantics and USD law validation.
+Assumes: undeformed geometry and global displacement components.
+"""
 
 import numpy as np
 import pytest
@@ -90,3 +92,61 @@ def test_spring_version_and_unspecified_law(spring):
     assert boundary.RemoveProperty("boundary:pairedSpringLaw")
     require_known_names(stage)
     validate_laws(stage)
+
+
+
+@pytest.fixture
+def rigid(solid):
+    stage, boundary = solid
+    assert boundary.GetAttribute("boundary:kind").Set("rigid_coupling")
+    assert boundary.GetAttribute("boundary:remotePoint").Set(Gf.Vec3d(1, 2, 3))
+    return stage, boundary
+
+
+def test_rigid_coupling_virtual_work(rigid):
+    stage, _ = rigid
+    validate_laws(stage)
+    p = np.array([1, 2, 3])
+    x = np.array([[2, 2, 3], [1, 3, 3], [1, 2, 4]])
+    reactions = np.array([[0, 2, 3], [2, 0, 5], [3, 5, 0]])
+    remote_force = np.array([-5, -7, -8])
+    t, r = np.eye(6).reshape(6, 2, 3).transpose(1, 0, 2)
+    work = np.einsum("ij,kij->k", reactions, t[:, None, :] + np.cross(r[:, None, :], x - p))
+    assert work[:3] == pytest.approx(-remote_force)
+    assert work[3:] == pytest.approx(np.zeros(3))
+
+
+@pytest.mark.parametrize("case", ["missing_point", "nonfinite_point", "nonlinear", "planar"])
+def test_rigid_refusals(rigid, case):
+    stage, boundary = rigid
+    if case == "missing_point":
+        boundary.GetAttribute("boundary:remotePoint").Clear()
+    elif case == "nonfinite_point":
+        boundary.GetAttribute("boundary:remotePoint").Set(Gf.Vec3d(float("nan"), 0, 0))
+    elif case == "nonlinear":
+        stage.GetPrimAtPath("/Model/Static").GetAttribute("study:geometricNonlinearity").Set(True)
+    else:
+        root = stage.GetDefaultPrim()
+        assert root.AddAppliedSchema("ModelSpaceAPI")
+        assert root.GetAttribute("space:kind").Set("planar")
+    with pytest.raises(ValueError, match="boundary:remotePoint|rigid_coupling"):
+        validate_laws(stage)
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.1.0")
+    validate_laws(stage)
+
+
+def assert_solve_refusal(monkeypatch, tmp_path, stage, feature):
+    from types import SimpleNamespace
+    from radia_mcp.modelir import solve
+
+    path = tmp_path / "input.usda"
+    assert stage.GetRootLayer().Export(str(path))
+    model = SimpleNamespace(sources=(), boundary_conditions=())
+    monkeypatch.setattr(solve, "_read_model_with_stage", lambda _: (model, stage))
+    with pytest.raises(ValueError, match=feature):
+        solve.SolveModelIR(path)
+
+
+def test_solve_refuses_rigid_coupling(rigid, monkeypatch, tmp_path):
+    stage, _ = rigid
+    assert_solve_refusal(monkeypatch, tmp_path, stage, "rigid_coupling")
