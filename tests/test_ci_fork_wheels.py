@@ -191,6 +191,8 @@ def test_hdiv_host_configure_uses_the_verified_cuda_toolkit(tmp_path, monkeypatc
     monkeypatch.setattr(builder, "installed_config", lambda package, name: tmp_path / package / name)
     monkeypatch.setattr(builder, "cuda_libraries", lambda cuda, windows: {})
 
+    monkeypatch.setitem(sys.modules, "nanobind", SimpleNamespace(cmake_dir=lambda: str(tmp_path / "nanobind")))
+
     class ConfigureObserved(Exception):
         pass
 
@@ -205,7 +207,7 @@ def test_hdiv_host_configure_uses_the_verified_cuda_toolkit(tmp_path, monkeypatc
     args = SimpleNamespace(host_compiler=tmp_path / "compiler")
     with pytest.raises(ConfigureObserved):
         builder.build_hdiv_host(args, tmp_path / "ext.so", tmp_path / "device.o",
-                                tmp_path / "include", cuda, tmp_path, [])
+                                cuda, tmp_path, [])
 
 
 def test_matlab_child_uses_locked_mkl_directory_and_restores_parent_path(tmp_path, monkeypatch):
