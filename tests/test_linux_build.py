@@ -24,8 +24,8 @@ spec.loader.exec_module(builder)
 @pytest.mark.parametrize(
     ("machine", "netgen", "ngsolve"),
     [
-        ("x86_64", "6.2.2608.post2003", "6.2.2608.post2003"),
-        ("aarch64", "6.2.2608.post2003", "6.2.2608.post2003"),
+        ("x86_64", "6.2.2608.post2005", "6.2.2608.post2005"),
+        ("aarch64", "6.2.2608.post2005", "6.2.2608.post2005"),
     ],
 )
 def test_versions_use_platform_sdk_identity_and_reject_mismatch(monkeypatch, machine, netgen, ngsolve):

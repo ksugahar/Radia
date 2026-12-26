@@ -60,17 +60,17 @@ def test_ngsolve_netgen_runtime_matches_radia_exact_package_pins():
 @pytest.mark.parametrize(
     ("system", "machine", "netgen", "ngsolve", "upstream", "allowed"),
     [
-        ("win32", "AMD64", "post2003", "post2003", None, True),
-        ("linux", "x86_64", "post2003", "post2003", None, True),
+        ("win32", "AMD64", "post2005", "post2005", None, True),
+        ("linux", "x86_64", "post2005", "post2005", None, True),
         ("win32", "AMD64", "post2000", "post2000", None, False),
         ("linux", "x86_64", "post2001", "post2001", None, False),
         ("win32", "AMD64", "post140.dev0", "post523.dev0", None, False),
-        ("linux", "x86_64", "post2003", "post2001", None, False),
-        ("linux", "aarch64", "post2003", "post2003", None, True),
-        ("linux", "aarch64", "post2002", "post2003", None, False),
-        ("linux", "aarch64", "post2003", "post2002", None, False),
-        ("win32", "ARM64", "post2003", "post2003", None, False),
-        ("win32", "AMD64", "post2003", "post2003", "6.2.2608", False),
+        ("linux", "x86_64", "post2005", "post2001", None, False),
+        ("linux", "aarch64", "post2005", "post2005", None, True),
+        ("linux", "aarch64", "post2002", "post2005", None, False),
+        ("linux", "aarch64", "post2005", "post2002", None, False),
+        ("win32", "ARM64", "post2005", "post2005", None, False),
+        ("win32", "AMD64", "post2005", "post2005", "6.2.2608", False),
     ],
 )
 def test_distribution_guard_checks_platform_and_complete_pairs(
@@ -134,7 +134,7 @@ def test_build_scripts_resolve_netgen_from_the_active_python_environment():
         assert "import netgen" in script, relative
         assert "netgen.__file__" in script, relative
         assert "-DPython3_EXECUTABLE=" in script, relative
-        assert "-Dpybind11_DIR=" in script, relative
+        assert "-Dnanobind_DIR=" in script, relative
         assert (
             "C:\\Program Files\\Python312\\Lib\\site-packages\\netgen"
             not in script
@@ -145,7 +145,7 @@ def test_build_scripts_resolve_netgen_from_the_active_python_environment():
     build_script = (ROOT / "Build.ps1").read_text(encoding="utf-8")
     binding = next(line for line in build_script.splitlines() if line.startswith("$PythonCMakeArgs = "))
     assert '-DPython3_EXECUTABLE=`"$PythonExecutable`"' in binding, binding
-    assert '-Dpybind11_DIR=`"$Pybind11CMakeDir`"' in binding, binding
+    assert '-Dnanobind_DIR=`"$NanobindCMakeDir`"' in binding, binding
     assert build_script.count("-DPython3_EXECUTABLE=") == 1, "Python binding must stay in $PythonCMakeArgs"
     configures = [chunk.split("\nif errorlevel", 1)[0] for chunk in build_script.split('"$CMAKE_EXE" ')[1:]
                   if not chunk.startswith("--build")]
@@ -154,10 +154,10 @@ def test_build_scripts_resolve_netgen_from_the_active_python_environment():
     assert missing == [], missing
 
     cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
-    assert "pybind11.get_cmake_dir()" in cmake
-    assert "set(pybind11_DIR ${PYTHON_SITE_PACKAGES}" not in cmake
-    # CPU execution is pybind11. Its NGSolve-bundled headers must precede
-    # the system pybind11 headers. Start after the MATLAB SDK oracle branch,
+    assert "-m nanobind --cmake_dir" in cmake
+    assert "set(nanobind_DIR ${PYTHON_SITE_PACKAGES}" not in cmake
+    # CPU bindings use the selected NGSolve SDK headers. Start tracking
+    # the include order after the MATLAB SDK oracle branch,
     # which configures a different header path on the same target.
     cpu_link = "else()\n    target_link_libraries(_radia_pybind PRIVATE radia_core)\nendif()"
     assert cmake.count(cpu_link) == 1

@@ -57,7 +57,7 @@ def test_legacy_solver_default_matches_native_and_matlab_surfaces():
         encoding="utf-8"
     )
 
-    assert "method: typing.SupportsInt | typing.SupportsIndex = 0" in native_doc
+    assert "method: int = 0" in native_doc
     assert "method = 0;" in matlab_source
     assert "method = 1;" not in matlab_source
 

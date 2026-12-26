@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## Unreleased (6.0.0)
+
+- Require the Netgen/NGSolve r24 pair (6.2.2608.post2005) and use nanobind for the native Python bindings. Pickles from older Radia releases cannot be read. Native bindings reject None and incompatible objects where an NGSolve or Netgen object is required.
 
 - Fix `CanonicalBodyHamiltonianJet`, `CanonicalBodyHamiltonianRightHandSide`, and `ThirdOrderLieMapFromMultipoles` / `FourthOrderLieMapFromMultipoles` for curved references with gradient or higher multipoles. In 5.5.3–5.8.1, map terms from second order were wrong, including in the Lie objectives, material inverse pipelines, optimizers, and canonical trackers that use them. `FourthOrderLieMapFromTrackedOrbit` and its convergence and tracking helpers still use a flat-harmonic ring fit that limits curved-field accuracy. Paraxial Taylor maps retain the previous field model.
 - Correct the vector and scalar potentials of rectangular-section arc currents in `radia.Field` and the vector potential in `radia.FieldCoefficient`, including coils assembled from arcs. Versions 5.5.0–5.8.1 had vector-potential errors up to about 3% in the compared partial arcs. The scalar potential differed from the independent solid-angle integral by up to about 11% in the compared partial arcs and 0.34% near the tested full ring. The magnetic field B was right. Recalculate results that use these potentials of arc coils: in one compared case with a coil inside a Kelvin sphere, the energy changed by 5%.

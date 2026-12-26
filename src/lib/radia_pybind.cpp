@@ -5427,7 +5427,7 @@ NB_MODULE(_radia_pybind, m) {
           py::arg("point"), py::arg("axis"), py::arg("angle"));
     m.def("Mirror", &NativeTransformation::Mirror, py::arg("point"));
 
-    py::class_<Object>(m, "Object", "Base class for native Radia objects.")
+    py::class_<Object>(m, "Object", "Base class for native Radia objects.", py::is_weak_referenceable())
         .def("Copy", &Object::Copy)
         .def_prop_rw("mat", &Object::GetMaterial, &Object::SetMaterial)
         .def_prop_ro("center", [](const Object& object) -> py::object {

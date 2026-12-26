@@ -1303,6 +1303,8 @@ class _ReactionExpansion:
         current = self.currents[indices]
         moment = self.moments[indices]
         expansions = []
+        # NGSolve 6.2.2608.post2005 misreads a scalar strength.
+        strengths = np.ones(len(locations))
         for axis in range(3):
             j, k = (axis + 1) % 3, (axis + 2) % 3
             # NGSolve dipoles carry the opposite sign to the kernel derivative.
@@ -1311,8 +1313,8 @@ class _ReactionExpansion:
             expansion = SingularMLExpansion(
                 Vec3D(*map(float, center)), max(1.001 * radius, self.scale * 1e-10), 1e-12)
             expansion.AddCharges(locations, np.ascontiguousarray(current[:, axis]))
-            expansion.AddDipoles(locations, dipoles.real.copy(), 1.)
-            expansion.AddDipoles(locations, dipoles.imag.copy(), 1j)
+            expansion.AddDipoles(locations, dipoles.real.copy(), strengths)
+            expansion.AddDipoles(locations, dipoles.imag.copy(), 1j * strengths)
             expansion.Calc()
             expansions.append(expansion)
         return expansions

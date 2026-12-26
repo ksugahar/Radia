@@ -47,7 +47,7 @@ GitHub-hosted CI owns the CPU release gate.
 ## Fork SDK pair (Netgen + NGSolve)
 
 - Netgen and NGSolve wheels ship as a matched pair with the same version
-  (for example both `6.2.2608.post2003`). The NGSolve wheel pins the exact
+  (for example both `6.2.2608.post2005`). The NGSolve wheel pins the exact
   Netgen version in `Requires-Dist`, and Radia's SDK guard accepts only listed
   pairs. When NGSolve's version advances, move Netgen's version and the
   NGSolve gitlink with it; never rebuild one side alone or widen the guard to a

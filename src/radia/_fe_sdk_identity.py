@@ -4,8 +4,8 @@ import platform
 import sys
 
 FORK_VERSIONS = {
-    "netgen-mesher-radia": "6.2.2608.post2003",
-    "ngsolve-radia": "6.2.2608.post2003",
+    "netgen-mesher-radia": "6.2.2608.post2005",
+    "ngsolve-radia": "6.2.2608.post2005",
 }
 UPSTREAM_DISTRIBUTIONS = ("netgen-mesher", "ngsolve")
 

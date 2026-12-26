@@ -1,5 +1,5 @@
 #==============================================================================
-# Build.ps1 - Radia CPU pybind11 / GPU mexcuda build entry points
+# Build.ps1 - Radia CPU nanobind / GPU mexcuda build entry points
 #
 # Builds _radia_pybind.pyd and auxiliary modules using MSVC compiler
 # with Intel MKL for BLAS/LAPACK. Python/NGSolve CPU execution owns TaskManager.
@@ -27,7 +27,7 @@
 #   - MATLAB with Parallel Computing Toolbox and a supported mexcuda compiler
 #   - Intel MKL from `python -m pip install mkl-devel`
 #   - NGSolve (pip install or source build)
-#   - Python 3.12 with pybind11
+#   - Python 3.12 with nanobind
 #==============================================================================
 
 param(
@@ -178,11 +178,11 @@ $PythonExecutable = if ($PythonCommand) { $PythonCommand.Source } else { "" }
 if (-not $PythonExecutable) {
     throw "Python is required for Radia builds and for -Test"
 }
-$Pybind11CMakeDir = ""
+$NanobindCMakeDir = ""
 
-$Pybind11CMakeDir = (& $PythonExecutable -c "import pybind11; print(pybind11.get_cmake_dir())").Trim()
-if (-not (Test-Path "$Pybind11CMakeDir\pybind11Config.cmake")) {
-    Write-Host "ERROR: pybind11 CMake package not found under $Pybind11CMakeDir" -ForegroundColor Red
+$NanobindCMakeDir = (& $PythonExecutable -m nanobind --cmake_dir).Trim()
+if (-not (Test-Path "$NanobindCMakeDir\nanobind-config.cmake")) {
+    Write-Host "ERROR: nanobind CMake package not found under $NanobindCMakeDir" -ForegroundColor Red
     exit 1
 }
 
@@ -248,7 +248,7 @@ if (-not (Test-Path "$NetgenPackageDir\include")) {
     exit 1
 }
 
-$PythonCMakeArgs = " ^`n    -DPython3_EXECUTABLE=`"$PythonExecutable`" ^`n    -Dpybind11_DIR=`"$Pybind11CMakeDir`""
+$PythonCMakeArgs = " ^`n    -DPython3_EXECUTABLE=`"$PythonExecutable`" ^`n    -Dnanobind_DIR=`"$NanobindCMakeDir`""
 $CubitCMakeArgs = " ^`n    -DCUBIT_TO_NETGEN=OFF"
 $CubitBuildTarget = ""
 if ($env:RADIA_CUBIT_SDK_DIR) {
