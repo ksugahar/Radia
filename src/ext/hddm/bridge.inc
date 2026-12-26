@@ -18,7 +18,7 @@ radia::hddm::View<T> ViewOf(const std::vector<T>& data)
 class HDDM {
     using Result = radia::hddm::Result;
     radia::hddm::Options options;
-    std::vector<int> dofs, vertices, materials;
+    std::vector<int> dofs, vertices;
     std::vector<size_t> dof_offsets{0}, vertex_offsets{0};
     std::vector<Complex> matrices;
     std::vector<std::array<int, 2>> endpoints;
@@ -91,10 +91,6 @@ public:
             const auto p = mesh->GetPoint<3>(vertex);
             points.push_back({p[0], p[1], p[2]});
         }
-        std::vector<std::string_view> names;
-        for (const auto& name : mesh->GetMaterials(VOL))
-            names.push_back(name);
-        std::sort(names.begin(), names.end());
         for (const auto& element : mesh->Elements(VOL)) {
             ++element_types[ngfem::ElementTopology::GetElementName(mesh->GetElType(element))];
             space->GetDofNrs(element, numbers);
@@ -111,8 +107,6 @@ public:
                 vertices.push_back(vertex);
             dof_offsets.push_back(dofs.size());
             vertex_offsets.push_back(vertices.size());
-            const auto name = mesh->GetMaterial(element);
-            materials.push_back(int(std::lower_bound(names.begin(), names.end(), name) - names.begin()));
         }
         for (size_t d = 0; d < endpoints.size(); ++d) {
             if (endpoints[d][0] < 0) {
@@ -125,7 +119,7 @@ public:
         check_vertex.assign(points.size(), 1);
         std::vector<unsigned char> seen(points.size(), 0);
         size_t offset = 0;
-        for (size_t e = 0; e < materials.size(); ++e) {
+        for (size_t e = 0; e + 1 < dof_offsets.size(); ++e) {
             const size_t width = dof_offsets[e + 1] - dof_offsets[e];
             double scale = 0;
             bool imaginary = false;
@@ -229,12 +223,13 @@ public:
             {}
         };
         status = "not_converged";
-        if (!prepared)
-            prepared = std::make_unique<radia::hddm::PreparedSolver>(problem, options, executor, communicator);
         try {
+            if (!prepared)
+                prepared = std::make_unique<radia::hddm::PreparedSolver>(problem, options, executor, communicator);
             result = prepared->Solve(ViewOf(values));
         } catch (const std::exception& error) {
-            const std::string message = error.what();
+            const std::string message = std::string(error.what()) + " [EdgesPerSubdomain=" +
+                std::to_string(options.edges_per_subdomain) + "]";
             if (message.find("pivot") != std::string::npos)
                 throw std::runtime_error(message +
                     ". Possible causes include extremely thin elements, insufficient mass term in air, "
@@ -243,7 +238,7 @@ public:
                 throw std::runtime_error(message + (options.edges_per_subdomain > 1000
                     ? ". Use a smaller EdgesPerSubdomain (default 1000)."
                     : ". Check the mesh for extremely thin elements."));
-            throw;
+            throw std::runtime_error(message);
         }
         has_latest_result = true;
         if (result.stop_reason != radia::hddm::StopReason::converged) {
@@ -251,7 +246,8 @@ public:
             message << std::scientific << std::setprecision(3)
                     << "HDDM did not converge after " << result.iterations
                     << " iterations. True residual: " << result.true_residual
-                    << ", tolerance: " << options.tolerance;
+                    << ", tolerance: " << options.tolerance
+                    << ", EdgesPerSubdomain: " << options.edges_per_subdomain;
             throw std::runtime_error(message.str());
         }
         std::shared_ptr<BaseVector> output = rhs.CreateVector();
@@ -260,7 +256,16 @@ public:
             data(d) = result.solution[d];
         if (form && form->GetNLevels()) {
             auto product = rhs.CreateVector();
-            form->GetMatrix().Mult(*output, *product);
+            const auto& matrix = form->GetMatrix();
+            const auto* graph = dynamic_cast<const MatrixGraph*>(&matrix);
+            const auto multiply = [&] { matrix.Mult(*output, *product); };
+            // Sparse matrix balancing is fixed at assembly. A fresh thread has
+            // no NGSolve TaskManager and can use the serial matrix multiply.
+            const auto parts = graph ? graph->GetBalancing().Size() : 0;
+            if (ngcore::GetTaskManager() && parts && parts != threads)
+                std::async(std::launch::async, multiply).get();
+            else
+                multiply();
             const auto assembled = (*product).FV<Complex>();
             double residual_norm = 0, rhs_norm = 0;
             for (size_t d = 0; d < values.size(); ++d) {
@@ -309,13 +314,14 @@ public:
 #endif
             report["peak_process_memory_bytes"] = nb::none();
         report["factor_memory_bytes"] = result.factor_bytes;
-        report["elements"] = materials.size();
+        report["elements"] = dof_offsets.size() - 1;
         for (const auto& [type, count] : element_types) types[type.c_str()] = count;
         report["element_types"] = types;
         report["order"] = order;
         report["unknowns"] = free.size();
         report["free_unknowns"] = std::count(free.begin(), free.end(), 1);
         report["subdomains_per_level"] = nb::cast(result.subdomains_per_level);
+        report["partition_label_hash"] = result.partition_label_hash;
         report["threads"] = threads;
         report["source_divergence"] = source_divergence;
         report["source_divergence_limit"] = SourceDivergenceLimit;

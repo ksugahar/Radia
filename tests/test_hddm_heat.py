@@ -2,6 +2,9 @@
 Assumes: a synthetic layered mesh and a sparsecholesky reference on identical forms.
 """
 import math
+from pathlib import Path
+import subprocess
+import sys
 
 from netgen.meshing import Element2D, Element3D, FaceDescriptor, Mesh, MeshPoint, Pnt
 
@@ -57,14 +60,25 @@ def layered(n, *, outer=False):
 
 @pytest.mark.parametrize("order", [0, 2])
 def test_heat_and_partition(order):
+    check_heat_and_partition(order)
+
+
+def check_heat_and_partition(order, *, hddm_first=False):
     mesh = layered(5, outer=True)
     native = mesh.ngmesh
-    native.Partition(4)
-    labels = list(native.GetVolumePartition())
+    labels = None
 
     def partition():
+        nonlocal labels
         native.Partition(4)
-        assert list(native.GetVolumePartition()) == labels
+        current = list(native.GetVolumePartition())
+        if labels is None:
+            labels = current
+        else:
+            assert current == labels
+
+    if not hddm_first:
+        partition()
 
     names = mesh.GetMaterials()
     kinds = {str(e.type) for e in mesh.Elements()}
@@ -99,6 +113,13 @@ def test_heat_and_partition(order):
         assert report["subdomains_per_level"][0] >= 8, report
         assert solver.TrueResidual <= 1e-8, report
         partition()
+        if hddm_first:
+            second = HDDM(form, EdgesPerSubdomain=edges)
+            rebuilt = second.Solve(rhs.vec)
+            difference = rebuilt.CreateVector()
+            difference.data = rebuilt - actual.vec
+            assert second.Report["partition_label_hash"] == report["partition_label_hash"]
+            assert ng.Norm(difference) <= 1e-12 * ng.Norm(actual.vec)
         repeated = solver.Solve(rhs.vec)
         assert solver.Report["seconds"]["setup"] == report["seconds"]["setup"]
         difference = repeated.CreateVector()
@@ -137,7 +158,15 @@ def test_heat_and_partition(order):
         ng.SetNumThreads(2)
 
 
-@pytest.mark.parametrize("n, order, edges", [(5, 3, 1000), (4, 0, 60)])
+def test_hddm_partitions_before_netgen():
+    subprocess.run([sys.executable, str(Path(__file__).resolve())], check=True, timeout=900)
+
+
+if __name__ == "__main__":
+    check_heat_and_partition(0, hddm_first=True)
+
+
+@pytest.mark.parametrize("n, order, edges", [(5, 3, 1000), (4, 0, 60), (4, 0, 1)])
 def test_partition_with_empty_metis_parts(n, order, edges):
     mesh = layered(n)
     space = ng.HCurl(mesh, order=order, type1=True, complex=True,
@@ -160,6 +189,9 @@ def test_partition_with_empty_metis_parts(n, order, edges):
         reference.data = form.mat.Inverse(space.FreeDofs(), inverse="sparsecholesky") * rhs.vec
         solver = HDDM(form, EdgesPerSubdomain=edges)
         actual = solver.Solve(rhs.vec)
+        if edges == 1:
+            target = min(mesh.ne, sum(space.FreeDofs()))
+            assert 0 < solver.Report["subdomains_per_level"][0] < target
         error = actual.CreateVector()
         error.data = actual - reference
         assert ng.Norm(error) <= 1e-5 * ng.Norm(reference)
