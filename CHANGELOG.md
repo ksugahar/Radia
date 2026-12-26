@@ -3,6 +3,8 @@
 ## Unreleased (6.0.0)
 
 - Build order-one through order-six Lie maps from solved magnets and planar reference orbits with `radia.beam.LieMapFromField`. The result retains the transverse field Taylor coefficients and derivative diagnostics.
+- `DesignOrbit`, `PeriodicDesignOrbit` and the FFAG closed-orbit functions record the charge sign in `PlanarDesignOrbit.charge_sign`. The transfer-map, Lie-map and tracking functions now raise `ValueError` when this sign and their `curvature_sign` or particle charge disagree. An orbit recovered with the FFAG default sign needs `curvature_sign=-1` there; the default of `+1` was accepted before and bent the particle the wrong way. Orbits built without `charge_sign` work as before.
+- The periodic closed-orbit search tracks its trial orbits together and stops when the orbit cannot reach the exit plane or the residual stops decreasing.
 
 ### Results to check from versions up to 5.8.1
 
