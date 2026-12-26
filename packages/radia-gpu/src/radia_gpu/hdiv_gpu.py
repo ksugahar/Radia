@@ -34,55 +34,70 @@ class _PreparedExcitation(NamedTuple):
 def _solve_energy_newton(owner, rhs, initial, tolerance, linear_tolerance, max_iterations,
                          max_linear_iterations, preconditioner, degree, lower_fraction):
     import numpy as np
-    from radia.vim._planar_energy import _PlanarEnergy
+    from radia.vim._planar_energy import _PlanarEnergy, _ProximalSites
 
-    empty = np.empty(0, dtype=np.float64)
     volume = owner._material
-    cone = volume if owner._cone_factory is None else owner._cone_factory()
+    vertices = None if owner._vertex_factory is None else owner._vertex_factory()
+    rules = [volume] if vertices is None else [volume, vertices]
     resident = owner._operator
+    cap = owner._material_cap
+    empty = np.empty(0, dtype=np.float64)
 
     class DeviceCone(_PlanarEnergy):
+        """The shared proximal solver; the device evaluates the law and assembles."""
+
         def __init__(self):
-            count = cone.stats()["points"]
-            self.caps = np.full(count, owner._cone_cap)
-            self.weights = np.full(count, cone._cone_measure() / count)
-            self.barrier = self.previous_rhs = None
+            self.rule_weights = [rule._point_weights() for rule in rules]
+            self.caps = [np.full(weights.size, cap) for weights in self.rule_weights]
+            self.multiplier = self.previous_rhs = self.accepted = None
+            self.penalty = 0.
             self.mass = self
-            self.last = self.stale = None
-            self.bytes_in = self.bytes_out = self.scalar_bytes = 0
+            self.mat = True
+            self.bytes_in = self.scalar_bytes = 0
+            self.bytes_out = sum(weights.nbytes for weights in self.rule_weights)
 
-        def sample(self, state):
-            self.sites = cone.evaluation_apply(np.ascontiguousarray(state), False).reshape(3, -1).T
-            self.bytes_in += state.nbytes
-            self.bytes_out += self.sites.nbytes
-            self.stale = None
-            return self.sites
+        def _change(self, state):
+            values = [rule.evaluation_apply(np.ascontiguousarray(state), False).reshape(3, -1).T for rule in rules]
+            self.bytes_in += len(rules) * state.nbytes
+            self.bytes_out += sum(value.nbytes for value in values)
+            return values
 
-        def _cone_sites(self):
-            if self.stale is not None:   # the last evaluated state, sampled only when its sites are read
-                self.sample(self.stale)
-            return self.sites, self.caps, self.weights
+        def _radial(self, amplitude, points):
+            result = owner._material_law.evaluate(np.ascontiguousarray(amplitude))[:, 1:].T.copy()
+            result[0] *= amplitude
+            return result
 
-        def evaluate(self, state, barrier=0., slack=None):
-            state = np.ascontiguousarray(state)
-            if slack is None:
-                self.sample(state)
-                radius = np.linalg.norm(self.sites / self.caps[:, None], axis=1)
-                slack = (1. - radius) * (1. + radius)
-            if np.any(~np.isfinite(slack) | (slack <= 0.)):
-                return np.inf, None
-            local = volume.evaluate(state, empty)
-            energy, force, _ = cone._cone_action(state, empty, np.ascontiguousarray(slack), owner._cone_cap, barrier)
-            self.bytes_in += 2 * state.nbytes + slack.nbytes
-            self.bytes_out += local["gradient"].nbytes + force.nbytes
-            self.scalar_bytes += 3 * np.dtype(np.float64).itemsize
-            self.last = state.copy(), slack.copy(), barrier
-            self.stale = self.last[0]
-            self.energy = local["energy"] + energy
-            return self.energy, local["gradient"] + force
+        def _stage(self, state, multiplier, penalty, margin):
+            multiplier = multiplier or [None] * len(rules)
+            return [_ProximalSites(sites, caps, weights, held, penalty, margin, self._radial if rule is volume else None)
+                    for rule, sites, caps, weights, held
+                    in zip(rules, self._change(state), self.caps, self.rule_weights, multiplier)]
+
+        def evaluate(self, state, stage=None, change=None, fraction=0.):
+            if stage is None:
+                result = volume.evaluate(np.ascontiguousarray(state), empty)
+                self.bytes_in += state.nbytes
+                self.bytes_out += result["gradient"].nbytes
+                self.scalar_bytes += np.dtype(np.float64).itemsize
+                return result["energy"], result["gradient"]
+            energy, force = 0., 0.
+            for index, (rule, sites) in enumerate(zip(rules, stage)):
+                offset = sites.offset if change is None else sites.offset + fraction * change[index]
+                shifted, _, over = sites.shift(offset)
+                value, gradient, secant = rule._stage_response(
+                    np.ascontiguousarray(shifted.T).ravel(), np.ascontiguousarray(over),
+                    float(sites.limit[0]), sites.penalty, rule is not volume)
+                sites.field = secant[:, None] * shifted
+                energy += value
+                force = force + gradient
+                self.bytes_in += shifted.nbytes + over.nbytes
+                self.bytes_out += gradient.nbytes + secant.nbytes
+                self.scalar_bytes += np.dtype(np.float64).itemsize
+            return energy, force
 
         def Assemble(self):
-            self.mat = self.last
+            for rule in rules:
+                rule._assemble_tangent()
 
     class DeviceBody:
         ndof = owner.dofs
@@ -99,28 +114,15 @@ def _solve_energy_newton(owner, rhs, initial, tolerance, linear_tolerance, max_i
             self.energy.bytes_out += result.nbytes
             return result
 
-        def _mass_riesz(self, right):
-            result, _, _, launches = resident._solve_cone_step(
-                volume, None, empty, empty, np.ascontiguousarray(right), owner._cone_cap, 0.,
-                min(linear_tolerance, tolerance), max_linear_iterations,
-                "reference-diagonal" if preconditioner == "patch" else preconditioner, degree, lower_fraction)
-            self.graph_launches += launches
-            self.energy.bytes_in += right.nbytes
-            self.energy.bytes_out += result.nbytes
-            return result
-
         def _solve_mass_preconditioned_tangent(self, mass, right):
             if mass is not None:
-                self.tangent_site = mass
                 self.last_solve_timings["tangent_factorizations"] += 1
-            state, slack, barrier = self.tangent_site
-            result, residual, iterations, launches = resident._solve_cone_step(
-                volume, cone, state, slack, np.ascontiguousarray(right), owner._cone_cap, barrier,
-                min(linear_tolerance, 1e-6), max_linear_iterations,
-                preconditioner, degree, lower_fraction)
+            result, residual, iterations, launches = resident._solve_stage_step(
+                volume, vertices, np.ascontiguousarray(right),
+                min(linear_tolerance, 1e-6), max_linear_iterations, preconditioner, degree, lower_fraction)
             self.graph_launches += launches
             self.linear_result = residual, iterations
-            self.energy.bytes_in += state.nbytes + slack.nbytes + right.nbytes
+            self.energy.bytes_in += right.nbytes
             self.energy.bytes_out += result.nbytes
             return result, self.apply_demag(result)
 
@@ -136,7 +138,7 @@ def _solve_energy_newton(owner, rhs, initial, tolerance, linear_tolerance, max_i
         body = DeviceBody(energy)
         state, iterations, _ = energy.solve(
             body, rhs, tolerance, max_iterations, initial, on_step=body.accepted)
-        total = energy.energy + .5 * float(state @ body.apply_demag(state)) - float(state @ rhs)
+        total = energy.evaluate(state)[0] + .5 * float(state @ body.apply_demag(state)) - float(state @ rhs)
         return dict(x=state, relative_residual=body.last_solve_timings["stationarity"],
                     energy=total, newton_iterations=iterations, history=body.history,
                     preconditioner_graph_launches=body.graph_launches,
@@ -145,8 +147,8 @@ def _solve_energy_newton(owner, rhs, initial, tolerance, linear_tolerance, max_i
                                           intermediate_d2h_bytes=energy.bytes_out,
                                           scalar_result_d2h_bytes=energy.scalar_bytes))
     finally:
-        if cone is not volume:
-            cone.close()
+        if vertices is not None:
+            vertices.close()
 
 class PreparedHDivNonlinear:
     """Persistent GPU solve for a checked body mesh and explicit inverse-BH law.
@@ -226,9 +228,9 @@ class PreparedHDivNonlinear:
             _validate_bh_table(table, context="shared HDiv GPU")
             if table.shape[0] > 65536:
                 raise ValueError("BH table exceeds the shared material budget")
-            law, cone_cap = _bh_inverse_payload(table[:, 0], table[:, 1], with_capacity=True)
+            law, capacity = _bh_inverse_payload(table[:, 0], table[:, 1], with_capacity=True)
             prepared = cls.__new__(cls)
-            prepared._cone_cap = float(cone_cap)
+            prepared._material_cap = float(capacity)
             prepared.mesh_sha256 = mesh_hash
             prepared.label_contract_sha256 = contract_hash
             prepared._initialize(snapshot, law, order, aca, curve_order,
@@ -294,24 +296,27 @@ class PreparedHDivNonlinear:
             self._rhs = setup["rhs_operator"]
             self._mean = setup["mean_operator"]
             self.material_budget = setup["material_budget"]
+            from radia._radia_pybind import _HDivInverseMaterialLaw
+
             native_law = dict(law)
             for name in ("knots", "coefficients", "integral_base"):
                 native_law[name] = np.ascontiguousarray(native_law[name], dtype=np.float64).ravel()
+            self._material_law = _HDivInverseMaterialLaw(native_law)
             # The material is built first: its live device budget check runs before the Gram.
             self._material = _hdiv_cuda._ResidentBHMaterial.from_flat_tables(
                 **setup["evaluation_tables"], dofs=self.dofs, law=native_law, backend="gpu")
             self.material_assembly = _checked_material_assembly(self._material.assembly(),
                                                                 setup["evaluation_tables"])
             _require_budget_cover(self.material_assembly, self._material.stats())
-            if not hasattr(self, "_cone_cap"):
-                self._cone_cap = float(native_law["cap"])
-            self._cone_factory = None
+            if not hasattr(self, "_material_cap"):
+                self._material_cap = float(native_law["cap"])
+            self._vertex_factory = None
             if self.family == "affine-tet" and order == 1:
-                cone_tables = _device_evaluation_tables(path, self.fespace, _hdiv_cuda, curve_order,
+                vertex_tables = _device_evaluation_tables(path, self.fespace, _hdiv_cuda, curve_order,
                                                         self.family, vertex_rule=True)
                 dofs = self.dofs
-                self._cone_factory = lambda: _hdiv_cuda._ResidentBHMaterial.from_flat_tables(
-                    **cone_tables, dofs=dofs, law=native_law, backend="gpu")
+                self._vertex_factory = lambda: _hdiv_cuda._ResidentBHMaterial.from_flat_tables(
+                    **vertex_tables, dofs=dofs, law=native_law, backend="gpu")
             if lattice_byte_limit is None:
                 self._operator = _hdiv_cuda._ResidentHDiv.from_flat_charges(
                     **self._gram_arguments, dofs=self.dofs, backend="gpu")
@@ -349,7 +354,7 @@ class PreparedHDivNonlinear:
         PrepareExcitation. A non-unit excitation_scale requires a prepared
         excitation and scales the RHS only, with the same nonlinear B-H law.
 
-        The shared cone Newton driver certifies stationarity and complementarity.
+        The shared cone Newton driver certifies stationarity and the magnetization cap.
         """
         if (isinstance(excitation_scale, bool) or not isinstance(excitation_scale, numbers.Real)
                 or not math.isfinite(excitation_scale)):
@@ -461,7 +466,7 @@ class PreparedHDivNonlinear:
             finally:
                 if self._operator is not None:
                     self._operator.close()
-                self._cone_factory = None
+                self._vertex_factory = None
                 self._closed = True
 
     def __enter__(self):

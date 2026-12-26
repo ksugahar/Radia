@@ -6,7 +6,6 @@
 // stay resident: no global E is stored. J and det of a non-affine element are tabulated
 // once per rule point at setup, since E^T needs them once per (DOF, slot, point, component).
 #pragma once
-#include "rad_planar_energy.h"
 #include <cub/device/device_radix_sort.cuh>
 #include <cub/device/device_run_length_encode.cuh>
 #include <cub/device/device_scan.cuh>
@@ -140,20 +139,18 @@ __global__ void flatMassDiagnostics(std::size_t nd,const std::size_t* offsets,co
     diagonal[row]=d;rowBound[row]=sum;
 }
 // Frozen material tangent K_rs = sum_q E_qr^T w_q T_q E_qs on the reference mass pattern, by element
-// batches, with T_q = sec_q I + (dif_q - sec_q) n_q n_q^T (the action of materialPointFields) or the cone tensor.
+// batches, with T_q = sec_q I + (dif_q - sec_q) n_q n_q^T (the action of materialPointFields).
 // E = J S/det J, so R_q = w_q J^T T_q J/det^2 acts on the tabulated shapes S: this kernel stores R_q S_j of every point.
 __global__ void flatTangentColumns(std::size_t first,std::size_t count,std::size_t local,std::size_t rule,std::size_t nq,std::size_t nodes,
     const double* vertices,const double* maps,const int* elementClass,const int* elementPoints,const double* shapes,
-    const double* v,const double* amplitude,const double* law,const double* weights,
-    const double* coneSlack,double coneCap,double coneBarrier,double* columns){
+    const double* v,const double* amplitude,const double* law,const double* weights,double* columns){
     const auto t=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;if(t>=count*rule)return;
     const auto e=first+t/rule,k=t%rule,q=std::size_t(elementPoints[e*rule+k]);
     double affine[3][3];double det=0.;const double (*J)[3]=affine;
     if(nodes==4)det=affineTet(vertices+12*e,affine);else{const double* row=maps+elementMapDoubles*(e*rule+k);J=tabulatedJacobian(row);det=row[9];}
     const double point[3]={v[q],v[nq+q],v[2*nq+q]};double T[9];
-    if(coneSlack){double logSlack;radia_planar_energy::HDivConePoint(point,coneCap,coneSlack[q],coneBarrier,T,logSlack);}
-    else{const double sec=law[q],dif=law[nq+q],a=amplitude[q];
-        for(int c=0;c<3;++c)for(int d=0;d<3;++d)T[3*c+d]=(c==d?sec:0.)+(a>0?(dif-sec)*(point[c]/a)*(point[d]/a):0.);}
+    const double sec=law[q],dif=law[nq+q],a=amplitude[q];
+    for(int c=0;c<3;++c)for(int d=0;d<3;++d)T[3*c+d]=(c==d?sec:0.)+(a>0?(dif-sec)*(point[c]/a)*(point[d]/a):0.);
     double R[9];const double scale=weights[q]/det/det;
     for(int a=0;a<3;++a)for(int b=0;b<3;++b){double sum=0.;
         for(int c=0;c<3;++c)for(int d=0;d<3;++d)sum+=J[c][a]*T[3*c+d]*J[d][b];
@@ -222,8 +219,7 @@ struct FlatEvaluationGroup {
             incidenceOffsets.data,incidence.data,y,g);
         radia_hmatrix_cuda::check(cudaGetLastError());
     }
-    void addFrozenTangent(const radia_hmatrix_cuda::DeviceMap& pattern,const double* v,const double* amplitude,const double* law,const double* weights,double* values,int* invalid,cudaStream_t stream,
-                          const double* coneSlack=nullptr,double coneCap=0.,double coneBarrier=0.){
+    void addFrozenTangent(const radia_hmatrix_cuda::DeviceMap& pattern,const double* v,const double* amplitude,const double* law,const double* weights,double* values,int* invalid,cudaStream_t stream){
         using namespace radia_hmatrix_cuda;
         if(!mostElements){
             Buffer<int> most;most.upload(HostVector<int>{0});
@@ -238,7 +234,7 @@ struct FlatEvaluationGroup {
         flatTangentShapes<<<unsigned(shapes.size/(3*local)),unsigned(local),0,stream>>>(local,rule,shapes.data,byFunction.data);check(cudaGetLastError());
         for(std::size_t first=0;first<ne;first+=batch){const auto elements=std::min(batch,ne-first);
             flatTangentColumns<<<unsigned((elements*rule+63)/64),64,0,stream>>>(first,elements,local,rule,nq,nodes,vertices.data,maps.data,classes.data,points.data,
-                shapes.data,v,amplitude,law,weights,coneSlack,coneCap,coneBarrier,columns.data);check(cudaGetLastError());
+                shapes.data,v,amplitude,law,weights,columns.data);check(cudaGetLastError());
             flatTangentProducts<<<unsigned((elements*(local*(local+1)/2)+127)/128),128,0,stream>>>(first,elements,local,rule,classes.data,byFunction.data,columns.data,matrix.data);check(cudaGetLastError());
             for(std::size_t rank=0;rank<mostElements;++rank){
                 flatTangentEntries<<<unsigned((elements*local*local+127)/128),128,0,stream>>>(first,elements,rank,local,dofs.data,
@@ -252,9 +248,8 @@ struct FlatEvaluationOperator {
     FlatEvaluationGroup groups[maxGroups];std::size_t count=0;radia_hmatrix_cuda::Buffer<double> partial;
     std::size_t bytes()const{std::size_t sum=partial.size*sizeof(double);for(std::size_t i=0;i<count;++i)sum+=groups[i].bytes();return sum;}
     void apply(const double* x,double* v,cudaStream_t stream){for(std::size_t i=0;i<count;++i)groups[i].apply(x,v,stream);}
-    void addFrozenTangent(const radia_hmatrix_cuda::DeviceMap& pattern,const double* v,const double* amplitude,const double* law,const double* weights,double* values,int* invalid,cudaStream_t stream,
-                          const double* coneSlack=nullptr,double coneCap=0.,double coneBarrier=0.){
-        for(std::size_t i=0;i<count;++i)groups[i].addFrozenTangent(pattern,v,amplitude,law,weights,values,invalid,stream,coneSlack,coneCap,coneBarrier);
+    void addFrozenTangent(const radia_hmatrix_cuda::DeviceMap& pattern,const double* v,const double* amplitude,const double* law,const double* weights,double* values,int* invalid,cudaStream_t stream){
+        for(std::size_t i=0;i<count;++i)groups[i].addFrozenTangent(pattern,v,amplitude,law,weights,values,invalid,stream);
     }
     void applyTranspose(const double* y,double* g,cudaStream_t stream){
         groups[0].applyTranspose(y,g,stream);

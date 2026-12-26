@@ -348,18 +348,22 @@ NB_MODULE(_hdiv_cuda,m) {
           auto array=[](const auto& v){auto a=radia::NumpyOutput<double>({static_cast<std::ptrdiff_t>(v.size())});std::copy(v.begin(),v.end(),a.data());return a;};
           py::dict out;out["gradient"]=array(result.gradient);out["tangent_action"]=array(result.tangentAction);out["energy"]=result.energy;out["maximum_magnetization"]=result.maximumMagnetization;out["device_payload_bound_bytes"]=result.ownedDeviceBytes;out["linearization_epoch"]=result.linearizationEpoch;return out;
       },py::arg("state").noconvert(),py::arg("direction").noconvert())
-      .def("_cone_measure",&radia_hdiv_bh::MaterialOperator::measure,py::call_guard<py::gil_scoped_release>())
-      .def("_cone_action",[](radia_hdiv_bh::MaterialOperator& self,Array<double> state,
-          Array<double> direction,Array<double> slack,double cap,double strength){
-          if(state.ndim()!=1||direction.ndim()!=1||slack.ndim()!=1)
-              throw py::value_error("Cone action inputs must be vectors");
+      .def("_point_weights",[](radia_hdiv_bh::MaterialOperator& self){
+          radia_hmatrix_cuda::HostVector<double> weights;
+          {py::gil_scoped_release release;weights=self.pointWeights();}
+          auto out=radia::NumpyOutput<double>({static_cast<std::ptrdiff_t>(weights.size())});std::copy(weights.begin(),weights.end(),out.data());return out;
+      })
+      .def("_stage_response",[](radia_hdiv_bh::MaterialOperator& self,Array<double> shifted,
+          Array<double> over,double limit,double penalty,bool capOnly){
+          if(shifted.ndim()!=1||over.ndim()!=1)throw py::value_error("Proximal stage inputs must be vectors");
           std::size_t bytes=0;
-          const auto x=snapshot(state,bytes),d=snapshot(direction,bytes),s=snapshot(slack,bytes);
+          const auto v=snapshot(shifted,bytes),d=snapshot(over,bytes);
           radia_hdiv_bh::MaterialEvaluation result;
-          {py::gil_scoped_release release;result=self.coneAction(x,d,s,cap,strength);}
+          {py::gil_scoped_release release;result=self.stageResponse(v,d,limit,penalty,capOnly);}
           auto array=[](const auto& v){auto a=radia::NumpyOutput<double>({static_cast<std::ptrdiff_t>(v.size())});std::copy(v.begin(),v.end(),a.data());return a;};
           return py::make_tuple(result.energy,array(result.gradient),array(result.tangentAction));
-      },py::arg("state").noconvert(),py::arg("direction").noconvert(),py::arg("slack").noconvert(),py::arg("cap"),py::arg("barrier"))
+      },py::arg("shifted").noconvert(),py::arg("over").noconvert(),py::arg("limit"),py::arg("penalty"),py::arg("cap_only"))
+      .def("_assemble_tangent",&radia_hdiv_bh::MaterialOperator::assembleTangent,py::call_guard<py::gil_scoped_release>())
       .def("linearize",[](radia_hdiv_bh::MaterialOperator& self,Array<double> state){
           const auto stats=self.stats();if(stats.closed||state.ndim()!=1||std::size_t(state.size())!=stats.dofs)throw py::value_error("Material state dimension or liveness mismatch");
           std::size_t bytes=0;const auto x=snapshot(state,bytes);radia_hdiv_bh::MaterialEvaluation result;
@@ -530,21 +534,18 @@ NB_MODULE(_hdiv_cuda,m) {
           {py::gil_scoped_release release;result=self.solve_nonlinear(material,b,x,options);}
           return publishNewton(result);
       },py::arg("material"),py::arg("rhs").noconvert(),py::arg("initial").noconvert(),py::arg("nonlinear_tolerance"),py::arg("linear_tolerance"),py::arg("maximum_iterations"),py::arg("maximum_linear_iterations"),py::arg("preconditioner"),py::arg("degree")=32,py::arg("lower_fraction")=.01)
-      .def("_solve_cone_step",[](DeviceOperator& self,radia_hdiv_bh::MaterialOperator& volume,
-          radia_hdiv_bh::MaterialOperator* cone,Array<double> state,Array<double> slack,Array<double> rhs,
-          double cap,double barrier,double tolerance,int iterations,const std::string& preconditioner,int degree,double lower){
-          if(state.ndim()!=1||slack.ndim()!=1||rhs.ndim()!=1)
-              throw py::value_error("Cone solve inputs must be vectors");
-          std::size_t bytes=0;
-          const auto x=snapshot(state,bytes),s=snapshot(slack,bytes),b=snapshot(rhs,bytes);
+      .def("_solve_stage_step",[](DeviceOperator& self,radia_hdiv_bh::MaterialOperator& volume,
+          radia_hdiv_bh::MaterialOperator* vertices,Array<double> rhs,
+          double tolerance,int iterations,const std::string& preconditioner,int degree,double lower){
+          if(rhs.ndim()!=1)throw py::value_error("The proximal stage right-hand side must be a vector");
+          std::size_t bytes=0;const auto b=snapshot(rhs,bytes);
           const LinearOptions options{1.,tolerance,iterations,newtonMode(preconditioner),degree,lower};
           LinearResult result;
-          {py::gil_scoped_release release;result=self.solve_cone_step(volume,cone,x,s,b,cap,barrier,options);}
+          {py::gil_scoped_release release;result=self.solve_stage_step(volume,vertices,b,options);}
           auto solution=radia::NumpyOutput<double>({static_cast<std::ptrdiff_t>(result.x.size())});
           std::copy(result.x.begin(),result.x.end(),solution.data());
           return py::make_tuple(solution,result.relativeResidual,result.iterations,result.graphLaunches);
-      },py::arg("volume"),py::arg("cone").none(),py::arg("state").noconvert(),py::arg("slack").noconvert(),
-        py::arg("rhs").noconvert(),py::arg("cap"),py::arg("barrier"),py::arg("tolerance"),py::arg("iterations"),
+      },py::arg("volume"),py::arg("vertices").none(),py::arg("rhs").noconvert(),py::arg("tolerance"),py::arg("iterations"),
         py::arg("preconditioner"),py::arg("degree"),py::arg("lower_fraction"))
       .def("solve_adjoint",[](DeviceOperator& self,radia_hdiv_bh::MaterialOperator& material,
           Array<double> state,Array<double> rhs,double tolerance,int maximumIterations,

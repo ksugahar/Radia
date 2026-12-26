@@ -4,45 +4,29 @@
 #include "hmatrix_inverse_bh.cuh"
 #include "hdiv_flat_evaluation.cuh"
 #include "hdiv_patch_preconditioner.cuh"
-#include "rad_planar_energy.h"
 namespace radia_hdiv_bh {
 __global__ void materialAmplitudes(std::size_t n,const double* v,double* a){
     const auto q=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;if(q<n)a[q]=hypot(hypot(v[q],v[n+q]),v[2*n+q]);
 }
 __global__ void materialPointFields(std::size_t n,const double* v,const double* dv,const double* a,
-    const double* law,const double* weights,double* field,double* action,double* energy,int* invalid){
+    const double* law,const double* weights,bool capOnly,double* field,double* action,double* energy,int* invalid){
     const auto q=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;if(q>=n)return;
     const double sec=law[q],dif=law[n+q],w=weights[q];
-    if(!isfinite(sec)||!isfinite(dif)||!isfinite(law[2*n+q])||sec<=0||dif<=0){atomicExch(invalid,1);return;}
+    if(!isfinite(sec)||!isfinite(dif)||!isfinite(law[2*n+q])||sec<0||dif<0||(!capOnly&&(sec==0||dif==0))){atomicExch(invalid,1);return;}
     double direction[3];for(int c=0;c<3;++c)direction[c]=a[q]>0?v[c*n+q]/a[q]:0.;
     radia_hmatrix_cuda::CompensatedDeviceSum dot;if(dv)for(int c=0;c<3;++c)dot.addProduct(direction[c],dv[c*n+q]);
     for(int c=0;c<3;++c){field[c*n+q]=w*sec*v[c*n+q];if(dv)action[c*n+q]=w*(sec*dv[c*n+q]+(dif-sec)*direction[c]*dot.get());}
     energy[q]=w*law[2*n+q];
 }
-__global__ void conePointFields(std::size_t count, const double* state, const double* direction,
-    const double* slack, const double* weights, double cap, double barrier,
-    double* force, double* action, double* energy, int* invalid)
-{
-    const auto q = std::size_t(blockIdx.x) * blockDim.x + threadIdx.x;
-    if (q >= count) return;
-    const double value[3] = {state[q], state[count+q], state[2*count+q]};
-    double tensor[9], logSlack;
-    const double factor = radia_planar_energy::HDivConePoint(
-        value, cap, slack[q], barrier, tensor, logSlack);
-    const double weight = weights[q];
-    energy[q] = -(weight * logSlack);
-    if (!isfinite(energy[q]) || !isfinite(factor)) atomicExch(invalid, 1);
-    for (int row = 0; row < 3; ++row) {
-        force[row*count+q] = weight * factor * value[row];
-        if (!isfinite(force[row*count+q])) atomicExch(invalid, 1);
-        if (direction) {
-            double applied = 0.;
-            for (int column = 0; column < 3; ++column)
-                applied += tensor[3*row+column] * direction[column*count+q];
-            action[row*count+q] = weight * applied;
-            if (!isfinite(action[row*count+q])) atomicExch(invalid, 1);
-        }
-    }
+// The proximal response has the form of an isotropic law along the shifted value,
+// so it feeds materialPointFields and the tangent assembly like the plain law.
+__global__ void proximalLawKernel(std::size_t n,const double* amplitude,const double* over,const double* knots,
+    std::size_t nk,const double* c,const double* base,double cap,double barrier,double last,double initial,
+    bool capOnly,double limit,double penalty,double* result){
+    const auto q=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;if(q>=n)return;
+    const radia::hdiv::InverseMaterialLaw law{knots,c,base,nk,cap,barrier,last,initial};
+    const auto point=radia::hdiv::ProximalResponse(capOnly?nullptr:&law,amplitude[q],over[q],limit,penalty);
+    result[q]=point.secant;result[n+q]=point.differential;result[2*n+q]=point.energy;
 }
 
 // Fixed-order compensated material energy and maximum amplitude. The partition is a
@@ -231,7 +215,7 @@ public:
         if(hasDirection)applyE(direction,dv.data,stream);
         const unsigned blocks=unsigned((nq+127)/128);materialAmplitudes<<<blocks,128,0,stream>>>(nq,v.data,amplitude.data);check(cudaGetLastError());
         inverseLawKernel<<<blocks,128,0,stream>>>(amplitude.data,nq,knots.data,nk,c.data,base.data,cap,barrier,last,initial,samples.data);check(cudaGetLastError());
-        materialPointFields<<<blocks,128,0,stream>>>(nq,v.data,hasDirection?dv.data:nullptr,amplitude.data,samples.data,weights.data,field.data,action.data,pointEnergy.data,invalid.data);check(cudaGetLastError());
+        materialPointFields<<<blocks,128,0,stream>>>(nq,v.data,hasDirection?dv.data:nullptr,amplitude.data,samples.data,weights.data,false,field.data,action.data,pointEnergy.data,invalid.data);check(cudaGetLastError());
         int failed=0;check(cudaMemcpyAsync(&failed,invalid.data,sizeof(int),cudaMemcpyDeviceToHost,stream));check(cudaStreamSynchronize(stream));if(failed)throw std::runtime_error("Invalid mapped inverse BH tangent or energy");
         applyET(field.data,gradient.data,stream);if(hasDirection)applyET(action.data,tangent.data,stream);
         launchMaterialEnergyReduction(nq,pointEnergy.data,amplitude.data,energyPartials.data,totals.data,stream);
@@ -268,86 +252,49 @@ public:
         for(double x:out.tangentAction)if(!std::isfinite(x))throw std::runtime_error("Nonfinite mapped material tangent action");
         return out;
     }
-    double measure(){
+    BoundaryVector<double> pointWeights(){
         using namespace radia_hmatrix_cuda;
-        int current;
-        check(cudaGetDevice(&current));
-        if(current!=device)throw std::runtime_error("Mapped material belongs to another GPU");
-        check(cudaMemset(amplitude.data,0,nq*sizeof(double)));
-        launchMaterialEnergyReduction(nq,weights.data,amplitude.data,energyPartials.data,totals.data,nullptr);
-        double result;
-        check(cudaMemcpy(&result,totals.data,sizeof(double),cudaMemcpyDeviceToHost));
-        if(!std::isfinite(result)||result<=0.)throw std::runtime_error("Invalid device material measure");
-        return result;
+        int current;check(cudaGetDevice(&current));if(current!=device)throw std::runtime_error("Mapped material belongs to another GPU");
+        BoundaryVector<double> out(nq);
+        check(cudaMemcpy(out.data(),weights.data,nq*sizeof(double),cudaMemcpyDeviceToHost));
+        return out;
     }
-    MaterialEvaluation coneAction(const BoundaryVector<double>& state,
-        const BoundaryVector<double>& direction, const BoundaryVector<double>& slack,double coneCap,double strength,bool assemble=false,bool addToVolume=false)
+    // Proximal stage of the capped law at shifted point values (three components side
+    // by side); tangentAction returns the point secants. `capOnly` leaves out the law.
+    MaterialEvaluation stageResponse(const BoundaryVector<double>& shifted,const BoundaryVector<double>& over,
+        double limit,double penalty,bool capOnly)
     {
         using namespace radia_hmatrix_cuda;
-        if (!matrixFree || state.size() != nd || (!direction.empty() && direction.size() != nd)
-            || slack.size() != nq || !std::isfinite(coneCap) || coneCap <= 0. || !std::isfinite(strength) || strength < 0.)
-            throw std::invalid_argument("Invalid device cone action payload");
-        for (double x : state) if (!std::isfinite(x)) throw std::invalid_argument("Nonfinite cone state");
-        for (double x : direction) if (!std::isfinite(x)) throw std::invalid_argument("Nonfinite cone direction");
-        for (double x : slack)
-            if (!std::isfinite(x) || x <= 0.) throw std::invalid_argument("Cone slack must be finite and positive");
-        int current;
-        check(cudaGetDevice(&current));
-        if (current != device) throw std::runtime_error("Mapped material belongs to another GPU");
-        const auto uploaded = checkedProduct(checkedSum({state.size(),direction.size(),slack.size()}), sizeof(double));
-        if (uploaded > std::numeric_limits<std::size_t>::max() - stateBytes)
-            throw std::overflow_error("Material upload counter exhausted");
-        frozen = false;
-        check(cudaMemcpy(m.data,state.data(),nd*sizeof(double),cudaMemcpyHostToDevice));
-        check(cudaMemcpy(samples.data,slack.data(),nq*sizeof(double),cudaMemcpyHostToDevice));
-        applyE(m.data,v.data,nullptr);
-        const bool tangentRequested = !direction.empty();
-        if (tangentRequested) {
-            check(cudaMemcpy(delta.data,direction.data(),nd*sizeof(double),cudaMemcpyHostToDevice));
-            applyE(delta.data,dv.data,nullptr);
-        }
-        stateBytes += uploaded;
+        if(!matrixFree||shifted.size()!=3*nq||over.size()!=nq||!std::isfinite(limit)||limit<=0.||
+           !std::isfinite(penalty)||penalty<=0.)throw std::invalid_argument("Invalid proximal stage payload");
+        for(double x:shifted)if(!std::isfinite(x))throw std::invalid_argument("Nonfinite proximal stage value");
+        for(double x:over)if(!std::isfinite(x))throw std::invalid_argument("Nonfinite proximal stage distance");
+        int current;check(cudaGetDevice(&current));if(current!=device)throw std::runtime_error("Mapped material belongs to another GPU");
+        const auto uploaded=checkedProduct(checkedSum({shifted.size(),over.size()}),sizeof(double));
+        if(uploaded>std::numeric_limits<std::size_t>::max()-stateBytes)throw std::overflow_error("Material upload counter exhausted");
+        if(stateEpoch==std::numeric_limits<std::size_t>::max())throw std::overflow_error("Material state epoch exhausted");
+        frozen=false;++stateEpoch;
+        check(cudaMemcpy(v.data,shifted.data(),3*nq*sizeof(double),cudaMemcpyHostToDevice));
+        check(cudaMemcpy(pointEnergy.data,over.data(),nq*sizeof(double),cudaMemcpyHostToDevice));
+        stateBytes+=uploaded;
         check(cudaMemset(invalid.data,0,sizeof(int)));
-        check(cudaMemset(amplitude.data,0,nq*sizeof(double)));
-        conePointFields<<<unsigned((nq+127)/128),128>>>(
-            nq,v.data,tangentRequested?dv.data:nullptr,samples.data,weights.data,coneCap,strength,
-            field.data,action.data,pointEnergy.data,invalid.data);
-        check(cudaGetLastError());
-        int failed;
-        check(cudaMemcpy(&failed,invalid.data,sizeof(int),cudaMemcpyDeviceToHost));
-        if (failed) throw std::runtime_error("Nonfinite device cone response");
+        const unsigned blocks=unsigned((nq+127)/128);
+        materialAmplitudes<<<blocks,128>>>(nq,v.data,amplitude.data);check(cudaGetLastError());
+        proximalLawKernel<<<blocks,128>>>(nq,amplitude.data,pointEnergy.data,knots.data,nk,c.data,base.data,cap,barrier,last,initial,
+            capOnly,limit,penalty,samples.data);check(cudaGetLastError());
+        materialPointFields<<<blocks,128>>>(nq,v.data,nullptr,amplitude.data,samples.data,weights.data,capOnly,field.data,action.data,
+            pointEnergy.data,invalid.data);check(cudaGetLastError());
+        int failed=0;check(cudaMemcpy(&failed,invalid.data,sizeof(int),cudaMemcpyDeviceToHost));
+        if(failed)throw std::runtime_error("Invalid proximal stage response");
         applyET(field.data,gradient.data,nullptr);
-        MaterialEvaluation result;
-        result.gradient.resize(nd);
-        check(cudaMemcpy(result.gradient.data(),gradient.data,nd*sizeof(double),cudaMemcpyDeviceToHost));
-        if (tangentRequested) {
-            applyET(action.data,tangent.data,nullptr);
-            result.tangentAction.resize(nd);
-            check(cudaMemcpy(result.tangentAction.data(),tangent.data,nd*sizeof(double),cudaMemcpyDeviceToHost));
-        }
         launchMaterialEnergyReduction(nq,pointEnergy.data,amplitude.data,energyPartials.data,totals.data,nullptr);
-        check(cudaMemcpy(&result.energy,totals.data,sizeof(double),cudaMemcpyDeviceToHost));
-        result.energy *= strength;
-        if (!std::isfinite(result.energy)) throw std::runtime_error("Nonfinite device cone energy");
-        for (double x : result.gradient)
-            if (!std::isfinite(x)) throw std::runtime_error("Nonfinite device cone gradient");
-        for (double x : result.tangentAction)
-            if (!std::isfinite(x)) throw std::runtime_error("Nonfinite device cone tangent action");
-        if (assemble) {
-            assembledEpoch=0;
-            if(!addToVolume)check(cudaMemset(frozenValues.data,0,frozenValues.size*sizeof(double)));
-            check(cudaMemset(invalid.data,0,sizeof(int)));
-            flat.addFrozenTangent(M,v.data,nullptr,nullptr,weights.data,frozenValues.data,
-                                  invalid.data,nullptr,samples.data,coneCap,strength);
-            check(cudaMemcpy(&failed,invalid.data,sizeof(int),cudaMemcpyDeviceToHost));
-            if (failed) throw std::runtime_error("Cone tangent leaves the device mass pattern");
-            if (stateEpoch == std::numeric_limits<std::size_t>::max())
-                throw std::overflow_error("Material state epoch exhausted");
-            result.linearizationEpoch=++stateEpoch;
-            assembledEpoch=stateEpoch;
-        }
-        result.ownedDeviceBytes = payloadBound;
-        return result;
+        MaterialEvaluation out;out.gradient.resize(nd);out.tangentAction.resize(nq);
+        check(cudaMemcpy(out.gradient.data(),gradient.data,nd*sizeof(double),cudaMemcpyDeviceToHost));
+        check(cudaMemcpy(out.tangentAction.data(),samples.data,nq*sizeof(double),cudaMemcpyDeviceToHost));
+        check(cudaMemcpy(&out.energy,totals.data,sizeof(double),cudaMemcpyDeviceToHost));
+        if(!std::isfinite(out.energy))throw std::runtime_error("Nonfinite proximal stage energy");
+        for(double x:out.gradient)if(!std::isfinite(x))throw std::runtime_error("Nonfinite proximal stage gradient");
+        out.ownedDeviceBytes=payloadBound;return out;
     }
     // Device-built on the reference mass pattern: an inner iteration then costs one sparse product, not E and E^T.
     std::size_t freezeDevice(cudaStream_t stream){
@@ -408,7 +355,7 @@ public:
         if(tangentCalls==std::numeric_limits<std::size_t>::max())throw std::overflow_error("Material action counter exhausted");
         if(matrixFree){radia_hmatrix_cuda::sparseMapApply<<<unsigned((nd+255)/256),256,0,stream>>>(nd,M.offsets.data,M.indices.data,frozenValues.data,direction,output);check(cudaGetLastError());}
         else{applyE(direction,dv.data,stream);
-            materialPointFields<<<unsigned((nq+127)/128),128,0,stream>>>(nq,v.data,dv.data,amplitude.data,samples.data,weights.data,field.data,action.data,pointEnergy.data,invalid.data);check(cudaGetLastError());
+            materialPointFields<<<unsigned((nq+127)/128),128,0,stream>>>(nq,v.data,dv.data,amplitude.data,samples.data,weights.data,false,field.data,action.data,pointEnergy.data,invalid.data);check(cudaGetLastError());
             applyET(action.data,output,stream);}
         ++tangentCalls;
     }

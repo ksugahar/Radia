@@ -125,9 +125,9 @@ class MaterialOperator {
 public:
     virtual ~MaterialOperator()=default;
     virtual MaterialEvaluation evaluate(const radia_hmatrix_cuda::HostVector<double>&,const radia_hmatrix_cuda::HostVector<double>&)=0;
-    virtual double measure()=0;
-    virtual MaterialEvaluation coneAction(const BoundaryVector<double>&,const BoundaryVector<double>&,
-        const BoundaryVector<double>&,double,double)=0;
+    virtual BoundaryVector<double> pointWeights()=0;
+    virtual MaterialEvaluation stageResponse(const BoundaryVector<double>&,const BoundaryVector<double>&,double,double,bool)=0;
+    virtual std::size_t assembleTangent()=0;
     virtual MaterialEvaluation linearize(const radia_hmatrix_cuda::HostVector<double>&)=0;
     virtual radia_hmatrix_cuda::HostVector<double> tangent(const radia_hmatrix_cuda::HostVector<double>&,std::size_t)=0;
     virtual MaterialStats stats()=0;

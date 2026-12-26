@@ -20,10 +20,8 @@
 namespace radia_hdiv_python {
 NewtonResult nonlinearBridge(radia_hmatrix_cuda::Resident&,radia_hdiv_bh::MaterialOperator&,const radia_hmatrix_cuda::HostVector<double>&,const radia_hmatrix_cuda::HostVector<double>&,const NewtonOptions&);
 LinearResult linearBridge(radia_hmatrix_cuda::Resident&,radia_hdiv_bh::MassOperator&,const radia_hmatrix_cuda::HostVector<double>&,const LinearOptions&);
-LinearResult coneStepBridge(radia_hmatrix_cuda::Resident&,radia_hdiv_bh::MaterialOperator&,
-    radia_hdiv_bh::MaterialOperator*,const radia_hmatrix_cuda::HostVector<double>&,
-    const radia_hmatrix_cuda::HostVector<double>&,const radia_hmatrix_cuda::HostVector<double>&,
-    double,double,const LinearOptions&);
+LinearResult stageStepBridge(radia_hmatrix_cuda::Resident&,radia_hdiv_bh::MaterialOperator&,
+    radia_hdiv_bh::MaterialOperator*,const radia_hmatrix_cuda::HostVector<double>&,const LinearOptions&);
 LinearResult adjointBridge(radia_hmatrix_cuda::Resident&,radia_hdiv_bh::MaterialOperator&,const radia_hmatrix_cuda::HostVector<double>&,const radia_hmatrix_cuda::HostVector<double>&,const LinearOptions&);
 
 namespace {
@@ -315,12 +313,11 @@ public:
         if(gramOnly)throw std::invalid_argument("The analytic Gram has no charge map or material solve");
         return nonlinearBridge(*resident,material,rhs,initial,options);
     }
-    LinearResult solve_cone_step(radia_hdiv_bh::MaterialOperator& material,radia_hdiv_bh::MaterialOperator* cone,
-        const radia_hmatrix_cuda::HostVector<double>& state,const radia_hmatrix_cuda::HostVector<double>& slack,
-        const radia_hmatrix_cuda::HostVector<double>& rhs,double cap,double barrier,const LinearOptions& options)override{
+    LinearResult solve_stage_step(radia_hdiv_bh::MaterialOperator& material,radia_hdiv_bh::MaterialOperator* vertices,
+        const radia_hmatrix_cuda::HostVector<double>& rhs,const LinearOptions& options)override{
         std::lock_guard<std::mutex> lock(mutex);
-        if(!resident||gramOnly)throw std::invalid_argument("Cone solve requires a prepared charge map");
-        return coneStepBridge(*resident,material,cone,state,slack,rhs,cap,barrier,options);
+        if(!resident||gramOnly)throw std::invalid_argument("Proximal stage solve requires a prepared charge map");
+        return stageStepBridge(*resident,material,vertices,rhs,options);
     }
     LinearResult solve_adjoint(radia_hdiv_bh::MaterialOperator& material,const radia_hmatrix_cuda::HostVector<double>& state,
         const radia_hmatrix_cuda::HostVector<double>& rhs,const LinearOptions& options)override{
@@ -929,10 +926,6 @@ namespace {
 std::atomic<unsigned> liveMaterialOwners{0};
 class MaterialOwner final:public MaterialOperator {
     std::mutex mutex;radia_hmatrix_cuda::HostUnique<MappedMaterial> context;bool counted=false;
-    const MappedMaterial* cachedCone=nullptr;
-    BoundaryVector<double> cachedState,cachedSlack;
-    double cachedCap=0.,cachedBarrier=0.;
-    std::size_t cachedVolumeEpoch=0,cachedConeEpoch=0;
 public:
     template<class Input>MaterialOwner(const Input& input,const Law& law){
         if(liveMaterialOwners.fetch_add(1)>=2){--liveMaterialOwners;throw std::invalid_argument("Material context count budget exceeded");}
@@ -942,16 +935,21 @@ public:
     MaterialEvaluation evaluate(const radia_hmatrix_cuda::HostVector<double>& x,const radia_hmatrix_cuda::HostVector<double>& d)override{
         std::lock_guard<std::mutex> lock(mutex);if(!context)throw std::invalid_argument("Material context is closed");return context->evaluate(x,d);
     }
-    double measure() override {
+    BoundaryVector<double> pointWeights() override {
         std::lock_guard<std::mutex> lock(mutex);
         if(!context)throw std::invalid_argument("Material context is closed");
-        return context->measure();
+        return context->pointWeights();
     }
-    MaterialEvaluation coneAction(const BoundaryVector<double>& state,const BoundaryVector<double>& direction,
-        const BoundaryVector<double>& slack,double cap,double strength) override {
+    MaterialEvaluation stageResponse(const BoundaryVector<double>& shifted,const BoundaryVector<double>& over,
+        double limit,double penalty,bool capOnly) override {
         std::lock_guard<std::mutex> lock(mutex);
         if (!context) throw std::invalid_argument("Material context is closed");
-        return context->coneAction(state,direction,slack,cap,strength);
+        return context->stageResponse(shifted,over,limit,penalty,capOnly);
+    }
+    std::size_t assembleTangent() override {
+        std::lock_guard<std::mutex> lock(mutex);
+        if (!context) throw std::invalid_argument("Material context is closed");
+        return context->freezeDevice(nullptr);
     }
     MaterialEvaluation linearize(const radia_hmatrix_cuda::HostVector<double>& x)override{std::lock_guard<std::mutex> lock(mutex);if(!context)throw std::invalid_argument("Material context is closed");return context->linearize(x);}
     radia_hmatrix_cuda::HostVector<double> tangent(const radia_hmatrix_cuda::HostVector<double>& d,std::size_t epoch)override{std::lock_guard<std::mutex> lock(mutex);if(!context)throw std::invalid_argument("Material context is closed");return context->tangentAction(d,epoch);}
@@ -989,63 +987,41 @@ public:
         out.graphLaunches=result.preconditionerGraphLaunches;
         return out;
     }
-    radia_hdiv_python::LinearResult coneStep(radia_hmatrix_cuda::Resident& op,MaterialOwner* cone,
-        const BoundaryVector<double>& state,const BoundaryVector<double>& slack,const BoundaryVector<double>& rhs,
-        double cap,double barrier,const radia_hdiv_python::LinearOptions& options){
+    // Newton step on the last assembled tangents; `vertices` holds the cap at a second rule.
+    radia_hdiv_python::LinearResult stageStep(radia_hmatrix_cuda::Resident& op,MaterialOwner* vertices,
+        const BoundaryVector<double>& rhs,const radia_hdiv_python::LinearOptions& options){
         using namespace radia_hmatrix_cuda;
-        const bool sameRule=cone==this;
-        std::unique_lock<std::mutex> volumeLock(mutex,std::defer_lock);
-        std::unique_lock<std::mutex> coneLock;
-        if(cone&&!sameRule){coneLock=std::unique_lock<std::mutex>(cone->mutex,std::defer_lock);std::lock(volumeLock,coneLock);}
+        if(vertices==this)throw std::invalid_argument("The vertex rule needs its own material context");
+        std::unique_lock<std::mutex> volumeLock(mutex,std::defer_lock),vertexLock;
+        if(vertices){vertexLock=std::unique_lock<std::mutex>(vertices->mutex,std::defer_lock);std::lock(volumeLock,vertexLock);}
         else volumeLock.lock();
-        if(!context||(cone&&!cone->context))throw std::invalid_argument("Material context is closed");
+        if(!context||(vertices&&!vertices->context))throw std::invalid_argument("Material context is closed");
         const auto stream=op.executionStream();
         const auto mass=context->massOperand();
-        std::function<void(const double*,double*,cudaStream_t)> action;
-        Buffer<double> coneResult;
-        if(cone){
-            const bool reuse=cachedCone==cone->context.get()
-                && cachedVolumeEpoch!=0 && cachedConeEpoch!=0
-                && cachedVolumeEpoch==context->assembledTangentEpoch()
-                && cachedConeEpoch==cone->context->assembledTangentEpoch()
-                && cachedCap==cap && cachedBarrier==barrier && cachedState==state && cachedSlack==slack;
-            if(!reuse){
-                cachedVolumeEpoch=0;
-                cachedConeEpoch=0;
-                const auto volumeEpoch=context->linearize(state).linearizationEpoch;
-                const auto coneEpoch=cone->context->coneAction(state,{},slack,cap,barrier,true,sameRule).linearizationEpoch;
-                cachedState=state;
-                cachedSlack=slack;
-                cachedCone=cone->context.get();
-                cachedCap=cap;
-                cachedBarrier=barrier;
-                cachedVolumeEpoch=sameRule?coneEpoch:volumeEpoch;
-                cachedConeEpoch=coneEpoch;
+        const auto epoch=context->assembledTangentEpoch(),vertexEpoch=vertices?vertices->context->assembledTangentEpoch():0;
+        Buffer<double> partial;if(vertices)partial.allocate(mass.n);
+        const std::function<void(const double*,double*,cudaStream_t)> action=[&](const double* x,double* y,cudaStream_t s){
+            context->applyAssembledTangent(x,y,s,epoch);
+            if(vertices){
+                vertices->context->applyAssembledTangent(x,partial.data,s,vertexEpoch);
+                materialSum<<<unsigned((mass.n+255)/256),256,0,s>>>(mass.n,1.,partial.data,y);
+                check(cudaGetLastError());
             }
-            if(!sameRule)coneResult.allocate(mass.n);
-            action=[&](const double* x,double* y,cudaStream_t s){
-                context->applyAssembledTangent(x,y,s,cachedVolumeEpoch);
-                if(!sameRule){
-                    cone->context->applyAssembledTangent(x,coneResult.data,s,cachedConeEpoch);
-                    materialSum<<<unsigned((mass.n+255)/256),256,0,s>>>(mass.n,1.,coneResult.data,y);
-                    check(cudaGetLastError());
-                }
-            };
-        }
+        };
         const bool patch=options.preconditioner==3,chebyshev=options.preconditioner==1||options.preconditioner==2;
         if(patch){
-            // One assembled tangent holds both terms only when they share the quadrature rule.
-            if(!op.patches||!sameRule)throw std::invalid_argument("Patch preconditioning requires prepared patches and one material rule");
-            context->factorPatches(*op.patches,stream,cachedVolumeEpoch);
+            // One assembled tangent holds the whole response only without a vertex rule.
+            if(!op.patches||vertices)throw std::invalid_argument("Patch preconditioning requires prepared patches and one material rule");
+            context->factorPatches(*op.patches,stream,epoch);
         }
         const auto result=solveMaterialOperand(op,mass,rhs,1.,options.tolerance,options.maximumIterations,
             nullptr,false,options.preconditioner==2,chebyshev,options.degree,
-            options.lowerFraction,action,nullptr,nullptr,cone!=nullptr,patch?op.patches.get():nullptr);
+            options.lowerFraction,action,nullptr,nullptr,true,patch?op.patches.get():nullptr);
         radia_hdiv_python::LinearResult out;
         out.x.assign(result.x.begin(),result.x.end());
         out.iterations=result.iterations;
         out.relativeResidual=result.relativeResidual;
-        out.ownedBytes=result.ownedBytes+coneResult.size*sizeof(double);
+        out.ownedBytes=result.ownedBytes+partial.size*sizeof(double);
         out.graphLaunches=result.preconditionerGraphLaunches;
         return out;
     }
@@ -1058,9 +1034,6 @@ public:
     void close()override{
         std::lock_guard<std::mutex> lock(mutex);
         context.reset();
-        cachedCone=nullptr;
-        cachedState=BoundaryVector<double>{};
-        cachedSlack=BoundaryVector<double>{};
         if(counted){--liveMaterialOwners;counted=false;}
     }
 };
@@ -1119,14 +1092,13 @@ FlatEvaluationBudget validateFlatEvaluationScope(const FlatEvaluationGroups& inp
 radia_hdiv_python::NewtonResult radia_hdiv_python::nonlinearBridge(radia_hmatrix_cuda::Resident& op,radia_hdiv_bh::MaterialOperator& material,const radia_hmatrix_cuda::HostVector<double>& rhs,const radia_hmatrix_cuda::HostVector<double>& initial,const NewtonOptions& options){
     auto* owner=dynamic_cast<radia_hdiv_bh::MaterialOwner*>(&material);if(!owner)throw std::invalid_argument("Material owner ABI mismatch");return owner->solve(op,rhs,initial,options);
 }
-radia_hdiv_python::LinearResult radia_hdiv_python::coneStepBridge(radia_hmatrix_cuda::Resident& op,
-    radia_hdiv_bh::MaterialOperator& material,radia_hdiv_bh::MaterialOperator* cone,
-    const radia_hmatrix_cuda::HostVector<double>& state,const radia_hmatrix_cuda::HostVector<double>& slack,
-    const radia_hmatrix_cuda::HostVector<double>& rhs,double cap,double barrier,const LinearOptions& options){
+radia_hdiv_python::LinearResult radia_hdiv_python::stageStepBridge(radia_hmatrix_cuda::Resident& op,
+    radia_hdiv_bh::MaterialOperator& material,radia_hdiv_bh::MaterialOperator* vertices,
+    const radia_hmatrix_cuda::HostVector<double>& rhs,const LinearOptions& options){
     auto* volume=dynamic_cast<radia_hdiv_bh::MaterialOwner*>(&material);
-    auto* site=dynamic_cast<radia_hdiv_bh::MaterialOwner*>(cone);
-    if(!volume||(cone&&!site))throw std::invalid_argument("Invalid device cone contexts");
-    return volume->coneStep(op,site,state,slack,rhs,cap,barrier,options);
+    auto* site=dynamic_cast<radia_hdiv_bh::MaterialOwner*>(vertices);
+    if(!volume||(vertices&&!site))throw std::invalid_argument("Invalid proximal stage contexts");
+    return volume->stageStep(op,site,rhs,options);
 }
 radia_hdiv_python::LinearResult radia_hdiv_python::adjointBridge(radia_hmatrix_cuda::Resident& op,
     radia_hdiv_bh::MaterialOperator& material,const radia_hmatrix_cuda::HostVector<double>& state,
