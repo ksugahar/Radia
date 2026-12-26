@@ -10,6 +10,7 @@ These results can be wrong, and those versions gave no error or warning. Recalcu
 - **Forces** (`radia.Force` on a `radia.ForceSurface`): the integration stopped too early. With a coil the force could be off by tens of percent or more. Between magnets it could be off by more than 10 % on a surface close to a magnet.
 - **B inside mirror or rotation images** of solved soft iron (`image`, `image_cyclic`): the magnetization was missing. H was right. B just outside the iron surface, within about 1e-4 element lengths, wrongly included the magnetization.
 - **Solved soft iron that was moved, changed, copied or placed in another Compound**: `radia.Field` returned the field of the old state, or a coarser field from one constant magnetization per element. A source added to the Compound after the solve was missing.
+- **`CanonicalHCurlElement` and `CanonicalHCurlChain` with a reference curvature that changes along the orbit:** the vacuum equations lacked the terms with the slope of the curvature, so an exact vacuum field could not be represented exactly. In a test with a strong slope the fit error of a uniform field of 0.375 T was 3e-3 T; it is now below 1e-12 T. A constant curvature is not affected.
 
 ### Results to check from 5.5.0 to 5.8.1
 
