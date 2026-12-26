@@ -2653,8 +2653,11 @@ space, which also contains gradients of L_a L_b.
 For `volume_weighted_projection`, replace J by J − grad q and form
 the load from that current. Require the integral of
 (J − grad q) · grad v to vanish for every v in the potential space.
-Use the scalar space whose gradients belong to the edge space. Use
-the same quadrature for both integrals to cancel the discrete divergence.
+Use all scalar functions whose gradients lie in the assembled edge
+space over the entire field region, including outside the coil. Their
+local spaces are linear functions on 6- and 14-function tetrahedra,
+10-node functions on 20-function tetrahedra, and 15-node functions on
+28-function prisms. Use the same quadrature for both integrals to cancel the discrete divergence.
 
 On outer faces with n × A = 0, remove their nodes and edges and fix φ
 or q to zero on the faces. If natural outer faces exist, a reader requires
@@ -2664,7 +2667,8 @@ treatment. On each connected part with no fixed potential, the potential
 is determined up to a constant and the load is unique.
 
 Both treatments keep a discretely divergence-free load unchanged.
-Time-harmonic and nonlinear problems are outside the verified range.
+Both treatments act on the load alone, so their definitions are
+independent of the study kind and the material law.
 
 Units are free text checked by the unit rules, and `output:quantity`, `table:independentQuantity`, and `physical:classification` (including its plural form) use open vocabularies.
 
