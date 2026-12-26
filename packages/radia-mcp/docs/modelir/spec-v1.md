@@ -2304,6 +2304,9 @@ The surface divergence of K equals the net normal inflow from both sides.
 The same potential is used on the sheet and in the adjoining volumes on both
 sides. The weak form adds the surface integral of sigma t grad_S phi dot
 grad_S psi to the volume integral of sigma grad phi dot grad psi.
+This is a continuous problem. The interpolation of phi is the reader's
+discretization choice, and the reader states it, because the discrete current
+and resistance depend on it.
 
 The potential is constant on each of the required `coil:positiveTerminal`
 and `coil:negativeTerminal`. Each terminal is a set of faces or, for a sheet,
@@ -2336,7 +2339,8 @@ loads the field by the surface integral of K dot v.
 
 The relation is verified for vacuum permeability mu_s = mu0. A reader
 refuses other permeabilities, curved sheets, time-harmonic, transient and
-nonlinear problems, and other formulations. It also refuses a sheet carrying
+nonlinear problems, and other formulations. The kind of problem follows from
+the study, so USD validation does not refuse it from the formulation. It also refuses a sheet carrying
 coil current if the source field is absent from its
 `geometry:sheetMagneticFields`.
 
