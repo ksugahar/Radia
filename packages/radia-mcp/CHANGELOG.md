@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Define ModelIR 1.2 inertia density measures for transient Green–Lagrange elasticity.
+
 - Define ModelIR 1.2 exponential hereditary integration for Prony materials, including Green–Lagrange elasticity.
 
 - Add `heated_steel_pod` to `mor_systematic`: a reduced eddy-current field coupled to a thermal circuit, with its test errors and limits, and a one-dimensional NumPy example.

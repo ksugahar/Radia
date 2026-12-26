@@ -115,3 +115,52 @@ def test_short_time_limit():
         updated = .75 * deviator + hereditary_increment(0, .25, .5, step, deviator)
         np.testing.assert_allclose(updated + elastic_trace, deviator + elastic_trace, rtol=1e-15)
     assert hereditary_increment(2, .25, .5, .5, 0) == 2 * exp(-1)
+
+
+DENSITY = "study:inertiaDensityMeasure"
+
+
+def test_inertia_density_record():
+    from radia_mcp.modelir.solid_laws import validate_solid_laws
+
+    stage, field, study, _ = solid_record()
+    attr = study.GetAttribute(DENSITY)
+    for measure in ("reference", "reference_over_volume_ratio"):
+        attr.Set(measure)
+        study.GetAttribute("study:kind").Set("stationary")
+        with pytest.raises(ValueError, match=DENSITY):
+            validate_laws(round_trip(stage))
+        study.GetAttribute("study:kind").Set("transient")
+        validate_laws(round_trip(stage))
+    assert_version_gate(stage, DENSITY)
+    attr.Set("current")
+    with pytest.raises(ValueError, match=DENSITY):
+        validate_laws(stage)
+    attr.Set("reference")
+    geometry = study.GetAttribute("study:geometricNonlinearity")
+    geometry.Set(False)
+    with pytest.raises(ValueError, match=DENSITY):
+        validate_solid_laws(round_trip(stage))
+    geometry.Clear()
+    validate_solid_laws(round_trip(stage))
+    geometry.Set(True)
+    law = field.GetAttribute("field:finiteStrainLaw")
+    law.Clear()
+    with pytest.raises(ValueError, match=DENSITY):
+        validate_laws(round_trip(stage))
+    law.Set("green_lagrange_linear")
+    inertia = field.GetAttribute("field:inertia")
+    inertia.Set("neglected")
+    with pytest.raises(ValueError, match=DENSITY):
+        validate_laws(round_trip(stage))
+
+
+def test_uniform_volume_change():
+    deformation = np.diag([1.2, 1.1, .8])
+    volume_ratio = np.linalg.det(deformation)
+    volume, density = 3., 2.
+    acceleration = np.array([1., -3., 5.])
+    virtual_displacement = np.array([4., 3., -2.])
+    reference = volume * density * acceleration @ virtual_displacement
+    scaled = volume * (density / volume_ratio) * acceleration @ virtual_displacement
+    assert scaled / reference == pytest.approx(1 / volume_ratio)

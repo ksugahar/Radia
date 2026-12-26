@@ -2745,8 +2745,21 @@ From ModelIR 1.2.0, an elastic field with
 small-strain stiffness, with anisotropic axes fixed in the undeformed material.
 
 Equilibrium equates the integral of \(S : \delta E\) over the undeformed
-volume to external virtual work. Transient inertia uses undeformed density
-and volume. Load definitions independently specify whether traction or
+volume to external virtual work. From ModelIR 1.2.0, a transient study
+with geometric nonlinearity and Green–Lagrange linear laws on all selected
+elastic fields can state `study:inertiaDensityMeasure`. Both measures
+integrate over the undeformed volume. The token `reference` uses
+\(\int\rho_0 a\cdot v\,dV_0\) and conserves mass.
+`reference_over_volume_ratio` uses
+\(\int(\rho_0/J)a\cdot v\,dV_0\), where \(J=\det(I+\nabla_Xu)\)
+is evaluated at the same time level as the acceleration and updated within
+the nonlinear iteration. This measure changes the total mass and is a
+convention for reproducing a calculation. The choice is independent of the
+time integration scheme and `field:massQuadrature`. It is incompatible
+with `field:inertia = neglected`. Initial acceleration from equilibrium
+uses the same measure. Without the token, the reader states its choice.
+
+Load definitions independently specify whether traction or
 pressure follows deformation. When stated, `field:stiffnessQuadrature`
 selects the points on the undeformed element for both S : δE and its
 consistent tangent. The small-strain rules `edge_midpoints` and
@@ -3531,6 +3544,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `study:stefanBoltzmannConstant` | double | W/(m^2 K^4) | Optional | — | — | Stefan boltzmann constant |
 | `study:inertiaReliefAccelerations` | token[] | — | Optional | — | `translation_x`, `translation_y`, `translation_z`, `rotation_x`, `rotation_y`, `rotation_z` | Inertia relief accelerations |
 | `study:hereditaryIntegration` | token | — | Optional | — | `exponential_constant_rate` | Hereditary integration |
+| `study:inertiaDensityMeasure` | token | — | Optional | — | `reference`, `reference_over_volume_ratio` | Inertia density measure |
 | `study:inertiaRelief` | bool | — | Optional | — | — | Inertia relief |
 | `study:inertiaReliefBodies` | relationship | — | Optional | — | — | USD target paths for inertia Relief Bodies |
 | `study:defaultTemperature` | double | K | Optional | — | — | Default temperature |

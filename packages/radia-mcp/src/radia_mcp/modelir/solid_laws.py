@@ -138,8 +138,31 @@ def _buckling_linearization(study):
         _fail(study, name, "incompatible with geometricNonlinearity")
 
 
+def _inertia_density_measure(stage, study, fields):
+    name = "study:inertiaDensityMeasure"
+    _token(study, name, ("reference", "reference_over_volume_ratio"))
+    if _value(study, "study:kind") not in (None, "transient"):
+        _fail(study, name, "requires a transient study")
+    if _value(study, "study:geometricNonlinearity") is False:
+        _fail(study, name, "requires geometricNonlinearity true")
+
+    selected = _study_fields(stage, study, fields)
+    formulations = {_value(field, "field:formulation") for field in selected}
+    if formulations and not formulations.intersection((None, "elastic")):
+        _fail(study, name, "requires an elastic field")
+    for field in selected:
+        if _value(field, "field:formulation") != "elastic":
+            continue
+        if _value(field, "field:finiteStrainLaw") != "green_lagrange_linear":
+            _fail(field, name, "requires field:finiteStrainLaw green_lagrange_linear")
+        if _value(field, "field:inertia") == "neglected":
+            _fail(field, name, "requires inertia")
+
+
 def _structural_study_options(stage, study, fields, *, thermal_mass):
     words = {prop.GetName() for prop in study.GetAuthoredProperties()}
+    if thermal_mass and _value(study, "study:inertiaDensityMeasure") is not None:
+        _inertia_density_measure(stage, study, fields)
     restraints = _value(study, _RESTRAINTS)
     if restraints is not None and "nodal_mean_zero" in restraints and _value(study, _SUPPRESS) is not True:
         _fail(study, _RESTRAINTS, "nodal_mean_zero requires suppressRigidBodyMotion")
