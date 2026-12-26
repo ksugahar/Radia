@@ -45,11 +45,13 @@ def _box(warp, cells=(2, 2, 1), low=0.0, high=1.0):
 
 
 def _solve(mesh, order, **options):
-    return radia.Solve(mesh, order=order, mu_r=50.0, H_ext=ng.CF(options.pop("source", _H)), tol=1e-11, **options)
+    with ng.TaskManager():
+        return radia.Solve(mesh, order=order, mu_r=50.0, H_ext=ng.CF(options.pop("source", _H)), tol=1e-11, **options)
 
 
 def _gradient(result, points):
-    return np.asarray(_materialize_field_evaluator(result).field_gradient(np.atleast_2d(points))) / (4 * np.pi)
+    with ng.TaskManager():
+        return np.asarray(_materialize_field_evaluator(result).field_gradient(np.atleast_2d(points))) / (4 * np.pi)
 
 
 def _differences(result, points, step=2e-3):
@@ -82,8 +84,9 @@ def test_the_field_of_a_mixed_mesh_is_that_of_its_charges(order):
     for q in probes:
         r = ng.CF((q[0] - ng.x, q[1] - ng.y, q[2] - ng.z))
         kernel = r / (r * r) ** 1.5 / (4 * np.pi)
-        reference.append([ng.Integrate(-ng.div(m) * kernel[k], mesh, order=14)
-                          + ng.Integrate(normal * kernel[k], mesh, ng.BND, order=14) for k in range(3)])
+        with ng.TaskManager():
+            reference.append([ng.Integrate(-ng.div(m) * kernel[k], mesh, order=14)
+                              + ng.Integrate(normal * kernel[k], mesh, ng.BND, order=14) for k in range(3)])
     for algorithm in ("direct", "multipole", "tree"):
         error = _relative(np.asarray(field_from_solution(result, probes, algorithm=algorithm)), np.array(reference))
         assert error.max() < 1e-7, (algorithm, error)
@@ -145,7 +148,8 @@ def test_a_tet_mesh_gives_no_gradient_on_its_surface_or_where_the_density_jumps(
     from netgen.csg import CSGeometry, Pnt, Sphere
     geometry = CSGeometry()
     geometry.Add(Sphere(Pnt(0, 0, 0), 1))
-    mesh = ng.Mesh(geometry.GenerateMesh(maxh=0.9))
+    with ng.TaskManager():
+        mesh = ng.Mesh(geometry.GenerateMesh(maxh=0.9))
     result = _solve(mesh, order)
     vertex = np.array([v.point for v in mesh.vertices])
     outer = [np.array([0.31, 0.29, 0.4]) @ vertex[[v.nr for v in e.vertices]] for e in mesh.Elements(ng.BND)][:12]
