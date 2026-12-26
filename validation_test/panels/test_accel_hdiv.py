@@ -89,7 +89,7 @@ def test_hdiv_panel_magnetizes(tmp_path, coil_script, hdiv_order):
     from calc_accel_hdiv import SolveHDiv
     vol = _iron_only_yoke_vol(tmp_path / "yoke.vol")
     rh = SolveHDiv(coil_script=coil_script, vol_file=vol, mat=_linear_mat(),
-                   demag_backend="hdiv", solver=0, tol=1e-7, max_iter=800,
+                   demag_backend="hdiv",
                    hdiv_order=hdiv_order)
     assert "error" not in rh, rh
     assert rh["converged"]
@@ -105,7 +105,7 @@ def test_hdiv_rejects_multimaterial(tmp_path, coil_script):
     from calc_accel_hdiv import SolveHDiv
     vol = _yoke_plus_air_vol(tmp_path / "yoke_air.vol")
     r = SolveHDiv(coil_script=coil_script, vol_file=vol, mat=_linear_mat(),
-                  demag_backend="hdiv", solver=0, tol=1e-6, max_iter=400)
+                  demag_backend="hdiv")
     assert "error" in r, r
     assert "iron-only" in r["error"].lower()
 
@@ -115,7 +115,7 @@ def test_hdiv_ima_rejected(tmp_path, coil_script):
     from calc_accel_hdiv import SolveHDiv
     p = _iron_only_yoke_vol(tmp_path / "half_yoke.vol")
     r = SolveHDiv(coil_script=coil_script, vol_file=str(p), mat=_linear_mat(),
-                  demag_backend="hdiv", ima="-z", solver=0, tol=1e-7, max_iter=800)
+                  demag_backend="hdiv", ima="-z")
     assert "error" in r, r
     assert "ima" in r["error"].lower() or "image" in r["error"].lower()
 
