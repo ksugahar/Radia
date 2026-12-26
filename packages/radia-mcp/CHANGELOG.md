@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Clarify ModelIR 1.2 integration, electrode and coil rules and reject incompatible authored inputs.
+
 - Define ModelIR 1.2 linearized buckling.
 
 - Define ModelIR 1.2 equal displacement.

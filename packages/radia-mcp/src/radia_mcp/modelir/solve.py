@@ -196,14 +196,14 @@ def _solve_modelir(path, out_path, handles):
             for time in [Usd.TimeCode.Default(), *distribution.GetTimeSamples()]
         ):
             unsupported.add("coil:currentDistribution=stationary_conduction_by_material")
-        sheet_fields = prim.GetRelationship("geometry:sheetMagneticFields")
-        if current_rules and sheet_fields and sheet_fields.HasAuthoredTargets():
-            unsupported.add("geometry:sheetMagneticFields")
         scheme = prim.GetAttribute("study:timeIntegrationScheme")
         if scheme and scheme.Get() == "backward_euler":
             unsupported.add("study:timeIntegrationScheme=backward_euler")
         # No route implements a name introduced after ModelIR 1.1.0.
         for name in _INTRODUCED_IN:
+            relation = prim.GetRelationship(name)
+            if current_rules and relation and relation.HasAuthoredTargets():
+                unsupported.add(name)
             option = prim.GetAttribute(name)
             if option and option.HasAuthoredValueOpinion():
                 unsupported.add(f"{name}={option.Get()}")

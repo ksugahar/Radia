@@ -253,3 +253,35 @@ def test_film_gradient_from_differentiated_layer_map(warp):
         assert values[0] == pytest.approx(values[1])
     else:
         assert values[0] != pytest.approx(values[1])
+
+
+def test_film_refuses_authored_nonquadratic_support(film):
+    stage, boundary = film
+    support = boundary.GetRelationship("boundary:supports").GetTargets()[0]
+    binding = stage.DefinePrim("/Model/FaceBinding")
+    binding.ApplyAPI("GeometryBindingAPI")
+    binding.GetRelationship("geometry:body").SetTargets([support])
+    validate_laws(stage)
+    binding.GetAttribute("geometry:elementKind").Set("tri3")
+    with pytest.raises(ValueError, match=f"{MODEL}.*tri3"):
+        validate_laws(stage)
+
+
+
+def test_solve_refuses_film_selector(film, tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from radia_mcp.modelir import solve
+
+    stage, boundary = film
+    mesh = reversed_mesh(stage)
+    boundary.GetRelationship(REVERSED).SetTargets([mesh.GetPath()])
+    require_known_names(stage)
+    validate_laws(stage)
+    path = tmp_path / "film.usda"
+    assert stage.GetRootLayer().Export(str(path))
+    monkeypatch.setattr(solve, "_read_model_with_stage", lambda _: (
+        SimpleNamespace(boundary_conditions=[], sources=[]), stage,
+    ))
+    with pytest.raises(ValueError, match=f"solver does not support ModelIR features:.*{REVERSED}"):
+        solve.SolveModelIR(path)

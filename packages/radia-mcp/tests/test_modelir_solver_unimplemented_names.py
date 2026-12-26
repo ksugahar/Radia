@@ -50,3 +50,30 @@ def test_solve_never_ignores_an_unimplemented_name(tmp_path, name):
     with pytest.raises(ValueError) as refusal:
         SolveModelIR(path)
     assert name in str(refusal.value)
+
+
+@pytest.mark.parametrize("feature", [
+    "geometry:sheetMagneticFields",
+    "coil:currentDistribution=stationary_conduction_by_material",
+])
+def test_solve_refuses_authored_feature(tmp_path, feature):
+    from radia_mcp.modelir.solve import SolveModelIR
+
+    path = tmp_path / "record.usda"
+    path.write_bytes(RECORD.read_bytes())
+    stage = Usd.Stage.Open(str(path))
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.2.0")
+    if feature.startswith("geometry:"):
+        field = stage.DefinePrim("/Model/Magnetic")
+        field.ApplyAPI("FieldAPI")
+        binding = stage.DefinePrim("/Model/Sheet")
+        binding.ApplyAPI("GeometryBindingAPI")
+        binding.GetRelationship(feature).SetTargets([field.GetPath()])
+    else:
+        coil = stage.DefinePrim("/Model/CoilFeature")
+        coil.ApplyAPI("CoilAPI")
+        name, value = feature.split("=")
+        coil.GetAttribute(name).Set(value)
+    stage.GetRootLayer().Save()
+    with pytest.raises(ValueError, match=f"solver does not support ModelIR features:.*{feature}"):
+        SolveModelIR(path)
