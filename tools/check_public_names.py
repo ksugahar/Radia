@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-APPROVED_RULES_SHA256 = "f6803cb46be9d15dc14c522c081bd5edbe91739ccba9ffea4bdf14eb8e04ac9b"
+APPROVED_RULES_SHA256 = "ef4a078d7bb240b7e84235ee0f4ad447cd13d4c2f87abc585bffb2baf3cbac01"
 FORBIDDEN = None
 
 
