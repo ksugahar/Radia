@@ -80,6 +80,33 @@ def test_shift_temperature_rejects_nonzero_expansion():
         validate_laws(round_trip(stage))
 
 
+def test_timed_temperature_stages_with_finite_strain():
+    """A stationary study with timed stages may use temperature for the shift alone."""
+    stage, _, study, material = solid_record()
+    add_prony(material)
+    material.GetAttribute("prony:shiftLaw").Set("arrhenius")
+    material.GetAttribute("prony:referenceTemperature").Set(300.)
+    material.GetAttribute("prony:activationEnergy").Set(5000.)
+    material.GetAttribute("material:thermalExpansionCoefficient").Set(0.)
+    for name, value in {
+        HEREDITARY: "exponential_constant_rate", "study:kind": "stationary",
+        "study:geometricNonlinearity": True, "study:loadSequence": "temperature_stages",
+        "study:loadStepTemperatureMode": "uniform_absolute", "study:loadStepState": "continue_previous",
+        "study:loadStepCount": 2, "study:loadStepDivisions": [5, 5],
+        "study:loadStepTemperatures": [300., 340.], "study:stressFreeTemperature": 300.,
+    }.items():
+        study.GetAttribute(name).Set(value)
+    with pytest.raises(ValueError, match="timed stationary load steps"):
+        validate_laws(round_trip(stage))
+    study.GetAttribute("study:loadStepTimes").Set([10., 50.])
+    validate_laws(round_trip(stage))
+    material.GetAttribute("prony:shiftLaw").Set("none")
+    for name in ("prony:referenceTemperature", "prony:activationEnergy"):
+        material.RemoveProperty(name)
+    with pytest.raises(ValueError, match="study:loadStepTemperatures"):
+        validate_laws(round_trip(stage))
+
+
 def test_history_matches_convolution_and_relaxation():
     times = [0., .2, .9, 1.6, 3.1]
     stresses = [0., 2., 4., 3., 3.]
@@ -164,7 +191,6 @@ def test_uniform_volume_change():
     reference = volume * density * acceleration @ virtual_displacement
     scaled = volume * (density / volume_ratio) * acceleration @ virtual_displacement
     assert scaled / reference == pytest.approx(1 / volume_ratio)
-
 
 
 def test_full_relief_with_nodal_restraint():

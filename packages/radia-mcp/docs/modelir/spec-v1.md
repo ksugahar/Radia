@@ -1708,6 +1708,8 @@ The increment factor at zero is \(\beta\). The trace response is elastic
 when the bulk series is absent. This update is exact when \(S_0\) varies
 linearly in reduced time. Both \(S_0\) and the histories start at zero.
 The first step treats a load jump at its start as a ramp over the step.
+In a stationary study each division of a timed load step is one step of
+this rule.
 Readers refuse nonzero initial stress or strain with this rule.
 At constant temperature \(\Delta\xi=\Delta t/a_T\), with \(a_T=1\) in the
 absence of a shift law. The reader states how it integrates reduced time
@@ -2440,6 +2442,8 @@ balance a moment, and the reader refuses a residual moment about the node
 centroid. The choice is incompatible with enabled inertia relief. If there
 is a net load on a free direction and this choice is absent, a reader
 refuses unless the record specifies another applicable balance method.
+From ModelIR 1.2.0, the restraint `nodal_mean_zero` described below is such
+a method and carries both the resultant force and the resultant moment.
 
 `study:suppressRigidBodyMotion = true` removes free rigid motion.
 `study:rigidModeRestraints` describes how. The token `nodal_mean_zero`
@@ -2448,20 +2452,20 @@ requires suppression and sets the plain nodal mean of u and of
 mesh dependent. Changing only the rigid displacement leaves stress and
 strain unchanged. Compare displacements after removing the best-fit rigid motion.
 
-From ModelIR 1.2.0, in a stationary three-dimensional elastic study of one
-connected body with all six rigid modes free, every node has equal weight,
-including midside nodes. Volume and mass weights are excluded. The ideal
-constraint can balance a net load in the sense of `study:freeMotionBalance`.
-Let the columns of \(O\) be the six rigid motions at the nodes, orthonormal
-under the plain nodal sum. For the nodal load vector \(F\) in the Lagrange
-basis, the solved load is \(F-O(O^TF)\). The nodal reactions use the
-inertia-relief reaction formula above, with the applied resultant force
+From ModelIR 1.2.0, in a stationary elastic study of one connected body
+with all rigid motions free, every node has equal weight, including midside
+nodes. Volume and mass weights are excluded. A three-dimensional body has
+six rigid motions. A planar model has two in-plane translations and the
+in-plane rotation. Let the columns of \(O\) be these rigid motions at the
+nodes, orthonormal under the plain nodal sum. For the nodal load vector
+\(F\) in the Lagrange basis, the solved load is \(F-O(O^TF)\). The nodal
+reactions use the inertia-relief reaction formula above, with the applied resultant force
 and the applied moment about the node centroid as the residuals.
 
 The displacement and, for an unbalanced load, the stress depend on the
 mesh. This is a convention of the discrete equations and requires the
-same mesh and nodes for reproduction. The rule covers only a single
-three-dimensional body. For balanced loads the reactions vanish and the
+same mesh and nodes for reproduction. The rule does not cover axisymmetric
+models or several bodies. For balanced loads the reactions vanish and the
 stress is independent of the restraint. Full inertia relief with its
 acceleration list omitted may be combined with this restraint from
 ModelIR 1.2.0. In that combination inertia relief balances the load and
