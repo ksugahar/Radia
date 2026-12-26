@@ -203,3 +203,78 @@ def test_equal_displacement_disabled(equal, enabled):
 def test_solve_refuses_equal_displacement(equal, monkeypatch, tmp_path):
     stage, _ = equal
     assert_solve_refusal(monkeypatch, tmp_path, stage, "boundary:equalDisplacement=true")
+
+
+
+@pytest.fixture
+def buckling(solid):
+    stage, _ = solid
+    study = stage.GetPrimAtPath("/Model/Static")
+    assert study.GetAttribute("study:inertiaRelief").Clear()
+    assert study.GetAttribute("study:kind").Set("linearized_buckling")
+    return stage, study
+
+
+@pytest.mark.parametrize("form", ["initial_stress", "initial_stress_and_displacement"])
+def test_buckling_tangent(buckling, form):
+    stage, study = buckling
+    assert study.GetAttribute("study:bucklingLinearization").Set(form)
+    require_known_names(stage)
+    validate_laws(stage)
+    base = np.array([[0.2, -0.1, 0.3], [0.4, 0.1, 0.2], [-0.1, 0.3, 0.1]])
+    trial = np.array([[1, 2, 0], [0, 1, -1], [2, 0, 3]])
+    test = np.array([[0, 1, 3], [-1, 1, 0], [2, -2, 1]])
+
+    def sym(matrix):
+        return (matrix + matrix.T) / 2
+
+    def stress(strain):
+        return 2 * np.trace(strain) * np.eye(3) + 6 * strain
+
+    def energy(scale, x, y, include_displacement):
+        gradient = scale * base + x * trial + y * test
+        strain = sym(gradient) + gradient.T @ gradient / 2
+        if not include_displacement:
+            perturbation = x * trial + y * test
+            strain = (sym(gradient) + perturbation.T @ perturbation / 2
+                      + scale**2 * base.T @ base / 2)
+        return (strain * stress(strain)).sum() / 2
+
+    def mixed_hessian(scale, include_displacement):
+        step = 0.125
+        return sum(x * y * energy(scale, x * step, y * step, include_displacement)
+                   for x in (-1, 1) for y in (-1, 1)) / (4 * step**2)
+
+    initial = (stress(sym(base)) * (trial.T @ test)).sum()
+    displacement = ((sym(base.T @ test) * stress(sym(trial))).sum()
+                    + (sym(test) * stress(sym(base.T @ trial))).sum())
+    assert displacement != pytest.approx(0)
+    include = form == "initial_stress_and_displacement"
+    step = 0.125
+    coefficient = (mixed_hessian(step, include) - mixed_hessian(-step, include)) / (2 * step)
+    assert coefficient == pytest.approx(initial + (displacement if include else 0))
+
+
+@pytest.mark.parametrize("case", ["unknown", "wrong_kind", "nonlinear", "old_version"])
+def test_buckling_refusals(buckling, case):
+    stage, study = buckling
+    assert study.GetAttribute("study:bucklingLinearization").Set(
+        "other" if case == "unknown" else "initial_stress"
+    )
+    if case == "wrong_kind":
+        assert study.GetAttribute("study:kind").Set("stationary")
+    elif case == "nonlinear":
+        assert study.GetAttribute("study:geometricNonlinearity").Set(True)
+    elif case == "old_version":
+        assert stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.1.0")
+    with pytest.raises(ValueError, match="study:bucklingLinearization"):
+        if case == "old_version":
+            require_known_names(stage)
+        else:
+            validate_laws(stage)
+
+
+def test_buckling_unspecified(buckling):
+    stage, _ = buckling
+    require_known_names(stage)
+    validate_laws(stage)

@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Define ModelIR 1.2 linearized buckling.
+
 - Define ModelIR 1.2 equal displacement.
 
 - Define ModelIR 1.2 rigid coupling.

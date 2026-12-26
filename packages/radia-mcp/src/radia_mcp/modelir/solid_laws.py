@@ -129,6 +129,15 @@ def _rigid_coupling(stage, boundary, studies):
                 _fail(study, "study:geometricNonlinearity", "incompatible with rigid_coupling")
 
 
+def _buckling_linearization(study):
+    name = "study:bucklingLinearization"
+    _token(study, name, ("initial_stress", "initial_stress_and_displacement"))
+    if _value(study, "study:kind") != "linearized_buckling":
+        _fail(study, name, "requires study:kind linearized_buckling")
+    if _value(study, "study:geometricNonlinearity") is True:
+        _fail(study, name, "incompatible with geometricNonlinearity")
+
+
 def _structural_study_options(stage, study, fields, *, thermal_mass):
     words = {prop.GetName() for prop in study.GetAuthoredProperties()}
     restraints = _value(study, _RESTRAINTS)
@@ -199,6 +208,8 @@ def validate_solid_laws(stage):
     fields = [p for p in prims if p.HasAPI("FieldAPI")]
     for study in studies:
         _structural_study_options(stage, study, fields, thermal_mass=current_rules)
+        if _value(study, "study:bucklingLinearization") is not None:
+            _buckling_linearization(study)
     for prim in prims:
         _initial_acceleration(stage, prim, studies)
         if _value(prim, "boundary:pairedSpringLaw") is not None:

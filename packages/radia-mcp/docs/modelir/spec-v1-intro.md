@@ -1365,6 +1365,27 @@ prescribes none. Components use global axes. There is no boundary-local
 frame for this kind, and a reader refuses a local-frame interpretation of
 equal displacement.
 
+## Linearized buckling
+
+In ModelIR 1.2, `study:bucklingLinearization` selects the stiffness
+correction for `linearized_buckling` of a linear elastic solid. The option
+is incompatible with `study:geometricNonlinearity = true`. Other material
+laws are outside this definition.
+
+Let u₀ be the linear static displacement under the given loads, ε the
+symmetric displacement gradient, C the elastic stiffness tensor, σ₀ = C : ε(u₀),
+and K the linear stiffness. Solve (K + λ K₁) φ = 0, with λ multiplying the
+given loads. The mode φ has no defined amplitude. The loads retain their
+direction and size per undeformed area.
+
+For `initial_stress`, the bilinear form K₁(v, φ) is the volume integral of
+σ₀ : (∇φᵀ ∇v). For `initial_stress_and_displacement`, also integrate
+E₁(u₀; v) : C : ε(φ) + ε(v) : C : E₁(u₀; φ), where
+E₁(a; b) = sym(∇aᵀ ∇b) and (∇a)ᵢⱼ = ∂aᵢ/∂xⱼ. The second form uses the
+Green–Lagrange linear elastic tangent expanded through first order in u₀,
+dropping terms of second and higher order. Without the token, the reader
+states which form it used.
+
 ## Structural joint load and thermoelastic damping
 
 A `joint_load` uses `boundary:supports` for the primary supports and

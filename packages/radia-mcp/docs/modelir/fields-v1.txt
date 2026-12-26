@@ -360,6 +360,7 @@ StudyAPI.study:inertiaReliefBodies
 StudyAPI.study:defaultTemperature
 StudyAPI.study:boundaryCoefficientTime
 StudyAPI.study:sourceTimeEvaluation
+StudyAPI.study:bucklingLinearization
 StudyAPI.study:kind
 StudyAPI.study:mechanicalTemperature
 StudyAPI.study:stressFreeTemperature
