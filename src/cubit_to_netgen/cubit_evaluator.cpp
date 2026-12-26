@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-only
-#include <pybind11/pybind11.h>
-#include <pybind11/stl.h>
+#include <nanobind/nanobind.h>
+#include <nanobind/stl/array.h>
+#include <nanobind/stl/map.h>
+#include <nanobind/stl/vector.h>
 #include <meshing/native_geometry_callbacks.hpp>
 #include "CubitRefAccessor.hpp"
 #include "RefFace.hpp"
@@ -15,7 +17,7 @@
 #include <vector>
 #include <array>
 
-namespace py = pybind11;
+namespace nb = nanobind;
 namespace {
 struct Evaluator {
   struct BBox { double xmin,ymin,zmin,xmax,ymax,zmax; };
@@ -410,13 +412,13 @@ struct Evaluator {
   }
 };
 }
-PYBIND11_MODULE(_cubit_evaluator, m) {
+NB_MODULE(_cubit_evaluator, m) {
   m.def("SurfaceProperties", [](int sid) {
     auto *face = cubit_to_netgen::cubit_get_ref_face(sid);
     if (!face) throw std::invalid_argument("Missing Cubit surface");
     double u=0.,v=0.;
     const bool up=face->is_periodic_in_U(u), vp=face->is_periodic_in_V(v);
-    return py::make_tuple(up?u:0.,vp?v:0.,face->num_poles());
+    return nb::make_tuple(up?u:0.,vp?v:0.,face->num_poles());
   });
   m.def("MakeEvaluator", [](std::map<int,int> surfaces,
       std::map<int,std::array<int,3>> edges,
@@ -427,7 +429,7 @@ PYBIND11_MODULE(_cubit_evaluator, m) {
     evaluator->surf_vertex_uvs_=std::move(vertices);
     auto callbacks=std::make_unique<netgen::NativeCadCallbacks>(evaluator->Bind());
     callbacks->owner=std::move(evaluator);
-    py::capsule capsule(callbacks.get(),netgen::NativeCadCapsuleName,[](void *ptr) {
+    nb::capsule capsule(callbacks.get(),netgen::NativeCadCapsuleName,[](void *ptr) noexcept {
         delete static_cast<netgen::NativeCadCallbacks*>(ptr);
     });
     callbacks.release();

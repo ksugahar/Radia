@@ -2,7 +2,9 @@ param(
     [Parameter(Mandatory)][string]$Python,
     [Parameter(Mandatory)][string]$WorkDirectory,
     [Parameter(Mandatory)][string]$Destination,
-    [string]$CubitSdkRoot
+    [string]$CubitSdkRoot,
+    [string]$NanobindCMakeDir,
+    [ValidateRange(1, 4)][int]$Parallel = 4
 )
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
@@ -43,10 +45,12 @@ foreach ($file in $required) {
 }
 $include = (& $Python -I -c 'from pathlib import Path; import netgen; p=Path(netgen.__file__).parent/"include"; assert (p/"meshing/native_geometry_callbacks.hpp").is_file(); print(p)').Trim()
 $build = Join-Path $work 'build'
-$pybind = (& $Python -I -c 'import pybind11; print(pybind11.get_include())').Trim()
-$options = @("-DCUBIT_SDK_ROOT=$sdk", "-DNETGEN_INCLUDE_ROOT=$include", "-DPYBIND_INCLUDE_ROOT=$pybind", "-DPython3_EXECUTABLE=$Python")
+if (-not $NanobindCMakeDir) {
+    $NanobindCMakeDir = (& $Python -I -m nanobind --cmake_dir).Trim()
+}
+$options = @("-DCUBIT_SDK_ROOT=$sdk", "-DNETGEN_INCLUDE_ROOT=$include", "-Dnanobind_DIR=$NanobindCMakeDir", "-DPython_EXECUTABLE=$Python")
 cmake --fresh -S (Join-Path $PSScriptRoot '../src/cubit_to_netgen') -B $build -G 'Visual Studio 17 2022' -A x64 -T 'version=14.44' @options
-cmake --build $build --config Release --parallel 4
+cmake --build $build --config Release --parallel $Parallel
 cmake --install $build --config Release --prefix $Destination
 $module = @(Get-ChildItem -LiteralPath $Destination -Filter '_cubit_evaluator.cp312-win_amd64.pyd')
 if ($module.Count -ne 1) { throw 'Expected one Windows CPython 3.12 evaluator' }
