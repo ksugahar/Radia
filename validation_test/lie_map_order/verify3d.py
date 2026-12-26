@@ -69,7 +69,7 @@ lines=[f"{steps} {L!r} {1/p0!r} {len(S)}"]; fmt=lambda a:" ".join(repr(float(v))
 hs=[]
 for P,T in O:
     t=taylor(P,T); hs.append(t[1,0,0]/p0); lines+= [repr(float(hs[-1]))]+[fmt(m) for m in t]
-lines+=[fmt(s) for s in S]; 
+lines+=[fmt(s) for s in S]
 t0=taylor(*O[steps]); X=np.cross(up,O[steps][1]); pt=.01*X-.013*up+O[steps][0]; bb=B(pt)
 print("Taylor check",[float(abs(sum(t0[i,a,b]*.01**a*(-.013)**b for a in range(8) for b in range(8))-bb@v)) for i,v in enumerate((X,up,O[steps][1]))])
 print("curvature min max",min(hs),max(hs),"orbit off-field max",max(float(np.hypot(*(B(P)@np.array([np.cross(up,T),up]).T*[1,0]))) for P,T in O))
