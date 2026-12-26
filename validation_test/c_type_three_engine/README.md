@@ -420,3 +420,33 @@ coarse solver (after 5.7.0): without it reduced A does not reach its residual li
 Windows with 8 threads the 1 mm nonlinear mesh takes about 45 minutes for A and 40 minutes for Omega.
 The fast surrogate of the bracket is `tests/test_c_type_coenergy_bracket.py`.
 
+## Coenergy golden at ten currents
+
+`results/coenergy_golden_currents.json` holds the coenergy of a C-type magnet
+at 2000 to 20000 ampere-turns on four meshes per current. Reduced A gives the
+lower bound and mixed total/reduced Omega the upper bound; both use order 2 and
+the Kelvin exterior. The B-H curve is `em_sample_bh.txt`, taken as piecewise
+linear. On the finest mesh (1,277,011 tetrahedra):
+
+| Ampere-turns | Lower bound (J) | Upper bound (J) | Width |
+|---:|---:|---:|---:|
+| 2000 | 1.809231 | 1.810411 | 0.065 % |
+| 4000 | 7.232872 | 7.237003 | 0.057 % |
+| 6000 | 16.138853 | 16.145806 | 0.043 % |
+| 8000 | 27.372350 | 27.381568 | 0.034 % |
+| 10000 | 39.720149 | 39.730803 | 0.027 % |
+| 12000 | 52.741509 | 52.753117 | 0.022 % |
+| 14000 | 66.269666 | 66.282007 | 0.019 % |
+| 16000 | 80.223160 | 80.236154 | 0.016 % |
+| 18000 | 94.555421 | 94.569019 | 0.014 % |
+| 20000 | 109.237088 | 109.251255 | 0.013 % |
+
+At every current the lower bound rises, the upper bound falls and the width
+shrinks from mesh to mesh; the acceptance limit is 0.1 % on the finest mesh.
+The interval bounds the coenergy only. The gap-centre field is a comparison
+value, and the width does not cover the B-H curve or the geometry.
+
+The projected source potential leaves a small tangential defect, so
+`H = -grad(phi_total)` alone is not an admissible trial field in the iron. The
+upper bound uses `H + H_s + grad(Phi_s)` there. This widens the interval from
+0.046 % to 0.065 % at 2000 ampere-turns and changes little above 10000.

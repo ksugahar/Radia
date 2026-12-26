@@ -1,0 +1,89 @@
+{
+  "schema": "radia.validation-record.v3",
+  "id": "field/20261226_c_type_coenergy_bounds",
+  "kind": "acceptance",
+  "category": "milestone",
+  "outcome": "pass",
+  "question": "Do reduced A and mixed total/reduced Omega enclose the coenergy of the C-type magnet within 0.1 % on the finest mesh?",
+  "source": {
+    "repo_sha": "03547aa1270791d8e2b94d8ffd8a75fa17dabce4",
+    "dirty": false,
+    "provenance": "exact",
+    "source_only": false,
+    "wheel_sha256": null,
+    "native_sha256": {
+      "_radia_pybind": "5c73cd89f05b3bd38830a8fe03c4418174eec29c2cca8309ca0941a211f5b13d",
+      "ams": "40e552804445adfef7890e314c28f797bbcc48e15d37b8c8b168fb8111481cd8"
+    }
+  },
+  "covered_paths": [
+    "src/radia/mixed_omega_newton.py",
+    "src/radia/kelvin_solver.py",
+    "src/radia/vector_potential_solver.py",
+    "src/radia/panels/samples/em_sample_bh.txt"
+  ],
+  "covered_sha256": {
+    "src/radia/mixed_omega_newton.py": "8b6a07cdb5117f4692eacc895df01eea651cbda0abdb0131b85d74b6e84c0df4",
+    "src/radia/kelvin_solver.py": "11ca853d5b3a0e57f496c46dd13b6ddc454b25c23a834943fb3cf97649f84550",
+    "src/radia/vector_potential_solver.py": "9c87a40e38db23401ac82531f12511d0d729b6da76941d75da2a6505ec0853b7",
+    "src/radia/panels/samples/em_sample_bh.txt": "92fb5c28c114c95558494c478bc17799fad685e066b90772e49983e73274c7cb"
+  },
+  "entry": {
+    "script": "entry.py",
+    "script_sha256": "97ba31e07473225164ddf6b8dc8666737fd3bd8717a1bdad7613f027fb62ce17",
+    "command": [
+      "python",
+      "entry.py"
+    ]
+  },
+  "environment": {
+    "host_role": "neutral-cpu",
+    "os": "Windows",
+    "python": "3.12.10",
+    "threads": 8
+  },
+  "result": {
+    "path": "result.json",
+    "sha256": "d0b23d978576c6de0d0c5daed499327aa7acbcb4de5325921bee036bfa4fe02b"
+  },
+  "key_values": {
+    "width_2000_ampere_turns": {
+      "value": 0.0006518295882849575,
+      "unit": "1"
+    },
+    "width_20000_ampere_turns": {
+      "value": 0.00012967051960723622,
+      "unit": "1"
+    },
+    "width_nonlinear_mesh_series": {
+      "value": 0.0006155628023759651,
+      "unit": "1"
+    },
+    "width_linear_mesh_series": {
+      "value": 0.0005774107598579695,
+      "unit": "1"
+    }
+  },
+  "limits": {
+    "final_width_rel": 0.001
+  },
+  "timing_s": {},
+  "status": "stale",
+  "stale_reason": "The solvers changed after the runs: exact Kelvin source by default, and a faster nonlinear mixed Omega solve whose fields agree within 1e-11 in the compared cases. The bounds were not solved again on the present source.",
+  "superseded_by": null,
+  "supersedes": [],
+  "private": false,
+  "milestone": "C-type coenergy enclosed at ten currents",
+  "claim": "Two dual formulations enclose the coenergy within 0.066 % from 2000 to 20000 ampere-turns, and within 0.062 % on the separate mesh series",
+  "date": "2026-12-26",
+  "radia_version": "5.7.0",
+  "conditions": {
+    "problem": "C-type magnet with a Kelvin exterior, order 2. Ten currents, and one current with a nonlinear and a linear iron",
+    "mesh": "Four meshes of up to 1,277,011 tetrahedra per current; six meshes of up to 828,074 tetrahedra in the mesh series",
+    "hardware": "CPU double precision"
+  },
+  "comparison": {
+    "reference": "Reduced A gives the lower bound and mixed total/reduced Omega with an admissible iron field the upper bound",
+    "independence": "The two formulations use different spaces and unknowns. They share the mesh, the coil field and the B-H curve, so the width covers none of these. Some reduced A runs used other source commits; the result files name them. The upper bounds of the mesh series were evaluated again on 2026-12-26 from the stored fields as strict bounds."
+  }
+}
