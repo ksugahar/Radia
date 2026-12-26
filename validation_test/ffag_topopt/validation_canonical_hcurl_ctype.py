@@ -162,6 +162,26 @@ def frame_axes(orbit, s_value):
     return horizontal, vertical, tangent
 
 
+def field_curvature(orbit, b_batch, rigidity, length_m, station_count=2001):
+    """Curvature ``h(s) = B_y(s) / (B rho)`` from the field on the orbit.
+
+    The segment curvatures of the tracked orbit are differences of tangents
+    over its 65 stations; interpolating them leaves an error of 3e-4 in the
+    linear Hamiltonian term.  Here one batched call evaluates the field.
+    """
+    stations = np.linspace(0.0, float(length_m), int(station_count))
+    vertical = np.asarray(orbit.FrameAt(stations)[1], dtype=float)
+    by = np.einsum("ij,ij->i",
+                   b_batch(orbit.PositionAtArcLength(stations)), vertical)
+    values = by / float(rigidity)
+
+    def htilde_of_s(s_value):
+        # EarlyTimes planar convention: g = 1 + h*x with h = signed_curvature.
+        return float(np.interp(s_value, stations, values))
+
+    return htilde_of_s
+
+
 def make_frame_a(a_of_point, orbit, htilde_of_s):
     """Covariant frame components of a raw global vector potential."""
 
@@ -300,13 +320,8 @@ def main(argv=None):
         b_point, float(options.magnetic_rigidity), station_count=65,
         entrance_x_m=-0.040, exit_x_m=0.040)
     s_total = float(orbit.arc_length_stations[-1])
-    segment_mids = 0.5 * (orbit.arc_length_stations[:-1]
-                          + orbit.arc_length_stations[1:])
-
-    def htilde_of_s(s_value):
-        # EarlyTimes planar convention: g = 1 + h*x with h = signed_curvature.
-        return float(
-            np.interp(s_value, segment_mids, orbit.signed_curvature))
+    htilde_of_s = field_curvature(
+        orbit, b_batch, float(options.magnetic_rigidity), s_total)
 
     if float(options.grade_fringe) > 0.0:
         monitor_s = np.linspace(0.0, s_total, 401)

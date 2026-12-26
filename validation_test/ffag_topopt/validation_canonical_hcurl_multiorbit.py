@@ -35,6 +35,7 @@ from datetime import UTC
 
 import ngsolve as ng
 from validation_canonical_hcurl_ctype import (
+    field_curvature,
     frame_axes,
     sample_frame_cloud,
     track_chain_a_rk,
@@ -193,11 +194,7 @@ def run_orbit(offset_m, options, b_point, b_batch, iron_evaluator, coil,
                 f"native orbit tracker failed the scipy cross gate: "
                 f"{gap:.2e} > 2.0e-6 m")
     s_total = float(orbit.arc_length_stations[-1])
-    seg_mids = 0.5 * (orbit.arc_length_stations[:-1]
-                      + orbit.arc_length_stations[1:])
-
-    def htilde_of_s(s_value):
-        return float(np.interp(s_value, seg_mids, orbit.signed_curvature))
+    htilde_of_s = field_curvature(orbit, b_batch, rigidity, s_total)
 
     clock("monitor_chain")
     monitor_s = np.linspace(0.0, s_total, 401)
