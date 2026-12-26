@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Add `heated_steel_pod` to `mor_systematic`: a reduced eddy-current field coupled to a thermal circuit, with its test errors and limits, and a one-dimensional NumPy example.
+
 - Clarify ModelIR 1.2 integration, electrode and coil rules and reject incompatible authored inputs.
 
 - Define ModelIR 1.2 linearized buckling.

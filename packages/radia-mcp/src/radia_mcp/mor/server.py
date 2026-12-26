@@ -43,6 +43,7 @@ def mor_systematic(topic: str = "mor_taxonomy") -> str:
             "lab_recommendation"    - Decision guide for radia + NGSolve
             "nonlinear_magnetostatics_pod" - HDiv snapshots, training points, residual bounds, element sampling
             "saturating_iron_pod"   - Coupled conductor and saturating iron POD
+            "heated_steel_pod"      - Eddy-current heating POD with a thermal circuit
             "conductor_surface_snapshots" - Energy-based POD for conductor skin layers
             "all"                   - Everything
     """

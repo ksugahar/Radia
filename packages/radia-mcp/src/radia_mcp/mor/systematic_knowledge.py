@@ -25,6 +25,7 @@ from __future__ import annotations
 from radia_mcp.common.topics import section_text
 
 from .conductor_page import CONDUCTOR_SURFACE_SNAPSHOTS
+from .heated_steel_page import HEATED_STEEL_POD
 from .nonlinear_page import NONLINEAR_MAGNETOSTATICS_POD
 from .nonlinear_training_page import NONLINEAR_POD_TRAINING
 from .saturating_iron_page import SATURATING_IRON_POD
@@ -687,6 +688,8 @@ For nonlinear HDiv magnetostatics, see `nonlinear_magnetostatics_pod`.
 
 For conductor skin layers, see `conductor_surface_snapshots`.
 
+For eddy-current heating with temperature-dependent steel, see `heated_steel_pod`.
+
 ### Decision flowchart for a new MOR project
 
 ```
@@ -733,6 +736,7 @@ SECTIONS = {
     "conductor_surface_snapshots": CONDUCTOR_SURFACE_SNAPSHOTS,
     "nonlinear_magnetostatics_pod": NONLINEAR_MAGNETOSTATICS_POD + "\n" + NONLINEAR_POD_TRAINING,
     "saturating_iron_pod": SATURATING_IRON_POD,
+    "heated_steel_pod": HEATED_STEEL_POD,
     "mor_taxonomy": MOR_TAXONOMY,
     "projection_pod_rb": PROJECTION_POD_RB,
     "projection_krylov": PROJECTION_KRYLOV,

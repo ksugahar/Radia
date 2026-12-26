@@ -894,6 +894,10 @@ evaluation was wrong.  Scale the CAD shape before meshing instead.
 * 3D temperature-dependent EM through the BEM-SIBC route needs a spatially
   varying Z_s with a consistent weighted operator; the per-panel path is not
   yet accepted by the verified heat post-processing.
+* For repeated runs of one geometry through the Curie band, the
+  `heated_steel_pod` topic of `mor_systematic` (`radia_mcp.mor`) describes a
+  reduced eddy-current field coupled to a small thermal circuit, with its
+  errors and limits.
 
 Same three contracts as the qsurf side (see "Strict .sol + .vol
 contract" above): the `.sol` is a raw coefficient vector, the
