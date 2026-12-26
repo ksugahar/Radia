@@ -49,11 +49,23 @@ def test_hddm_wheel_requires_extension_stub_and_licenses():
 
     info = "radia-6.0.0.dist-info/"
     names = {info + "METADATA", info + "licenses/LICENSE-APACHE-2.0",
-             info + "licenses/THIRD_PARTY_NOTICES.md", "radia/hddm.pyi", "radia/hddm.pyd"}
+             info + "licenses/THIRD_PARTY_NOTICES.md",
+             info + "licenses/src/cubit_to_netgen/LICENSE", "radia/hddm.pyi", "radia/hddm.pyd"}
     verify_hddm_payload(names, ".pyd")
     for member in names - {info + "METADATA"}:
         with pytest.raises(ValueError, match="Missing HDDM wheel content"):
             verify_hddm_payload(names - {member}, ".pyd")
+
+
+def test_hddm_notice_covers_the_lgpl_sorting_code_of_metis():
+    notice = (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
+    for text in ("GKlib/gk_mksort.h", "Copyright (C) 1991, 1992, 1996, 1997, 1999 Free Software Foundation",
+                 "LGPL-2.1-or-later", "src/cubit_to_netgen/LICENSE"):
+        assert text in notice
+    license_text = (ROOT / "src/cubit_to_netgen/LICENSE").read_text(encoding="utf-8")
+    assert "GNU LESSER GENERAL PUBLIC LICENSE" in license_text
+    assert "Version 2.1, February 1999" in license_text
+    assert "END OF TERMS AND CONDITIONS" in license_text
 
 
 def test_no_external_runtime_dlls_in_package_sources():

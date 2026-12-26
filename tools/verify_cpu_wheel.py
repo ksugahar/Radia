@@ -109,7 +109,8 @@ def verify_hddm_payload(names, suffix):
     metadata, = (name for name in names if name.endswith(".dist-info/METADATA"))
     licenses = metadata.removesuffix("METADATA") + "licenses/"
     required = {f"radia/hddm{suffix}", "radia/hddm.pyi",
-                licenses + "LICENSE-APACHE-2.0", licenses + "THIRD_PARTY_NOTICES.md"}
+                licenses + "LICENSE-APACHE-2.0", licenses + "THIRD_PARTY_NOTICES.md",
+                licenses + "src/cubit_to_netgen/LICENSE"}
     if missing := required - names:
         raise ValueError("Missing HDDM wheel content: " + ", ".join(sorted(missing)))
 

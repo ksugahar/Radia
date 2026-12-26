@@ -42,7 +42,8 @@ FGMRES stores about 32 bytes per interface unknown per iteration, up to
 The regression cases cover orders 0 and 2 on a mixed prism and tetrahedron
 mesh. The binding accepts orders up to 3. Support is experimental. The
 interface covers one process and volume forms with regular DOFs, without
-static condensation. Nonlinear materials, voltage drive, distributed MPI,
+static condensation. It rejects forms with surface integrals, such as a
+surface impedance or a Robin condition. Nonlinear materials, voltage drive, distributed MPI,
 and GPU execution are outside this interface.
 
 Run `python docs/ih_ring.py --frequency 7000 --compare` or use 150000 Hz.

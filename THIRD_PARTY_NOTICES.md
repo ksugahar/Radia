@@ -23,6 +23,31 @@ METIS 5.1.0 (PETSc package revision p12) provides graph partitioning for experim
 > implied. See the License for the specific language governing
 > permissions and limitations under the License.
 
+The METIS file `libmetis/gklib.c` expands the sorting macro of
+`GKlib/gk_mksort.h`, which comes from the GNU C Library. The HDDM extension
+contains the resulting sorting functions under LGPL-2.1-or-later. The full
+license text is in `src/cubit_to_netgen/LICENSE`. `src/ext/hddm/CMakeLists.txt`
+names the METIS source archive and builds the extension from it.
+
+> Copyright (C) 1991, 1992, 1996, 1997, 1999 Free Software Foundation, Inc.
+> This file is part of the GNU C Library.
+> Written by Douglas C. Schmidt (schmidt@ics.uci.edu).
+>
+> The GNU C Library is free software; you can redistribute it and/or
+> modify it under the terms of the GNU Lesser General Public
+> License as published by the Free Software Foundation; either
+> version 2.1 of the License, or (at your option) any later version.
+>
+> The GNU C Library is distributed in the hope that it will be useful,
+> but WITHOUT ANY WARRANTY; without even the implied warranty of
+> MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+> Lesser General Public License for more details.
+>
+> You should have received a copy of the GNU Lesser General Public
+> License along with the GNU C Library; if not, write to the Free
+> Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA
+> 02111-1307 USA.
+
 ## External runtimes (not bundled)
 
 | Dependency | License | Use |
