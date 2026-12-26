@@ -108,12 +108,14 @@ def test_strong_with_validated_backend_passes_early_guards(backend):
 
 def test_genus0_workpiece_raises(tmp_path):
     """The public CLI refuses an explicit loop DOF on a simply connected body."""
+    import ngsolve as ng
     from netgen.occ import Box, OCCGeometry
 
     workpiece = Box((-0.01, -0.01, -0.03), (0.01, 0.01, -0.01))
     workpiece.faces.name = "sibc"
     vol = tmp_path / "box.vol"
-    OCCGeometry(workpiece).GenerateMesh(maxh=0.02).Save(str(vol))
+    with ng.TaskManager():
+        OCCGeometry(workpiece).GenerateMesh(maxh=0.02).Save(str(vol))
     p = ci.BuildArgumentParser()
     ns = p.parse_args([
         "--coil-solver", "peec", "--coil-step", str(_COIL_STEP),
