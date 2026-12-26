@@ -259,8 +259,9 @@ public:
             const auto& matrix = form->GetMatrix();
             const auto* graph = dynamic_cast<const MatrixGraph*>(&matrix);
             const auto multiply = [&] { matrix.Mult(*output, *product); };
-            // Sparse matrix balancing is fixed at assembly. A fresh thread has
-            // no NGSolve TaskManager and can use the serial matrix multiply.
+            // NGSolve fixes the row balancing at assembly and its parallel multiply
+            // throws for some other thread counts. A fresh thread has no
+            // TaskManager and multiplies serially.
             const auto parts = graph ? graph->GetBalancing().Size() : 0;
             if (ngcore::GetTaskManager() && parts && parts != threads)
                 std::async(std::launch::async, multiply).get();

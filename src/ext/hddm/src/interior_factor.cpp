@@ -109,7 +109,7 @@ void InteriorFactor::build(const SparseColumns& columns, int interior,
     };
     const int count = static_cast<int>(columns.size());
     const auto boundary = static_cast<std::size_t>(count - interior);
-    schur.assign(std::size_t(boundary) * boundary, Scalar{});
+    schur.assign(boundary * boundary, Scalar{});
     for (int j = interior; j < count; ++j) {
         for (const auto& [i, value] : columns[j]) {
             schur[std::size_t(j - interior) * boundary + i - interior] += scalar(value);

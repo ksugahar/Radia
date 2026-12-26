@@ -27,8 +27,8 @@ source divergence at eligible nonconducting vertices using the maximum
 ratio of the magnitude of signed edge-source sums to the corresponding
 sum of magnitudes. A ratio above 0.001 raises an error with the measured
 ratio. The source is used as supplied. For higher-order spaces, set
-`gradientdomains` to disable high-order gradients in nonconducting domains. This limits use with higher-order meshes whose nonconducting regions
-retain those gradients.
+`gradientdomains` to disable high-order gradients in nonconducting domains.
+HDDM refuses a space that keeps those gradients there.
 
 For an unassembled form, the matrices computed at construction define the
 system. HDDM keeps the form and checks any assembled matrix during Solve.

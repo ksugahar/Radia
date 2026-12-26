@@ -66,7 +66,7 @@ void split_blocks(const std::vector<Point>& centers, std::vector<int>& order,
 std::vector<int> cap_partition_targets(const std::vector<int>& offsets,
                                        const std::vector<int>& capacities)
 {
-    int pieces = static_cast<int>(capacities.size());
+    const int pieces = static_cast<int>(capacities.size());
     const int parts = offsets.back();
     std::vector<int> targets(pieces);
     int unassigned = parts;
