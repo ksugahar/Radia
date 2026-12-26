@@ -34,6 +34,7 @@ class _PreparedExcitation(NamedTuple):
 def _solve_energy_newton(owner, rhs, initial, tolerance, linear_tolerance, max_iterations,
                          max_linear_iterations, preconditioner, degree, lower_fraction):
     import numpy as np
+    from radia._radia_pybind import _HDivInverseMaterialLaw
     from radia.vim._planar_energy import _PlanarEnergy, _ProximalSites
 
     volume = owner._material
@@ -41,6 +42,7 @@ def _solve_energy_newton(owner, rhs, initial, tolerance, linear_tolerance, max_i
     rules = [volume] if vertices is None else [volume, vertices]
     resident = owner._operator
     cap = owner._material_cap
+    law = _HDivInverseMaterialLaw(owner._native_law)
     empty = np.empty(0, dtype=np.float64)
 
     class DeviceCone(_PlanarEnergy):
@@ -63,7 +65,7 @@ def _solve_energy_newton(owner, rhs, initial, tolerance, linear_tolerance, max_i
             return values
 
         def _radial(self, amplitude, points):
-            result = owner._material_law.evaluate(np.ascontiguousarray(amplitude))[:, 1:].T.copy()
+            result = law.evaluate(np.ascontiguousarray(amplitude))[:, 1:].T.copy()
             result[0] *= amplitude
             return result
 
@@ -296,12 +298,10 @@ class PreparedHDivNonlinear:
             self._rhs = setup["rhs_operator"]
             self._mean = setup["mean_operator"]
             self.material_budget = setup["material_budget"]
-            from radia._radia_pybind import _HDivInverseMaterialLaw
-
             native_law = dict(law)
             for name in ("knots", "coefficients", "integral_base"):
                 native_law[name] = np.ascontiguousarray(native_law[name], dtype=np.float64).ravel()
-            self._material_law = _HDivInverseMaterialLaw(native_law)
+            self._native_law = native_law
             # The material is built first: its live device budget check runs before the Gram.
             self._material = _hdiv_cuda._ResidentBHMaterial.from_flat_tables(
                 **setup["evaluation_tables"], dofs=self.dofs, law=native_law, backend="gpu")
