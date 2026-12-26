@@ -238,57 +238,31 @@ def _newton_source_at_quadrature(source, fes, region, bonus_intorder, *,
 
 
 def _coercive_bh_law(B_values, H_values):
-    """Return NGSolve H(B) and coenergy laws with a vacuum high-field tail.
+    """Return the piecewise-linear inverse law and its exact coenergy."""
+    from radia.ams import _PiecewisePolynomial
 
-    NGSolve ``BSpline`` objects have compact support: evaluation above the
-    final knot returns zero.  A nonlinear Newton step can temporarily leave
-    the tabulated range even when the accepted physical solution does not.
-    Using the bare spline there removes magnetic coercivity and leaves only
-    the source coupling, creating a nonphysical large-field energy branch.
-
-    Extend the final tabulated point to three times its B value (at least
-    5 T), as before, then continue H with the vacuum slope for *all* larger B.
-    The matching quadratic coenergy tail preserves value and first derivative
-    at the endpoint (up to the next-representable-float endpoint sample).
-    """
-
-    from ngsolve import BSpline, CF, IfPos
-
-    B_values = [float(value) for value in B_values]
-    H_values = [float(value) for value in H_values]
-    B_max_ext = max(B_values[-1] * 3.0, 5.0)
-    H_max_ext = (
-        H_values[-1] + (B_max_ext - B_values[-1]) / MU_0
-    )
-    h_spline = BSpline(
-        2, [0.0] + B_values + [B_max_ext],
-        H_values + [H_max_ext],
-    )
-    w_spline = h_spline.Integrate()
-
-    # At the exact final knot NGSolve may already select the compact-support
-    # exterior.  Sample the last representable interior value for the tail's
-    # additive constant; the difference from the endpoint is round-off scale.
-    B_endpoint_inside = float(np.nextafter(B_max_ext, 0.0))
-    w_max_ext = w_spline(CF(B_endpoint_inside))
+    B_max_ext = max(float(B_values[-1]) * 3.0, 5.0)
+    H_max_ext = float(H_values[-1]) + (B_max_ext - B_values[-1]) / MU_0
+    knots = np.array([*B_values, B_max_ext], dtype=float)
+    values = np.array([*H_values, H_max_ext], dtype=float)
+    if knots[0] > 0.0:
+        # The order-two spline used a leading zero knot, with a ramp
+        # from zero if the first tabulated B was positive.
+        knots = np.insert(knots, 0, 0.0)
+        values = np.insert(values, 0, 0.0)
+    widths = np.diff(knots)
+    slopes = np.append(np.diff(values) / widths, 1.0 / MU_0)
+    offsets = np.append(0.0, np.cumsum(0.5 * widths * (values[:-1] + values[1:])))
+    field = np.column_stack((values, slopes))
+    energy = np.column_stack((offsets, values, 0.5 * slopes))
 
     def h_of_b(B):
-        delta = B - B_max_ext
-        return IfPos(
-            B_max_ext - B,
-            h_spline(B),
-            H_max_ext + delta / MU_0,
-        )
+        return _PiecewisePolynomial(B, knots, field)
 
     def w_star(B):
-        delta = B - B_max_ext
-        return IfPos(
-            B_max_ext - B,
-            w_spline(B),
-            w_max_ext + H_max_ext * delta
-            + 0.5 * delta * delta / MU_0,
-        )
+        return _PiecewisePolynomial(B, knots, energy)
 
+    B_endpoint_inside = float(np.nextafter(B_max_ext, 0.0))
     return h_of_b, w_star, {
         'B_max_ext': float(B_max_ext),
         'H_max_ext': float(H_max_ext),
@@ -774,7 +748,7 @@ class VectorPotentialSolver:
         if self._B_source_cf is None:
             raise RuntimeError("Set source field first")
 
-        # Build H(B) BSpline and coenergy w*(B) = integral_0^B H(B') dB'
+        # Build H(B) piecewise polynomial and coenergy w*(B) = integral_0^B H(B') dB'
         # Same pattern as ScalarPotentialSolver but with inverted curve.
         bh = np.array(bh_data)
         H_tab, B_tab = bh[:, 0], bh[:, 1]
@@ -791,8 +765,6 @@ class VectorPotentialSolver:
                 B_unique.append(B_sorted[i])
                 H_unique.append(H_sorted[i])
 
-        # The spline is compactly supported; keep vacuum coercivity beyond
-        # its last knot during Newton trial steps and post-processing.
         h_of_b, w_star, _ = _coercive_bh_law(B_unique, H_unique)
 
         if verbose:

@@ -1,8 +1,11 @@
 """The shared soft-iron B(H) interpolant keeps dB/dH >= mu0 whenever the table's M rises."""
+import ngsolve as ng
 import numpy as np
 import pytest
+from ngsolve.meshes import MakeStructured3DMesh
 from scipy.interpolate import PchipInterpolator
 
+from radia.ams import _PiecewisePolynomial
 from radia.bh_law import (FLUX_DENSITY_PCHIP, MAGNETIZATION_PCHIP, MU_0, _bh_interpolation_kind,
                           MonotoneBHPiecewiseCubicHermiteInterpolator)
 
@@ -53,3 +56,88 @@ def test_falling_magnetization_keeps_monotone_flux_density():
     h = _grid(FALLING)
     assert np.array_equal(law(h), reference(h))
     assert np.min(law.derivative()(h)) >= 0.0
+
+
+@pytest.mark.parametrize(("point", "expected"), [
+    (-1.0, (0, 0, 0)),
+    (0.0, (1, 2, 6)),
+    (0.5, (2.75, 5, 6)),
+    (1.0, (6, 4, 10)),
+    (2.0, (15, 14, 10)),
+])
+def test_value_and_derivatives(point, expected):
+    x = ng.Parameter(point)
+    law = _PiecewisePolynomial(
+        x, np.array([0., 1.]), np.array([[1., 2., 3.], [6., 4., 5.]]))
+    first = law.Diff(x)
+    mesh = MakeStructured3DMesh(hexes=False, nx=1, ny=1, nz=1)
+    sample = mesh(0.1, 0.2, 0.3)
+    assert (law(sample), first(sample), first.Diff(x)(sample)) == pytest.approx(expected)
+
+
+def test_form_and_linearization_match_bspline():
+    mesh = MakeStructured3DMesh(hexes=False, nx=1, ny=1, nz=1)
+    space = ng.H1(mesh, order=2)
+    trial, test = space.TnT()
+    state = ng.GridFunction(space)
+    state.Set(ng.x)
+    reference = ng.BSpline(2, [0., 0., .5, 1., 1.], [0., 1., 3., 3.])
+    knots = np.array([0., .5, 1.])
+    pieces = np.array([[0., 2.], [1., 4.], [3., 4.]])
+    actual = ng.BilinearForm(space)
+    actual += _PiecewisePolynomial(trial, knots, pieces) * test * ng.dx
+    expected = ng.BilinearForm(space)
+    expected += reference(trial) * test * ng.dx
+    values = []
+    matrices = []
+    with ng.TaskManager():
+        for form in (actual, expected):
+            result = state.vec.CreateVector()
+            form.Apply(state.vec, result)
+            form.AssembleLinearization(state.vec)
+            values.append(result.FV().NumPy().copy())
+            matrices.append(np.asarray(form.mat.ToDense()).copy())
+    np.testing.assert_allclose(*values, atol=1e-13)
+    np.testing.assert_allclose(*matrices, atol=1e-13)
+
+
+@pytest.mark.parametrize(("knots", "coefficients", "error"), [
+    (np.array([0., 1.]), np.ones((2, 2), dtype=complex), TypeError),
+    (np.array([0., 1.]), np.ones((2, 2), dtype=np.float32), TypeError),
+    (np.array([0., 1.]), np.ones((2, 4))[:, ::2], TypeError),
+    (np.array([[0., 1.]]), np.ones((2, 2)), ValueError),
+    (np.array([0., 1.]), np.ones(2), ValueError),
+    (np.array([0., 0.]), np.ones((2, 2)), ValueError),
+    (np.array([0., 1.]), np.ones((3, 2)), ValueError),
+])
+def test_invalid_arrays(knots, coefficients, error):
+    with pytest.raises(error):
+        _PiecewisePolynomial(ng.x, knots, coefficients)
+
+
+@pytest.mark.parametrize("inverse", [False, True], ids=["mixed-omega", "reduced-a"])
+def test_law_builders_propagate_nonfinite_inputs(inverse):
+    from radia.scalar_potential_solver import _build_bh_spline_law
+    from radia.vector_potential_solver import _coercive_bh_law
+
+    h, b = KNEE.T
+    mesh = MakeStructured3DMesh(hexes=False, nx=1, ny=1, nz=1)
+    sample = mesh(0.1, 0.2, 0.3)
+    argument = ng.Parameter(0.0)
+    if inverse:
+        builder = _coercive_bh_law(b, h)
+        expected_slope = 1.0 / MU_0
+    else:
+        builder = _build_bh_spline_law(KNEE)
+        expected_slope = MU_0
+    field, energy = (make(argument) for make in builder[:2])
+    with ng.TaskManager():
+        argument.Set(float("nan"))
+        for law in (field, energy):
+            assert np.isnan(law(sample))
+            assert np.isnan(law.Diff(argument)(sample))
+        argument.Set(float("inf"))
+        assert field(sample) == float("inf")
+        assert field.Diff(argument)(sample) == expected_slope
+        assert energy(sample) == float("inf")
+        assert energy.Diff(argument)(sample) == float("inf")
