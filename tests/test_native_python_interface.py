@@ -142,3 +142,25 @@ def test_cuda_bem_checks_geometry_before_device_use():
     with pytest.raises(ValueError, match="vertices has the wrong shape"):
         bem.solve_weak([0, 0, 0], [], [], [], [], [], [], [],
                        bem.Excitation(), 1, np.empty(0, dtype=np.complex128))
+
+@pytest.mark.parametrize("integer, real, boolean", [
+    (1, 1.0, False),
+    (np.int64(1), np.float64(1), True),
+])
+def test_cuda_hdiv_optional_and_scalar_arguments(integer, real, boolean):
+    binding = cuda_binding("_hdiv_cuda")
+    floats = np.empty(0, dtype=np.float64)
+    integers = np.empty(0, dtype=np.int32)
+    # The backend guard runs after argument conversion and before any CUDA work.
+    with pytest.raises(ValueError, match="explicit backend"):
+        binding._ResidentHDiv.from_flat_charges(
+            floats, floats, integers, integers, integers, floats, floats, floats,
+            floats, real, integer, integers, integers, floats, integers, integers,
+            integers, floats, integers, "dense", None, "cpu", "affine-tet",
+            cell_numbers=None, face_numbers=None, curve_gl=None, curve_gw=None,
+            cell_mass_rule=None, face_mass_rule=None, hex_rules=None, hex_bands=None,
+            host_types=None, mixed_charges=None, image_masks=None, image_signs=None,
+            image_rotations=None, periodic_trace=boolean, point_fmm=None,
+            aca_partition=None, lattice=None, fp32_pairs=boolean, patch_dofs=None,
+        )
+

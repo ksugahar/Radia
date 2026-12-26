@@ -80,7 +80,7 @@ def test_flat_binding_takes_tables_not_charge_map_values():
                           "fp32_pairs", "patch_dofs"], names
     assert not {"offsets", "indices", "values"} & set(names), names
     flat = source[source.index("std::shared_ptr<DeviceOperator> constructFlat("):start]
-    assert not re.search(r"\bMapInput\b", flat[:flat.index("PYBIND11_MODULE")]), "flat binding still builds a host CSR"
+    assert not re.search(r"\bMapInput\b", flat[:flat.index("NB_MODULE")]), "flat binding still builds a host CSR"
 
 
 def test_device_charge_builder_downloads_only_its_validity_flag():

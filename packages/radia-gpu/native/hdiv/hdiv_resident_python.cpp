@@ -1,13 +1,14 @@
 #include "hdiv_resident_python_api.hpp"
 #include "hdiv_inverse_bh.hpp"
-#include <pybind11/pybind11.h>
-#include <pybind11/numpy.h>
+#include "rad_nanobind_array.h"
+#include <nanobind/stl/shared_ptr.h>
+#include <nanobind/stl/string.h>
 #include <climits>
 #include <cstdint>
 #include <algorithm>
-namespace py=pybind11;
+namespace py=nanobind;
 using namespace radia_hdiv_python;
-template<class T>using Array=py::array_t<T,py::array::c_style>;
+template<class T>using Array=radia::ConstNumpyArray<T>;
 namespace {
 constexpr std::size_t hostSnapshotBudget=std::size_t(512)<<20;
 template<class T,class Allocator=radia_hmatrix_cuda::HostFaultAllocator<T>>std::vector<T,Allocator> snapshot(Array<T> a,std::size_t& bytes) {
@@ -30,7 +31,7 @@ radia_hdiv_bh::Law lawFromDict(py::dict lawData,std::size_t& bytes){
     return radia_hdiv_bh::Law{snapshot<double,radia_hmatrix_cuda::HostFaultAllocator<double>>(knots,bytes),snapshot<double,radia_hmatrix_cuda::HostFaultAllocator<double>>(coefficients,bytes),snapshot<double,radia_hmatrix_cuda::HostFaultAllocator<double>>(base,bytes),py::cast<double>(lawData["cap"]),py::cast<double>(lawData["barrier_slope"]),py::cast<double>(lawData["last_field"]),py::cast<double>(lawData["initial_reluctivity"])};
 }
 template<class T>radia_hmatrix_cuda::HostVector<T> rows(Array<T> a,std::size_t width,std::size_t& bytes,const char* what){
-    if(a.ndim()<1||(width&&(a.ndim()!=2||std::size_t(a.shape(1))!=width)))throw py::value_error(std::string("Flat evaluation table shape: ")+what);
+    if(a.ndim()<1||(width&&(a.ndim()!=2||std::size_t(a.shape(1))!=width)))throw std::invalid_argument(std::string("Flat evaluation table shape: ")+what);
     // C-contiguous tables of any rank are copied flat, row-major.
     const auto count=std::size_t(a.size());
     if(count>(hostSnapshotBudget-bytes)/sizeof(T))throw py::value_error("Resident host snapshot budget exceeded");
@@ -60,8 +61,8 @@ radia_hdiv_bh::FlatEvaluationInput flatEvaluationInput(Array<double> rule,Array<
 // Groups of one mesh: every entry takes the from_flat_tables arrays, and every group's points is the mesh total.
 radia_hdiv_bh::FlatEvaluationGroups flatEvaluationGroups(py::list tables,std::size_t dofs){
     radia_hdiv_bh::FlatEvaluationGroups groups;std::size_t points=0;
-    for(py::handle item:tables){const auto d=py::reinterpret_borrow<py::dict>(item);
-        auto field=[&](const char* name,auto tag){using T=decltype(tag);if(!d.contains(name)||!py::isinstance<Array<T>>(d[name]))throw py::value_error(std::string("Evaluation group requires a contiguous array ")+name);return py::cast<Array<T>>(d[name]);};
+    for(py::handle item:tables){const auto d=py::borrow<py::dict>(item);
+        auto field=[&](const char* name,auto tag){using T=decltype(tag);if(!d.contains(name)||!py::isinstance<Array<T>>(d[name]))throw std::invalid_argument(std::string("Evaluation group requires a contiguous array ")+name);return py::cast<Array<T>>(d[name]);};
         groups.push_back(flatEvaluationInput(field("rule",double{}),field("reference_shapes",double{}),field("vertices",double{}),
             field("element_class",std::int32_t{}),field("element_dofs",std::int32_t{}),field("element_points",std::int32_t{}),dofs));
         groups.back().periodicTrace=d.contains("periodic_trace")&&py::cast<bool>(d["periodic_trace"]);
@@ -139,7 +140,7 @@ std::shared_ptr<DeviceOperator> constructFlat(Array<double> cells,Array<double> 
         throw py::value_error("FP32 requires tetrahedral touching/near blocks in a dense or ACA Gram, or a pure HEX ACA Gram");
     input.fp32Pairs=fp32Pairs;
     auto typed=[](const py::object& value,const char* what,auto tag){using T=decltype(tag);
-        if(!py::isinstance<Array<T>>(value))throw py::value_error(std::string(what)+" requires a contiguous array of the declared dtype");
+        if(!py::isinstance<Array<T>>(value))throw std::invalid_argument(std::string(what)+" requires a contiguous array of the declared dtype");
         return py::cast<Array<T>>(value);};
     if(curved){
         input.cellNumbers=integers(typed(cellNumbers,"cell_numbers",std::int32_t{}));input.faceNumbers=integers(typed(faceNumbers,"face_numbers",std::int32_t{}));
@@ -152,15 +153,15 @@ std::shared_ptr<DeviceOperator> constructFlat(Array<double> cells,Array<double> 
     if(!patchDofs.is_none()){
         auto patches=typed(patchDofs,"patch_dofs",std::int32_t{});
         if(patches.ndim()!=2||patches.shape(1)<2||patches.shape(1)>INT_MAX)throw py::value_error("patch_dofs requires (patches,width) int32 rows");
-        input.patchDofs=integers(patches.reshape({-1}));input.patchWidth=int(patches.shape(1));
+        input.patchDofs=integers(Array<std::int32_t>(patches.data(),{patches.size()},py::cast(patches)));input.patchWidth=int(patches.shape(1));
     }
     if(!imageMasks.is_none()){input.imageMasks=integers(typed(imageMasks,"image_masks",std::int32_t{}));input.imageSigns=flat(typed(imageSigns,"image_signs",double{}));
         if(!imageRotations.is_none())input.imageAngles=flat(typed(imageRotations,"image_rotations",double{}));}
     else if(!imageRotations.is_none())throw py::value_error("image_rotations requires image_masks");
     if(compression!="dense"){
         if(!py::isinstance<py::dict>(aca))throw py::value_error("aca must be a dictionary");
-        auto d=py::reinterpret_borrow<py::dict>(aca);
-        if(d.size()!=(compression=="hca"?6u:5u))throw py::value_error("ACA schema requires eps,eta,leaf_size,max_rank,rank_cap, and expansion_order for 'hca'");
+        auto d=py::borrow<py::dict>(aca);
+        if(py::len(d)!=(compression=="hca"?6u:5u))throw py::value_error("ACA schema requires eps,eta,leaf_size,max_rank,rank_cap, and expansion_order for 'hca'");
         if(compression=="hca"){if(!d.contains("expansion_order"))throw py::value_error("Missing expansion_order");input.acaExpansionOrder=int(integer(d,"expansion_order"));}
         for(const char* key:{"eps","eta","leaf_size","max_rank","rank_cap"})if(!d.contains(key))throw py::value_error("Missing ACA parameter");
         if(!py::isinstance<py::float_>(d["eps"])||!py::isinstance<py::float_>(d["eta"]))throw py::value_error("ACA eps and eta require float values");
@@ -174,13 +175,14 @@ std::shared_ptr<DeviceOperator> constructFlat(Array<double> cells,Array<double> 
         throw py::value_error("CPU HACApK geometry is required for ACA and rejected for other storage");
     if (!acaPartition.is_none()) {
         const auto plan=py::cast<py::tuple>(acaPartition);
-        if (plan.size()!=5 || py::cast<std::size_t>(plan[0])!=input.acaLeafSize ||
+        if (py::len(plan)!=5 || py::cast<std::size_t>(plan[0])!=input.acaLeafSize ||
             py::cast<double>(plan[1])!=input.acaEta)
             throw py::value_error("ACA geometry settings differ from the requested partition");
-        auto digest=py::module_::import("hashlib").attr("sha256")();
-        for (const py::array& array : {py::array(cells),py::array(faces),py::array(host),py::array(kind),py::array(expo)}) {
-            digest.attr("update")(py::bytes(std::to_string(array.nbytes())+":"));
-            digest.attr("update")(py::memoryview(array));
+        auto digest=py::module_::import_("hashlib").attr("sha256")();
+        for (const py::object& array : {py::cast(cells),py::cast(faces),py::cast(host),py::cast(kind),py::cast(expo)}) {
+            const auto size=py::cast<std::size_t>(array.attr("nbytes"));
+            digest.attr("update")(py::bytes((std::to_string(size)+":").c_str()));
+            digest.attr("update")(py::module_::import_("builtins").attr("memoryview")(array));
         }
         if (py::cast<std::string>(digest.attr("hexdigest")())!=py::cast<std::string>(plan[4]))
             throw py::value_error("ACA partition belongs to different charge geometry");
@@ -200,7 +202,7 @@ std::shared_ptr<DeviceOperator> constructFlat(Array<double> cells,Array<double> 
         charges.hostDofs=integers(typed(d["host_dofs"],"host_dofs",std::int32_t{}));charges.classTables=flat(typed(d["class_tables"],"class_tables",double{}));}
     if(curved){charges.curved=true;
         auto rule=[&](const py::object& value,const char* what){auto a=typed(value,what,double{});
-            if(a.ndim()!=2||a.shape(1)!=4)throw py::value_error(std::string(what)+" requires (points,4) float64 rows");return flat(a);};
+            if(a.ndim()!=2||a.shape(1)!=4)throw std::invalid_argument(std::string(what)+" requires (points,4) float64 rows");return flat(a);};
         charges.cellRule=rule(cellMassRule,"cell_mass_rule");charges.faceRule=rule(faceMassRule,"face_mass_rule");}
     PointFmmActionInput spec;
     if(!pointFmm.is_none()){
@@ -229,7 +231,7 @@ static int massMode(const std::string& preconditioner){
     throw py::value_error("Unsupported material preconditioner");
 }
 static py::dict publishNewton(const NewtonResult& result){
-    py::array_t<double> solution(result.x.size());std::copy(result.x.begin(),result.x.end(),solution.mutable_data());py::dict out;out["x"]=solution;out["relative_residual"]=result.residual;out["energy"]=result.energy;out["newton_iterations"]=result.history.size();out["preconditioner_graph_launches"]=result.graphLaunches;
+    auto solution=radia::NumpyOutput<double>({static_cast<std::ptrdiff_t>(result.x.size())});std::copy(result.x.begin(),result.x.end(),solution.data());py::dict out;out["x"]=solution;out["relative_residual"]=result.residual;out["energy"]=result.energy;out["newton_iterations"]=result.history.size();out["preconditioner_graph_launches"]=result.graphLaunches;
     py::dict transfers;transfers["input_h2d_bytes"]=result.inputBytes;transfers["requested_output_d2h_bytes"]=result.outputBytes;transfers["scalar_result_d2h_bytes"]=result.scalarResultBytes;out["solver_transfers"]=transfers;
     py::list history;for(const auto& s:result.history){py::dict row;row["relative_residual"]=s.residual;row["energy"]=s.energy;row["alpha"]=s.alpha;row["linear_relative_residual"]=s.linearResidual;row["linear_iterations"]=s.linearIterations;row["backtracks"]=s.backtracks;row["original_residual_certified"]=s.residualCertified;history.append(row);}out["history"]=history;return out;
 }
@@ -239,15 +241,15 @@ py::dict deviceField(DeviceOperator& self,const Array<double>& x,const Array<dou
     if(std::size_t(points.size())>(hostSnapshotBudget-bytes)/sizeof(double))throw py::value_error("Resident host snapshot budget exceeded");
     const radia_hmatrix_cuda::HostVector<double> probes(points.data(),points.data()+points.size());FieldResult result;
     {py::gil_scoped_release release;result=self.field(state,probes,multipole,mixed,fp32,gradient);}
-    const std::vector<py::ssize_t> shape=gradient?std::vector<py::ssize_t>{points.shape(0),3,3}:std::vector<py::ssize_t>{points.shape(0),3};
-    py::array_t<double> values(shape);
+    const auto count=static_cast<std::ptrdiff_t>(points.shape(0));
+    auto values=gradient?radia::NumpyOutput<double>({count,3,3}):radia::NumpyOutput<double>({count,3});
     if(std::size_t(values.size())!=result.field.size())throw std::runtime_error("Device field returned an unexpected size");
-    std::copy(result.field.begin(),result.field.end(),values.mutable_data());
+    std::copy(result.field.begin(),result.field.end(),values.data());
     py::list ledger;for(const auto& t:result.transfers){py::dict row;row["payload"]=t.payload;row["direction"]=t.direction;row["bytes"]=t.bytes;ledger.append(row);}
     py::dict out;out[gradient?"gradient":"field"]=values;out["transfer_ledger"]=ledger;out["kernel_launches"]=result.launches;out["transient_device_bytes"]=result.ownedBytes;
     out["route"]=result.route;out["field_rule"]=result.fieldRule;out["far_pairs"]=result.farPairs;out["exact_pairs"]=result.exactPairs;return out;
 }
-PYBIND11_MODULE(_hdiv_cuda,m) {
+NB_MODULE(_hdiv_cuda,m) {
     m.def("classic_field",[](Array<double> geometry,Array<double> transforms,Array<double> repair,
                               Array<double> points,int precision) {
         if (geometry.ndim()!=2 || transforms.ndim()!=2 || geometry.shape(0)!=transforms.shape(0) ||
@@ -267,20 +269,20 @@ PYBIND11_MODULE(_hdiv_cuda,m) {
             py::gil_scoped_release release;
             values=classicField(g,t,f,p,precision);
         }
-        py::array_t<double> result({points.shape(0),py::ssize_t(6)});
-        std::copy(values.begin(),values.end(),result.mutable_data());
+        auto result=radia::NumpyOutput<double>({static_cast<std::ptrdiff_t>(points.shape(0)),6});
+        std::copy(values.begin(),values.end(),result.data());
         return result;
     });
 
-    py::class_<LatticeChargeOperator, std::shared_ptr<LatticeChargeOperator>>(m, "_LatticeChargeGram")
-        .def(py::init([](py::tuple padded, std::size_t count, std::size_t budget, double pitch,
+    py::class_<LatticeChargeOperator>(m, "_LatticeChargeGram")
+        .def(py::new_([](py::tuple padded, std::size_t count, std::size_t budget, double pitch,
                          Array<double> rules, Array<int> indices, Array<double> values, bool singlePrecision, bool certify) {
-            if (padded.size() != 3 || indices.ndim() != 2 || indices.shape(1) != 3 ||
+            if (py::len(padded) != 3 || indices.ndim() != 2 || indices.shape(1) != 3 ||
                 values.ndim() != 1 || values.size() != indices.shape(0) ||
                 rules.ndim() != 1 || rules.size() > 6 * 16 * 3)
                 throw py::value_error("Invalid lattice dimensions or scatter shape");
             std::array<int, 3> dimensions{
-                padded[0].cast<int>(), padded[1].cast<int>(), padded[2].cast<int>()};
+                py::cast<int>(padded[0]), py::cast<int>(padded[1]), py::cast<int>(padded[2])};
             std::size_t bytes = 0;
             FlatInput input;
             input.family = "hex";
@@ -297,8 +299,8 @@ PYBIND11_MODULE(_hdiv_cuda,m) {
             const auto values = snapshot(x, bytes);
             radia_hmatrix_cuda::HostVector<double> result;
             { py::gil_scoped_release release; result = self.apply(values); }
-            py::array_t<double> y(result.size());
-            std::copy(result.begin(), result.end(), y.mutable_data());
+            auto y=radia::NumpyOutput<double>({static_cast<std::ptrdiff_t>(result.size())});
+            std::copy(result.begin(), result.end(), y.data());
             return y;
         }, py::arg("x").noconvert())
         .def("setup_transfers", [](const LatticeChargeOperator& self) {
@@ -313,7 +315,7 @@ PYBIND11_MODULE(_hdiv_cuda,m) {
             return result;
         });
     registerMaterialStaging(m);
-    py::class_<radia_hdiv_bh::MaterialOperator,std::shared_ptr<radia_hdiv_bh::MaterialOperator>>(m,"_ResidentBHMaterial")
+    py::class_<radia_hdiv_bh::MaterialOperator>(m,"_ResidentBHMaterial")
       .def_static("from_flat_tables",&constructFlatMaterial,py::arg("tables"),py::arg("dofs"),py::arg("law"),py::arg("backend"),
            "Matrix-free device E and E^T from resident NGSolve reference tables, with point measures and reference mass; no evaluation matrix exists or crosses.")
       .def_static("validate_flat_tables",&validateFlatTables,py::arg("tables"),py::arg("dofs"),
@@ -327,21 +329,21 @@ PYBIND11_MODULE(_hdiv_cuda,m) {
           if(x.ndim()!=1)throw py::value_error("Reference mass input must be one-dimensional");
           std::size_t bytes=0;const auto input=snapshot(x,bytes);radia_hdiv_bh::MassAction result;
           {py::gil_scoped_release release;result=self.massAction(input);}
-          py::array_t<double> y(result.y.size());std::copy(result.y.begin(),result.y.end(),y.mutable_data());
+          auto y=radia::NumpyOutput<double>({static_cast<std::ptrdiff_t>(result.y.size())});std::copy(result.y.begin(),result.y.end(),y.data());
           py::dict out;out["y"]=y;out["nonzeros"]=result.nonzeros;out["spectral_bound"]=result.bound;return out;
       },py::arg("x").noconvert(),"Diagnostic y=Mx of the device-built reference mass; vectors cross, the matrix never does.")
       .def("evaluation_apply",[](radia_hdiv_bh::MaterialOperator& self,Array<double> x,bool transpose){
           if(x.ndim()!=1)throw py::value_error("Evaluation action input must be one-dimensional");
           std::size_t bytes=0;const auto input=snapshot(x,bytes);radia_hmatrix_cuda::HostVector<double> y;
           {py::gil_scoped_release release;y=self.evaluationAction(input,transpose);}
-          py::array_t<double> out(y.size());std::copy(y.begin(),y.end(),out.mutable_data());return out;
+          auto out=radia::NumpyOutput<double>({static_cast<std::ptrdiff_t>(y.size())});std::copy(y.begin(),y.end(),out.data());return out;
       },py::arg("x").noconvert(),py::arg("transpose"),"Diagnostic E x (transpose=False) or E^T y (transpose=True); vectors cross, no evaluation matrix does.")
       .def("evaluate",[](radia_hdiv_bh::MaterialOperator& self,Array<double> state,Array<double> direction){
           const auto stats=self.stats();if(stats.closed)throw py::value_error("Material context is closed");
           if(state.ndim()!=1||std::size_t(state.size())!=stats.dofs||direction.ndim()!=1||(direction.size()!=0&&std::size_t(direction.size())!=stats.dofs))throw py::value_error("Material state or direction mismatch");
           std::size_t bytes=0;const auto x=snapshot(state,bytes),d=snapshot(direction,bytes);radia_hdiv_bh::MaterialEvaluation result;
           {py::gil_scoped_release release;result=self.evaluate(x,d);}
-          auto array=[](const auto& v){py::array_t<double> a(v.size());std::copy(v.begin(),v.end(),a.mutable_data());return a;};
+          auto array=[](const auto& v){auto a=radia::NumpyOutput<double>({static_cast<std::ptrdiff_t>(v.size())});std::copy(v.begin(),v.end(),a.data());return a;};
           py::dict out;out["gradient"]=array(result.gradient);out["tangent_action"]=array(result.tangentAction);out["energy"]=result.energy;out["maximum_magnetization"]=result.maximumMagnetization;out["device_payload_bound_bytes"]=result.ownedDeviceBytes;out["linearization_epoch"]=result.linearizationEpoch;return out;
       },py::arg("state").noconvert(),py::arg("direction").noconvert())
       .def("_cone_measure",&radia_hdiv_bh::MaterialOperator::measure,py::call_guard<py::gil_scoped_release>())
@@ -353,24 +355,24 @@ PYBIND11_MODULE(_hdiv_cuda,m) {
           const auto x=snapshot(state,bytes),d=snapshot(direction,bytes),s=snapshot(slack,bytes);
           radia_hdiv_bh::MaterialEvaluation result;
           {py::gil_scoped_release release;result=self.coneAction(x,d,s,cap,strength);}
-          auto array=[](const auto& v){py::array_t<double> a(v.size());std::copy(v.begin(),v.end(),a.mutable_data());return a;};
+          auto array=[](const auto& v){auto a=radia::NumpyOutput<double>({static_cast<std::ptrdiff_t>(v.size())});std::copy(v.begin(),v.end(),a.data());return a;};
           return py::make_tuple(result.energy,array(result.gradient),array(result.tangentAction));
       },py::arg("state").noconvert(),py::arg("direction").noconvert(),py::arg("slack").noconvert(),py::arg("cap"),py::arg("barrier"))
       .def("linearize",[](radia_hdiv_bh::MaterialOperator& self,Array<double> state){
           const auto stats=self.stats();if(stats.closed||state.ndim()!=1||std::size_t(state.size())!=stats.dofs)throw py::value_error("Material state dimension or liveness mismatch");
           std::size_t bytes=0;const auto x=snapshot(state,bytes);radia_hdiv_bh::MaterialEvaluation result;
           {py::gil_scoped_release release;result=self.linearize(x);}
-          py::array_t<double> gradient(result.gradient.size());std::copy(result.gradient.begin(),result.gradient.end(),gradient.mutable_data());py::dict out;out["gradient"]=gradient;out["energy"]=result.energy;out["linearization_epoch"]=result.linearizationEpoch;return out;
+          auto gradient=radia::NumpyOutput<double>({static_cast<std::ptrdiff_t>(result.gradient.size())});std::copy(result.gradient.begin(),result.gradient.end(),gradient.data());py::dict out;out["gradient"]=gradient;out["energy"]=result.energy;out["linearization_epoch"]=result.linearizationEpoch;return out;
       },py::arg("state").noconvert())
       .def("apply_tangent",[](radia_hdiv_bh::MaterialOperator& self,Array<double> direction,std::size_t epoch){
           const auto stats=self.stats();if(stats.closed||direction.ndim()!=1||std::size_t(direction.size())!=stats.dofs)throw py::value_error("Material direction dimension or liveness mismatch");
           std::size_t bytes=0;const auto d=snapshot(direction,bytes);radia_hmatrix_cuda::HostVector<double> result;{py::gil_scoped_release release;result=self.tangent(d,epoch);}
-          py::array_t<double> out(result.size());std::copy(result.begin(),result.end(),out.mutable_data());return out;
+          auto out=radia::NumpyOutput<double>({static_cast<std::ptrdiff_t>(result.size())});std::copy(result.begin(),result.end(),out.data());return out;
       },py::arg("direction").noconvert(),py::arg("linearization_epoch"))
       .def("stats",[](radia_hdiv_bh::MaterialOperator& self){const auto s=self.stats();py::dict out;out["dofs"]=s.dofs;out["points"]=s.points;out["device_payload_bound_bytes"]=s.devicePayloadBound;out["setup_upload_bytes"]=s.setupUploadBytes;out["state_upload_bytes"]=s.stateUploadBytes;out["evaluations"]=s.evaluations;out["epoch"]=s.epoch;out["closed"]=s.closed;out["linearization_epoch"]=s.linearizationEpoch;out["linearization_valid"]=s.linearizationValid;out["tangent_applications"]=s.tangentApplications;return out;})
       .def("close",&radia_hdiv_bh::MaterialOperator::close,py::call_guard<py::gil_scoped_release>());
 
-    py::class_<radia_hdiv_bh::MassOperator,std::shared_ptr<radia_hdiv_bh::MassOperator>>(m,"_ResidentMass")
+    py::class_<radia_hdiv_bh::MassOperator>(m,"_ResidentMass")
       .def_static("from_flat_tables",&constructFlatMass,py::arg("tables"),py::arg("dofs"),py::arg("backend"),
            "Device-built reference mass M from resident NGSolve reference tables for the linear material solve; no mass entry crosses.")
       .def("assembly",[](radia_hdiv_bh::MassOperator& self){radia_hmatrix_cuda::HostVector<radia_hdiv_bh::LedgerRow> rows;radia_hdiv_bh::MaterialFootprint bytes;std::string route;
@@ -382,7 +384,7 @@ PYBIND11_MODULE(_hdiv_cuda,m) {
           if(x.ndim()!=1)throw py::value_error("Reference mass input must be one-dimensional");
           std::size_t bytes=0;const auto input=snapshot(x,bytes);radia_hdiv_bh::MassAction result;
           {py::gil_scoped_release release;result=self.massAction(input);}
-          py::array_t<double> y(result.y.size());std::copy(result.y.begin(),result.y.end(),y.mutable_data());
+          auto y=radia::NumpyOutput<double>({static_cast<std::ptrdiff_t>(result.y.size())});std::copy(result.y.begin(),result.y.end(),y.data());
           py::dict out;out["y"]=y;out["nonzeros"]=result.nonzeros;out["spectral_bound"]=result.bound;return out;
       },py::arg("x").noconvert(),"Diagnostic y=Mx of the device-built reference mass; vectors cross, the matrix never does.")
       .def("stats",[](radia_hdiv_bh::MassOperator& self){std::size_t dofs;bool closed;{py::gil_scoped_release release;dofs=self.dofs();closed=self.closed();}
@@ -398,7 +400,7 @@ PYBIND11_MODULE(_hdiv_cuda,m) {
         std::size_t bytes=0;radia_hdiv_bh::Law law{snapshot<double,radia_hmatrix_cuda::HostFaultAllocator<double>>(knots,bytes),snapshot<double,radia_hmatrix_cuda::HostFaultAllocator<double>>(coefficients,bytes),snapshot<double,radia_hmatrix_cuda::HostFaultAllocator<double>>(base,bytes),cap,barrier,last,initial};
         const auto a=snapshot(amplitudes,bytes);radia_hdiv_bh::Samples result;
         {py::gil_scoped_release release;result=radia_hdiv_bh::evaluate(law,a);}
-        auto array=[](const auto& v){py::array_t<double> a(v.size());std::copy(v.begin(),v.end(),a.mutable_data());return a;};
+        auto array=[](const auto& v){auto a=radia::NumpyOutput<double>({static_cast<std::ptrdiff_t>(v.size())});std::copy(v.begin(),v.end(),a.data());return a;};
         py::dict d;d["secant"]=array(result.secant);d["tangent"]=array(result.tangent);d["energy"]=array(result.energy);
         d["owned_device_payload_bytes"]=result.ownedDeviceBytes;d["backend"]="gpu";return d;
     },py::arg("knots").noconvert(),py::arg("coefficients").noconvert(),py::arg("integral_base").noconvert(),
@@ -461,16 +463,16 @@ PYBIND11_MODULE(_hdiv_cuda,m) {
         const auto r=snapshot(rows,bytes),c=snapshot(cols,bytes);
         radia_hmatrix_cuda::HostVector<std::size_t> rr(r.begin(),r.end()),cc(c.begin(),c.end());radia_hmatrix_cuda::HostVector<double> values;
         {py::gil_scoped_release release;values=flatDiagnosticEntries(input,rr,cc);}
-        py::array_t<double> out(values.size());std::copy(values.begin(),values.end(),out.mutable_data());return out;
+        auto out=radia::NumpyOutput<double>({static_cast<std::ptrdiff_t>(values.size())});std::copy(values.begin(),values.end(),out.data());return out;
     },py::arg("cell_vertices").noconvert(),py::arg("face_vertices").noconvert(),py::arg("charge_host").noconvert(),
       py::arg("charge_kind").noconvert(),py::arg("charge_exponents").noconvert(),py::arg("tet_rule").noconvert(),
       py::arg("tri_rule").noconvert(),py::arg("tet_low_rule").noconvert(),py::arg("tri_low_rule").noconvert(),
       py::arg("far_factor"),py::arg("rows").noconvert(),py::arg("cols").noconvert(),py::arg("backend"),
-      py::arg("family"),py::arg("cell_numbers")=py::none(),py::arg("face_numbers")=py::none(),
-      py::arg("curve_gl")=py::none(),py::arg("curve_gw")=py::none(),py::arg("hex_rules")=py::none(),py::arg("hex_bands")=py::none(),
-      py::arg("host_types")=py::none(),py::arg("image_masks")=py::none(),py::arg("image_signs")=py::none(),py::arg("image_rotations")=py::none(),
+      py::arg("family"),py::arg("cell_numbers").none()=py::none(),py::arg("face_numbers").none()=py::none(),
+      py::arg("curve_gl").none()=py::none(),py::arg("curve_gw").none()=py::none(),py::arg("hex_rules").none()=py::none(),py::arg("hex_bands").none()=py::none(),
+      py::arg("host_types").none()=py::none(),py::arg("image_masks").none()=py::none(),py::arg("image_signs").none()=py::none(),py::arg("image_rotations").none()=py::none(),
       "Diagnostic raw (unnormalized) device flat-Gram entries for explicit charge pairs; pairs and values cross, no matrix does.");
-    py::class_<DeviceOperator,std::shared_ptr<DeviceOperator>>(m,"_ResidentHDiv")
+    py::class_<DeviceOperator>(m,"_ResidentHDiv")
       .def_static("from_analytic_constant_block",&constructAnalyticGram,py::arg("cell_vertices").noconvert(),py::arg("face_vertices").noconvert(),py::arg("backend"),
            "Fill a Gram-only constant-density block on the device from flat row-major linear tetrahedra and triangles; at most 128 charges, no images, no charge map, no material solve.")
       .def_static("from_flat_charges",&constructFlat,py::arg("cell_vertices").noconvert(),py::arg("face_vertices").noconvert(),
@@ -479,12 +481,12 @@ PYBIND11_MODULE(_hdiv_cuda,m) {
            py::arg("tri_low_rule").noconvert(),py::arg("far_factor"),py::arg("dofs"),py::arg("cell_class").noconvert(),
            py::arg("cell_dofs").noconvert(),py::arg("cell_tables").noconvert(),py::arg("cell_exponents").noconvert(),
            py::arg("face_class").noconvert(),py::arg("face_dofs").noconvert(),py::arg("face_tables").noconvert(),
-           py::arg("face_exponents").noconvert(),py::arg("compression"),py::arg("aca"),py::arg("backend"),
-           py::arg("family"),py::arg("cell_numbers")=py::none(),py::arg("face_numbers")=py::none(),
-           py::arg("curve_gl")=py::none(),py::arg("curve_gw")=py::none(),py::arg("cell_mass_rule")=py::none(),
-           py::arg("face_mass_rule")=py::none(),py::arg("hex_rules")=py::none(),py::arg("hex_bands")=py::none(),
-           py::arg("host_types")=py::none(),py::arg("mixed_charges")=py::none(),
-           py::arg("image_masks")=py::none(),py::arg("image_signs")=py::none(),py::arg("image_rotations")=py::none(),py::arg("periodic_trace")=false,py::arg("point_fmm")=py::none(),py::arg("aca_partition")=py::none(),py::arg("lattice")=nullptr,py::arg("fp32_pairs")=false,py::arg("patch_dofs")=py::none(),
+           py::arg("face_exponents").noconvert(),py::arg("compression"),py::arg("aca").none(),py::arg("backend"),
+           py::arg("family"),py::arg("cell_numbers").none()=py::none(),py::arg("face_numbers").none()=py::none(),
+           py::arg("curve_gl").none()=py::none(),py::arg("curve_gw").none()=py::none(),py::arg("cell_mass_rule").none()=py::none(),
+           py::arg("face_mass_rule").none()=py::none(),py::arg("hex_rules").none()=py::none(),py::arg("hex_bands").none()=py::none(),
+           py::arg("host_types").none()=py::none(),py::arg("mixed_charges").none()=py::none(),
+           py::arg("image_masks").none()=py::none(),py::arg("image_signs").none()=py::none(),py::arg("image_rotations").none()=py::none(),py::arg("periodic_trace")=false,py::arg("point_fmm").none()=py::none(),py::arg("aca_partition").none()=py::none(),py::arg("lattice").none()=py::none(),py::arg("fp32_pairs")=false,py::arg("patch_dofs").none()=py::none(),
            "Generate the flat-TET BDM1/BDM2 charge Gram (explicit 'dense' block or device 'aca' leaves), B and B^T on the device; only geometry, monomials, rules, NGSolve tables and the geometric partition cross.")
       .def("assembly",[](DeviceOperator& self){Assembly a;{py::gil_scoped_release release;a=self.assembly();}
           py::dict d;d["route"]=a.route;d["charges"]=a.charges;d["setup_peak_device_bytes"]=a.setupBytes;
@@ -492,10 +494,10 @@ PYBIND11_MODULE(_hdiv_cuda,m) {
           if(a.reportsPairCounts){py::dict pairs;pairs["fp32_pairs"]=a.pairCounts[0];
               pairs["fp64_pairs"]=a.pairCounts[1];d["pair_precision_counts"]=pairs;}
           py::dict counters;
-          for(const auto& c:a.counters)counters[py::str(c.first)]=c.second;d["hmatrix"]=counters;py::list ledger;
+          for(const auto& c:a.counters)counters[py::str(c.first.c_str())]=c.second;d["hmatrix"]=counters;py::list ledger;
           if(a.budget.empty())d["charge_budget"]=py::none();
           else{py::dict terms;std::size_t total=0,top=0;std::string limiting;
-              for(const auto& t:a.budget){terms[py::str(t.first)]=t.second;total+=t.second;if(limiting.empty()||t.second>top){top=t.second;limiting=t.first;}}
+              for(const auto& t:a.budget){terms[py::str(t.first.c_str())]=t.second;total+=t.second;if(limiting.empty()||t.second>top){top=t.second;limiting=t.first;}}
               py::dict b;b["schema"]="radia.hdiv-flat-charge-budget.v1";b["terms"]=terms;b["total_bytes"]=total;b["limiting_term"]=limiting;
               b["excludes"]="ACA factor storage and the rank-sized plan buffers; their allocation sites check the live reserve";d["charge_budget"]=b;}
           for(const auto& t:a.transfers){py::dict row;row["payload"]=t.payload;row["direction"]=t.direction;row["bytes"]=t.bytes;ledger.append(row);}
@@ -507,7 +509,7 @@ PYBIND11_MODULE(_hdiv_cuda,m) {
       .def("apply",[](DeviceOperator& self,Array<double> x){
           std::size_t bytes=0;auto input=snapshot(x,bytes);radia_hmatrix_cuda::HostVector<double> output;
           {py::gil_scoped_release release;output=self.apply(input);}
-          py::array_t<double> result(output.size());std::copy(output.begin(),output.end(),result.mutable_data());return result;
+          auto result=radia::NumpyOutput<double>({static_cast<std::ptrdiff_t>(output.size())});std::copy(output.begin(),output.end(),result.data());return result;
       },py::arg("x").noconvert())
       .def("field",[](DeviceOperator& self,Array<double> x,Array<double> points,const std::string& algorithm,const std::string& precision){
           if(algorithm!="direct"&&algorithm!="multipole")throw py::value_error("Device field algorithm must be direct or multipole");
@@ -536,10 +538,10 @@ PYBIND11_MODULE(_hdiv_cuda,m) {
           const LinearOptions options{1.,tolerance,iterations,newtonMode(preconditioner),degree,lower};
           LinearResult result;
           {py::gil_scoped_release release;result=self.solve_cone_step(volume,cone,x,s,b,cap,barrier,options);}
-          py::array_t<double> solution(result.x.size());
-          std::copy(result.x.begin(),result.x.end(),solution.mutable_data());
+          auto solution=radia::NumpyOutput<double>({static_cast<std::ptrdiff_t>(result.x.size())});
+          std::copy(result.x.begin(),result.x.end(),solution.data());
           return py::make_tuple(solution,result.relativeResidual,result.iterations,result.graphLaunches);
-      },py::arg("volume"),py::arg("cone"),py::arg("state").noconvert(),py::arg("slack").noconvert(),
+      },py::arg("volume"),py::arg("cone").none(),py::arg("state").noconvert(),py::arg("slack").noconvert(),
         py::arg("rhs").noconvert(),py::arg("cap"),py::arg("barrier"),py::arg("tolerance"),py::arg("iterations"),
         py::arg("preconditioner"),py::arg("degree"),py::arg("lower_fraction"))
       .def("solve_adjoint",[](DeviceOperator& self,radia_hdiv_bh::MaterialOperator& material,
@@ -553,8 +555,8 @@ PYBIND11_MODULE(_hdiv_cuda,m) {
           LinearOptions options{1.,tolerance,maximumIterations,newtonMode(preconditioner),degree,lower};
           LinearResult result;
           {py::gil_scoped_release release;result=self.solve_adjoint(material,x,b,options);}
-          py::array_t<double> solution(result.x.size());
-          std::copy(result.x.begin(),result.x.end(),solution.mutable_data());
+          auto solution=radia::NumpyOutput<double>({static_cast<std::ptrdiff_t>(result.x.size())});
+          std::copy(result.x.begin(),result.x.end(),solution.data());
           py::dict out;out["x"]=solution;out["iterations"]=result.iterations;
           out["relative_residual"]=result.relativeResidual;out["preconditioner_graph_launches"]=result.graphLaunches;
           return out;
@@ -570,12 +572,12 @@ PYBIND11_MODULE(_hdiv_cuda,m) {
               if(!degree.is_none())options.degree=py::cast<int>(degree);if(!lower.is_none())options.lowerFraction=py::cast<double>(lower);}
           std::size_t bytes=0;const auto b=snapshot(rhs,bytes);LinearResult result;
           {py::gil_scoped_release release;result=self.solve_linear(mass,b,options);}
-          py::array_t<double> x(result.x.size());std::copy(result.x.begin(),result.x.end(),x.mutable_data());
+          auto x=radia::NumpyOutput<double>({static_cast<std::ptrdiff_t>(result.x.size())});std::copy(result.x.begin(),result.x.end(),x.data());
           py::dict out;out["x"]=x;out["iterations"]=result.iterations;out["relative_residual"]=result.relativeResidual;
           out["solver_owned_device_bytes"]=result.ownedBytes;out["preconditioner"]=preconditioner;out["preconditioner_graph_launches"]=result.graphLaunches;
           out["chebyshev_degree"]=mode>=4?options.degree:0;out["chebyshev_lower_fraction"]=mode>=4?options.lowerFraction:0.;return out;
       },py::arg("mass"),py::arg("rhs").noconvert(),py::arg("inv_chi"),py::arg("tolerance"),py::arg("maximum_iterations"),py::arg("preconditioner"),
-        py::arg("degree")=py::none(),py::arg("lower_fraction")=py::none(),
+        py::arg("degree").none()=py::none(),py::arg("lower_fraction").none()=py::none(),
         "Linear material PCG on (B^T G B + inv_chi M) x = rhs with the device-built mass context; only vectors cross.")
       .def("stats",[](DeviceOperator& self){Stats s;{py::gil_scoped_release release;s=self.stats();}
           py::dict d;d["dimension"]=s.dimension;d["owned_device_bytes"]=s.owned_bytes;d["applications"]=s.applications;d["closed"]=s.closed;d["backend"]="gpu";return d;})

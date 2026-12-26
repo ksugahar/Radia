@@ -262,7 +262,9 @@ def hdiv_source_hashes():
             for p in HDIV.rglob("*") if p.is_file()}
 
 
-def build_hdiv_host(args, binary, cuda_object, include, cuda, out, commands):
+def build_hdiv_host(args, binary, cuda_object, cuda, out, commands):
+    import nanobind
+
     """NGSolve owns host compile definitions/includes/link ABI; nvcc stays separate."""
     import shutil
     cmake = shutil.which("cmake")
@@ -279,7 +281,7 @@ def build_hdiv_host(args, binary, cuda_object, include, cuda, out, commands):
     configure = [cmake, "-S", cmake_path(HDIV), "-B", cmake_path(build), "-G", "Ninja",
                  "-DCMAKE_CXX_COMPILER=" + cmake_path(args.host_compiler), "-DCMAKE_BUILD_TYPE=Release",
                  "-DNGSolve_DIR=" + cmake_path(ng.parent), "-DNetgen_DIR=" + cmake_path(netgen.parent),
-                 "-DPython3_EXECUTABLE=" + cmake_path(sys.executable), "-DRADIA_PYBIND_INCLUDE=" + cmake_path(include),
+                 "-DPython3_EXECUTABLE=" + cmake_path(sys.executable), "-Dnanobind_DIR=" + cmake_path(nanobind.cmake_dir()),
                  "-DRADIA_CUDA_OBJECT=" + cmake_path(cuda_object), "-DRADIA_PYTHON_SUFFIX=" + sysconfig.get_config_var("EXT_SUFFIX"),
                  "-DCUDAToolkit_ROOT=" + cmake_path(cuda),
                  "-DRADIA_PUBLIC_FE=OFF",
@@ -455,7 +457,7 @@ def main():
             objects[obj.name] = sha(obj)
             continue
         if module == "_hdiv_cuda":
-            hdiv_artifacts = build_hdiv_host(args, binary, obj, include, cuda, out, commands)
+            hdiv_artifacts = build_hdiv_host(args, binary, obj, cuda, out, commands)
         elif windows:
             command = [args.host_compiler, "/nologo", "/LD", "/EHsc", "/MD", "/O2", "/fp:precise", "/std:c++20", "/utf-8",
                        "/I" + str(sdk), "/I" + str(include), "/I" + sysconfig.get_path("include"),

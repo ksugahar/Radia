@@ -1,11 +1,11 @@
 // Thin Python owner/publisher for the shared NGSolve material staging boundary.
 #include "hdiv_charge_staging.hpp"
 #include "hdiv_mixed_staging.hpp"
-#include <pybind11/pybind11.h>
-#include <pybind11/numpy.h>
-#include <pybind11/stl.h>
+#include "rad_nanobind_array.h"
+#include <nanobind/stl/string.h>
+#include <nanobind/stl/vector.h>
 #include <mutex>
-namespace py=pybind11;
+namespace py=nanobind;
 namespace {
 using namespace radia::hdiv_cuda;
 class MaterialOwner {
@@ -42,9 +42,17 @@ public:
     }
     void close(){std::lock_guard<std::mutex> lock(mutex);context.reset();}
 };
-template<class T> py::array_t<T> ownedArray(const std::vector<T>& values){
-    py::array_t<T> result(values.size());
-    std::copy(values.begin(),values.end(),result.mutable_data());return result;
+template<class T> auto ownedArray(const std::vector<T>& values,std::initializer_list<std::size_t> shape){
+    py::list dimensions;
+    for (auto dim : shape) dimensions.append(dim);
+    const char* dtype=std::is_same_v<T,std::size_t>?"uintp":std::is_same_v<T,double>?"float64":"int32";
+    auto array=py::module_::import_("numpy").attr("empty")(py::tuple(dimensions),py::arg("dtype")=dtype);
+    auto result=py::cast<radia::MutableNumpyArray<T>>(array,false);
+    std::copy(values.begin(),values.end(),result.data());
+    return result;
+}
+template<class T> auto ownedArray(const std::vector<T>& values){
+    return ownedArray(values,{values.size()});
 }
 py::dict publish(const MaterialQuadraturePayload& p){
     py::dict out;
@@ -54,7 +62,7 @@ py::dict publish(const MaterialQuadraturePayload& p){
     out["evaluation_values"]=ownedArray(p.values);
     out["evaluation_rows"]=3*p.weights.size();out["dofs"]=p.dofs;
     out["weights"]=ownedArray(p.weights);out["element"]=ownedArray(p.elements);
-    auto points=ownedArray(p.points);points.resize({py::ssize_t(p.weights.size()),py::ssize_t(3)});out["points"]=points;
+    out["points"]=ownedArray(p.points,{p.weights.size(),3});
     out["global_point_indices"]=ownedArray(p.globalPointIndices);
     out["integration_order"]=p.integrationOrder;out["total_points"]=p.totalPoints;
     out["total_elements"]=p.totalElements;out["first_element"]=p.firstElement;out["element_count"]=p.elementCount;
@@ -62,8 +70,8 @@ py::dict publish(const MaterialQuadraturePayload& p){
     out["epoch"]=1; // Immutable mesh/space; no in-place update operation exists.
     return out;
 }
-template<class T> py::array_t<T> ownedRows(const std::vector<T>& values,std::size_t rows){
-    auto result=ownedArray(values);result.resize({py::ssize_t(rows),py::ssize_t(rows?values.size()/rows:0)});return result;
+template<class T> auto ownedRows(const std::vector<T>& values,std::size_t rows){
+    return ownedArray(values,{rows,rows?values.size()/rows:0});
 }
 py::dict publishFlat(const FlatEvaluationTables& t){
     py::dict out;
@@ -71,9 +79,7 @@ py::dict publishFlat(const FlatEvaluationTables& t){
     out["family"]=t.nodes==27?"hex":t.nodes==10?"curved-tet":"affine-tet";
     out["dofs"]=t.dofs;out["total_points"]=t.totalPoints;out["integration_order"]=t.integrationOrder;
     out["rule"]=ownedRows(t.rule,t.rulePoints);
-    auto shapes=ownedArray(t.shapes);
-    shapes.resize({py::ssize_t(t.shapes.size()/(3*t.local*t.rulePoints)),py::ssize_t(t.rulePoints),py::ssize_t(t.local),py::ssize_t(3)});
-    out["reference_shapes"]=shapes;
+    out["reference_shapes"]=ownedArray(t.shapes,{t.shapes.size()/(3*t.local*t.rulePoints),t.rulePoints,t.local,3});
     out["vertices"]=ownedRows(t.vertices,t.elements);out["element_class"]=ownedArray(t.elementClass);
     out["element_dofs"]=ownedRows(t.elementDofs,t.elements);out["element_points"]=ownedRows(t.elementPoints,t.elements);
     return out;
@@ -90,8 +96,8 @@ py::dict publishCharge(const FlatChargeTables& t){
         out["cell_vertices"]=ownedRows(t.cellVertices,t.cells);out["face_vertices"]=ownedRows(t.faceVertices,t.faces);
         return out;
     }
-    auto tables=[](const std::vector<double>& v,std::size_t monomials,std::size_t width){auto a=ownedArray(v);
-        a.resize({py::ssize_t(monomials*width?v.size()/(monomials*width):0),py::ssize_t(monomials),py::ssize_t(width)});return a;};
+    auto tables=[](const std::vector<double>& v,std::size_t monomials,std::size_t width){
+        return ownedArray(v,{monomials*width?v.size()/(monomials*width):0,monomials,width});};
     out["cell_tables"]=tables(t.cellTables,t.cellMonomials,t.cellWidth);out["face_tables"]=tables(t.faceTables,t.faceMonomials,t.faceWidth);
     out["cell_class"]=ownedArray(t.cellClass);out["cell_dofs"]=ownedRows(t.cellDofs,t.cells);
     out["face_class"]=ownedArray(t.faceClass);out["face_dofs"]=ownedRows(t.faceDofs,t.faces);
