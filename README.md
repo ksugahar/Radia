@@ -299,7 +299,7 @@ flowchart TB
     CAD --> NGSolve["NGSolve / ngsolve.bem<br/>spaces | mappings | quadrature | assembly"]
     NGSolve <--> Methods
 
-    Methods --> Native["CPU C++ / pybind11<br/>HACApK | sparse solvers | reduced state"]
+    Methods --> Native["CPU C++ / nanobind<br/>HACApK | sparse solvers | reduced state"]
     Methods --> Results["Durable results<br/>result.json | run.log | .msh | notebooks"]
     Native --> Results
     Results --> Viz["WebGUI | Gmsh | plots | animation"]
@@ -460,7 +460,7 @@ The Cubit-to-Netgen converter belongs to Radia. MATLAB Optuna and EqnEdit64
 are released independently.
 
 The Windows and manylinux x86_64 Radia wheels provide CPU execution through
-pybind11 and NGSolve. Starting with 5.8.0, the Windows wheel bundles the CUDA
+nanobind and NGSolve. Starting with 5.8.0, the Windows wheel bundles the CUDA
 modules. Use `pip install "radia[gpu]"` to add the NVIDIA runtime. CPU execution
 needs no NVIDIA packages. The manylinux x86_64 wheel remains CPU-only. The CPU
 route remains the GPU agreement reference.

@@ -61,7 +61,7 @@ first creating CPU coefficient arrays.
 ## Shared compilation boundary
 
 Compile Radia-owned CUDA with nvcc and package the same compiled objects in a
-CMake STATIC numerical archive. Python/pybind11 is the first development and
+CMake STATIC numerical archive. Python/nanobind is the first development and
 qualification gateway. The present MEX gateway links the same archive. The next
 one is built with `mexcuda` from the same source and can take `gpuArray`. NG staging remains host C++, outside the CUDA unit.
 

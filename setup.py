@@ -3,7 +3,7 @@ from setuptools import Distribution, setup
 
 
 class BinaryDistribution(Distribution):
-    """The packaged pybind11 extension requires a platform/ABI wheel."""
+    """The packaged nanobind extension requires a platform/ABI wheel."""
 
     def has_ext_modules(self):
         return True

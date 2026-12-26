@@ -7,7 +7,7 @@ description: Build Radia Python or standalone MATLAB MEX artifacts from the sele
 
 ## Select the source and environment
 
-- The build host builds and tests the Python CPU route (pybind11) as the
+- The build host builds and tests the Python CPU route (nanobind) as the
   pre-push check, and the MEX CPU route in the Simulink phase. CUDA is compiled
   there (MATLAB-bundled nvcc 12.8: sm_80, sm_75 for its workstation GPU, and sm_100 compile-only);
   small CPU/GPU result-agreement tests may run on that GPU in an isolated venv
@@ -46,7 +46,7 @@ pwsh -NoProfile -File ./Build.ps1 -AxiFemOnly
 # CUDA MEX: release build paused; build-host sm_75 build only for small agreement tests
 ```
 
-Radia CPU execution uses Python/pybind11. Python GPU release qualification uses
+Radia CPU execution uses Python/nanobind. Python GPU release qualification uses
 small agreement tests on the build host workstation GPU. Wisteria-A is planned for GPU development, profiling, scale agreement and
 timing outside CI, pending access approval. While access is pending, use the workstation GPU for small CPU/GPU agreement
 checks and GPU-only tuning timings.

@@ -533,9 +533,9 @@ set(PEEC_MATRICES_API_SOURCE
 # Legacy modules (REMOVED)
 # ========================================
 # radia_ngsolve: Merged into _radia_pybind (RadiaFieldCF integrated, 2026-03)
-# _radia (radpy_pyapi.cpp): Removed 2026-01, replaced by pybind11
+# _radia (radpy_pyapi.cpp): Removed 2026-01, replaced by _radia_pybind
 #
-# For the new pybind11 module, see: _radia_pybind target
+# The nanobind module is the _radia_pybind target below.
 # The Python package (__init__.py) imports from _radia_pybind.
 
 # ========================================

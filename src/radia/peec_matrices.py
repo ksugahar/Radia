@@ -1,10 +1,10 @@
 """
-PEEC Matrix Construction - C++ pybind11 Module Required
+PEEC Matrix Construction - C++ nanobind Module Required
 
 This module provides Loop-Star PEEC matrix construction for quasi-static
 electromagnetic analysis using Darwin approximation.
 
-IMPORTANT: This module requires the C++ pybind11 module (peec_matrices.pyd).
+IMPORTANT: This module requires the C++ nanobind module (peec_matrices.pyd).
 No Python fallback is provided. Build Radia with Build.ps1 to generate
 the required .pyd file.
 
@@ -27,7 +27,7 @@ Reference:
     Systems," IEEE Trans. MTT, 1974.
 """
 
-# Import from C++ pybind11 module (REQUIRED - no fallback)
+# Import from C++ nanobind module (REQUIRED - no fallback)
 try:
     from radia.peec_matrices import PEECBuilder, CreateWirePEEC, CreateLoopPEEC
 except ImportError as e:

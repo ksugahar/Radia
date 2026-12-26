@@ -83,7 +83,7 @@ CPU tiers below.
 - `pip download` needs every tag from `manylinux_2_17` to `manylinux_2_34`
   (`netgen-occt` ships only `manylinux2014`). Add `intel-cmplr-lib-rt`, `mkl`,
   the build tools (`setuptools`, `wheel`, `build`, `cmake`, `ninja`,
-  `pybind11`) and the test tools the tiers import.
+  `nanobind==3.1.0`) and the test tools the tiers import.
 - Build: `python tools/build_linux.py --profile t1-deploy-intel --build-dir <job>/build-mkl
   --jobs 16 --require-clean-source`, then
   `python -m build --wheel --no-isolation --outdir <job>/wheel <checkout>`.

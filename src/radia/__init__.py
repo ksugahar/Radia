@@ -6,8 +6,8 @@
 # 'import radia' uses this Python package with __init__.py, which then imports
 # from _radia_pybind. This follows NGSolve's pattern.
 #
-# pybind11 Migration Complete (2026-01):
-# All bindings now use pybind11 exclusively.
+# Native bindings:
+# All bindings use nanobind and share the runtime of the installed NGSolve.
 
 __version__ = "5.8.1"
 
@@ -86,12 +86,12 @@ else:
 # High-order mesh curving is handled by the Cubit C++ plugin (ACIS kernel).
 # Netgen fork (SetGeomInfo) is no longer required.
 
-# Import all symbols from the pybind11 C++ extension module (_radia_pybind.pyd)
+# Import all symbols from the nanobind C++ extension module (_radia_pybind.pyd)
 try:
     from ._radia_pybind import *
 except ImportError as e:
     raise ImportError(
-        "Failed to import radia pybind11 module (_radia_pybind.pyd). "
+        "Failed to import radia nanobind module (_radia_pybind.pyd). "
         "Ensure the package was built correctly with Build.ps1 before installation. "
         f"Package directory: {_package_dir}"
     ) from e
