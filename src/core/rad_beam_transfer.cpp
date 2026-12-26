@@ -545,8 +545,6 @@ HamiltonianJet6 BuildCanonicalBodyHamiltonianJet(
     // -(1+h*x)*sqrt((1+delta)^2-px^2-py^2) - a_s + H_ref.
     AddHamiltonianMonomial(result, {0, 2, 0, 0, 0, 0}, 0.5);
     AddHamiltonianMonomial(result, {0, 0, 0, 2, 0, 0}, 0.5);
-    AddHamiltonianMonomial(result, {2, 0, 0, 0, 0, 0},
-                           0.5 * curvature * field_curvature);
     AddHamiltonianMonomial(result, {1, 0, 0, 0, 0, 1}, -curvature);
     AddHamiltonianMonomial(
         result, {0, 0, 0, 0, 0, 2},
@@ -608,25 +606,38 @@ HamiltonianJet6 BuildCanonicalBodyHamiltonianJet(
         result, {0, 0, 0, 0, 0, 5},
         beta2 * beta2 * (1.0 - beta2) * (3.0 - 7.0 * beta2) / 8.0);
 
-    const std::complex<double> imaginary(0.0, 1.0);
-    for (unsigned order = 1; order <= expansion.order; ++order) {
-        const unsigned degree = order + 1;
-        const std::complex<double> normalized = charge_sign *
-            std::complex<double>(
-                expansion.normal_t_per_m_power[order],
-                expansion.skew_t_per_m_power[order]) /
+    // Coefficients of -a_s, with rows indexed by the power of y.
+    // On the midplane, its x derivative is (1+h*x)*q*By/p0 and
+    // its y derivative is -(1+h*x)*q*Bx/p0.
+    constexpr std::size_t degree = 5;
+    std::array<std::array<double, degree + 1>, degree + 1> potential{};
+    for (std::size_t n = 0; n <= expansion.order; ++n) {
+        const double normal = charge_sign * expansion.normal_t_per_m_power[n] /
+                              magnetic_rigidity_t_m;
+        const double skew = n == 0 ? 0.0 :
+            charge_sign * expansion.skew_t_per_m_power[n] /
             magnetic_rigidity_t_m;
-        for (unsigned y_power = 0; y_power <= degree; ++y_power) {
-            std::array<std::size_t, 6> powers{};
-            powers[0] = degree - y_power;
-            powers[2] = y_power;
-            const std::complex<double> polynomial = normalized *
-                Binomial(degree, y_power) *
-                std::pow(imaginary, static_cast<int>(y_power)) /
-                static_cast<double>(degree);
-            AddHamiltonianMonomial(result, powers, polynomial.real());
+        potential[0][n + 1] += normal / (n + 1);
+        potential[1][n] -= skew;
+        if (n + 2 <= degree) {
+            potential[0][n + 2] += curvature * normal / (n + 2);
+            potential[1][n + 1] -= curvature * skew;
         }
     }
+    for (std::size_t j = 0; j + 2 <= degree; ++j) {
+        // Coefficients of h*g_j'/(1+h*x), in ascending x powers.
+        double quotient = 0.0;
+        for (std::size_t k = 0; k + j + 2 <= degree; ++k) {
+            quotient = curvature * ((k + 1) * potential[j][k + 1] - quotient);
+            potential[j + 2][k] =
+                (quotient - (k + 2) * (k + 1) * potential[j][k + 2]) /
+                ((j + 2) * (j + 1));
+        }
+    }
+    for (std::size_t total = 2; total <= degree; ++total)
+        for (std::size_t j = 0; j <= total; ++j)
+            AddHamiltonianMonomial(
+                result, {total - j, 0, j, 0, 0, 0}, potential[j][total - j]);
 
     for (std::size_t i = 0; i < 6; ++i)
         for (std::size_t a = 0; a < 6; ++a) {

@@ -1155,6 +1155,7 @@
         "tests/test_hdiv_vim_bh_validation.py",
         "tests/test_hdiv_vim_capabilities.py",
         "tests/test_accelerator_lie_topopt.py",
+        "tests/test_curved_body_lorentz.py",
         "tests/test_mmm_topology.py",
         "tests/test_vim_eddy_hybrid.py",
         "tests/test_vim_coupled_weak_vs_monolithic.py",

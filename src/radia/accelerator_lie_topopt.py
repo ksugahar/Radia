@@ -493,6 +493,41 @@ def _canonical_vector_potential_hamiltonian_jet(
     )
 
 
+def _body_field_potential(normal, skew, curvature, degree):
+    """Return the coefficients of -a_s, indexed by (y power, x power).
+
+    The coefficient arrays may carry a trailing tangent axis. In that case
+    slot zero holds the value and the remaining slots hold first derivatives.
+    """
+    potential = np.zeros((degree + 1, degree + 1, *normal.shape[1:]))
+
+    def times_curvature(coefficient):
+        if normal.ndim == 1:
+            return curvature * coefficient
+        product = curvature[0] * coefficient
+        product[1:] += curvature[1:] * coefficient[0]
+        return product
+
+    for order in range(normal.shape[0]):
+        potential[0, order + 1] += normal[order] / (order + 1)
+        potential[1, order] = -skew[order]
+    for order in range(normal.shape[0] - 1, -1, -1):
+        if order + 2 <= degree:
+            potential[0, order + 2] += times_curvature(normal[order]) / (order + 2)
+        if order + 2 <= degree:
+            potential[1, order + 1] -= times_curvature(skew[order])
+
+    # Expand h*g_j'/(1+h*x) by matching successive powers of x.
+    for j in range(degree - 1):
+        quotient = np.zeros_like(normal[0])
+        for k in range(degree - j - 1):
+            quotient = times_curvature((k + 1) * potential[j, k + 1] - quotient)
+            potential[j + 2, k] = (
+                quotient - (k + 2) * (k + 1) * potential[j, k + 2]
+            ) / ((j + 2) * (j + 1))
+    return potential
+
+
 def CanonicalBodyHamiltonianJet(
     coefficients,
     magnetic_rigidity,
@@ -509,7 +544,8 @@ def CanonicalBodyHamiltonianJet(
 
     ``a_s`` is the covariant longitudinal vector potential.  Its dipole term
     cancels the reference-orbit linear force and supplies sector focusing;
-    normal/skew harmonic terms continue through optional decapole.  ``H_ref`` supplies
+    normal and skew inputs are the Taylor coefficients in x at y=0 of
+    local By and Bx, respectively, through optional decapole. ``H_ref`` supplies
     finite-speed slip and becomes ``1+delta`` when ``reference_beta=1``.
     ``curvature_sign`` is the charge sign of every field harmonic, from
     ``h=q*B_y/p`` through the quadrupole and higher focusing terms.
@@ -557,14 +593,6 @@ def CanonicalBodyHamiltonianJet(
     # Quadratic kinetic, sector, and finite-speed reference terms.
     _add_hamiltonian_monomial(H2, dH2, (0, 2, 0, 0, 0, 0), 0.5, zero)
     _add_hamiltonian_monomial(H2, dH2, (0, 0, 0, 2, 0, 0), 0.5, zero)
-    _add_hamiltonian_monomial(
-        H2,
-        dH2,
-        (2, 0, 0, 0, 0, 0),
-        0.5 * curvature * field_curvature,
-        0.5
-        * (dcurvature * field_curvature + curvature * dfield_curvature),
-    )
     _add_hamiltonian_monomial(
         H2,
         dH2,
@@ -676,43 +704,21 @@ def CanonicalBodyHamiltonianJet(
         zero,
     )
 
-    # Re[(normal+i*skew)*(x+i*y)^(order+1)]/(order+1).
-    for order in range(1, 1 + (values.size - 1) // 2):
-        degree = order + 1
-        normal_parameter = 2 * order - 1
-        skew_parameter = 2 * order
-        normalized = (
-            curvature_sign
-            * complex(values[normal_parameter], values[skew_parameter])
-            / rigidity
-        )
-        normalized_tangent = np.zeros(parameter_count, dtype=complex)
-        normalized_tangent[normal_parameter] = curvature_sign / rigidity
-        normalized_tangent[skew_parameter] = 1.0j * curvature_sign / rigidity
-        target, target_tangent = {
-            2: (H2, dH2),
-            3: (H3, dH3),
-            4: (H4, dH4),
-            5: (H5, dH5),
-        }[degree]
-        for y_power in range(degree + 1):
-            polynomial_scale = (
-                factorial(degree)
-                / (factorial(y_power) * factorial(degree - y_power))
-                * (1.0j**y_power)
-                / degree
-            )
-            polynomial = normalized * polynomial_scale
-            polynomial_tangent = normalized_tangent * polynomial_scale
-            powers = [0] * 6
-            powers[0] = degree - y_power
-            powers[2] = y_power
+    scale = curvature_sign / rigidity
+    field_basis = scale * np.column_stack((values, np.eye(parameter_count)))
+    normal = np.vstack((field_basis[0], field_basis[1::2]))
+    skew = np.vstack((np.zeros(parameter_count + 1), field_basis[2::2]))
+    potential = _body_field_potential(
+        normal, skew, np.r_[curvature, dcurvature], 5
+    )
+    for degree, (target, tangent) in enumerate(
+        ((H2, dH2), (H3, dH3), (H4, dH4), (H5, dH5)), start=2
+    ):
+        for j in range(degree + 1):
+            k = degree - j
+            term = potential[j, k]
             _add_hamiltonian_monomial(
-                target,
-                target_tangent,
-                tuple(powers),
-                polynomial.real,
-                polynomial_tangent.real,
+                target, tangent, (k, 0, j, 0, 0, 0), term[0], term[1:]
             )
 
     A = _cached_einsum("ia,aj->ij", _POISSON, H2, optimize=True)
@@ -791,9 +797,9 @@ def CanonicalBodyHamiltonianRightHandSide(
 ) -> np.ndarray:
     """Evaluate the unexpanded canonical body-field Hamilton equations.
 
-    This pointwise path is an independent trajectory oracle for the truncated
-    Lie map.  It uses the exact relativistic square roots and the polynomial
-    covariant longitudinal vector potential through optional decapole.
+    This path uses exact relativistic square roots and a degree-16 expansion
+    of the covariant vector potential about the reference orbit. Normal and
+    skew inputs are the Taylor coefficients in x at y=0 of local By and Bx.
     """
     z = _finite_array(state, shape=(6,), name="state")
     values = _finite_array(coefficients, name="segment multipoles").reshape(-1)
@@ -825,18 +831,16 @@ def CanonicalBodyHamiltonianRightHandSide(
         raise ValueError(
             "reference_curvature_per_m must be finite when supplied"
         )
-    coordinate = complex(x, y)
-    potential_x = field_curvature + curvature * field_curvature * x
-    potential_y = 0.0
-    for order in range(1, 1 + (values.size - 1) // 2):
-        coefficient = (
-            float(curvature_sign)
-            * complex(values[2 * order - 1], values[2 * order])
-            / rigidity
+    scale = float(curvature_sign) / rigidity
+    normal = scale * np.r_[values[0], values[1::2]]
+    skew = scale * np.r_[0.0, values[2::2]]
+    potential = _body_field_potential(normal, skew, curvature, 16)
+    potential_y, potential_x = (
+        np.polynomial.polynomial.polyval2d(
+            y, x, np.polynomial.polynomial.polyder(potential, axis=axis)
         )
-        field = coefficient * coordinate**order
-        potential_x += field.real
-        potential_y -= field.imag
+        for axis in (0, 1)
+    )
     reference_mass_square = 1.0 / (beta * beta) - 1.0
     reference_root = np.sqrt((1.0 + delta) ** 2 + reference_mass_square)
     reference_derivative = (1.0 + delta) / (beta * reference_root)
@@ -2065,7 +2069,11 @@ def ThirdOrderLieMapFromMultipoles(
     maximum_steps=1_000_000,
     factorization_tolerance=1.0e-8,
 ) -> ThirdOrderLieMap:
-    """Build a formally symplectic third-order map from canonical Hamiltonians."""
+    """Build a formally symplectic third-order map from canonical Hamiltonians.
+
+    Normal and skew inputs are Taylor coefficients in x at y=0 of the local
+    By and Bx fields, respectively.
+    """
     lengths = _finite_array(segment_lengths, name="segment_lengths").reshape(-1)
     if lengths.size == 0 or np.any(lengths <= 0.0):
         raise ValueError("segment_lengths must be non-empty and positive")
@@ -2221,6 +2229,9 @@ def FourthOrderLieMapFromMultipoles(
     factorization_tolerance=1.0e-8,
 ) -> FourthOrderLieMap:
     """Build the fourth-order map generated by body ``H2/H3/H4/H5``.
+
+    Normal and skew inputs are Taylor coefficients in x at y=0 of the local
+    By and Bx fields, respectively.
 
     ``V`` contains direct fourth-order coordinate terms generated by the
     nonlinear flow, direct fifth-degree kinematics, optional normal/skew
@@ -5044,6 +5055,10 @@ def FourthOrderLieMapFromTrackedOrbit(
     multipole_noise_factor=16.0,
 ) -> TrackedOrbitFourthOrderLieMap:
     """Fit moving-frame multipoles after reference-orbit RK tracking.
+
+    In curved sections the flat-harmonic ring fit biases the higher midplane
+    coefficients and drops the longitudinal field. The resulting nonlinear
+    map can differ from the tracked field starting at second order.
 
     Use :func:`radia.ffag_topopt.RecoverPeriodicPlanarClosedOrbit` (or an
     equivalent Lorentz RK tracker) first.  This function consumes its

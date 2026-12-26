@@ -195,6 +195,8 @@ DynamicsJet6 BuildParaxialMagneticDynamicsJet(
     double magnetic_rigidity_t_m, double charge_sign = 1.0,
     unsigned maximum_order = 3);
 
+// Normal and skew entries are the Taylor coefficients in x at y=0
+// of local By and Bx, respectively, with zero skew dipole.
 HamiltonianJet6 BuildCanonicalBodyHamiltonianJet(
     const TransverseMagneticMultipoleExpansion& expansion,
     double magnetic_rigidity_t_m, double charge_sign = 1.0,

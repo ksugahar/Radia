@@ -11,3 +11,11 @@ python report.py validation.json oracle_probe.json --general-probe general_probe
 ```
 
 Run `--benchmark` on one CPU core to measure jet construction and integration, factorization, and midpoint tracking for both orders on the same field and particle inputs. The benchmark emits JSON and runs independently of the accuracy measurements.
+
+`verify3d.py` compares both map evaluation and generator tracking with
+independent Cartesian Lorentz tracking through the exit plane. The synthetic
+field has longitudinal variation, with a curved planar design orbit in the
+`bend` case and on-axis symmetry in the `axis` case. Build `verify3d.cpp`
+with `src/core/rad_truncated_lie_map.cpp` and the `src/core` include path.
+Run `python verify3d.py /path/to/verify3d bend 60` and repeat with `axis`.
+The output includes error slopes and a JSON report for orders 2, 4 and 6.

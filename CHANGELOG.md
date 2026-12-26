@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Correct the nonlinear canonical body maps for curved sections with gradient or higher multipoles. Normal and skew inputs specify the midplane Taylor coefficients of the local fields. The changed terms start at second order in the map.
+
 - Compute the field of warped HEX, prism and mixed meshes with one integration kernel on CPU and GPU. Inside the iron it is about 2 to 7 times faster on the CPU in the compared cases, and the values change by less than 1e-7. For prism meshes, targets outside the iron and within about one element length can take up to about 1.6 times as long.
 - Add the field gradient inside the iron for HEX, prism and mixed meshes. It raises on the surface of the iron and on a face where the charge density jumps by more than the tolerance of 1e-7.
 - Targets nearer to a charged face than about 1e-12 of the size of the element, or about 2e-15 of their distance from the origin, raise. The limit was about 1e-9.
