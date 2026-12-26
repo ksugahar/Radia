@@ -2357,10 +2357,11 @@ The sheet current K loads the field by the surface integral of K dot v.
 Magnetic energy, and an inductance derived from it, include the sheet energy:
 half the surface integral of (t/mu_s)(n dot curl A)^2.
 
-The relation is verified for vacuum permeability mu_s = mu0 and sheets with
-volume elements on both sides. A reader refuses other or missing
-permeabilities, sheets on an outer or symmetry face, curved sheets,
-time-harmonic, transient and nonlinear problems, and other formulations. The
+The rule is defined for a sheet with linear isotropic permeability and volume
+elements on both sides. A reader refuses a missing, anisotropic or
+field-dependent sheet permeability, sheets on an outer or symmetry face,
+curved sheets, time-harmonic, transient and nonlinear problems, and other
+formulations. The
 kind of problem follows from the study, so USD validation does not refuse it
 from the formulation. A reader also refuses a sheet carrying coil current if
 the source field is absent from its `geometry:sheetMagneticFields`.
