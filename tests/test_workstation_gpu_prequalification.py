@@ -62,9 +62,12 @@ def test_workflow_accepts_only_main_pushes_or_manual_dispatch():
     job, = workflow["jobs"].values()
     assert job["if"] == "github.ref == 'refs/heads/main'"
     assert job["runs-on"] == ["self-hosted", "Windows", "X64", "gpu-agreement"]
-    checkout, gate, receipt = job["steps"]
+    checkout, gate, release, receipt = job["steps"]
     assert checkout["with"]["persist-credentials"] == "false"
     assert gate["run"] == "py -3.12 tools/prequalify_workstation_gpu.py --ci"
+    # A cancelled run may free only a slot of its own whose process has ended.
+    assert release["if"] == "cancelled()"
+    assert "-ne 'GPU agreement CI'" in release["run"] and "Get-Process -Id $holder.pid" in release["run"]
     assert receipt["with"]["path"].endswith("/artifact/")
 
 

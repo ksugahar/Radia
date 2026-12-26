@@ -79,6 +79,18 @@ jobs:
           RADIA_CI_MATLAB_ROOT: ${{ secrets.RADIA_GPU_AGREEMENT_MATLAB }}
           RADIA_GPU_AGREEMENT_ARCH: ${{ vars.RADIA_GPU_AGREEMENT_ARCH }}
         run: py -3.12 tools/prequalify_workstation_gpu.py --ci
+      - name: Release the GPU slot of a cancelled run
+        if: cancelled()
+        shell: pwsh
+        env:
+          RADIA_CI_GPU_LOCK: ${{ secrets.RADIA_GPU_AGREEMENT_LOCK }}
+        run: |
+          $lock = $env:RADIA_CI_GPU_LOCK
+          if (-not (Test-Path -LiteralPath $lock)) { exit 0 }
+          $holder = Get-Content -LiteralPath $lock -Raw | ConvertFrom-Json
+          if ($holder.owner -ne 'GPU agreement CI') { exit 0 }
+          if (Get-Process -Id $holder.pid -ErrorAction SilentlyContinue) { exit 0 }
+          Remove-Item -LiteralPath $lock
       - name: Upload agreement receipt
         if: always()
         uses: actions/upload-artifact@v4

@@ -437,11 +437,6 @@ def main():
         return {"output": output, "receipts": {path.name: json.loads(path.read_text(encoding="utf-8"))
                                                 for path in receipts}}
 
-    def compile_workstation():
-        owner = json.loads(args.admission.read_text(encoding="utf-8-sig"))["owner"]
-        with gpu_slot(args.gpu_lock.resolve(), owner, time.monotonic() + args.timeout):
-            return compile_cuda(workstation_arch)
-
     def agree():
         routes = agreement_routes()
         unknown = set(args.component) - {route["module"] for route in routes}
@@ -456,7 +451,7 @@ def main():
             selections.append(route["pytest_node"])
         selections = list(dict.fromkeys(selections))
         with gpu_slot(args.gpu_lock.resolve(), json.loads(args.admission.read_text(encoding="utf-8-sig"))["owner"],
-                      time.monotonic() + args.timeout):
+                      time.monotonic() + 3600):
             if args.exact_wheel:
                 wheel = args.exact_wheel.resolve()
                 source = args.wheel_source
@@ -507,7 +502,8 @@ def main():
                 return 1
             cpu = step("cpu_tests", lambda: tests("cpu_tests", args.cpu_test))
             with ThreadPoolExecutor(max_workers=len(architectures)) as executor:
-                workstation = executor.submit(step, "cuda_" + architectures[0], compile_workstation)
+                workstation = executor.submit(step, "cuda_" + architectures[0],
+                                              lambda: compile_cuda(workstation_arch))
                 compile_checks = [
                     executor.submit(step, "cuda_" + target, lambda target=target: compile_cuda(target))
                     for target in architectures[1:]

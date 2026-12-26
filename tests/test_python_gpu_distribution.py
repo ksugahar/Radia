@@ -77,6 +77,12 @@ def test_builder_compiles_windows_release_targets_with_compute75_ptx(tmp_path, m
     monkeypatch.setattr(builder, "verify_windows_fork", lambda: {})
     monkeypatch.setattr(builder, "verify_sdk", lambda: None)
     monkeypatch.setattr(builder, "cpu_sdk", lambda *_: (ROOT / "src/core", {}))
+    package = tmp_path / "nanobind"
+    for relative in ("include/nanobind/nanobind.h", "src/nb_combined.cpp", "ext/robin_map/include/tsl/robin_map.h"):
+        (package / relative).parent.mkdir(parents=True, exist_ok=True)
+        (package / relative).write_bytes(b"synthetic binding source")
+    monkeypatch.setitem(sys.modules, "nanobind", SimpleNamespace(__file__=str(package / "__init__.py")))
+    monkeypatch.setattr(builder.metadata, "version", {"nanobind": "3.1.0"}.__getitem__)
     commands = []
     def execute(cmd, out, label, saved):
         commands.append(list(map(str, cmd)))
