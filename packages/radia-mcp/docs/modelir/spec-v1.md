@@ -508,7 +508,10 @@ one primary and one disjoint secondary support on elastic fields in three
 dimensions. The reader requires flat six-node triangular faces, matched
 one to one by all six node coordinates within 1e-9 times the shortest
 triangle edge. The two sides may number nodes separately. The initial gap
-is zero. Shared nodes are allowed and their gap remains zero.
+is zero. The two sides may share mesh nodes, meaning the same node index in
+both connectivities. The gap at a shared node remains zero. In each
+six-node row the corners 0, 1, 2 come first, followed by the midside nodes
+of edges 0–1, 1–2 and 2–0.
 
 The reader requires one positive finite `contact:normalStiffnessPerArea`
 value k in N/m^3 per primary face, in the order of that support's required
@@ -1532,7 +1535,9 @@ the primary and (-F / A_h) e on the secondary. Each side uses its own
 integrated mesh area A_h irrespective of `support:area`. The resultants
 are exactly F e and -F e. Multiply the traction by the integral of each
 shape function to obtain its nodal force. Any rule exact for quadratics gives
-the same integral for quadratic shape functions on these faces.
+the same integral for quadratic shape functions on these faces. Author
+`geometry:elementIndices` on both supports to identify the mesh faces.
+Without them the reader states how it matched each support to mesh faces.
 
 The reactions from `boundary:jointLateralConstraint` add to the applied
 load. This distribution excludes geometric nonlinearity for the boundary's
