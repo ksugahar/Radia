@@ -2571,7 +2571,7 @@ def test_production_wedge_full_gram_python_boundary_preserves_mode_order():
 
 def test_native_production_wedge_self_block_derivative_invariants():
     import pytest
-    ng=pytest.importorskip("ngsolve")
+    import ngsolve as ng
     from ngsolve.meshes import MakeStructured3DMesh
     from radia.vim._vim import _build_charge_gram_wedge, _charge_basis_wedge
     try:
@@ -2602,7 +2602,7 @@ def test_native_production_wedge_self_block_derivative_invariants():
 
 def test_native_production_wedge_self_block_derivative_matches_general_affine_fd():
     import pytest
-    ng=pytest.importorskip("ngsolve")
+    import ngsolve as ng
     from ngsolve.meshes import MakeStructured3DMesh
     from radia.vim._vim import _build_charge_gram_wedge, _charge_basis_wedge
     A=np.array([[.17,-.09,.04],[.06,-.13,.08],[-.03,.05,.11]])
@@ -2647,7 +2647,7 @@ def test_native_production_wedge_self_block_derivative_matches_general_affine_fd
 
 def test_native_production_wedge_full_gram_derivative_translation_scale_and_local_fd():
     import pytest
-    ng=pytest.importorskip("ngsolve")
+    import ngsolve as ng
     from ngsolve.meshes import MakeStructured3DMesh
     from radia import _radia_pybind as rp
     from radia.vim._vim import (_charge_basis_wedge,_g01,_SYM5_TET,_SYM5_TRI,

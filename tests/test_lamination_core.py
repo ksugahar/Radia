@@ -92,7 +92,7 @@ def test_normal_lamination_rejects_nonphysical_layers(mu_r, fill):
 
 
 def test_normal_lamination_public_module_import():
-    pytest.importorskip('ngsolve')
+    import ngsolve
     from radia.lamination import _laminated_mu_perpendicular
 
     assert _laminated_mu_perpendicular(2000.0, 0.9) == LAMINATION._laminated_mu_perpendicular(2000.0, 0.9)

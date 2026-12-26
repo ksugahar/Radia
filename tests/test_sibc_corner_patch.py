@@ -32,8 +32,8 @@ def test_interior_solve_reproduces_the_exact_round_wire():
     uniform axial field, so two runs fix the one carrying exactly 1 A.  What
     remains between the solver and the exact resistance is the solver.
     """
-    ng = pytest.importorskip("ngsolve")
-    jv = pytest.importorskip("scipy.special").jv
+    import ngsolve as ng
+    from scipy.special import jv
     from netgen.occ import WorkPlane
 
     from radia.sibc_corner_patch import SolveCutPatch
@@ -76,7 +76,7 @@ def test_the_patch_refuses_a_cut_through_the_fin():
     the beak would take the outer model's word exactly where it is known to be
     wrong, so it is refused rather than silently allowed.
     """
-    pytest.importorskip("ngsolve")
+    import ngsolve
     from netgen.occ import MoveTo
 
     from radia.sibc_corner_patch import SolveCutPatch
@@ -100,7 +100,7 @@ def test_the_patch_refuses_a_cut_through_the_fin():
 
 def test_the_patch_refuses_a_body_thinner_than_its_own_skin():
     """Matching needs the outer model to be valid at the chord, not merely flat."""
-    pytest.importorskip("ngsolve")
+    import ngsolve
     from netgen.occ import MoveTo
 
     from radia.sibc_corner_patch import SolveCutPatch

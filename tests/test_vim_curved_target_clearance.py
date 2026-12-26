@@ -5,7 +5,7 @@ import pytest
 
 import radia
 
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 
 
 def test_vector_potential_resolves_quadratic_bulge():

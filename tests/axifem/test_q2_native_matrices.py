@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).parent / "_reference_python"))
 import axifem_quad_q2 as q2_reference  # noqa: E402
 
 
-axifem = pytest.importorskip("radia.axifem")
+import radia.axifem as axifem
 
 
 def test_q2_interior_matches_independent_gauss_reference():

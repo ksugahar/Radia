@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 
 
 @pytest.fixture(scope="module")

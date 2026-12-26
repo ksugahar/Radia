@@ -10,8 +10,8 @@ the gate and its positive control.
 
 import pytest
 
-ng = pytest.importorskip("ngsolve")
-pytest.importorskip("netgen")
+import ngsolve as ng
+import netgen
 
 from netgen.occ import Box, OCCGeometry, Pnt
 

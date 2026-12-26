@@ -14,7 +14,7 @@ import os
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 
 ACTION_REL = 1e-11
 BONUS = (2, 2, 2)

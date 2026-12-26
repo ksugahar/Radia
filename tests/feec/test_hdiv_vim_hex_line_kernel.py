@@ -9,7 +9,7 @@ Assumes: straight boxes, where closed forms exist, and one ring sector.
 import numpy as np
 import pytest
 
-pytest.importorskip("ngsolve")
+import ngsolve
 
 import ngsolve as ng  # noqa: E402
 from ngsolve.meshes import MakeStructured3DMesh  # noqa: E402

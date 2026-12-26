@@ -16,7 +16,7 @@ import pytest
 if os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1":
     pytest.skip("requires the NGSolve runtime", allow_module_level=True)
 
-pytest.importorskip("ngsolve")
+import ngsolve
 from netgen.occ import Axes, Cylinder, OCCGeometry, Pnt, X, Z  # noqa: E402
 from ngsolve import BBND, BND, CF, Integrate, Mesh, TaskManager  # noqa: E402
 

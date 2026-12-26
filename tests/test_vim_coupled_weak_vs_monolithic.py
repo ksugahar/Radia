@@ -31,7 +31,7 @@ Locks:
 import numpy as np
 import pytest
 
-pytest.importorskip("ngsolve")
+import ngsolve
 
 import ngsolve as ng  # noqa: E402
 from netgen import occ  # noqa: E402

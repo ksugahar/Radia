@@ -54,8 +54,8 @@ def test_surface_fin_bem_prima_rejects_missing_projected_mass(monkeypatch):
 
 
 def test_mesh_terminal_prima_matches_dense_and_rejects_mutation(monkeypatch):
-    ng = pytest.importorskip("ngsolve")
-    pytest.importorskip("ngsolve.bem")
+    import ngsolve as ng
+    import ngsolve.bem
     from netgen.occ import Box, OCCGeometry, Pnt, X
     from radia import peec_matrices
     from radia.bem.coil_inductance_ngsolve import MU_0, ComputeInductanceSourceSink
@@ -94,8 +94,8 @@ def test_on_demand_hmatrix_prima_matches_dense_without_exporting_matrices(monkey
     """
     import ctypes
 
-    ng = pytest.importorskip("ngsolve")
-    pytest.importorskip("ngsolve.bem")
+    import ngsolve as ng
+    import ngsolve.bem
     from netgen.occ import Box, OCCGeometry, Pnt, X
     from radia.bem import coil_inductance_ngsolve as bema
 

@@ -1,7 +1,7 @@
 import pytest
 from radia.coil_builder import CoilBuilder
 
-pytest.importorskip('netgen.occ')
+import netgen.occ
 
 
 def test_touching_sections_are_not_positive_volume_overlap():

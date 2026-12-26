@@ -67,8 +67,8 @@ def test_layer_closed_forms_against_quadrature_at_low_t():
 
 @pytest.fixture(scope="module")
 def cube():
-    pytest.importorskip("ngsolve")
-    occ = pytest.importorskip("netgen.occ")
+    import ngsolve
+    import netgen.occ as occ
     from ngsolve import Mesh, TaskManager
 
     box = occ.Box(occ.Pnt(0, 0, 0), occ.Pnt(L, L, L))

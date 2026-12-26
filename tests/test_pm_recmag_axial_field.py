@@ -22,7 +22,7 @@ distance zsurf above the pole face (surface-charge / K&J closed form):
 import math
 import pytest
 
-radia = pytest.importorskip("radia")
+import radia
 
 MU0 = 4e-7 * math.pi
 BR = 1.2            # remanence [T]

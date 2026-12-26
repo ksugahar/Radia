@@ -1,11 +1,11 @@
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
-occ = pytest.importorskip("netgen.occ")
-orbit_module = pytest.importorskip("radia.accelerator_magnet_topopt")
-beam_module = pytest.importorskip("radia.beam")
-_native = pytest.importorskip("radia._radia_pybind")
+import ngsolve as ng
+import netgen.occ as occ
+import radia.accelerator_magnet_topopt as orbit_module
+import radia.beam as beam_module
+import radia._radia_pybind as _native
 
 Box = occ.Box
 Pnt = occ.Pnt

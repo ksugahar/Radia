@@ -174,7 +174,7 @@ class TestRadiaFieldCFTransformedContainer:
 	"""
 
 	def test_linearform_assembly_and_pointwise_match(self):
-		pytest.importorskip("ngsolve")
+		import ngsolve
 		script = f"""
 import numpy as np
 import radia

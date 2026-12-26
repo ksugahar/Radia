@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-rp = pytest.importorskip("radia._radia_pybind")
+import radia._radia_pybind as rp
 
 
 def _empty_images():

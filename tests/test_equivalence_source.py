@@ -13,7 +13,7 @@ def test_extract_ngsolve_quadrature_order_raises():
     at order 1 with a warning (the caller asked for higher accuracy and would
     otherwise get a different, lower-order computation).  The guard fires before
     any mesh work, so a dummy non-None gf_H is enough to exercise it."""
-    pytest.importorskip("ngsolve")
+    import ngsolve
     from radia.equivalence_source import NearFieldSource
 
     with pytest.raises(NotImplementedError, match="quadrature_order"):
@@ -24,7 +24,7 @@ def test_extract_ngsolve_quadrature_order_raises():
 def test_extract_ngsolve_requires_gf_H():
     """gf_H is mandatory -- a missing magnetic field raises ValueError, not a
     silent zero source."""
-    pytest.importorskip("ngsolve")
+    import ngsolve
     from radia.equivalence_source import NearFieldSource
 
     with pytest.raises(ValueError, match="gf_H"):

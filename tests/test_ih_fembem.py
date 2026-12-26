@@ -11,7 +11,7 @@ from scipy.linalg import lu_factor, lu_solve
 from scipy.sparse import csr_matrix
 from scipy.sparse import linalg as sparse_linalg
 
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 
 from radia.ih_fembem import (
     ClosedSurfaceComponents, RevolveLayeredMesh, VolumeFEMBEMSource, _HarmonicFactor, _RevolvedBoundary,

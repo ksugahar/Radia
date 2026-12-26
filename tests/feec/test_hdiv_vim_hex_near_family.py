@@ -26,7 +26,7 @@ from types import MappingProxyType
 import numpy as np
 import pytest
 
-pytest.importorskip("ngsolve")
+import ngsolve
 
 import ngsolve as ng  # noqa: E402
 from ngsolve.meshes import MakeStructured3DMesh  # noqa: E402
@@ -44,8 +44,8 @@ def _sector_mesh():
 
 
 def _generalized_spectrum(mesh, **kwargs):
-    sla = pytest.importorskip("scipy.linalg")
-    sp = pytest.importorskip("scipy.sparse")
+    import scipy.linalg as sla
+    import scipy.sparse as sp
     with ng.TaskManager():
         fes = ng.HDiv(mesh, order=1)
         B, G, M, _ = V._build_charge_gram_hex(fes, eps=1e-10, **kwargs)

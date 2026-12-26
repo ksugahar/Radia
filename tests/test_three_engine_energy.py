@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 pytestmark = pytest.mark.usefixtures("ngsolve_taskmanager")
 spec = importlib.util.spec_from_file_location(
     "energy_validation", Path(__file__).parents[1] / "validation_test" /

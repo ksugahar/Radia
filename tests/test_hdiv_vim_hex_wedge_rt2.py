@@ -14,7 +14,7 @@ import pytest
 import scipy.linalg as sla
 import scipy.sparse as sp
 
-pytest.importorskip("ngsolve")
+import ngsolve
 
 import ngsolve as ng  # noqa: E402
 from ngsolve.meshes import MakeStructured3DMesh  # noqa: E402

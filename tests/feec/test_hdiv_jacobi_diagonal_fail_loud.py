@@ -9,7 +9,7 @@ later -- so the preconditioner builder must report it (No-Fallbacks, ESRF #6 202
 import numpy as np
 import pytest
 
-pytest.importorskip("ngsolve")
+import ngsolve
 
 import ngsolve as ng  # noqa: E402
 from ngsolve.meshes import MakeStructured3DMesh  # noqa: E402
@@ -18,7 +18,7 @@ from radia.vim import _vim as V  # noqa: E402
 
 
 def _configured_gram():
-    sp = pytest.importorskip("scipy.sparse")
+    import scipy.sparse as sp
     mesh = MakeStructured3DMesh(hexes=True, nx=2, ny=2, nz=1)
     with ng.TaskManager():
         fes = ng.HDiv(mesh, order=1)
@@ -37,7 +37,7 @@ def _configure_mass(G, coo, n_face):
 
 
 def test_negative_jacobi_diagonal_raises():
-    sp = pytest.importorskip("scipy.sparse")
+    import scipy.sparse as sp
     G, Md, n_face = _configured_gram()
     # a large negative diagonal on every DOF: value = inv_chi*(-big) + ndiag < 0
     bad = sp.coo_matrix(Md - 1.0e3 * abs(Md.diagonal()).max() * sp.eye(n_face, format="coo"))
@@ -60,7 +60,7 @@ def test_positive_jacobi_diagonal_still_solves():
 
 
 def sp_coo(matrix):
-    sp = pytest.importorskip("scipy.sparse")
+    import scipy.sparse as sp
     return sp.coo_matrix(matrix)
 
 
@@ -86,7 +86,7 @@ def test_indefinite_operator_with_positive_jacobi_diagonal_raises_in_batched_pcg
     the SPD violation instead of stepping along non-positive curvature.  This locks the contract; the
     pre-fix build reached the same error through its scalar finish on this fixture.
     """
-    sp = pytest.importorskip("scipy.sparse")
+    import scipy.sparse as sp
     mesh = MakeStructured3DMesh(hexes=True, nx=2, ny=2, nz=1)
     with ng.TaskManager():
         fes = ng.HDiv(mesh, order=1)

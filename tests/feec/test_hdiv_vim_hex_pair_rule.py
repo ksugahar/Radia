@@ -10,7 +10,7 @@ energies: cube-cube 1.88231264438961 and face-face 2.9732095982 (times 1/(4 pi) 
 import numpy as np
 import pytest
 
-pytest.importorskip("ngsolve")
+import ngsolve
 
 import ngsolve as ng  # noqa: E402
 import scipy.sparse as sp  # noqa: E402

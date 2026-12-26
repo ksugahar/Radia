@@ -192,7 +192,7 @@ def test_setup_publisher_stages_fp64_without_a_precision_option(tmp_path, monkey
 
 
 def test_fp32_pair_products_reject_a_hex_only_mesh(monkeypatch):
-    pytest.importorskip("ngsolve")
+    import ngsolve
     module = api(monkeypatch)
     mesh = ROOT / "tests/fixtures/hdiv/hex_pair.vol"
     with pytest.raises(ValueError, match="tetrahedral touching/near blocks"):

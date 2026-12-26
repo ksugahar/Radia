@@ -15,7 +15,7 @@ import sys
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 gmsh = pytest.importorskip("gmsh")
 from ngsolve import CF, sqrt, x, y, z
 from ngsolve.meshes import MakeStructured3DMesh

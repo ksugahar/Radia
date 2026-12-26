@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 from radia._residual_gate import RELATIVE_LIMIT
 
 _HELPERS = None

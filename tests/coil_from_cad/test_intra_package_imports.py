@@ -184,7 +184,7 @@ def _validate_filaments_from_step_runs_only_src_on_path(monkeypatch):
     -- the point is that nothing along the way hit a broken bare import.
     """
     pytest.importorskip("build123d")
-    pytest.importorskip("netgen")
+    import netgen
     assert os.path.isfile(KEIKO_STEP), KEIKO_STEP
 
     from radia.coil_from_cad import FilamentsFromSTEP

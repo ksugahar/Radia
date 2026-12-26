@@ -3,8 +3,8 @@
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
-pytest.importorskip("netgen.occ")
+import ngsolve as ng
+import netgen.occ
 from netgen.occ import OCCGeometry, WorkPlane  # noqa: E402
 from netgen.meshing import (  # noqa: E402
     EdgeDescriptor, Element1D, Element2D, FaceDescriptor, Mesh as NetgenMesh,

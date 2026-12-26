@@ -4,8 +4,8 @@ import math
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
-pytest.importorskip("netgen.occ")
+import ngsolve as ng
+import netgen.occ
 
 from radia.vector_potential_solver import (  # noqa: E402
     PicardConvergenceError, VectorPotentialSolver,

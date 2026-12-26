@@ -6,23 +6,9 @@ Tests the NGSolve integration with Radia (FieldCoefficient is now in the main ra
 import sys
 import pytest
 
-# Set UTF-8 encoding for output
-if sys.platform == 'win32':
-	import codecs
-	sys.stdout = codecs.getwriter('utf-8')(sys.stdout.buffer, 'strict')
-	sys.stderr = codecs.getwriter('utf-8')(sys.stderr.buffer, 'strict')
-
-def check_ngsolve_available():
-	"""Check if NGSolve is installed"""
-	try:
-		import ngsolve
-		return True
-	except ImportError:
-		return False
+import ngsolve
 
 
-@pytest.mark.skipif(not check_ngsolve_available(),
-	               reason="NGSolve not installed")
 class TestRadNGSolve:
 	"""Test suite for FieldCoefficient (integrated into radia module)"""
 
@@ -126,40 +112,5 @@ class TestRadNGSolve:
 		radia._test_reset_registry()
 
 
-# Standalone test function for non-pytest execution
-def run_standalone_test():
-	"""Run standalone test without pytest"""
-	print("=" * 70)
-	print("rad_ngsolve Module Test (Pure Python)")
-	print("=" * 70)
-
-	if not check_ngsolve_available():
-		print("\n[SKIP] NGSolve not installed")
-		print("Install with: pip install ngsolve")
-		return 1
-
-	print("\n[OK] Prerequisites satisfied")
-
-	# Run tests
-	test = TestRadNGSolve()
-
-	try:
-		test.test_import()
-		test.test_radiafield_api()
-		test.test_integration_with_radia()
-		test.test_all_field_types()
-
-		print("\n" + "=" * 70)
-		print("[OK] ALL TESTS PASSED!")
-		print("=" * 70)
-		return 0
-
-	except Exception as e:
-		print(f"\n[FAIL] ERROR: {e}")
-		import traceback
-		traceback.print_exc()
-		return 1
-
-
 if __name__ == '__main__':
-	sys.exit(run_standalone_test())
+    sys.exit(pytest.main([__file__]))

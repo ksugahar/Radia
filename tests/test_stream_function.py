@@ -261,7 +261,7 @@ def test_abe_distance_weights_reject_touching_source_and_field_meshes():
 
 def test_abe_node_scale_reduction_matches_weighted_component_average():
     """Abe eqs. 24--25: tied full nodes share their averaged delta scale."""
-    sparse = pytest.importorskip("scipy.sparse")
+    import scipy.sparse as sparse
     R = sparse.csr_matrix(np.array([
         [1.0, 0.0],
         [1.0, 0.0],
@@ -560,7 +560,7 @@ def test_regularized_semidefinite_metric(sparse_metric):
 def test_regularized_sparse_S_matches_dense():
     """The sparse Cholesky path matches the dense path
     Cholesky path to the existing tolerance for the same SPD stiffness."""
-    sparse = pytest.importorskip("scipy.sparse")
+    import scipy.sparse as sparse
     A, B, res = _random_dense_problem()
     N = A.shape[1]
     S = _spd(N, seed=7)
@@ -598,7 +598,7 @@ def test_regularized_rejects_singular_and_illconditioned_S():
         cond(W) ~ 1e2..1e7 and pass.)
     (3) A well-conditioned S past the guards still gives an EXACT data fit to
         machine precision using all generalized modes."""
-    sparse = pytest.importorskip("scipy.sparse")
+    import scipy.sparse as sparse
     A, B, res = _random_dense_problem()
     N = A.shape[1]
     V = res.V                                         # (N, k)

@@ -19,8 +19,8 @@ import math
 import numpy as np
 import pytest
 
-pm = pytest.importorskip("radia.peec_matrices")
-ng = pytest.importorskip("ngsolve")
+import radia.peec_matrices as pm
+import ngsolve as ng
 if not hasattr(pm, "tet_inductance"):
     pytest.fail("radia.peec_matrices lacks tet_inductance: rebuild the native module")
 

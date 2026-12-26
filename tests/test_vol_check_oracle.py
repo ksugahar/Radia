@@ -22,7 +22,7 @@ import pytest
 if os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1":
     pytest.skip("requires the NGSolve runtime", allow_module_level=True)
 
-pytest.importorskip("ngsolve")
+import ngsolve
 
 HERE = Path(__file__).resolve().parent / "fixtures" / "vol_check"
 _spec = importlib.util.spec_from_file_location("vol_check_cases", HERE / "cases.py")

@@ -9,7 +9,7 @@ import math
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 import radia
 from radia import vim
 from radia.vim import _image

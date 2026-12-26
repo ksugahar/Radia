@@ -17,7 +17,7 @@ import sys
 import numpy as np
 import pytest
 
-pytest.importorskip("scipy")
+import scipy
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 # The polarizability demos were absorbed into radia.maglev ->

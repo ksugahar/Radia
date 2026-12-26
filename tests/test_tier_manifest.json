@@ -1328,6 +1328,7 @@
         "tests/policy/test_knowledge_repo_paths_exist.py",
         "tests/policy/test_public_name_policy.py",
         "tests/policy/test_release_workflow_ref_gate.py",
+        "tests/policy/test_required_imports.py",
         "tests/policy/test_tests_design_metrics.py",
         "tests/policy/test_validation_bibliography_routing.py",
         "tests/policy/test_validation_execution_receipt.py",

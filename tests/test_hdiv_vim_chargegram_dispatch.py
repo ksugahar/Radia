@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-pytest.importorskip("ngsolve")
+import ngsolve
 import radia.vim._vim as V  # noqa: E402
 
 

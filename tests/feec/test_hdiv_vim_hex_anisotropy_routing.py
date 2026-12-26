@@ -31,7 +31,7 @@ import pytest
 
 from tests import isolated_radia_script
 
-pytest.importorskip("ngsolve")
+import ngsolve
 
 import ngsolve as ng
 from ngsolve.meshes import MakeStructured3DMesh

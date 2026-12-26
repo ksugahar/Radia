@@ -18,7 +18,6 @@ from radia.analytical_formulas.cuboid_average_field import (
     _average_B_in_box_numerical,
     AverageDemagnetizingTensor,
     _average_demag_tensor_python,
-    _HAVE_CPP,
 )
 
 
@@ -183,7 +182,6 @@ def test_method_unknown_raises():
 # ---------------------------------------------------------------------------
 # C++ vs Python reference agreement (Phase beta)
 # ---------------------------------------------------------------------------
-@pytest.mark.skipif(not _HAVE_CPP, reason="radia._radia_pybind not available")
 @pytest.mark.parametrize(
     "src_min, src_max, tgt_min, tgt_max",
     [
@@ -195,12 +193,14 @@ def test_method_unknown_raises():
     ],
 )
 def test_cpp_matches_python_reference(src_min, src_max, tgt_min, tgt_max):
+    from radia._radia_pybind import _average_demag_tensor
+
+    assert callable(_average_demag_tensor)
     A_cpp = AverageDemagnetizingTensor(src_min, src_max, tgt_min, tgt_max)  # C++ path
     A_py = _average_demag_tensor_python(src_min, src_max, tgt_min, tgt_max)
     np.testing.assert_allclose(A_cpp, A_py, atol=1e-13, rtol=1e-13)
 
 
-@pytest.mark.skipif(not _HAVE_CPP, reason="radia._radia_pybind not available")
 @pytest.mark.serial_cores
 def test_cpp_kernel_speedup_smoke():
     """Smoke test: C++ kernel finishes < 0.1s for 1000 calls.
@@ -208,6 +208,9 @@ def test_cpp_kernel_speedup_smoke():
     Pure Python is ~1ms / call; C++ should be ~10us / call (100x).
     """
     import time
+    from radia._radia_pybind import _average_B_in_box
+
+    assert callable(_average_B_in_box)
     src_min = (0., 0., 0.); src_max = (1., 1., 1.)
     tgt_min = (2., 0., 0.); tgt_max = (3., 1., 1.)
     M = (1e6, 0., 0.)

@@ -12,7 +12,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 
 # The curl part of the manufactured source has total polynomial degree 11.
 # The P1 default quadrature does not integrate it exactly: on the 2607 mesh

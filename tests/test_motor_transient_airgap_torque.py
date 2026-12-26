@@ -20,8 +20,8 @@ import math
 
 import pytest
 
-ngsolve = pytest.importorskip("ngsolve")
-occ = pytest.importorskip("netgen.occ")
+import ngsolve
+import netgen.occ as occ
 
 from ngsolve import (BND, CoefficientFunction, GridFunction, H1,  # noqa: E402
                      Integrate, Mesh, TaskManager, grad, sqrt, x, y)

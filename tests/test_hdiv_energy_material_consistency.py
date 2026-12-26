@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 from ngsolve.meshes import MakeStructured3DMesh
 
 ROOT = Path(__file__).resolve().parents[1]

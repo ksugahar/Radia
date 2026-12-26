@@ -113,7 +113,7 @@ def test_missing_build123d_propagates_without_step_fallback(coil_modules, monkey
 )
 def test_existing_step_loader_reads_fixture_via_build123d(coil_modules):
     pytest.importorskip("build123d")
-    pytest.importorskip("netgen.occ")
+    import netgen.occ
     _, _, step = coil_modules
     fixture = (Path(__file__).resolve().parents[1] /
                "packages/radia-mcp/tests/mcp_server/fixtures/overlay_box.step")

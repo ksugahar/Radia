@@ -47,7 +47,7 @@ def test_all_seven_specs_are_source_identified_and_si_scaled():
 
 @pytest.mark.parametrize("number", range(1, 8))
 def test_every_example_builds_nonempty_occ_source(number):
-    pytest.importorskip("netgen.occ")
+    import netgen.occ
     shapes = BuildESRFOCC(number)
     assert shapes
     assert all(len(list(shape.solids)) > 0 for shape in shapes.values())
@@ -355,7 +355,7 @@ def test_example2_coilbuilder_matches_native_racetrack_profile():
 
 @pytest.mark.parametrize("number", [2, 5, 6, 7])
 def test_manifest_preserves_physical_coil_source_without_meshing(number, tmp_path):
-    pytest.importorskip("netgen.occ")
+    import netgen.occ
     manifest = ExportESRFCubitAssets(number, tmp_path)
     assert manifest["coil_sources"]
     assert all(source["closed"] for source in manifest["coil_sources"])
@@ -371,7 +371,7 @@ def test_manifest_preserves_physical_coil_source_without_meshing(number, tmp_pat
 
 
 def test_example5_coilbuilder_source_metadata(tmp_path):
-    pytest.importorskip("netgen.occ")
+    import netgen.occ
     manifest = ExportESRFCubitAssets(5, tmp_path)
     assert len(manifest["coil_sources"]) == 1
     source = manifest["coil_sources"][0]
@@ -380,7 +380,7 @@ def test_example5_coilbuilder_source_metadata(tmp_path):
 
 
 def test_example3_cubit_export_separates_response_and_fixed_pm_source_meshes(tmp_path):
-    pytest.importorskip("netgen.occ")
+    import netgen.occ
     manifest = ExportESRFCubitAssets(3, tmp_path)
     assert set(manifest["solver_step_files"]) == {"iron"}
     assert manifest["solver_vol"].endswith("model.vol")
@@ -407,7 +407,7 @@ def test_example3_cubit_export_separates_response_and_fixed_pm_source_meshes(tmp
 
 
 def test_example3_fixed_pm_source_mesh_size_is_independent_and_recorded(tmp_path):
-    pytest.importorskip("netgen.occ")
+    import netgen.occ
     manifest = ExportESRFCubitAssets(
         3,
         tmp_path,
@@ -424,7 +424,7 @@ def test_example3_fixed_pm_source_mesh_size_is_independent_and_recorded(tmp_path
 
 
 def test_source_only_example2_has_no_solver_volume_mesh(tmp_path):
-    pytest.importorskip("netgen.occ")
+    import netgen.occ
     manifest = ExportESRFCubitAssets(2, tmp_path)
     journal = Path(manifest["journal"]).read_text(encoding="utf-8")
     assert manifest["solver_step_files"] == {}
@@ -465,7 +465,7 @@ def test_cubit_journal_merges_partitioned_solids_before_meshing(number, tmp_path
     # Unmerged constructive solids export every interface twice (coincident
     # boundary faces with opposite charges) and leave hanging nodes; Example 6
     # measured 512 duplicated face pairs and an indefinite HEX charge Gram.
-    pytest.importorskip("netgen.occ")
+    import netgen.occ
     manifest = ExportESRFCubitAssets(number, tmp_path)
     journal = Path(manifest["journal"]).read_text(encoding="utf-8")
     assert (journal.index("import step") < journal.index("imprint volume all")
@@ -477,7 +477,7 @@ def test_cubit_journal_merges_partitioned_solids_before_meshing(number, tmp_path
 
 
 def test_example6_cubit_journal_sweeps_every_volume_along_the_beam_axis(tmp_path):
-    pytest.importorskip("netgen.occ")
+    import netgen.occ
     manifest = ExportESRFCubitAssets(6, tmp_path)
     journal = Path(manifest["journal"]).read_text(encoding="utf-8")
     assert "volume all scheme" not in journal
@@ -507,7 +507,7 @@ def test_example7_explicitly_uses_curved_tet_until_cad_partitioning_exists():
 
 
 def test_cubit_journal_uses_hex_capable_auto_for_c_yoke(tmp_path):
-    pytest.importorskip("netgen.occ")
+    import netgen.occ
     manifest = ExportESRFCubitAssets(5, tmp_path)
     journal = Path(manifest["journal"]).read_text(encoding="utf-8")
     assert "volume all scheme auto" in journal

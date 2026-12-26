@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 import radia  # noqa: E402
 
 

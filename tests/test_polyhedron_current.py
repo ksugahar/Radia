@@ -72,7 +72,7 @@ def test_tetrahedron_current_b_and_h_use_the_public_si_contract():
 
 
 def test_tetrahedron_current_radiafield_matches_direct_field():
-    ng = pytest.importorskip("ngsolve")
+    import ngsolve as ng
     from netgen.occ import Box, OCCGeometry, Pnt
 
     source = radia.TetrahedronCurrent(VERTICES, [0.0, 0.0, 1.0e6])

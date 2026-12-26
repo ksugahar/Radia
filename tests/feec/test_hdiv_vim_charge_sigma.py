@@ -23,8 +23,8 @@ facet-tet-charge-gram-indefinite-cg-stall).
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
-pytest.importorskip("netgen")
+import ngsolve as ng
+import netgen
 
 from netgen.occ import OCCGeometry, Sphere, Pnt  # noqa: E402
 

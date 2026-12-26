@@ -20,10 +20,8 @@ import sys
 import numpy as np
 import pytest
 
-# Skip cleanly when the C++ extension is not built (CI minimal-dep collect).
-_pb = pytest.importorskip("radia._radia_pybind")
-if not hasattr(_pb, "HACApKPEECManager"):
-    pytest.skip("radia built without HACApKPEECManager", allow_module_level=True)
+import radia._radia_pybind as _pb
+assert hasattr(_pb, "HACApKPEECManager")
 
 from radia.peec_hacapk_solver import PEECHACApKSolver  # noqa: E402
 

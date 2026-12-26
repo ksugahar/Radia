@@ -2,7 +2,7 @@
 
 import pytest
 
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 from netgen.csg import unit_cube
 from netgen.geom2d import unit_square
 from ngsolve.meshes import MakeStructured2DMesh, MakeStructured3DMesh

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 
 from radia.panels import calc_streamfunction as cs  # noqa: E402
 from radia.stream_function import RegularizedTSVD, ACATruncatedSingularValueDecomposition  # noqa: E402

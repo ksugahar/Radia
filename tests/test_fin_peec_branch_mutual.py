@@ -32,7 +32,7 @@ DELIVERY_TOLERANCE = 0.03   # the gate's current/loss fraction limit
 
 
 def _pair_mutual():
-    peec_matrices = pytest.importorskip("radia.peec_matrices")
+    import radia.peec_matrices as peec_matrices
 
     builder = peec_matrices.PEECBuilder()
     for shift in (0.0, BAND_WIDTH_M):
@@ -58,7 +58,7 @@ def test_branch_mutual_is_the_bare_filament_formula():
 def test_filament_formula_holds_at_every_separation(gap_factor):
     from fin_partial_element_geometry import filament_mutual
 
-    peec_matrices = pytest.importorskip("radia.peec_matrices")
+    import radia.peec_matrices as peec_matrices
 
     gap = BAND_WIDTH_M * gap_factor
     builder = peec_matrices.PEECBuilder()

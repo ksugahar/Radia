@@ -118,7 +118,7 @@ def test_diffusive_quadrature_residues_positive():
 
 def test_cube_cad_topology_c1():
     """CAD-direct: a Box has exactly 12 edges and c_1 == -16(3L)/(pi mu)."""
-    occ = pytest.importorskip("netgen.occ")
+    import netgen.occ as occ
     from radia.maglev.mixed_galerkin import cad_edges as CE
 
     L = 5e-3
@@ -142,8 +142,8 @@ def test_cube_alpha_sweep_end_to_end():
     PEC limit alpha(1 GHz)/V is locked to a band (mesh/eigen-count
     dependent, approaches 1.0 from below).
     """
-    pytest.importorskip("ngsolve")
-    occ = pytest.importorskip("netgen.occ")
+    import ngsolve
+    import netgen.occ as occ
     from ngsolve import Mesh, TaskManager
     from radia.maglev.mixed_galerkin import cad_edges as CE
 
@@ -277,7 +277,7 @@ def test_mimo_reduces_to_scalar_transfer():
 
 def test_cad_topology_faces_cube():
     """A Box has 6 faces, each area L^2, unit outward normals; sum == 6 L^2."""
-    pytest.importorskip("netgen.occ")
+    import netgen.occ
     import netgen.occ as occ
     from radia.maglev.mixed_galerkin import cad_edges as CE
 
@@ -298,7 +298,7 @@ def test_cad_topology_faces_cube():
 
 def test_edge_moment_matrix_monopole_reduces_to_c1():
     """EdgeMomentMatrix([1]) reproduces the scalar ComputeCADTopologyLeadingCoefficient exactly."""
-    pytest.importorskip("netgen.occ")
+    import netgen.occ
     import netgen.occ as occ
     from radia.maglev.mixed_galerkin import cad_edges as CE
 
@@ -313,7 +313,7 @@ def test_edge_moment_matrix_monopole_reduces_to_c1():
 
 def test_edge_moment_matrix_cube_isotropic():
     """Centered-coordinate edge tensor is symmetric, diagonal-isotropic (cube)."""
-    pytest.importorskip("netgen.occ")
+    import netgen.occ
     import netgen.occ as occ
     from radia.maglev.mixed_galerkin import cad_edges as CE
 
@@ -352,8 +352,8 @@ def test_cube_admittance_matrix_end_to_end():
     monopole port; see alpha.ComputePolarizabilityMatrixFromAdmittance / BulkFosterMatrixViaEigen
     scope notes.
     """
-    pytest.importorskip("ngsolve")
-    pytest.importorskip("netgen.occ")
+    import ngsolve
+    import netgen.occ
     import netgen.occ as occ
     from ngsolve import Mesh, TaskManager, x, y, z
     from radia.maglev.mixed_galerkin import cad_edges as CE
@@ -446,8 +446,8 @@ def test_vector_bulk_cuboid_eddy_foster():
     resolution-sensitive at this h (<15%, ~-0.3% at h=a/28).  See
     mixed_galerkin/vector_bulk.py scope notes.
     """
-    pytest.importorskip("ngsolve")
-    pytest.importorskip("netgen.occ")
+    import ngsolve
+    import netgen.occ
     import netgen.occ as occ
     from ngsolve import Mesh, TaskManager
     from radia.maglev.mixed_galerkin import BulkFosterVectorViaEigen

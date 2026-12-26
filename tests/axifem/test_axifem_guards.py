@@ -8,7 +8,7 @@ silent garbage matrices.
 
 import pytest
 
-pytest.importorskip("ngsolve")
+import ngsolve
 
 from ngsolve import BilinearForm, CoefficientFunction as CF, LinearForm, TaskManager, dx, x
 
@@ -16,7 +16,7 @@ from _vol_mesh import structured_rect_vol_mesh
 
 
 def _assemble_stiffness(mesh, order, **flags):
-    axifem = pytest.importorskip("radia.axifem")
+    import radia.axifem as axifem
     fes = axifem.H1Henrotte(mesh, order=order, **flags)
     a = BilinearForm(fes, symmetric=True)
     a += axifem.AxiHenrotteStiffnessBFI(CF(1.0))
@@ -49,13 +49,13 @@ def test_q2_curved_quad_accepts_skewed_geometry():
 
 
 def test_p1_triangle_rejects_degenerate_s_z_map():
-    axifem = pytest.importorskip("radia.axifem")
+    import radia.axifem as axifem
     with pytest.raises(Exception, match=r"degenerate \(s, z\) element map"):
         axifem.AxiHenrotteFE_P1_Triangle([1.0, 1.0, 1.0], [0.0, 1.0, 2.0])
 
 
 def test_volume_linear_form_uses_axifem_apply_trans_without_base_fallback(capfd):
-    axifem = pytest.importorskip("radia.axifem")
+    import radia.axifem as axifem
     mesh = structured_rect_vol_mesh(
         0.1,
         1.1,

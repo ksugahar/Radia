@@ -17,7 +17,7 @@ import math
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 
 SEAM = ("periodic_min", "periodic_max")
 NUMBERINGS = dict(sector=None, shuffled=[5, 0, 1, 7, 2, 6, 4, 3], swapped=[2, 6, 7, 5, 1, 3, 0, 4])

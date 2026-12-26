@@ -30,7 +30,7 @@ import sys
 import numpy as np
 import pytest
 
-pytest.importorskip("ngsolve")
+import ngsolve
 
 import ngsolve as ng  # noqa: E402
 from ngsolve.meshes import MakeStructured3DMesh  # noqa: E402
@@ -119,8 +119,8 @@ def test_distorted_spectrum_stays_physical():
     """Dense generalized spectrum of the demag operator on the all-distorted
     mesh: PSD floor (sigma-normalized storage) + physical eig <= 1 band, now
     with far pairs served by the tensor product."""
-    sla = pytest.importorskip("scipy.linalg")
-    sp = pytest.importorskip("scipy.sparse")
+    import scipy.linalg as sla
+    import scipy.sparse as sp
     mesh = _exec_mesh()
     with ng.TaskManager():
         fes = ng.HDiv(mesh, order=1)

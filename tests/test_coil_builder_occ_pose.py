@@ -35,7 +35,7 @@ import pytest
 
 from radia.coil_builder import CoilBuilder  # noqa: E402
 
-occ = pytest.importorskip("netgen.occ", reason="netgen.occ not installed")
+import netgen.occ as occ
 
 MM = 1e-3
 W_CS, H_CS = 10 * MM, 8 * MM

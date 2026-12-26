@@ -28,7 +28,7 @@ import pytest
 source_only = os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1"
 pytestmark = pytest.mark.skipif(source_only, reason="requires the native AxiFem runtime")
 if not source_only:
-    ng = pytest.importorskip("ngsolve")
+    import ngsolve as ng
 
     from _vol_mesh import reload_via_vol, structured_rect_vol_mesh
     from netgen.geom2d import SplineGeometry
@@ -59,7 +59,7 @@ def _assert_axisym_field_identities(mesh, order, *, curvedquad=False, tol=1e-18,
 
 
 def _assert_cases(mesh, order, cases, *, curvedquad=False, tol=1e-18):
-    axifem = pytest.importorskip("radia.axifem")
+    import radia.axifem as axifem
     fes = axifem.H1Henrotte(mesh, order=order, curvedquad=curvedquad)
     gfu = GridFunction(fes)
 
@@ -149,7 +149,7 @@ def test_q2_general_quad_field_identities():
 
 
 def test_axis_aligned_boundary_value_trace_matches_analytic_edge_integrals():
-    axifem = pytest.importorskip("radia.axifem")
+    import radia.axifem as axifem
     box = MoveTo(1.0, 0.0).Rectangle(1.0, 1.0).Face()
     box.edges.Min(X).name = "left"
     box.edges.Max(X).name = "right"
@@ -174,7 +174,7 @@ def test_axis_aligned_boundary_value_trace_matches_analytic_edge_integrals():
 @pytest.mark.parametrize("complex_space", [False, True])
 def test_projection_of_regular_trace_includes_axis(order, complex_space):
     """Guards: projection of a uniform axial field across null axis DOFs."""
-    axifem = pytest.importorskip("radia.axifem")
+    import radia.axifem as axifem
     mesh = structured_rect_vol_mesh(0.0, 0.5, -0.5, 0.5, nx=3, ny=4)
     labels = ("left", "right", "top", "bottom")
     boundary = mesh.Boundaries("|".join(labels))

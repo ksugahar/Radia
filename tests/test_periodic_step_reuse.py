@@ -37,7 +37,7 @@ def _periodic_ring_matrices(n: int = 12):
 
 
 def _hcurl_cube_system():
-    ng = pytest.importorskip("ngsolve")
+    import ngsolve as ng
     from netgen.occ import Box, OCCGeometry
 
     from radia.ams import LowestOrderGradient

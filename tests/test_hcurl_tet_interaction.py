@@ -202,8 +202,8 @@ def test_curved_gram_reference_density_omits_both_physical_measures():
 
 
 def _small_hcurl_problem():
-    ng = pytest.importorskip("ngsolve")
-    occ = pytest.importorskip("netgen.occ")
+    import ngsolve as ng
+    import netgen.occ as occ
     box = occ.Box((0.0, 0.0, 0.0), (1.0, 0.8, 0.6))
     box.mat("cond")
     mesh = ng.Mesh(occ.OCCGeometry(box).GenerateMesh(maxh=0.8))
@@ -272,8 +272,8 @@ def test_ngsolve_hcurl_tet_interaction_rejects_underfit_degree():
 
 
 def test_p2_curved_hcurl_uses_reference_density_and_exact_geometry():
-    ng = pytest.importorskip("ngsolve")
-    csg = pytest.importorskip("netgen.csg")
+    import ngsolve as ng
+    import netgen.csg as csg
     geometry = csg.CSGeometry()
     geometry.Add(csg.Sphere(csg.Pnt(0.0, 0.0, 0.0), 1.0).mat("cond"))
     mesh = ng.Mesh(geometry.GenerateMesh(maxh=2.0))

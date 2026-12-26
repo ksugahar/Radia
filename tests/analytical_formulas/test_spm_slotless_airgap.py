@@ -11,7 +11,7 @@ import pytest
 from radia import MU0
 from radia.analytical_formulas.spm_slotless_airgap import SlotlessSurfaceMountedPermanentMagnetAirgapField
 
-ngsolve = pytest.importorskip("ngsolve")
+import ngsolve
 
 
 def _fem_gap_field(p, Br, mur, Rr, Rm, Rs, ap, r, th, order=4, maxh=7e-4):

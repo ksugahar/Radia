@@ -25,7 +25,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 
 LANE = Path(__file__).resolve().parents[1] / "validation_test" / "c_type_p1_ams_box"
 MU0 = 4.0e-7 * math.pi

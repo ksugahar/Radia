@@ -13,7 +13,7 @@ from scipy.sparse import coo_matrix, csc_matrix, diags
 from scipy.sparse.linalg import norm as sparse_norm
 
 
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 from tests.test_hdiv_connected_meshes import connected_mesh
 from validation_test.hmatrix_cuda.hdiv_hdf5 import write_hdiv_h5
 

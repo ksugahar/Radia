@@ -1,7 +1,7 @@
 import pytest
 
-pytest.importorskip("ngsolve")
-pytest.importorskip("netgen.occ")
+import ngsolve
+import netgen.occ
 
 from validation_test.maglev.team28_hcurl_eddy_bubble import run
 

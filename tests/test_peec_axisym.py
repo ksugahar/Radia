@@ -15,7 +15,7 @@ import math
 import numpy as np
 import pytest
 
-pm = pytest.importorskip("radia.peec_matrices")
+import radia.peec_matrices as pm
 if not hasattr(pm, "axisym_ring_inductance"):
     pytest.fail("radia.peec_matrices lacks axisym_ring_inductance: rebuild the native module")
 

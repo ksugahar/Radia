@@ -27,7 +27,7 @@ import sys
 import numpy as np
 import pytest
 
-pytest.importorskip("ngsolve")
+import ngsolve
 import radia  # noqa: E402
 import radia.vim as vim  # noqa: E402
 import ngsolve as ng  # noqa: E402

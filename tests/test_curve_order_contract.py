@@ -14,8 +14,8 @@ import textwrap
 
 import pytest
 
-ng = pytest.importorskip("ngsolve")
-pytest.importorskip("netgen.occ")
+import ngsolve as ng
+import netgen.occ
 
 R = 0.01
 AREA = 4.0 * math.pi * R * R
@@ -251,7 +251,7 @@ def test_radia_routes_never_curve_and_straight_order_is_explicit(tmp_path):
     Assumes: Curve of a mesh without CAD keeps the straight map and only raises the reported
     order, and Curve onto a borrowed geometry is wrong or crashes, so no Radia route curves.
     """
-    pytest.importorskip("radia._radia_pybind")
+    import radia._radia_pybind
     out = _run(tmp_path, """
         from netgen.csg import CSGeometry, OrthoBrick, Pnt as CPnt
         from ngsolve.meshes import MakeStructured3DMesh
@@ -293,7 +293,7 @@ def test_public_entries_never_curve_a_borrowed_geometry(tmp_path):
     trailing text or a fake CSG tail, gzipped or not) is bound to that CSG geometry, and Curve
     onto it is wrong or crashes; a stored order and an explicitly curved CAD are kept.
     """
-    pytest.importorskip("radia._radia_pybind")
+    import radia._radia_pybind
     out = _run(tmp_path, """
         import gzip, shutil
         import radia
@@ -386,7 +386,7 @@ def test_cubit_export_is_used_at_its_stored_order(tmp_path):
     radia CI consumes it without Cubit. After an unrelated CSG mesh in the process a plain
     Mesh() borrows that CSG, LoadNetgenVolumeMesh does not, and the curved routes accept the stored order.
     """
-    pytest.importorskip("radia._radia_pybind")
+    import radia._radia_pybind
     fixture = pathlib.Path(__file__).resolve().parent / "fixtures" / "cubit" / "mixed_cylinder_o2.vol.gz"
     out = _run(tmp_path, f"""
         from netgen.csg import CSGeometry, Sphere as CSphere, Pnt as CPnt

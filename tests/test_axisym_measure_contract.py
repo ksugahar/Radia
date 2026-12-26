@@ -82,7 +82,7 @@ def test_volume_measure_is_pappus():
     by its centroid.  A plain meridian integral would return the area instead,
     which is the mistake this module exists to stop.
     """
-    ng = pytest.importorskip("ngsolve")
+    import ngsolve as ng
     from netgen.occ import MoveTo, OCCGeometry
 
     from radia.axisym_measure import _axi_section_integral, _axi_volume_integral
@@ -112,7 +112,7 @@ def test_volume_measure_weights_the_outer_part_more():
     ``IfPos``, so this measures the measure and not the quadrature's view of a
     discontinuity.
     """
-    ng = pytest.importorskip("ngsolve")
+    import ngsolve as ng
     from netgen.occ import Glue, MoveTo, OCCGeometry
 
     from radia.axisym_measure import _axi_section_integral, _axi_volume_integral

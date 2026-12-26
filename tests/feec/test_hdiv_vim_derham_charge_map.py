@@ -9,8 +9,8 @@ element orientations or Piola transforms in Python.
 import numpy as np
 import pytest
 
-pytest.importorskip("ngsolve")
-pytest.importorskip("netgen.occ")
+import ngsolve
+import netgen.occ
 
 import ngsolve as ng  # noqa: E402
 from netgen.occ import Box, OCCGeometry, Pnt  # noqa: E402

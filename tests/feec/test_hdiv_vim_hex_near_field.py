@@ -8,7 +8,7 @@ Assumes: a box whose lattice is bent by 1e-8 takes the mapped route; the unbent 
 import numpy as np
 import pytest
 
-pytest.importorskip("ngsolve")
+import ngsolve
 
 import ngsolve as ng  # noqa: E402
 from ngsolve.meshes import MakeStructured3DMesh  # noqa: E402

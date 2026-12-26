@@ -613,7 +613,7 @@ def test_field_points_keep_the_side_of_every_interface(gap):
 
 def test_h5_round_trip_keeps_every_traced_value(tmp_path):
     """Guards: radia.field-lines.v1 holds points and B bitwise, per line, with closure."""
-    h5py = pytest.importorskip("h5py")
+    import h5py
     radii = [0.01, 0.02]
 
     @_flat

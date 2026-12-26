@@ -16,7 +16,7 @@ import os
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 
 SOLUTION_REL = 1e-6
 ITERATION_LIMIT = 120

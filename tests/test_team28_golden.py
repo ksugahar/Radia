@@ -18,8 +18,8 @@ from pathlib import Path
 
 import pytest
 
-pytest.importorskip("ngsolve")
-pytest.importorskip("netgen.occ")
+import ngsolve
+import netgen.occ
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _TEAM28 = os.path.join(_HERE, "..", "docs", "maglev", "demos", "team28")

@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-pytest.importorskip("scipy.integrate")
+import scipy.integrate
 
 from radia.particle_tracking import (
     FIVE_MOMENTUM_OFFSETS,

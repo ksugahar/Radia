@@ -12,7 +12,7 @@ import pytest
 if os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1":
     pytest.skip("requires the NGSolve runtime", allow_module_level=True)
 
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 from radia.vol_check import LoadCheckedMesh  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]

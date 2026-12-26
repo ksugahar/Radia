@@ -25,8 +25,8 @@ from netgen.meshing import (
     Mesh as NetgenMesh,
 )
 
-ng = pytest.importorskip("ngsolve")
-_mesh_helpers = pytest.importorskip("ngsolve.meshes")
+import ngsolve as ng
+import ngsolve.meshes as _mesh_helpers
 MakeStructured2DMesh = _mesh_helpers.MakeStructured2DMesh
 MakeStructured3DMesh = _mesh_helpers.MakeStructured3DMesh
 

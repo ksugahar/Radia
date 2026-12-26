@@ -2,7 +2,7 @@
 
 import pytest
 
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 from ngsolve.meshes import MakeStructured3DMesh
 
 import radia

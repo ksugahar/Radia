@@ -38,7 +38,7 @@ def qmag():
 
 @native
 def test_coil_set_is_a_quadrupole_with_the_documented_sign(qmag):
-    radia = pytest.importorskip("radia")
+    import radia
     radia._test_reset_registry()
     coil, manifest = qmag.build_qmag_coils(3.0)
     assert len(manifest["coils"]) == 8

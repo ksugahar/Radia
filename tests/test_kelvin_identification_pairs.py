@@ -40,8 +40,8 @@ def test_mesh_errors_propagate_instead_of_reading_as_unidentified():
 
 def _kelvin_box_mesh(tmp_path, strip):
     """Air box + translated Kelvin box, meshed with the pairs, optionally stripped."""
-    occ = pytest.importorskip("netgen.occ")
-    ngsolve = pytest.importorskip("ngsolve")
+    import netgen.occ as occ
+    import ngsolve
     air = occ.Box(occ.Pnt(0, 0, 0), occ.Pnt(1, 1, 1))
     kel = occ.Box(occ.Pnt(3, 0, 0), occ.Pnt(4, 1, 1))
     air.mat("air")

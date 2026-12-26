@@ -3,8 +3,8 @@
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
-pytest.importorskip("netgen.csg")
+import ngsolve as ng
+import netgen.csg
 
 from netgen.csg import unit_cube  # noqa: E402
 from radia.vim import DemagOperator  # noqa: E402

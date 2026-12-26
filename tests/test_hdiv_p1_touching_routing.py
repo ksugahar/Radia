@@ -14,7 +14,7 @@ threshold, not an adopted acceptance criterion.
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 from ngsolve.meshes import MakeStructured3DMesh  # noqa: E402
 from radia.vim._vim import _prepare_gpu_charge_inputs, _rp  # noqa: E402
 

@@ -12,9 +12,9 @@ import sys
 
 import pytest
 
-pytest.importorskip("ngsolve")
-pytest.importorskip("netgen.occ")
-pytest.importorskip("scipy")
+import ngsolve
+import netgen.occ
+import scipy
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _TEAM28 = os.path.join(_HERE, "..", "docs", "maglev", "demos", "team28")

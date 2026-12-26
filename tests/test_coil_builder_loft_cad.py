@@ -4,7 +4,7 @@ from scipy.spatial.transform import Rotation
 from radia.coil_builder import CoilBuilder
 from radia.coil_profile import RectProfile, CircleProfile
 
-pytest.importorskip('netgen.occ')
+import netgen.occ
 
 
 @pytest.mark.parametrize('angles', [[0,0,0],[23,41,-17]])

@@ -18,8 +18,8 @@ import itertools
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
-occ = pytest.importorskip("netgen.occ")
+import ngsolve as ng
+import netgen.occ as occ
 
 from radia.vector_potential_solver import MU_0, VectorPotentialSolver
 
@@ -124,7 +124,7 @@ def test_newton_ams_assembles_in_caller_task_manager(monkeypatch):
     """Guards: Jacobian assembly uses the caller's multithreaded region."""
     from contextlib import contextmanager
 
-    native = pytest.importorskip("radia.ams")
+    import radia.ams as native
     mesh = _tet_mesh()
     solver = VectorPotentialSolver(mesh, iron_domains="iron", order=1)
     solver.SetSourceCoefficientFunction(ng.CF((0, 0, 0.2)))

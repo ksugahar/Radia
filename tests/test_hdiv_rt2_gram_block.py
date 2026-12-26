@@ -12,7 +12,7 @@ import pytest
 from tests import radia_subprocess_env
 
 
-rp = pytest.importorskip("radia._radia_pybind")
+import radia._radia_pybind as rp
 ROOT = Path(__file__).resolve().parents[1]
 
 

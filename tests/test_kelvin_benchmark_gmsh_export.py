@@ -15,7 +15,7 @@ import math
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 gmsh = pytest.importorskip("gmsh")
 
 MU0 = 4e-7 * math.pi

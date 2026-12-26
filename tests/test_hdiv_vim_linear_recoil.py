@@ -4,7 +4,7 @@ import radia
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 from ngsolve.meshes import MakeStructured2DMesh, MakeStructured3DMesh
 
 from radia import vim

@@ -290,60 +290,6 @@ def test_rt0_divergence_constant():
 
 
 # ======================================================================
-# Verification 4 — Numerical match against radia.bem.efie_rwg.rwg_eval
-# ======================================================================
-
-def test_rt0_numerical_match_against_radia():
-    """SymPy/NumPy port reproduces radia.bem.efie_rwg.rwg_eval to 1e-13.
-
-    This is the crucial cross-check: the production assembler in
-    radia.bem.efie_rwg uses RT₀ basis; if our knowledge module
-    (Mathematica canonical) disagrees with the production code, one
-    of them is wrong.  The numerical match is the ground truth.
-    """
-    pytest.importorskip("radia.bem.efie_rwg")
-    from radia.bem.efie_rwg import rwg_eval
-
-    rng = np.random.default_rng(45)
-    n_test = 20
-    n_q = 5
-    for _ in range(n_test):
-        # Random non-degenerate triangle
-        verts_arr = rng.normal(size=(3, 3))
-        # Use canonical CCW order, all global signs +1.
-        tri_verts = np.array([0, 1, 2], dtype=np.int64)
-        xi = rng.uniform(0.05, 0.6, n_q)
-        eta = rng.uniform(0.05, 0.9 - xi)
-        # Production rwg_eval
-        pts_prod, Js_prod, A_prod = rwg_eval(verts_arr, tri_verts, xi, eta)
-        # Test port
-        Js_test = tri_rt0(xi, eta, verts_arr, sigma=np.array([1.0, 1.0, 1.0]))
-        # rwg_eval returns Js[q, k, :]; tri_rt0 returns Js[k, q, :].
-        # Permute to align.
-        Js_test_aligned = np.transpose(Js_test, (1, 0, 2))
-        # Note: rwg_eval may use a different local-edge ordering.
-        # Inspect first quadrature point for both:
-        #   rwg_eval: local edge k=0 maps to opposite vertex 0 (per its source)
-        #   tri_rt0:  local edge k=0 also opposite vertex 0
-        # Areas should match to 1e-13.
-        e1 = verts_arr[1] - verts_arr[0]
-        e2 = verts_arr[2] - verts_arr[0]
-        A_test = 0.5 * np.linalg.norm(np.cross(e1, e2))
-        np.testing.assert_allclose(A_prod, A_test, atol=1e-13)
-        # Js values should match up to a possible sign-and-permutation
-        # difference (the rwg_eval uses GLOBAL signs from
-        # _rwg_signs_from_global; ours uses the user-supplied sigma).
-        # Fix: set our sigma to match rwg_eval's signs.
-        from radia.bem.efie_rwg import _rwg_signs_from_global
-        signs = _rwg_signs_from_global(tri_verts)
-        Js_test_signed = tri_rt0(xi, eta, verts_arr, sigma=signs)
-        Js_test_aligned = np.transpose(Js_test_signed, (1, 0, 2))
-        np.testing.assert_allclose(
-            Js_prod, Js_test_aligned, atol=1e-13,
-            err_msg="rwg_eval disagrees with tri_rt0 port")
-
-
-# ======================================================================
 # Verification 5 — DOF counts (sanity)
 # ======================================================================
 

@@ -8,7 +8,7 @@ Assumes: NGSolve's integral of -div M and M.n resolves targets one element away;
 import numpy as np
 import pytest
 
-pytest.importorskip("ngsolve")
+import ngsolve
 
 import ngsolve as ng  # noqa: E402
 from netgen.meshing import Element2D, Element3D, FaceDescriptor, Mesh, MeshPoint, Pnt  # noqa: E402

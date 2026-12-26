@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 from radia.meshed_current import SolveClosedCoilCurrent
 
 

@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 from ngsolve.meshes import MakeStructured3DMesh
 
 from radia.vector_potential_solver import MU_0, VectorPotentialSolver, _coercive_bh_law

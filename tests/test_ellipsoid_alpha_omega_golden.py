@@ -17,8 +17,8 @@ import sys
 import numpy as np
 import pytest
 
-pytest.importorskip("ngsolve")
-pytest.importorskip("netgen.occ")
+import ngsolve
+import netgen.occ
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 # The polarizability demos were absorbed into radia.maglev ->

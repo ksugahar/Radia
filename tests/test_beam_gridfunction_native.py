@@ -10,8 +10,8 @@ import pytest
 import radia.accelerator_lie_topopt as lie_module
 import radia.beam as beam_module
 
-ngsolve = pytest.importorskip("ngsolve")
-pytest.importorskip("netgen.occ")
+import ngsolve
+import netgen.occ
 
 from netgen.occ import Box, Pnt
 from ngsolve import CF, GridFunction, HCurl, HDiv, Mesh, TaskManager, VectorH1, x, y, z

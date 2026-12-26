@@ -5,7 +5,7 @@ from collections import defaultdict
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 
 
 def test_curved_touching_host_blocks_match_uncompressed_gram():

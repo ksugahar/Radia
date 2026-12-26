@@ -21,7 +21,7 @@ These tests lock both behaviours on synthetic sharp-corner solids:
 import numpy as np
 import pytest
 
-pytest.importorskip("netgen.occ")
+import netgen.occ
 
 
 def _square_frame():

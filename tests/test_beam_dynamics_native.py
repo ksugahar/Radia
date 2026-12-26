@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-pytest.importorskip("radia._radia_pybind")
+import radia._radia_pybind
 from radia.beam import (
     Boris2,
     CartesianState,

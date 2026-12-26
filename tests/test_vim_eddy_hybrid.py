@@ -208,7 +208,7 @@ def test_empty_surface_basis_keeps_a_volume_only_vim_well_formed():
 
 @pytest.mark.parametrize("solver", ["gmres", "cocr"])
 def test_matrix_free_inductance_uses_native_ngsolve_krylov(solver):
-    ng = pytest.importorskip("ngsolve")
+    import ngsolve as ng
     basis = vim.VolumeCurrentBasis(
         points=np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]]),
         weights=np.ones(2),
@@ -262,7 +262,7 @@ def test_reduced_solve_accuracy_does_not_depend_on_the_rhs_scale(solver, scale):
 
     Assumes: one GMRES iteration per pass leaves work for the defect correction.
     """
-    ng = pytest.importorskip("ngsolve")
+    import ngsolve as ng
     points = np.array([[float(i), 0.3 * i * i, 0.0] for i in range(6)])
     modes = np.zeros((6, 6, 3))
     for i in range(6):
@@ -322,7 +322,7 @@ def test_sampled_planar_log_hacapk_matches_dense_reference():
 
 
 def test_coupled_hdiv_hcurl_keeps_two_independent_native_hmatrices():
-    ng = pytest.importorskip("ngsolve")
+    import ngsolve as ng
     points = np.array(
         [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
     )
@@ -506,8 +506,8 @@ def test_frequency_solve_preserves_raw_and_explicit_eddy_rhs():
 
 
 def test_ngsolve_bem_laplace_sl_projection_stays_as_base_matrix():
-    ng = pytest.importorskip("ngsolve")
-    occ = pytest.importorskip("netgen.occ")
+    import ngsolve as ng
+    import netgen.occ as occ
 
     mesh = ng.Mesh(occ.unit_cube.GenerateMesh(maxh=1.5))
     fes = ng.HDivSurface(mesh, order=0)
@@ -2161,10 +2161,8 @@ def test_sibc_tail_and_schur_termination_match_digest_asymptote():
 
 
 def test_cpp_hybrid_vim_schur_kernel_matches_numpy_when_available():
-    radia_cpp = pytest.importorskip("radia._radia_pybind")
-    func = getattr(radia_cpp, "_HybridVIMSchurComplement", None)
-    if func is None:
-        pytest.skip("_HybridVIMSchurComplement is not available in this binary")
+    import radia._radia_pybind as radia_cpp
+    func = radia_cpp._HybridVIMSchurComplement
 
     kk = np.array([[4.0 + 0.5j, 0.25], [0.25, 3.0 + 0.1j]], dtype=np.complex128)
     ke = np.array([[0.5 - 0.2j], [-0.25 + 0.1j]], dtype=np.complex128)
@@ -2178,10 +2176,8 @@ def test_cpp_hybrid_vim_schur_kernel_matches_numpy_when_available():
 
 
 def test_cpp_hybrid_vim_solve_kernel_matches_numpy_when_available():
-    radia_cpp = pytest.importorskip("radia._radia_pybind")
-    func = getattr(radia_cpp, "_HybridVIMSolve", None)
-    if func is None:
-        pytest.skip("_HybridVIMSolve is not available in this binary")
+    import radia._radia_pybind as radia_cpp
+    func = radia_cpp._HybridVIMSolve
 
     matrix = np.array(
         [[4.0 + 0.5j, 0.25 - 0.1j], [0.25 + 0.1j, 3.0 + 0.2j]],
@@ -2208,7 +2204,7 @@ def test_sibc_dc_limits_fail_loud_instead_of_returning_nan():
     with pytest.raises(ValueError, match="pole at s=0"):
         vim.SIBCSchurTerminationAdmittance(0.0j, 1.0, d=0.0)
 
-    radia_cpp = pytest.importorskip("radia._radia_pybind")
+    import radia._radia_pybind as radia_cpp
     assert radia_cpp._SkinImpedance(0.0j, sigma, radia.MU0) == 0.0j
     with pytest.raises(RuntimeError, match="undefined at s=0"):
         radia_cpp._SIBCAdmittanceTail(0.0j, 1.0, sigma, radia.MU0)
@@ -2372,8 +2368,8 @@ def test_eddy_parent_order_ledger_keeps_p_symbolic_not_empirical():
 
 
 def test_ngsolve_sampling_bridge_builds_hybrid_vim_on_unit_box():
-    ng = pytest.importorskip("ngsolve")
-    occ = pytest.importorskip("netgen.occ")
+    import ngsolve as ng
+    import netgen.occ as occ
 
     box = occ.Box(occ.Pnt(0, 0, 0), occ.Pnt(1, 1, 1))
     box.mat("cond")
@@ -2410,8 +2406,8 @@ def test_ngsolve_sampling_bridge_builds_hybrid_vim_on_unit_box():
 
 
 def test_ngsolve_eddy_topology_classifies_skin_faces_and_loop_bridges():
-    ng = pytest.importorskip("ngsolve")
-    occ = pytest.importorskip("netgen.occ")
+    import ngsolve as ng
+    import netgen.occ as occ
 
     box = occ.Box(occ.Pnt(0, 0, 0), occ.Pnt(1, 1, 1))
     box.mat("cond")
@@ -2565,8 +2561,8 @@ def test_eddy_dof_policy_excludes_non_sibc_trace_from_ordinary_evrs():
 
 
 def test_ngsolve_eddy_dof_policy_marks_sibc_surface_and_loop_bridge_dofs():
-    ng = pytest.importorskip("ngsolve")
-    occ = pytest.importorskip("netgen.occ")
+    import ngsolve as ng
+    import netgen.occ as occ
 
     box = occ.Box(occ.Pnt(0, 0, 0), occ.Pnt(1, 1, 1))
     box.mat("cond")
@@ -2642,8 +2638,8 @@ def test_ngsolve_eddy_dof_policy_marks_sibc_surface_and_loop_bridge_dofs():
 
 
 def test_ngsolve_bridge_cycle_current_basis_feeds_hybrid_vim():
-    ng = pytest.importorskip("ngsolve")
-    occ = pytest.importorskip("netgen.occ")
+    import ngsolve as ng
+    import netgen.occ as occ
 
     box = occ.Box(occ.Pnt(0, 0, 0), occ.Pnt(1, 1, 1))
     box.mat("cond")
@@ -2669,8 +2665,8 @@ def test_ngsolve_bridge_cycle_current_basis_feeds_hybrid_vim():
 
 
 def test_ngsolve_curved_sphere_preserves_surface_and_bridge_geometry():
-    ng = pytest.importorskip("ngsolve")
-    occ = pytest.importorskip("netgen.occ")
+    import ngsolve as ng
+    import netgen.occ as occ
 
     sphere = occ.Sphere(occ.Pnt(0, 0, 0), 1.0)
     sphere.mat("cond")
@@ -2721,8 +2717,8 @@ def test_ngsolve_curved_sphere_preserves_surface_and_bridge_geometry():
 
 
 def test_ngsolve_topology_aware_hybrid_vim_builder_returns_tri_block_system():
-    ng = pytest.importorskip("ngsolve")
-    occ = pytest.importorskip("netgen.occ")
+    import ngsolve as ng
+    import netgen.occ as occ
 
     box = occ.Box(occ.Pnt(0, 0, 0), occ.Pnt(1, 1, 1))
     box.mat("cond")
@@ -2856,8 +2852,8 @@ def test_hybrid_vim_dense_solve_is_invariant_to_reduced_basis_scale():
 
 
 def test_ngsolve_topology_aware_planar_builder_uses_log_hacapk_by_default():
-    ng = pytest.importorskip("ngsolve")
-    geom2d = pytest.importorskip("netgen.geom2d")
+    import ngsolve as ng
+    import netgen.geom2d as geom2d
 
     geometry = geom2d.SplineGeometry()
     geometry.AddRectangle(
@@ -2891,8 +2887,8 @@ def test_ngsolve_topology_aware_planar_builder_uses_log_hacapk_by_default():
 
 
 def test_ngsolve_eddy_bubble_hcurl_basis_builder_feeds_vim_and_hdiv_mmm():
-    ng = pytest.importorskip("ngsolve")
-    occ = pytest.importorskip("netgen.occ")
+    import ngsolve as ng
+    import netgen.occ as occ
 
     box = occ.Box(occ.Pnt(0, 0, 0), occ.Pnt(1, 1, 1))
     box.mat("cond")
@@ -2960,8 +2956,8 @@ def test_ngsolve_eddy_bubble_hcurl_basis_builder_feeds_vim_and_hdiv_mmm():
 
 
 def test_ngsolve_one_call_hcurl_vim_hdiv_mmm_builder_returns_mixed_system():
-    ng = pytest.importorskip("ngsolve")
-    occ = pytest.importorskip("netgen.occ")
+    import ngsolve as ng
+    import netgen.occ as occ
 
     box = occ.Box(occ.Pnt(0, 0, 0), occ.Pnt(1, 1, 1))
     box.mat("cond")
@@ -3228,8 +3224,8 @@ def test_ngsolve_one_call_hcurl_vim_hdiv_mmm_builder_returns_mixed_system():
 
 
 def test_ngsolve_hdiv_mmm_response_reduction_uses_multipole_training_ports():
-    ng = pytest.importorskip("ngsolve")
-    occ = pytest.importorskip("netgen.occ")
+    import ngsolve as ng
+    import netgen.occ as occ
 
     box = occ.Box(occ.Pnt(0, 0, 0), occ.Pnt(1, 1, 1))
     box.mat("body")
@@ -3289,8 +3285,8 @@ def test_ngsolve_hdiv_mmm_response_reduction_uses_multipole_training_ports():
 
 
 def test_ngsolve_regular_solid_harmonic_ports_are_divergence_free():
-    ng = pytest.importorskip("ngsolve")
-    occ = pytest.importorskip("netgen.occ")
+    import ngsolve as ng
+    import netgen.occ as occ
 
     box = occ.Box(occ.Pnt(0, 0, 0), occ.Pnt(1, 1, 1))
     mesh = ng.Mesh(occ.OCCGeometry(box).GenerateMesh(maxh=2.0))
@@ -3310,8 +3306,8 @@ def test_ngsolve_regular_solid_harmonic_ports_are_divergence_free():
 
 
 def test_ngsolve_local_polynomial_hdiv_training_ports_degree_two_contract():
-    ng = pytest.importorskip("ngsolve")
-    occ = pytest.importorskip("netgen.occ")
+    import ngsolve as ng
+    import netgen.occ as occ
 
     box = occ.Box(occ.Pnt(0, 0, 0), occ.Pnt(1, 1, 1))
     box.mat("body")
@@ -3334,8 +3330,8 @@ def test_ngsolve_local_polynomial_hdiv_training_ports_degree_two_contract():
 
 
 def test_ngsolve_local_polynomial_hdiv_ports_are_training_only():
-    ng = pytest.importorskip("ngsolve")
-    occ = pytest.importorskip("netgen.occ")
+    import ngsolve as ng
+    import netgen.occ as occ
 
     box = occ.Box(occ.Pnt(0, 0, 0), occ.Pnt(1, 1, 1))
     box.mat("body")
@@ -3355,8 +3351,8 @@ def test_ngsolve_local_polynomial_hdiv_ports_are_training_only():
 
 
 def test_ngsolve_hdiv_response_reduction_records_local_polynomial_training():
-    ng = pytest.importorskip("ngsolve")
-    occ = pytest.importorskip("netgen.occ")
+    import ngsolve as ng
+    import netgen.occ as occ
 
     box = occ.Box(occ.Pnt(0, 0, 0), occ.Pnt(1, 1, 1))
     box.mat("body")
@@ -3383,8 +3379,8 @@ def test_ngsolve_hdiv_response_reduction_records_local_polynomial_training():
 
 
 def test_ngsolve_planar_hdiv_response_reduction_preserves_corner_visible_fields():
-    ng = pytest.importorskip("ngsolve")
-    geom2d = pytest.importorskip("netgen.geom2d")
+    import ngsolve as ng
+    import netgen.geom2d as geom2d
 
     geometry = geom2d.SplineGeometry()
     coordinates = ((0, 0), (1, 0), (1, 0.4), (0.4, 0.4), (0.4, 1), (0, 1))
@@ -3450,8 +3446,8 @@ def test_ngsolve_planar_hdiv_response_reduction_preserves_corner_visible_fields(
 
 
 def test_ngsolve_hcurl_curl_basis_samples_t_method_current():
-    ng = pytest.importorskip("ngsolve")
-    occ = pytest.importorskip("netgen.occ")
+    import ngsolve as ng
+    import netgen.occ as occ
 
     box = occ.Box(occ.Pnt(0, 0, 0), occ.Pnt(1, 1, 1))
     box.mat("cond")
@@ -3475,8 +3471,8 @@ def test_ngsolve_hcurl_curl_basis_samples_t_method_current():
 
 
 def test_ngsolve_hcurl_vector_potential_port_uses_current_curl_trace():
-    ng = pytest.importorskip("ngsolve")
-    occ = pytest.importorskip("netgen.occ")
+    import ngsolve as ng
+    import netgen.occ as occ
 
     box = occ.Box(occ.Pnt(0, 0, 0), occ.Pnt(1, 1, 1))
     box.mat("cond")
@@ -3506,8 +3502,8 @@ def test_ngsolve_hcurl_vector_potential_port_uses_current_curl_trace():
 
 
 def test_ngsolve_hdiv_magnetization_basis_couples_to_hcurl_current_basis():
-    ng = pytest.importorskip("ngsolve")
-    occ = pytest.importorskip("netgen.occ")
+    import ngsolve as ng
+    import netgen.occ as occ
 
     box = occ.Box(occ.Pnt(0, 0, 0), occ.Pnt(1, 1, 1))
     box.mat("body")
@@ -3549,8 +3545,8 @@ def test_ngsolve_hdiv_magnetization_basis_couples_to_hcurl_current_basis():
 
 
 def test_ngsolve_coupling_masks_identify_local_static_condensation_dofs():
-    ng = pytest.importorskip("ngsolve")
-    occ = pytest.importorskip("netgen.occ")
+    import ngsolve as ng
+    import netgen.occ as occ
 
     box = occ.Box(occ.Pnt(0, 0, 0), occ.Pnt(1, 1, 1))
     box.mat("cond")
@@ -3566,8 +3562,8 @@ def test_ngsolve_coupling_masks_identify_local_static_condensation_dofs():
 
 
 def test_ngsolve_block_krylov_response_feeds_hcurl_t_vim():
-    ng = pytest.importorskip("ngsolve")
-    occ = pytest.importorskip("netgen.occ")
+    import ngsolve as ng
+    import netgen.occ as occ
 
     box = occ.Box(occ.Pnt(0, 0, 0), occ.Pnt(1, 1, 1))
     box.mat("cond")
@@ -3657,8 +3653,8 @@ def test_ngsolve_block_krylov_response_feeds_hcurl_t_vim():
 
 
 def test_ngsolve_static_condensed_basis_matches_full_parent_response():
-    ng = pytest.importorskip("ngsolve")
-    occ = pytest.importorskip("netgen.occ")
+    import ngsolve as ng
+    import netgen.occ as occ
 
     box = occ.Box(occ.Pnt(0, 0, 0), occ.Pnt(1, 1, 1))
     box.mat("cond")
@@ -3709,8 +3705,8 @@ def test_ngsolve_static_condensed_basis_matches_full_parent_response():
 
 @pytest.mark.parametrize("order", [3, 4])
 def test_high_order_hcurl_space_reduces_to_low_rank_external_response(order):
-    ng = pytest.importorskip("ngsolve")
-    occ = pytest.importorskip("netgen.occ")
+    import ngsolve as ng
+    import netgen.occ as occ
 
     box = occ.Box(occ.Pnt(0, 0, 0), occ.Pnt(1, 1, 1))
     box.mat("cond")
@@ -3755,8 +3751,8 @@ def test_high_order_hcurl_space_reduces_to_low_rank_external_response(order):
 
 
 def test_order6_hcurl_parent_space_compresses_aggressively():
-    ng = pytest.importorskip("ngsolve")
-    occ = pytest.importorskip("netgen.occ")
+    import ngsolve as ng
+    import netgen.occ as occ
 
     box = occ.Box(occ.Pnt(0, 0, 0), occ.Pnt(1, 1, 1))
     box.mat("cond")
@@ -3804,8 +3800,8 @@ def test_order6_hcurl_parent_space_compresses_aggressively():
 
 
 def test_order8_hcurl_static_condensation_then_eliminates_eddy_bubbles():
-    ng = pytest.importorskip("ngsolve")
-    occ = pytest.importorskip("netgen.occ")
+    import ngsolve as ng
+    import netgen.occ as occ
 
     box = occ.Box(occ.Pnt(0, 0, 0), occ.Pnt(1, 1, 1))
     box.mat("cond")

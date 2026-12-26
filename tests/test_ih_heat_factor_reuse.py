@@ -7,7 +7,7 @@ import pytest
 
 if os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1":
     pytest.skip("native thermal regression", allow_module_level=True)
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 
 from radia.ih_heat_transient import HeatBoundaryTerms, NonlinearHeatStepper
 from radia.ih_thermal_material import ThermalMaterial

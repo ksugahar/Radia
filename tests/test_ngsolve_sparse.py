@@ -4,7 +4,7 @@ Assumes: pinned NGSolve/Netgen real-double CPU runtime; caller-owned TaskManager
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 from radia.ngsolve_sparse import RealSparseMatrixType
 
 

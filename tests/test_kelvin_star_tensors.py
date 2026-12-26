@@ -93,7 +93,7 @@ def test_the_sphere_is_the_isotropic_factor():
 
 
 def test_the_coefficient_function_is_the_checked_tensor(tmp_path):
-    ng = pytest.importorskip("ngsolve")
+    import ngsolve as ng
     from netgen.occ import Box, OCCGeometry, Pnt
     from radia.kelvin_star import StarKelvinMuCoefficientFunction, _star_kelvin_source_h_cf
     block = Box(Pnt(0.65, -0.05, -0.3), Pnt(0.95, 0.25, -0.1))
@@ -116,7 +116,7 @@ def test_the_coefficient_function_is_the_checked_tensor(tmp_path):
 
 
 def test_a_relative_permeability_on_the_exterior_refuses(tmp_path):
-    ng = pytest.importorskip("ngsolve")
+    import ngsolve as ng
     from netgen.occ import Box, OCCGeometry, Pnt
     from radia.kelvin_star import StarKelvinMuCoefficientFunction
     block = Box(Pnt(0.65, -0.05, -0.3), Pnt(0.95, 0.25, -0.1))

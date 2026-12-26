@@ -198,7 +198,7 @@ def test_non_cancelling_charged_boundary_raises(tip, charge, target, threads):
 
     Assumes: nonzero charge on the target boundary.
     """
-    ng = pytest.importorskip("ngsolve")
+    import ngsolve as ng
     previous_threads = ng.GetNumThreads()
     try:
         ng.SetNumThreads(threads)

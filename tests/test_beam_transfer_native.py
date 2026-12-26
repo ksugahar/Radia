@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 
-native = pytest.importorskip("radia._radia_pybind")
+import radia._radia_pybind as native
 from radia.beam import PropagateVariationalMap
 
 

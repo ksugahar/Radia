@@ -10,8 +10,8 @@ Locks:
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
-radia = pytest.importorskip("radia")
+import ngsolve as ng
+import radia
 
 import radia
 from radia import vim

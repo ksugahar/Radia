@@ -25,7 +25,7 @@ import numpy as np
 import pytest
 
 
-pytest.importorskip("ngsolve")
+import ngsolve
 
 from netgen.occ import OCCGeometry, MoveTo
 from ngsolve import (
@@ -85,7 +85,7 @@ def _python_q1_quad_vdof_stiffness(ra, rb, za, zb, mu):
 
 def _cpp_q1_quad_matrices(ra, rb, za, zb, mu, sigma):
     """Assemble C++ K, M for a single Q1 quad spanning (ra,rb) x (za,zb)."""
-    axifem = pytest.importorskip("radia.axifem")
+    import radia.axifem as axifem
     box = MoveTo(ra, za).Rectangle(rb - ra, zb - za).Face()
     box.faces.name = "conductor"
     # maxh must dominate both dimensions to coerce Netgen into producing
@@ -187,7 +187,7 @@ def test_q1_quad_cpp_vs_python(ra, rb, za, zb, label):
 def test_q1_native_array_api_matches_independent_python_reference(
         ra, rb, za, zb):
     """The adapter-free array API preserves the validated Q1 formulas."""
-    axifem = pytest.importorskip("radia.axifem")
+    import radia.axifem as axifem
     mu0 = 4 * pi * 1e-7
     sigma = 5.8e7
     actual = axifem.q1_magnetic_element_matrices(
@@ -206,7 +206,7 @@ def test_q1_native_array_api_matches_independent_python_reference(
 
 
 def test_q1_native_array_api_rejects_invalid_geometry():
-    axifem = pytest.importorskip("radia.axifem")
+    import radia.axifem as axifem
     with pytest.raises(ValueError, match="0 <= ra < rb"):
         axifem.q1_magnetic_element_matrices(
             2.0e-3, 1.0e-3, 0.0, 1.0e-3, 4 * pi * 1e-7, 5.8e7)
@@ -238,7 +238,7 @@ def test_p2_triangle_mesh_assembles():
     This pins the public `radia.axifem` import surface and the production
     P2-triangle path.  Curved elements are refused (test_de_rham_identities).
     """
-    axifem = pytest.importorskip("radia.axifem")
+    import radia.axifem as axifem
     from netgen.geom2d import SplineGeometry
 
     geo = SplineGeometry()

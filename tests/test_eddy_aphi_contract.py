@@ -34,8 +34,8 @@ SIGMA = 5.8e7
 
 @pytest.fixture(scope="module")
 def wire(ngsolve_taskmanager):
-    pytest.importorskip("ngsolve")
-    pytest.importorskip("netgen.occ")
+    import ngsolve
+    import netgen.occ
     from aphi_round_wire_validation import build_wire_mesh
 
     return build_wire_mesh(RADIUS_M, LENGTH_M, 4.0, 0.6e-3, 3.0e-3, 0, 0.5)

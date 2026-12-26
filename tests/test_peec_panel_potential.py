@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-peec_matrices = pytest.importorskip("radia.peec_matrices")
+import radia.peec_matrices as peec_matrices
 PEECBuilder = peec_matrices.PEECBuilder
 
 def _potential_matrix(*panels):

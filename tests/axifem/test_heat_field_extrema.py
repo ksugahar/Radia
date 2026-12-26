@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 from netgen.meshing import (
     EdgeDescriptor,
     Element1D,

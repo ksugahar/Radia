@@ -21,7 +21,7 @@ import os
 
 import pytest
 
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 gmsh = pytest.importorskip("gmsh")
 
 from netgen.csg import Pnt

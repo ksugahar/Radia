@@ -102,7 +102,7 @@ def test_mesh_backed_hex_is_hdiv_auto_eligible():
     dispatch predicate that decides whether ``radia.Solve(..., demag_backend=None)`` enters the HDiv bridge.
     The numerical solve parity lives in validation_test/feec.
     """
-    ng = pytest.importorskip("ngsolve")
+    import ngsolve as ng
     from ngsolve.meshes import MakeStructured3DMesh
     from radia.vim import _radsolve
 
@@ -117,7 +117,7 @@ def test_mesh_backed_hex_is_hdiv_auto_eligible():
 
 def test_mesh_backed_wedge_is_hdiv_auto_eligible():
     """Fast routing contract: a mesh-backed pure WEDGE iron is now an HDiv-VIM auto candidate."""
-    ng = pytest.importorskip("ngsolve")
+    import ngsolve as ng
     from ngsolve.meshes import MakeStructured3DMesh
     from radia.vim import _radsolve
 
@@ -136,7 +136,7 @@ def test_mesh_backed_wedge_is_hdiv_auto_eligible():
 
 
 def test_multiple_mesh_backed_irons_are_hdiv_auto_eligible():
-    ng = pytest.importorskip("ngsolve")
+    import ngsolve as ng
     from ngsolve.meshes import MakeStructured3DMesh
     from radia.vim import _radsolve
 

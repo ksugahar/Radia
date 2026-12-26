@@ -14,8 +14,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
-radia = pytest.importorskip("radia")
+import ngsolve as ng
+import radia
 
 from netgen.occ import OCCGeometry, Pnt, Sphere  # noqa: E402
 from ngsolve import HDiv, InnerProduct, Mesh, TaskManager  # noqa: E402

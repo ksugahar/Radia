@@ -19,7 +19,7 @@ physical model, and DEMAG_REL, RATIONAL_REL, SOLVE_REL and WARPED_INNER_REL are 
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 from radia.vim import _solve as solve
 from radia.vim import _vim as V
 from tests.test_hdiv_connected_meshes import connected_mesh

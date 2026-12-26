@@ -2,7 +2,7 @@
 
 import pytest
 
-pytest.importorskip("ngsolve")
+import ngsolve
 
 from radia.vim import HDivCapabilities  # noqa: E402
 from radia.vim._capabilities import validate_hdiv_configuration  # noqa: E402

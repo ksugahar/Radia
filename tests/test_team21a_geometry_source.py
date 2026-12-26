@@ -62,7 +62,7 @@ def test_team21a_radia_mother_source_has_expected_opposed_coil_field():
 
 @pytest.mark.parametrize("model", [0, 1, 2, 3])
 def test_team21a_slitted_conductor_mesh_preserves_volume_and_topology(model):
-    ng = pytest.importorskip("ngsolve")
+    import ngsolve as ng
     team21a = _load_team21a()
     import radia.vim as vim
 

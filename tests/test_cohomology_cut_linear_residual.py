@@ -2,8 +2,8 @@
 import pytest
 
 
-ng = pytest.importorskip("ngsolve")
-occ = pytest.importorskip("netgen.occ")
+import ngsolve as ng
+import netgen.occ as occ
 
 
 def _one_sided_dirichlet_box():

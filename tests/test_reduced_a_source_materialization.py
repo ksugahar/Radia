@@ -8,8 +8,8 @@ Assumes: The coil is outside the iron and the mesh uses tetrahedra.
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
-occ = pytest.importorskip("netgen.occ")
+import ngsolve as ng
+import netgen.occ as occ
 
 import radia
 from radia import vector_potential_solver as vp

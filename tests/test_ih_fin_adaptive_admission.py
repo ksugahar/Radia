@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 
 SCRIPT = Path(__file__).resolve().parents[1]/"validation_test"/"induction_heating"/"axisym_volume_peec_fin.py"
 TOL = {k: 0.005 for k in ("R", "partial_L", "root_heat", "tip_heat")}

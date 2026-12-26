@@ -4,7 +4,7 @@ Magnetization is in A/m (M = Br/mu0)."""
 import math
 import pytest
 
-radia = pytest.importorskip("radia")
+import radia
 
 from radia import round_bodies
 

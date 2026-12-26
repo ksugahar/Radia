@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 from radia.p1_newton import LowestOrderGradient, SolveP1Newton  # noqa: E402
 
 MU0 = 4e-7 * np.pi

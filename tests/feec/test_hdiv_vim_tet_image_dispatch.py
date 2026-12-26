@@ -20,8 +20,8 @@ import radia
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
-pytest.importorskip("netgen.occ")
+import ngsolve as ng
+import netgen.occ
 from netgen.meshing import (  # noqa: E402
     Element2D, Element3D, FaceDescriptor, Mesh as NetgenMesh, MeshPoint, Pnt as MeshPnt)
 from netgen.occ import Box, OCCGeometry, Pnt, Sphere  # noqa: E402

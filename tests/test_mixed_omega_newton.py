@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-ng = pytest.importorskip('ngsolve')
+import ngsolve as ng
 from radia._isotropic_newton import radial_hessian_form
 from radia.scalar_potential_solver import _build_bh_spline_law
 from radia.vector_potential_solver import VectorPotentialSolver, _coercive_bh_law

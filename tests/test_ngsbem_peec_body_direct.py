@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-ngs = pytest.importorskip("ngsolve")
+import ngsolve as ngs
 
 
 @pytest.mark.parametrize("frequency", [500.0, 5000.0])

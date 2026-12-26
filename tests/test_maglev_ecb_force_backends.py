@@ -160,7 +160,7 @@ def test_hcurl_vim_adapter_rejects_incompatible_mode_shape():
 
 
 def test_verified_foster_live_high_frequency_falls_back_to_direct_scalar():
-    ngsolve = pytest.importorskip("ngsolve")
+    import ngsolve
     from ngsolve.meshes import MakeStructured3DMesh
 
     from radia.maglev.mixed_galerkin.alpha import _dirichlet_eigenmodes

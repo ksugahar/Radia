@@ -4,7 +4,7 @@ import math
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 from netgen.csg import Pnt  # noqa: E402
 from netgen.meshing import (  # noqa: E402
     Element2D, Element3D, FaceDescriptor, IdentificationType,

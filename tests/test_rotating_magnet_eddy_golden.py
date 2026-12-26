@@ -23,9 +23,9 @@ import sys
 
 import pytest
 
-pytest.importorskip("radia")
-pytest.importorskip("ngsolve")
-pytest.importorskip("netgen.occ")
+import radia
+import ngsolve
+import netgen.occ
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _SCRIPT = os.path.join(_HERE, "..", "docs", "maglev", "demos", "rotating_magnet_eddy.py")

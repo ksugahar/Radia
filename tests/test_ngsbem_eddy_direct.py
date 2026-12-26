@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-ngs = pytest.importorskip("ngsolve")
+import ngsolve as ngs
 
 from radia.ngsbem_eddy import EddyCurrentFEMBEM, CreateConductorMesh
 

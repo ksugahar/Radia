@@ -17,30 +17,16 @@ This test suite validates:
 6. VoxelCoefficient (AsVoxelCoefficientFunction) returns real CoefficientFunction
 """
 
-import importlib.util
-
+from ngsolve import TaskManager
 import pytest
-
-
-def check_ngsolve_available():
-    """Check if NGSolve is installed"""
-    return importlib.util.find_spec("ngsolve") is not None
 
 
 @pytest.fixture(scope="module", autouse=True)
 def _taskmanager():
-    if not check_ngsolve_available():
-        yield
-        return
-
-    from ngsolve import TaskManager
-
     with TaskManager():
         yield
 
 
-@pytest.mark.skipif(not check_ngsolve_available(),
-                   reason="NGSolve not installed")
 class TestNGSolveIntegration:
     """Test suite for NGSolve integration following CLAUDE.md best practices"""
 
@@ -243,8 +229,6 @@ class TestNGSolveIntegration:
             print(f"  [OK] FieldCoefficient('{ftype}').field_type = '{field.field_type}'")
 
 
-@pytest.mark.skipif(not check_ngsolve_available(),
-                   reason="NGSolve not installed")
 class TestNGSolveFunctionSpaces:
     """Test different NGSolve function spaces"""
 

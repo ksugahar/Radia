@@ -14,7 +14,7 @@ and makes conforming multi-region meshes valid DemagOperator inputs.
 import numpy as np
 import pytest
 
-pytest.importorskip("ngsolve")
+import ngsolve
 
 import ngsolve as ng  # noqa: E402
 from netgen.occ import Box, Glue, OCCGeometry, Pnt, Sphere  # noqa: E402

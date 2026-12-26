@@ -11,8 +11,8 @@ def test_hdiv_energy_newton_deep_saturation(request):
 
     Assumes: order-one HDiv on a coarse sphere and a saturating soft-iron law.
     """
-    ng = pytest.importorskip("ngsolve")
-    occ = pytest.importorskip("netgen.occ")
+    import ngsolve as ng
+    import netgen.occ as occ
     from radia import Solve
 
     fields = [0, 50, 100, 200, 500, 1e3, 2e3, 5e3, 1e4, 3e4, 1e5, 3e5, 1e6]

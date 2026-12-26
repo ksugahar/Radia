@@ -28,7 +28,7 @@ def _taskmanager():
 
 
 def _workpiece(path: Path, *, material: str = "workpiece", boundary: str = "sibc") -> Path:
-    pytest.importorskip("ngsolve")
+    import ngsolve
     from netgen.occ import Box, OCCGeometry, Pnt
 
     shape = Box(Pnt(0, 0, 0), Pnt(0.01, 0.01, 0.01))
@@ -41,7 +41,7 @@ def _workpiece(path: Path, *, material: str = "workpiece", boundary: str = "sibc
 
 
 def _bema_coil(path: Path) -> Path:
-    pytest.importorskip("ngsolve")
+    import ngsolve
     from netgen.occ import Box, OCCGeometry, Pnt, X
 
     shape = Box(Pnt(0, 0, 0), Pnt(0.01, 0.002, 0.002))

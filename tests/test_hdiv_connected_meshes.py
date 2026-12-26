@@ -4,7 +4,7 @@ from collections import Counter
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 
 
 def connected_mesh(family):

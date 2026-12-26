@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 from radia import MU0
 from radia.p1_linear import SolveP1Linear
 from radia.p1_newton import SolveP1Newton

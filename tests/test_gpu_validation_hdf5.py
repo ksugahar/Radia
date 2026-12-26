@@ -29,8 +29,8 @@ def test_active_owned_helpers_do_not_use_mat_storage(relative):
 
 
 def test_csr_cpu_oracle_fixtures_roundtrip_hdf5(tmp_path,monkeypatch):
-    pytest.importorskip('ngsolve')
-    pytest.importorskip('h5py')
+    import ngsolve
+    import h5py
     spec=importlib.util.spec_from_file_location('csr_validation_fixture',
         ROOT/'validation_test/ngsolve_cuda_mex/check_csr_backends.py')
     module=importlib.util.module_from_spec(spec)
@@ -59,8 +59,8 @@ def test_csr_cpu_oracle_fixtures_roundtrip_hdf5(tmp_path,monkeypatch):
 
 def test_csr_fixture_storage_survives_ngsolve_matrix_owner_drop(tmp_path,monkeypatch):
     import gc
-    pytest.importorskip('ngsolve')
-    pytest.importorskip('h5py')
+    import ngsolve
+    import h5py
     spec=importlib.util.spec_from_file_location('csr_owned_fixture',
         ROOT/'validation_test/ngsolve_cuda_mex/check_csr_backends.py')
     module=importlib.util.module_from_spec(spec)

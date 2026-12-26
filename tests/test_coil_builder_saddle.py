@@ -47,7 +47,7 @@ def test_saddle_closes_and_stays_on_the_cylinder():
 
 
 def test_saddle_pair_reproduces_the_golden_dipole_field():
-    radia = pytest.importorskip("radia", reason="radia not installed")
+    import radia
 
     radia._test_reset_registry()
     try:
@@ -97,7 +97,7 @@ def test_saddle_rejects_geometric_nonsense():
 
 
 def test_current_sign_flips_the_field():
-    radia = pytest.importorskip("radia", reason="radia not installed")
+    import radia
 
     radia._test_reset_registry()
     try:

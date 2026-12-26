@@ -42,7 +42,7 @@ def _brute_force(mesh, names, materials):
 @pytest.fixture(scope="module")
 def two_material_mesh():
     """A box of one material stacked on a box of another, all faces named."""
-    ng = pytest.importorskip("ngsolve")
+    import ngsolve as ng
     from netgen.occ import Z, Box, Glue, OCCGeometry, Pnt
 
     lower = Box(Pnt(0, 0, 0), Pnt(1, 1, 1))
