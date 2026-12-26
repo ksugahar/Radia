@@ -677,7 +677,7 @@ endif()
 # Parallelization: NGSolve TaskManager (via ngstd)
 target_link_libraries(peec_matrices PRIVATE ngstd)
 # Supplies the Python headers everywhere and python3.lib on Windows.
-find_package(Python3 3.12 REQUIRED COMPONENTS Development.SABIModule)
+find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter Development.SABIModule)
 target_link_libraries(peec_matrices PRIVATE Python3::SABIModule)
 target_include_directories(peec_matrices BEFORE PRIVATE ${NGSOLVE_BUNDLED_INC} ${NGSOLVE_COMPAT_INC} ${Netgen_INCLUDE_DIRS} ${NGSolve_INCLUDE_DIRS})
 

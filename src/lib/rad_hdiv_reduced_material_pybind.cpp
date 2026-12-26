@@ -3,6 +3,7 @@
 
 #include "rad_nanobind_array.h"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
