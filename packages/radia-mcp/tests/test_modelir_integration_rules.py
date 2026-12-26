@@ -476,3 +476,28 @@ def test_fourteen_point_brick_stiffness():
     eigenvalues = np.linalg.eigvalsh(stiffness)
     np.testing.assert_allclose(eigenvalues[:6], 0, atol=1e-10)
     assert eigenvalues[6] > 1e-10, eigenvalues
+
+
+@pytest.mark.parametrize("rule", ["edge_midpoints", "fourteen_point"])
+@pytest.mark.parametrize("fact", ["material", "binding"])
+def test_stiffness_rule_refuses_authored_contradiction(rule, fact):
+    from test_modelir_acoustic_laws import api, record
+
+    stage = record()
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.2.0")
+    field = api(stage, "Solid", "FieldAPI", [
+        ("field:formulation", "elastic"), ("field:stiffnessQuadrature", rule),
+    ])
+    validate_field_geometry(stage)
+    if fact == "material":
+        api(stage, "SolidRegion", "RegionAPI", targets=[("region:material", ["/Model/Mat"])])
+        api(stage, "Mat", "ElasticMaterialAPI", [("elastic:stiffnessTensor", [1.] * 36)])
+        diagnostic = "isotropic elasticity"
+    else:
+        body = stage.DefinePrim("/Model/Body")
+        field.GetRelationship("field:bodies").SetTargets([body.GetPath()])
+        api(stage, "Binding", "GeometryBindingAPI", [("geometry:elementKind", "tet10")],
+            targets=[("geometry:body", [body.GetPath()])])
+        diagnostic = "tet10"
+    with pytest.raises(ValueError, match=f"field:stiffnessQuadrature.*{diagnostic}"):
+        validate_field_geometry(stage)

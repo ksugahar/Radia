@@ -1,7 +1,7 @@
 """Validation for extruded electrode films."""
 
-from .exterior import _mesh_cell_selection
-from .laws import _attribute_number, _fail, _model_space, _token, _value
+from .exterior import _mesh_cell_selection, bound_element_kinds
+from .laws import _attribute_number, _fail, _model_space, _targets, _token, _value
 
 
 def validate_electrode_film(boundary, fields, film, reversal):
@@ -17,6 +17,9 @@ def validate_electrode_film(boundary, fields, film, reversal):
     for prim in [boundary, *(stage.GetPrimAtPath(path) for path in fields)]:
         if _value(_model_space(prim), "space:kind") not in (None, "three_dimensional"):
             _fail(boundary, model, "requires three_dimensional space")
+    kinds = bound_element_kinds(stage.Traverse(), set(_targets(boundary, "boundary:supports")))
+    if kinds - {"tri6"}:
+        _fail(boundary, model, f"got support element kinds {sorted(kinds)}, expected tri6")
     if reversal is None:
         return
     for path in reversal.GetTargets():

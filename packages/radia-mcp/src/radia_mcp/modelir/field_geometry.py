@@ -1,7 +1,8 @@
 """Field-scoped planar depth and surface integration options."""
 
 from .._shared.numbers import is_finite_real
-from .laws import _attribute_number, _fail, _model_space, _targets, _token, _value
+from .exterior import bound_element_kinds
+from .laws import _prim, _attribute_number, _fail, _model_space, _targets, _token, _value
 from .materials import FORMULATIONS_BY_PHYSICS
 from .registration import require_schema_registration
 
@@ -51,8 +52,9 @@ def validate_field_geometry(stage):
 
         if version is None or version >= (1, 2, 0):
             kinds = {kind for paths, kind in studies if not paths or field.GetPath() in paths}
-            _validate_edge_volume_quadrature(field, kinds)
-            _validate_quadrature(field, kinds if studies else None)
+            materials = _field_materials(field, prims)
+            _validate_edge_volume_quadrature(field, kinds, materials)
+            _validate_quadrature(field, kinds if studies else None, materials, prims)
             _validate_inertia(field, prims)
 
 
@@ -78,7 +80,17 @@ def _validate_edge_space(field):
         _fail(field, name, f"got space {space!r}; expected three_dimensional")
 
 
-def _validate_edge_volume_quadrature(field, study_kinds):
+def _field_materials(field, prims):
+    regions = _targets(field, "field:regions")
+    return {
+        _prim(field.GetStage(), path)
+        for region in prims
+        if region.HasAPI("RegionAPI") and (not regions or region.GetPath() in regions)
+        for path in _targets(region, "region:material")
+    }
+
+
+def _validate_edge_volume_quadrature(field, study_kinds, materials):
     name = "field:edgeVolumeQuadrature"
     if not field.GetAttribute(name).HasAuthoredValueOpinion():
         return
@@ -88,6 +100,9 @@ def _validate_edge_volume_quadrature(field, study_kinds):
         _fail(field, name, "requires authored field:edgeSpace=second_order_serendipity")
     if study_kinds - {None, "frequency"}:
         _fail(field, name, "requires frequency studies only")
+    if any(_targets(material, "magnetic:bhCurve") or _targets(material, "magnetic:incrementalBHCurve")
+           for material in materials):
+        _fail(field, name, "incompatible with a nonlinear magnetic B-H law")
 
 
 def _validate_magnetic_sheet(stage, binding):
@@ -207,7 +222,7 @@ _RULES = {
 }
 
 
-def _validate_quadrature(field, study_kinds):
+def _validate_quadrature(field, study_kinds, materials, prims):
     formulation = _value(field, "field:formulation")
     plate = "field:plateCoefficientEvaluation"
     if field.GetAttribute(plate).HasAuthoredValueOpinion():
@@ -227,6 +242,17 @@ def _validate_quadrature(field, study_kinds):
             _fail(field, name, f"got {rule!r}; expected one of {', '.join(choices)}")
         if name == "field:stiffnessQuadrature" and formulation not in (None, *_STIFFNESS):
             _fail(field, name, f"got formulation {formulation!r}; expected one of {', '.join(_STIFFNESS)}")
+        if name == "field:stiffnessQuadrature" and rule in ("edge_midpoints", "fourteen_point"):
+            expected = "tri6" if rule == "edge_midpoints" else "hex20"
+            kinds = bound_element_kinds(prims, set(_targets(field, "field:bodies")))
+            if kinds - {expected}:
+                _fail(field, name, f"got element kinds {sorted(kinds)}, expected {expected}")
+            if formulation in FORMULATIONS_BY_PHYSICS["elasticity"] and any(
+                _value(material, "elastic:stiffnessTensor") is not None
+                or _value(material, "elastic:stiffnessTemperatureValues") is not None
+                for material in materials
+            ):
+                _fail(field, name, "requires isotropic elasticity")
         if name == "field:stiffnessQuadrature" and rule == "edge_midpoints":
             elastic = FORMULATIONS_BY_PHYSICS["elasticity"]
             if formulation not in (None, "acoustic", *elastic):

@@ -208,3 +208,21 @@ def test_solve_refuses_edge_quadrature(tmp_path):
     assert stage.GetRootLayer().Export(str(path))
     with pytest.raises(ValueError, match=f"solver does not support.*{QUADRATURE}={RULE}"):
         SolveModelIR(path)
+
+
+@pytest.mark.parametrize("name", ["magnetic:bhCurve", "magnetic:incrementalBHCurve"])
+def test_edge_volume_rule_refuses_nonlinear_material(name):
+    stage, field = stage_with_field()
+    field.GetAttribute(EDGE).Set(SPACE)
+    field.GetAttribute(QUADRATURE).Set(RULE)
+    region = stage.DefinePrim("/Model/Region")
+    region.ApplyAPI("RegionAPI")
+    material = stage.DefinePrim("/Model/Material")
+    material.ApplyAPI("MagneticMaterialAPI")
+    region.GetRelationship("region:material").SetTargets([material.GetPath()])
+    validate_field_geometry(stage)
+    curve = stage.DefinePrim("/Model/Curve")
+    curve.ApplyAPI("BHCurveAPI")
+    material.GetRelationship(name).SetTargets([curve.GetPath()])
+    with pytest.raises(ValueError, match="field:edgeVolumeQuadrature.*nonlinear magnetic"):
+        validate_field_geometry(stage)

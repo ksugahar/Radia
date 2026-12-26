@@ -167,6 +167,17 @@ def _target(prim, path):
     return None
 
 
+def bound_element_kinds(prims, supports):
+    """Collect concrete element kinds on bindings for the supplied paths."""
+    return {
+        kind for binding in prims
+        if binding.HasAPI("GeometryBindingAPI")
+        and (binding.GetPath() in supports
+             or supports.intersection(binding.GetRelationship("geometry:body").GetTargets()))
+        and (kind := _value(binding, "geometry:elementKind")) not in (None, "face", "triangle")
+    }
+
+
 def validate_mesh_binding(prim):
     """Validate the optional artifact identity on a geometry binding."""
     require_schema_registration()
