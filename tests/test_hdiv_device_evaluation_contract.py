@@ -125,13 +125,13 @@ def test_newton_reuses_one_prepared_mass_operand():
 def test_flat_material_binding_takes_tables_not_evaluation_values():
     source = (HDIV / "hdiv_resident_python.cpp").read_text(encoding="utf-8")
     block = source[source.index('def_static("from_flat_tables"'):source.index('.def_static("validate_flat_tables"')]
-    names = re.findall(r'py::arg\("([a-z_]+)"\)', block)
+    names = re.findall(r'\barg\("([a-z_]+)"\)', block)
     assert names == ["tables", "dofs", "law", "backend"], names
     assert "&constructFlatMaterial," in block, "production binding must build the matrix-free context"
     # The explicit-E diagnostic oracle is retired; coverage moved to independent NGSolve references.
     assert "_explicit_evaluation_oracle" not in source and "createFlatMaterialOracle" not in source
     scope = source[source.index('.def_static("validate_flat_tables"'):source.index('.def("assembly",[](radia_hdiv_bh::MaterialOperator')]
-    assert re.findall(r'py::arg\("([a-z_]+)"\)', scope) == names[:-2], "scope check takes the same tables, no law"
+    assert re.findall(r'\barg\("([a-z_]+)"\)', scope) == names[:-2], "scope check takes the same tables, no law"
     helper = source[source.index("py::dict validateFlatTables("):source.index("std::shared_ptr<DeviceOperator> constructAnalyticGram(")]
     assert "validateFlatEvaluationScope(flatEvaluationGroups(" in helper and "create" not in helper, helper
 
@@ -140,11 +140,11 @@ def test_device_binding_takes_no_host_matrix():
     source = (HDIV / "hdiv_resident_python.cpp").read_text(encoding="utf-8")
     start = source.index('.def("solve_nonlinear_material",')
     device = source[start:source.index('.def("', start + 1)]
-    names = re.findall(r'py::arg\("([a-z_]+)"\)', device)
+    names = re.findall(r'\barg\("([a-z_]+)"\)', device)
     assert names == ["material", "rhs", "initial", "nonlinear_tolerance", "linear_tolerance", "maximum_iterations",
                      "maximum_linear_iterations", "preconditioner", "degree", "lower_fraction"], names
     linear = source[source.index('.def("solve_linear",'):source.index('.def("stats",[](DeviceOperator& self)')]
-    names = re.findall(r'py::arg\("([a-z_]+)"\)', linear)
+    names = re.findall(r'\barg\("([a-z_]+)"\)', linear)
     assert names == ["mass", "rhs", "inv_chi", "tolerance", "maximum_iterations", "preconditioner", "degree",
                      "lower_fraction"], names
     assert "radia_hdiv_bh::MassOperator& mass" in linear and "SparseMap" not in linear, linear

@@ -71,7 +71,7 @@ def test_device_route_reports_charge_map_as_device_built():
 def test_flat_binding_takes_tables_not_charge_map_values():
     source = (HDIV / "hdiv_resident_python.cpp").read_text(encoding="utf-8")
     start = source.index('def_static("from_flat_charges"')
-    names = re.findall(r'py::arg\("([a-z_0-9]+)"\)', source[start:source.index('.def("assembly"', start)])
+    names = re.findall(r'\barg\("([a-z_0-9]+)"\)', source[start:source.index('.def("assembly"', start)])
     assert names[10:] == ["dofs", "cell_class", "cell_dofs", "cell_tables", "cell_exponents", "face_class",
                           "face_dofs", "face_tables", "face_exponents", "compression", "aca", "backend",
                           "family", "cell_numbers", "face_numbers", "curve_gl", "curve_gw", "cell_mass_rule",

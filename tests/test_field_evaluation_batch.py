@@ -4,6 +4,7 @@ Assumes: a magnet and filament provide regular interior and exterior probes.
 """
 
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -41,12 +42,13 @@ def test_batch_matches_scalar(selector):
 def test_background_callback_batch_with_task_manager():
     """A subprocess bounds the failure if worker threads deadlock on Python's GIL."""
     code = """
+import os
 import threading
 import ngsolve as ng
 import numpy as np
 import radia
 
-ng.SetNumThreads(4)
+ng.SetNumThreads(int(os.environ.get("RADIA_TEST_NGSOLVE_THREADS", "4")))
 caller = threading.get_ident()
 threads = []
 
@@ -73,5 +75,5 @@ def test_field_binding_does_not_own_task_region():
     source = Path(__file__).resolve().parents[1] / "src/lib/radia_pybind.cpp"
     binding = source.read_text(encoding="utf-8").split("namespace radia_field {", 1)[1]
     binding = binding.split("} // namespace radia_field", 1)[0]
-    assert "RegionTaskManager" not in binding
-    assert "EnterTaskManager" not in binding
+    starts_task_region = r"\b(?:RegionTaskManager|EnterTaskManager|TaskManager::Enter)\b"
+    assert not re.search(starts_task_region, binding)
