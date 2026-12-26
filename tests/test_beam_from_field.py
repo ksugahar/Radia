@@ -56,3 +56,12 @@ def test_rejects_invalid_orbits_and_breaks(vertical_field):
     points[8, 1] += .001
     with pytest.raises(ValueError, match="departs"):
         beam.LieMapFromField(vertical_field, points, magnetic_rigidity=1.)
+
+
+def test_rejects_field_jump_at_break():
+    if not hasattr(radia, "FieldDerivatives"):
+        pytest.skip("requires the FieldDerivatives-enabled build")
+    field = radia.BackgroundField(lambda point: (float(point[0] > .1), 0., 0.))
+    orbit = beam.DesignOrbit(field, (0., 0., 0.), (1., 0., 0.), 1., .2, 8)
+    with pytest.raises(ValueError, match="discontinuous"):
+        beam.LieMapFromField(field, orbit, order=1, radius=.01, breaks=(.1,))

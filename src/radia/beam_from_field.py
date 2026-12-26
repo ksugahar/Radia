@@ -164,6 +164,20 @@ def PeriodicDesignOrbit(obj, magnetic_rigidity, cell_angle_rad,
         compute_transfer=False).orbit
 
 
+def _check_break_fields(obj, positions, tangents, widths):
+    """Detect a field jump by checking whether the side difference contracts."""
+    distance = np.minimum(widths[:-1], widths[1:]) * 1e-4
+    offset = (tangents * distance[:, None])[:, None, :]
+    ratios = np.array([-1., 1., -.01, .01])[None, :, None]
+    probes = positions[:, None, :] + offset * ratios
+    samples = np.asarray(_field(obj)(probes.reshape(-1, 3))).reshape(probes.shape)
+    outer = np.linalg.norm(samples[:, 1] - samples[:, 0], axis=1)
+    inner = np.linalg.norm(samples[:, 3] - samples[:, 2], axis=1)
+    roundoff = 1e-9 * np.maximum(1., np.max(np.linalg.norm(samples, axis=2), axis=1))
+    if np.any(inner > np.maximum(roundoff, .25 * outer)):
+        raise ValueError("magnetic field is discontinuous at a break")
+
+
 def LieMapFromField(obj, orbit, order=6, radius=None, breaks=(), *,
                     magnetic_rigidity=None, normal=(0, 0, 1),
                     orbit_tolerance=1e-7, reference_beta=1.0,
@@ -237,6 +251,9 @@ def LieMapFromField(obj, orbit, order=6, radius=None, breaks=(), *,
         positions, tangents, abs(rigidity), normal, stations,
         charge_sign=float(np.sign(rigidity)))
     tangent = tracked.tangents
+    if len(interior):
+        indices = ends[1:-1]
+        _check_break_fields(obj, tracked.positions[indices], tangent[indices], widths)
     horizontal = np.cross(tracked.bend_axis, tangent)
     horizontal /= np.linalg.norm(horizontal, axis=1)[:, None]
     frames = np.stack((horizontal, np.cross(tangent, horizontal), tangent), axis=1)
