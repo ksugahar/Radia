@@ -272,13 +272,3 @@ def test_cartesian_taylor_sector_convergence():
     namespace = run_path(str(script))
     namespace["check"](ThirdOrderTaylorMapFromMultipoles, 3)
     namespace["check"](namespace["SecondOrderTaylorMapFromMultipoles"], 2)
-
-
-def test_cartesian_taylor_sector_convergence():
-    from pathlib import Path
-    from runpy import run_path
-
-    script = Path(__file__).resolve().parents[1] / "validation_test" / "lie_map_order" / "verify_taylor_sector.py"
-    namespace = run_path(str(script))
-    namespace["check"](ThirdOrderTaylorMapFromMultipoles, 3)
-    namespace["check"](namespace["SecondOrderTaylorMapFromMultipoles"], 2)

@@ -313,9 +313,10 @@ def PropagateGridFunctionMultipoleMap(
     The fit uses the transverse gradient of a scalar polynomial for Bx and By
     and an independent polynomial for Bs. The exact canonical Hamiltonian
     produces the segmentwise ``A/F2/F3`` jets and region-attributed ``R/T/U``
-    maps omit the constant vertical force about the design orbit. The report
-    gives that force as ``reference_vertical_force_residual_per_m`` (positive
-    for increasing mechanical py, sign-adjusted Bx / rigidity). Canonical ``py`` includes the normalized axial-gauge vector potential.
+    maps. Canonical ``py`` includes the normalized axial-gauge vector potential.
+    A constant vertical force on the design orbit is left out of the map and
+    reported as ``reference_vertical_force_residual_per_m``, the sign-adjusted
+    Bx / rigidity, positive for increasing mechanical ``py``.
     The report includes midplane coefficients, full transverse field Taylor
     coefficients, residuals and sample points. Each segment uses its fitted
     coefficients throughout its length. On a closed loop ``periodic_frame=True``

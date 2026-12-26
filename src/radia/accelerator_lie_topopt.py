@@ -2743,8 +2743,15 @@ def _fourth_order_lie_map_from_vector_potential_polynomials(
                 )
             accumulated = _compose_fourth_order(tuple(embedded), accumulated)
 
+    linear_map = accumulated[0]
+    if not track_jacobians and not spoly:
+        # The generators are constant in each segment: the exponential keeps
+        # the linear part symplectic to roundoff at any number of steps.
+        linear_map = np.eye(6)
+        for segment, length in enumerate(lengths):
+            linear_map = expm(_segment_jet(segment, -1.0).jet.A * length) @ linear_map
     factorization = DragtFinnFactorizeFourthOrder(
-        accumulated[0],
+        linear_map,
         accumulated[1],
         accumulated[2],
         accumulated[3],
@@ -5079,6 +5086,32 @@ def BuildPlanarOrbitQuarticMultipoleResponseMatrix(
     return np.ascontiguousarray(rows)
 
 
+def _clip_field_noise(field, noise_floor):
+    """Zero the potential terms and Bs terms of the fit below the noise floor.
+
+    A term phi_ij x^i y^j gives Bx and By together, so that the clipped
+    transverse field keeps its vanishing longitudinal curl.
+    """
+    clipped = np.zeros(field.shape, dtype=bool)
+    for degree in range(5):
+        floor = noise_floor[:, degree]
+        for i in range(degree + 2):
+            j = degree + 1 - i
+            entries = [(0, i - 1, j)] if i else []
+            if j:
+                entries.append((1, i, j - 1))
+            small = np.all(
+                [np.abs(field[(slice(None), *entry)]) <= floor for entry in entries],
+                axis=0,
+            )
+            for entry in entries:
+                clipped[(slice(None), *entry)] = small
+        for i in range(degree + 1):
+            clipped[:, 2, i, degree - i] = np.abs(field[:, 2, i, degree - i]) <= floor
+    field[clipped] = 0.0
+    return clipped
+
+
 def FourthOrderLieMapFromTrackedOrbit(
     vector_potential,
     orbit: PlanarDesignOrbit,
@@ -5091,6 +5124,7 @@ def FourthOrderLieMapFromTrackedOrbit(
     maximum_step_m=1.0e-3,
     maximum_steps=1_000_000,
     factorization_tolerance=1.0e-8,
+    multipole_noise_factor=16.0,
 ) -> TrackedOrbitFourthOrderLieMap:
     """Fit moving-frame multipoles after reference-orbit RK tracking.
 
@@ -5099,6 +5133,9 @@ def FourthOrderLieMapFromTrackedOrbit(
     ``py`` in the axial gauge. The constant vertical force is omitted about
     the design orbit and reported as ``reference_vertical_force_residual_per_m``
     (positive for increasing mechanical py, sign-adjusted Bx / rigidity).
+    A term of the fit whose field is at most ``multipole_noise_factor`` times
+    the maximum fit residual at the sample radius is set to zero.
+    Integration steps are at most ``maximum_step_m`` and 1 mm.
 
     Use :func:`radia.ffag_topopt.RecoverPeriodicPlanarClosedOrbit` (or an
     equivalent Lorentz RK tracker) first.  This function consumes its
@@ -5118,6 +5155,9 @@ def FourthOrderLieMapFromTrackedOrbit(
     _require_earlytimes_grid_function(
         vector_potential, "HCurl", "vector_potential"
     )
+    noise_factor = float(multipole_noise_factor)
+    if not np.isfinite(noise_factor) or noise_factor < 1.0:
+        raise ValueError("multipole_noise_factor must be finite and at least one")
     from .beam import PropagateHCurlGridFunctionMultipoleMap
 
     horizontal_seed = (
@@ -5142,19 +5182,30 @@ def FourthOrderLieMapFromTrackedOrbit(
         maximum_step_m=maximum_step_m,
         maximum_steps=maximum_steps,
     )
-    normal = _finite_array(
-        fitted["multipole_normal_t_per_m_power"], name="normal multipoles"
-    ).copy()
-    skew = _finite_array(
-        fitted["multipole_skew_t_per_m_power"], name="skew multipoles"
-    ).copy()
-    expected = (len(orbit.segment_lengths), 5)
-    if normal.shape != expected or skew.shape != expected:
-        raise RuntimeError("moving-frame field fit returned an invalid multipole shape")
     fitted = dict(fitted)
-    field = fitted["field_taylor_t_per_m_power"]
+    field = _finite_array(
+        fitted["field_taylor_t_per_m_power"],
+        shape=(len(orbit.segment_lengths), 3, 5, 5),
+        name="field Taylor coefficients",
+    ).copy()
+    fit_residual = _finite_array(
+        fitted["multipole_maximum_fit_residual_t"],
+        shape=(len(orbit.segment_lengths),),
+        name="multipole fit residual",
+    )
+    noise_floor = noise_factor * fit_residual[:, None] / (
+        float(sample_radius_m) ** np.arange(5)
+    )
+    clipped = _clip_field_noise(field, noise_floor)
+    fitted["field_taylor_t_per_m_power"] = field
+    fitted["multipole_normal_t_per_m_power"] = normal = field[:, 1, :, 0].copy()
+    fitted["multipole_skew_t_per_m_power"] = skew = field[:, 0, :, 0].copy()
+    fitted["lie_multipole_noise_factor"] = noise_factor
+    fitted["lie_multipole_noise_floor_t_per_m_power"] = noise_floor
+    fitted["lie_normal_multipole_noise_clipped"] = clipped[:, 1, :, 0]
+    fitted["lie_skew_multipole_noise_clipped"] = clipped[:, 0, :, 0]
     reference_curvature = np.ascontiguousarray(orbit.signed_curvature)
-    field_curvature = fitted["curvature_per_m"]
+    field_curvature = float(curvature_sign) * normal[:, 0] / orbit.magnetic_rigidity
     bx, by, bs = np.moveaxis(field, 1, 0)
     ay = np.zeros((len(bx), 6, 6))
     as_cov = np.zeros_like(ay)
@@ -5203,7 +5254,7 @@ def FourthOrderLieMapFromTrackedOrbit(
         reference_beta=reference_beta,
         reference_curvature_per_m=field_curvature,
         longitudinal_component="covariant",
-        maximum_step_m=maximum_step_m,
+        maximum_step_m=min(float(maximum_step_m), 1.0e-3),
         maximum_steps=maximum_steps,
         factorization_tolerance=factorization_tolerance,
         parameter_jacobians=False,

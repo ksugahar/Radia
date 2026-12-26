@@ -657,9 +657,7 @@ def test_rk_orbit_moving_frame_feeds_fourth_order_lie_map(
     assert np.max(np.abs(result.multipole_response[-4:])) < 5e-7
     assert result.field_fit["field_representation"] == "hcurl_vector_potential"
     assert result.field_fit["grid_function_space_order"] == 4
-    assert result.field_fit["reference_curvature_source"] == (
-        "design-orbit-tangent-turning"
-    )
+    assert result.field_fit["reference_curvature_source"] == "fitted-reference-field"
     np.testing.assert_array_equal(
         result.field_fit["reference_curvature_per_m"], 0.0
     )
@@ -1484,15 +1482,6 @@ def test_multipole_map_agrees_with_direct_grid_function_tracking(
     )
     np.testing.assert_allclose(predicted[:4], direct, atol=3e-8, rtol=2e-5)
     assert trajectory.summary.momentum_conservation_applicable
-
-
-def test_cartesian_grid_function_convergence():
-    from pathlib import Path
-    from runpy import run_path
-
-    script = Path(__file__).resolve().parents[1] / "validation_test" / "lie_map_order" / "verify_grid_function.py"
-    namespace = run_path(str(script))
-    namespace["check"]((8, 16, 32), check_map_order=False)
 
 
 def test_cartesian_grid_function_convergence():
