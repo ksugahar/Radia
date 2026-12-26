@@ -2410,12 +2410,15 @@ The prism space contains the gradients of the 15-node functions and has
 two per face, and share the same eight tangential functions on a triangle.
 Tangential components are continuous between cells.
 
-A reader may remove the gradient function of each edge strictly inside a
-non-conducting region. These functions are grad(L_a L_b) on tetrahedra
-and grad(L_a L_b h_k) and grad(L_a h_0 h_1) on prisms. For a discretely
-divergence-free load this leaves B unchanged. When A alone carries the
-eddy current, the reader keeps the gradients on every conductor edge,
-including its surface edges. The reader states its gauge.
+Outside conductors the gradient part of A is undetermined. The reader chooses
+and states a gauge that leaves B unchanged. It may, for example, remove the
+gradient function of each edge strictly inside a non-conducting region:
+grad(L_a L_b) on tetrahedra, and grad(L_a L_b h_k) and grad(L_a h_0 h_1) on
+prisms. A Lagrange multiplier or a consistent singular system is equally
+valid. The load must be discretely divergence-free. When A alone carries the
+eddy current, the gradients on every conductor edge, including its surface
+edges, are part of the solution and stay in the space. Compare B and the
+conductor current density between readers, not A.
 
 The space applies to straight-edged tetrahedra and prisms, including tapered
 prisms. A reader refuses other shapes and curved cells. When the word is
