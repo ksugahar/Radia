@@ -34,6 +34,7 @@ def test_hdiv_host_build_uses_installed_ngsolve_and_exact_pip_cuda(tmp_path, mon
     out = tmp_path / "out"; out.mkdir(); binary = out / "_hdiv_cuda.so"
     cuda_object = out / "cuda.o"
     cuda_object.write_bytes(b"synthetic CUDA object; never linked")
+    monkeypatch.setitem(sys.modules, "nanobind", types.SimpleNamespace(cmake_dir=lambda: str(tmp_path / "nanobind")))
     commands = []
     def execute(command, output, label, recorded):
         recorded.append(list(map(str, command)))
@@ -43,7 +44,7 @@ def test_hdiv_host_build_uses_installed_ngsolve_and_exact_pip_cuda(tmp_path, mon
                 (out / "libradia_hdiv_kernels.a").write_bytes(archive_contents)
     monkeypatch.setattr(b, "execute", execute)
     args = (types.SimpleNamespace(host_compiler=Path("/explicit/g++")), binary,
-            cuda_object, tmp_path / "headers", tmp_path / "toolkit", out, commands)
+            cuda_object, tmp_path / "toolkit", out, commands)
     if archive_contents is None or len(archive_contents) <= 8 or not archive_contents.startswith(b"!<arch>\n"):
         with pytest.raises(RuntimeError, match="archive"):
             b.build_hdiv_host(*args)
@@ -58,6 +59,7 @@ def test_hdiv_host_build_uses_installed_ngsolve_and_exact_pip_cuda(tmp_path, mon
     assert "-DNGSolve_DIR=" + configs["ngsolve-radia"].parent.as_posix() in configure
     assert "-DNetgen_DIR=" + configs["netgen-mesher-radia"].parent.as_posix() in configure
     assert all("-DRADIA_" + name.upper() + "=" + (tmp_path / "pip" / (name + ".so")).as_posix() in configure for name in ("cudart", "cublas", "cusolver", "cufft"))
+    assert "-Dnanobind_DIR=" + (tmp_path / "nanobind").as_posix() in configure
     assert compile_host[-2:] == ["--parallel", "2"]
     assert not any("matlab" in word.lower() or "radia-simulink" in word for command in commands for word in command)
     assert set(json.loads((out / "hdiv-sdk-private.json").read_text())) == {str(p) for p in configs.values()}
@@ -100,18 +102,6 @@ def test_cuda_translation_unit_does_not_pull_fe_or_mex_headers():
             if (p.parent / include).is_file():pending.append(p.parent / include)
     assert len(seen) > 4
     assert not (ROOT / "packages/radia-simulink/native/hdiv_resident_python.cpp").exists()
-
-
-def test_headers_follow_wheel_metadata_layout(tmp_path, monkeypatch):
-    b=builder()
-    sdk=tmp_path/"include/netgen"
-    header=sdk/"pybind11/pybind11.h";header.parent.mkdir(parents=True);header.write_text("fixture")
-    monkeypatch.setitem(sys.modules,"netgen",types.SimpleNamespace(__file__=str(tmp_path/"netgen/__init__.py")))
-    monkeypatch.setitem(sys.modules,"ngsolve",types.SimpleNamespace())
-    checked=[];monkeypatch.setattr(b,"verify_sdk",lambda: checked.append(True))
-    monkeypatch.setattr(b.metadata,"distribution",lambda _:types.SimpleNamespace(files=[header.relative_to(tmp_path)],locate_file=lambda f:tmp_path/f))
-    assert b.headers()==sdk.resolve()
-    assert checked==[True], checked
 
 
 def test_nested_cmake_fragment_is_in_native_source_identity(tmp_path, monkeypatch):

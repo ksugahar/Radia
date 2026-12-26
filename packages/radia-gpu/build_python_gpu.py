@@ -247,9 +247,8 @@ def hdiv_source_hashes():
 
 
 def build_hdiv_host(args, binary, cuda_object, cuda, out, commands):
-    import nanobind
-
     """NGSolve owns host compile definitions/includes/link ABI; nvcc stays separate."""
+    import nanobind
     import shutil
     cmake = shutil.which("cmake")
     if not cmake:

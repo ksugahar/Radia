@@ -144,7 +144,7 @@ def test_shared_source_closure_resolves_without_legacy_search():
     for source in core.iterdir():
         if source.is_file():
             for include in re.findall(r'^#include "([^"\n]+)"', source.read_text(), re.M):
-                assert any((root / include).is_file() for root in (source.parent, ROOT / "src/core")), (source, include)
+                assert any((root / include).is_file() for root in (source.parent, ROOT / "src/core", ROOT / "src/lib")), (source, include)
     native = ROOT / "packages/radia-simulink/native"
     for name in ("radia_cuda_ams.cu", "radia_cuda_csr_pcg.cu"):
         source = native / name
@@ -309,11 +309,14 @@ def test_public_build_receipt_excludes_private_admission_and_commands(tmp_path, 
     monkeypatch.setattr(builder, "admission", lambda *_: {"private_secret": "do-not-publish"})
     monkeypatch.setattr(builder.platform, "system", lambda: "Windows")
     monkeypatch.setattr(builder, "check_toolchain", lambda root, *_: (root / "bin/nvcc.exe", "release 12.8, V12.8.61", "MSVC14.44"))
-    sdk = tmp_path / "sdk"
-    (sdk / "pybind11").mkdir(parents=True)
-    (sdk / "pybind11/header.h").write_text("synthetic header")
+    package = tmp_path / "nanobind"
+    for relative in ("include/nanobind/nanobind.h", "src/nb_combined.cpp", "ext/robin_map/include/tsl/robin_map.h"):
+        (package / relative).parent.mkdir(parents=True, exist_ok=True)
+        (package / relative).write_bytes(b"synthetic binding source")
+    monkeypatch.setitem(sys.modules, "nanobind", SimpleNamespace(__file__=str(package / "__init__.py")))
+    monkeypatch.setattr(builder.metadata, "version", {"nanobind": "3.1.0"}.__getitem__)
+    monkeypatch.setattr(builder, "verify_sdk", lambda: None)
     monkeypatch.setattr(builder, "verify_windows_fork", lambda: {})
-    monkeypatch.setattr(builder, "headers", lambda: sdk)
     monkeypatch.setattr(builder, "cpu_sdk", lambda *_: (ROOT / "src/core", {}))
     def compile_fixture(command, output, label, commands):
         if any(str(item).startswith("-gencode=") for item in command):

@@ -1832,7 +1832,7 @@ def PrepareHDivDeviceSetup(mesh_path, *, backend, label_contract, mesh_check_rec
     Schema ``radia.hdiv-device-setup.v1``: NGSolve reference tables and charge
     geometry for the device Gram, charge map, evaluation map and reference
     mass, plus the NG-assembled source and mean-field vectors. No matrix and
-    no resident GPU object is created; the binding consumers (pybind11 and
+    no resident GPU object is created; the binding consumers (nanobind and
     the plain MEX) build every operator on the device from these arrays.
     Order 0 is conforming RT0 (affine TET, linear consumers only).
     ``curve_order=2`` selects the isoparametric P2 family ``curved-tet``

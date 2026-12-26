@@ -26,7 +26,8 @@ POLICY_LINT_NAMES = {'policy_lint', 'policy lint'}
 COMPACT_TESTS = ['tests/policy', 'tests/test_ci_execution_policy.py', 'tests/test_ams_ci_contract.py']
 SIMULINK_COMPACT = ('tests/test_simulink_release_package.py',
                     'tests/test_matlab_python_parity_manifest.py')
-GPU_COMPACT = ('tests/test_python_gpu_distribution.py', 'tests/test_radia_gpu_contract.py')
+GPU_COMPACT = ('tests/test_python_gpu_distribution.py', 'tests/test_radia_gpu_contract.py',
+               'tests/test_hdiv_gpu_build_contract.py')
 MCP_PREFIX = 'packages/radia-mcp/'
 HEAVY_PROFILES = ('solver-numerics', 'solver-heavy', 'native-smoke', 'native-field', 'ams')
 POLICY_INPUTS = {'tools/policy_lint.py', 'tools/check_public_names.py'}
