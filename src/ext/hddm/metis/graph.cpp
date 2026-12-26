@@ -73,16 +73,18 @@ std::vector<int> partition_graph(const Graph& graph, int parts,
         timing->wait += std::chrono::duration<double>(acquired - start).count();
         timing->work += std::chrono::duration<double>(finished - acquired).count();
     }
-    std::vector<bool> occupied(parts);
+    std::vector<int> remap(parts, -1);
     for (const auto label : labels) {
         if (label < 0 || label >= parts) {
             throw std::runtime_error("graph partition returned an invalid part number");
         }
-        occupied[label] = true;
+        remap[label] = 0;
     }
-    if (std::find(occupied.begin(), occupied.end(), false) != occupied.end()) {
-        throw std::runtime_error("graph partition returned an empty part");
-    }
+    int next = 0;
+    for (auto& part : remap)
+        if (part == 0) part = next++;
+    for (auto& label : labels)
+        label = remap[label];
     return {labels.begin(), labels.end()};
 }
 

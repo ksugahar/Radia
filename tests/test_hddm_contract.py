@@ -124,5 +124,7 @@ def test_stale_form_and_parameter():
     with pytest.raises(ValueError, match="assembled again"):
         solver.Solve(rhs.vec)
     coefficient.Set(4)
+    retained = HDDM(form)
+    del form
     with pytest.raises(RuntimeError, match="residual check"):
-        HDDM(form).Solve(rhs.vec)
+        retained.Solve(rhs.vec)

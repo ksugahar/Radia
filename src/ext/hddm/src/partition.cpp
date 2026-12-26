@@ -213,9 +213,9 @@ std::vector<std::vector<int>> partition(const ElementProblem& p, const Options& 
     const auto class_start = Clock::now();
     std::vector<std::vector<int>> groups;
     collective_phase(communicator, [&] {
-        groups.resize(parts);
+        groups.resize(owners.size());
         const auto chunks = std::min<std::size_t>(executor.workers(), count);
-        std::vector<std::vector<std::vector<int>>> bins(chunks, std::vector<std::vector<int>>(parts));
+        std::vector<std::vector<std::vector<int>>> bins(chunks, std::vector<std::vector<int>>(groups.size()));
         executor.for_each(chunks, [&](std::size_t chunk, std::size_t) {
             for (auto e = std::size_t(count) * chunk / chunks; e < std::size_t(count) * (chunk + 1) / chunks; ++e) {
                 bins[chunk][labels[e]].push_back(static_cast<int>(e));

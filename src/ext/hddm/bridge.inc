@@ -30,7 +30,7 @@ class HDDM {
     radia::hddm::SerialCommunicator communicator;
     std::unique_ptr<radia::hddm::PreparedSolver> prepared;
     Result result;
-    std::weak_ptr<const NGS_Object> original_form;
+    std::shared_ptr<const NGS_Object> original_form;
     size_t assembly_stamp = 0;
     static constexpr double SourceDivergenceLimit = 1e-3;
     double source_divergence = 0;
@@ -178,8 +178,7 @@ public:
         status = "refused";
         reason.clear();
         has_latest_result = false;
-        const auto live_object = original_form.lock();
-        const auto* form = dynamic_cast<const BilinearForm*>(live_object.get());
+        const auto* form = dynamic_cast<const BilinearForm*>(original_form.get());
         if (form && form->GetTimeStamp() != assembly_stamp)
             throw std::invalid_argument("Form was assembled again. Construct HDDM again from the assembled form.");
         if (!rhs.IsComplex() || rhs.Size() != free.size() || rhs.EntrySize() != 2)

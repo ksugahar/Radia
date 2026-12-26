@@ -66,7 +66,7 @@ void split_blocks(const std::vector<Point>& centers, std::vector<int>& order,
 std::vector<int> cap_partition_targets(const std::vector<int>& offsets,
                                        const std::vector<int>& capacities)
 {
-    const int pieces = static_cast<int>(capacities.size());
+    int pieces = static_cast<int>(capacities.size());
     const int parts = offsets.back();
     std::vector<int> targets(pieces);
     int unassigned = parts;
@@ -97,7 +97,7 @@ std::vector<int> spatial_partition(const ElementProblem& p, const BuildRows& bui
     const int requested_per_rank = 1 + (std::max(ranks, 16) - 1) / ranks;
     const int pieces_per_rank = parts >= ranks
         ? std::min(requested_per_rank, parts / ranks) : 1;
-    const int pieces = std::min(parts, pieces_per_rank * ranks);
+    int pieces = std::min(parts, pieces_per_rank * ranks);
     const int blocks = std::max(pieces, std::min(count / 12, 32000));
     const int rank = communicator.rank();
     std::vector<int> piece, block;
@@ -245,6 +245,7 @@ std::vector<int> spatial_partition(const ElementProblem& p, const BuildRows& bui
     const auto refine_start = Clock::now();
     result.coarse_metis_seconds = std::chrono::duration<double>(refine_start - metis_start).count();
     communicator.broadcast_from_leader(piece_by_block);
+    pieces = 1 + *std::max_element(piece_by_block.begin(), piece_by_block.end());
     collective_phase(communicator, [&] {
         executor.for_each_range(piece.size(), 512, [&](auto first_row, auto end_row, auto) {
             for (auto e = first_row; e < end_row; ++e) {
@@ -313,7 +314,7 @@ std::vector<int> spatial_partition(const ElementProblem& p, const BuildRows& bui
             }
             auto local_labels = partition_graph(induced, target - first, local_weights, 100, {}, &timings[group]);
             if (ranks > 1 && target - first > 1) {
-                refine_partition(induced, local_labels, target - first);
+                refine_partition(induced, local_labels, 1 + *std::max_element(local_labels.begin(), local_labels.end()));
             }
             for (std::size_t i = 0; i < local_labels.size(); ++i) {
                 labels[members[group][i]] = first + local_labels[i];
@@ -326,7 +327,14 @@ std::vector<int> spatial_partition(const ElementProblem& p, const BuildRows& bui
             result.partition_metis_work_seconds += timing.work;
         }
         if (ranks == 1) {
-            refine_partition(graph, labels, parts, 4, 4, &executor);
+            std::vector<int> remap(parts, -1);
+            for (int label : labels) remap[label] = 0;
+            int actual_parts = 0;
+            for (auto& mapped : remap)
+                if (mapped == 0) mapped = actual_parts++;
+            for (auto& label : labels) label = remap[label];
+            owners.resize(actual_parts);
+            refine_partition(graph, labels, actual_parts, 4, 4, &executor);
         }
     });
     if (ranks > 1) {

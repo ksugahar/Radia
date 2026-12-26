@@ -104,3 +104,32 @@ def test_heat_and_partition(order):
         a,b = net_totals
         print('total net heat', a, b, 'expected relative <=1e-5', flush=True)
         assert abs(a-b) <= 1e-5*abs(b), (a,b,1e-5)
+
+
+@pytest.mark.parametrize("n, order, edges", [(5, 3, 1000), (4, 0, 60)])
+def test_partition_with_empty_metis_parts(n, order, edges):
+    mesh = layered(n)
+    space = ng.HCurl(mesh, order=order, type1=True, complex=True,
+                     gradientdomains=[int(m != "air") for m in mesh.GetMaterials()])
+    u, v = space.TnT()
+    mu = 4e-7 * math.pi
+    sigma = mesh.MaterialCF({"air": 0, "cond": 5e6})
+    nu = mesh.MaterialCF({"air": 1 / mu, "cond": 1 / (100 * mu)})
+    source = mesh.MaterialCF({"air": (0, 0, 0), "cond": (-ng.y, ng.x, 0)})
+    form = ng.BilinearForm(space)
+    form += (nu * ng.curl(u) * ng.curl(v)
+             + (1e-6 / mu / 1e-4 + 1j * 2 * math.pi * 150e3 * sigma) * u * v) * ng.dx
+    rhs = ng.LinearForm(space)
+    rhs += source * v * ng.dx
+    ng.SetNumThreads(2)
+    with ng.TaskManager():
+        form.Assemble()
+        rhs.Assemble()
+        reference = rhs.vec.CreateVector()
+        reference.data = form.mat.Inverse(space.FreeDofs(), inverse="sparsecholesky") * rhs.vec
+        solver = HDDM(form, EdgesPerSubdomain=edges)
+        actual = solver.Solve(rhs.vec)
+        error = actual.CreateVector()
+        error.data = actual - reference
+        assert ng.Norm(error) <= 1e-5 * ng.Norm(reference)
+        assert solver.TrueResidual <= 1e-8
