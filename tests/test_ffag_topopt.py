@@ -1247,3 +1247,25 @@ def test_fixed_design_orbit_path_never_runs_periodic_orbit_recovery(
     assert [trial.accepted for trial in oracle.map_trust_history]==[
         False,True]
     assert oracle.topology_result.field_correction is None
+
+
+def test_periodic_orbit_resolves_short_magnets():
+    angle = np.pi / 4
+    width = .004
+    u = np.linspace(-1., 1., 20001)[1:-1]
+    strength = angle / (width * np.trapezoid(np.exp(1. - 1. / (1. - u*u)), u))
+
+    def field(points):
+        x, y, _ = points.T
+        phase = ((np.arctan2(y, x) + np.pi / 2) % angle - angle / 2) / width
+        inside = np.abs(phase) < 1.
+        result = np.zeros_like(points)
+        result[inside, 2] = (strength * np.hypot(x[inside], y[inside])
+                             * np.exp(1. - 1. / (1. - phase[inside]**2)))
+        return result
+
+    result = RecoverPeriodicPlanarClosedOrbit(
+        field, magnetic_rigidity=1., cell_angle_rad=angle,
+        initial_radius_m=1., n_segments=128)
+    assert result.periodic_position_residual_m <= 1e-9
+    assert result.periodic_tangent_residual <= 1e-9

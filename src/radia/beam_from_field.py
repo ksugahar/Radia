@@ -45,6 +45,7 @@ def _advance_stations(obj, starts, widths, rigidity):
         derivatives = lorentz(u, state).reshape(-1, 6)
         return (widths[:, None] * derivatives).ravel()
 
+    # Each trajectory ends within its supplied station interval.
     solution = solve_ivp(rhs, (0, 1), starts.ravel(), method="DOP853",
                          t_eval=[1], atol=1e-13, rtol=1e-11)
     if not solution.success:
@@ -71,6 +72,7 @@ def _fit_points(obj, points, normal, rigidity, tolerance):
     chord_lengths = np.linalg.norm(np.diff(points, axis=0), axis=1)
     if np.any(chord_lengths == 0):
         raise ValueError("consecutive orbit points must differ")
+    max_step = float(np.min(chord_lengths))
     total = float(np.sum(chord_lengths))
     along = offsets[1] / chord_lengths[0]
     across = np.cross(normal, along)
@@ -86,7 +88,8 @@ def _fit_points(obj, points, normal, rigidity, tolerance):
         tangent = np.cos(angle) * along + np.sin(angle) * across
         trajectory = _integrate_cartesian_orbit(
             field, np.r_[points[0], tangent], length, rigidity,
-            dense_output=dense_output, rtol=1e-11, atol=1e-13)
+            dense_output=dense_output, max_step=max_step,
+            rtol=1e-11, atol=1e-13)
         if not trajectory.success:
             raise RuntimeError(f"orbit tracking failed: {trajectory.message}")
         return trajectory

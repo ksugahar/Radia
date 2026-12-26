@@ -1458,8 +1458,8 @@ def RecoverPeriodicPlanarClosedOrbit(
             initial.ravel(), max_path,
             rtol=min(1.0e-10, 0.1 * tangent_tolerance),
             atol=min(1.0e-12, 0.1 * position_tolerance),
-            # Bound exit-plane event bracketing independently of output sampling.
-            max_step=radius_guess * theta / 4.0)
+            # Retain the station-scaled bound so stages cannot skip short magnets.
+            max_step=max_path / max(segments, 32))
         terminal = np.empty_like(initial)
         crossings = np.full(len(trial), np.nan)
         pieces = []

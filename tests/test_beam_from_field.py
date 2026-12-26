@@ -111,3 +111,31 @@ def test_periodic_stalled_closure_reports_signed_rigidity():
     field = radia.BackgroundField(lambda point: (0., 0., 0.))
     with pytest.raises(RuntimeError, match="signed magnetic_rigidity=1"):
         beam.PeriodicDesignOrbit(field, 1., np.pi / 4, 1., steps=8)
+
+
+def test_point_fit_resolves_short_magnet_after_straight():
+    from scipy.integrate import quad
+    from radia.beam_from_field import _fit_points
+
+    start, stop = .362, .378
+    width = stop - start
+
+    def field(point):
+        u = (point[0] - start) / width
+        return (0., 0., .18 * u * (1. - u) / width if 0. < u < 1. else 0.)
+
+    def sine(x):
+        u = np.clip((x - start) / width, 0., 1.)
+        return -.03 * u**2 * (3. - 2. * u)
+
+    def slope(x):
+        value = sine(x)
+        return value / np.sqrt(1. - value**2)
+
+    points = np.array([
+        (x, quad(slope, 0., x, points=[start, stop], epsabs=1e-13)[0], 0.)
+        for x in np.linspace(0., 1., 201)
+    ])
+    length, curve = _fit_points(
+        radia.BackgroundField(field), points, np.array([0., 0., 1.]), 1., 1e-7)
+    np.testing.assert_allclose(curve(length)[:3], points[-1], atol=1e-9)
