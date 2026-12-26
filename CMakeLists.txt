@@ -676,10 +676,9 @@ endif()
 
 # Parallelization: NGSolve TaskManager (via ngstd)
 target_link_libraries(peec_matrices PRIVATE ngstd)
-if(WIN32)
-    find_package(Python3 3.12 REQUIRED COMPONENTS Development.SABIModule)
-    target_link_libraries(peec_matrices PRIVATE Python3::SABIModule)
-endif()
+# Supplies the Python headers everywhere and python3.lib on Windows.
+find_package(Python3 3.12 REQUIRED COMPONENTS Development.SABIModule)
+target_link_libraries(peec_matrices PRIVATE Python3::SABIModule)
 target_include_directories(peec_matrices BEFORE PRIVATE ${NGSOLVE_BUNDLED_INC} ${NGSOLVE_COMPAT_INC} ${Netgen_INCLUDE_DIRS} ${NGSolve_INCLUDE_DIRS})
 
 # Compiler-specific flags
@@ -765,12 +764,7 @@ set_target_properties(radia_core PROPERTIES
 )
 add_library(_radia_pybind MODULE ${RADIA_PYBIND_SOURCES})
 set_target_properties(_radia_pybind PROPERTIES PREFIX "" SUFFIX "${RADIA_PYMOD_SUFFIX}")
-if(WIN32)
-    find_package(Python3 3.12 REQUIRED COMPONENTS Development.SABIModule)
-    target_link_libraries(_radia_pybind PRIVATE Python3::SABIModule)
-else()
-    target_include_directories(_radia_pybind PRIVATE ${Python3_INCLUDE_DIRS})
-endif()
+target_link_libraries(_radia_pybind PRIVATE Python3::SABIModule)
 if(RADIA_BUILD_MATLAB_MEX AND NOT NGSOLVE_USE_PYTHON)
     set(RADIA_MATLAB_PYBIND_HEADERS "" CACHE PATH "Isolated pybind11 headers matching the oracle wheel")
     if(NOT EXISTS "${RADIA_MATLAB_PYBIND_HEADERS}/pybind11/pybind11.h"
@@ -918,12 +912,7 @@ target_include_directories(ams PRIVATE
 	${RADIA_AMS_DIR}/include
 )
 
-if(WIN32)
-    find_package(Python3 3.12 REQUIRED COMPONENTS Development.SABIModule)
-    target_link_libraries(ams PRIVATE Python3::SABIModule)
-else()
-    target_include_directories(ams PRIVATE ${Python3_INCLUDE_DIRS})
-endif()
+target_link_libraries(ams PRIVATE Python3::SABIModule)
 
 target_compile_definitions(ams PRIVATE
 	RADIA_AMS_USE_NGSOLVE_TASKMANAGER
@@ -995,12 +984,7 @@ target_include_directories(axifem PRIVATE
 )
 
 # The fork's ngsolve target links its shared nanobind runtime.
-if(WIN32)
-    find_package(Python3 3.12 REQUIRED COMPONENTS Development.SABIModule)
-    target_link_libraries(axifem PRIVATE Python3::SABIModule)
-else()
-    target_include_directories(axifem PRIVATE ${Python3_INCLUDE_DIRS})
-endif()
+target_link_libraries(axifem PRIVATE Python3::SABIModule)
 
 target_compile_definitions(axifem PRIVATE
 	RADIA_AXIFEM_PHASE_2B
