@@ -316,43 +316,6 @@ void RadiaObjectField(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
     radia::matlab::write_row_major(values, out[0]);
 }
 
-void RadiaFieldOnLine(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
-    CheckArity(nrhs, 8, nlhs, 1, "field-on-line arguments do not match the command");
-    auto field = Text(in[2], "field");
-    auto first = FixedRealVector(in[3], 3, "first point");
-    auto last = FixedRealVector(in[4], 3, "last point");
-    if (!AllFinite(first) || !AllFinite(last))
-        BadArgument("line endpoints must be finite");
-
-    const int points = PositiveInteger(in[5], "point count");
-    auto mode = Text(in[6], "argument mode");
-    std::transform(mode.begin(), mode.end(), mode.begin(),
-                   [](unsigned char value) { return static_cast<char>(std::tolower(value)); });
-    const double start = Scalar(in[7], "start");
-    if (mode != "arg" && mode != "noarg")
-        BadArgument("argument mode must be arg or noarg");
-    if (points > INT_MAX / 46 || field.size() > 15)
-        BadArgument("field-on-line request exceeds the native output index range");
-
-    std::lock_guard<std::mutex> guard(registry_mutex);
-    const auto object = CheckedRadiaObject(Handle(in[1]));
-    RadDoubleResultClear();
-    struct ClearResult {
-        ~ClearResult() { RadDoubleResultClear(); }
-    } clear_result;
-    int count = 0;
-    const int status = RadFldLst(nullptr, &count, object.key, field.data(), first.data(),
-                                 last.data(), points, mode.data(), start);
-    if (status > 0 || object.epoch != RadObjectRegistryEpoch() || count <= 0)
-        BadArgument("Radia returned an invalid field-on-line result");
-    int columns = 0, rows = 0;
-    const auto* data = RadDoubleResultView(static_cast<std::uint64_t>(count), &columns, &rows);
-    if (!data || columns <= 0 || rows <= 0 || count % rows != 0 || count / rows != columns)
-        BadArgument("Radia field-on-line result does not match the reported size");
-    out[0] = mxCreateDoubleMatrix(rows, columns, mxREAL);
-    radia::matlab::write_row_major(data, out[0]);
-}
-
 void RadiaObjectDuplicate(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
     CheckArity(nrhs, 3, nlhs, 1, "ObjDpl requires a Radia object handle and an option");
     auto option = Text(in[2], "option");

@@ -99,8 +99,6 @@ int RadFld(double* data, int* count, int source, char* field, double* points, in
 int RadFldBatch(double* b, double* h, int n_points, double* points, int source);
 int RadFldA(double* a, int n_points, double* points, int source);
 int RadFldPhi(double* phi, int n_points, double* points, int source);
-int RadFldLst(double* data, int* count, int source, char* field, double* first,
-              double* last, int points, char* argument, double start);
 int RadObjGeoVol(double* result, int key);
 int RadObjDegFre(int* result, int key);
 int RadObjScaleCur(int key, double scale);

@@ -309,7 +309,7 @@ set(RADIA_CORE_SOURCES
 	${CORE_DIR}/rad_obj_creation.cpp          # Object creation (ObjRecMag, ObjCylMag, etc.)
 	${CORE_DIR}/rad_material_impl.cpp         # Materials (MatLin, MatSatIsoFrm, MatApl, etc.)
 	${CORE_DIR}/rad_transform_impl.cpp        # Transformations (TrfTrsl, TrfRot, etc.)
-	${CORE_DIR}/rad_field_compute.cpp         # Field computation (Fld, FldLst, FldEnr, etc.)
+	${CORE_DIR}/rad_field_compute.cpp         # Field computation (Fld, FldEnr, etc.)
 	${CORE_DIR}/rad_obj_subdivision.cpp       # Legacy Triangle subdivision stubs
 	${CORE_DIR}/rad_point_classify.cpp        # Point classification (inside/outside)
 	${CORE_DIR}/rad_field_unified.cpp         # Unified field computation (inside/outside + batch)

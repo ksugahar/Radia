@@ -299,7 +299,6 @@ constexpr Route radia_routes[] = {
     {"radia.ObjWedge", RadiaWedge},
     {"radia.ObjPyramid", RadiaPyramid},
     {"radia.Fld", RadiaObjectField},
-    {"radia.FldLst", RadiaFieldOnLine},
     {"radia.ObjGeoVol", RadiaObjectVolume},
     {"radia.ObjDegFre", RadiaObjectDegreesOfFreedom},
     {"radia.ObjScaleCur", RadiaObjectScaleCurrent},

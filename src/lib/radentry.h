@@ -847,20 +847,6 @@ EXP int CALL RadFldLenTol(int* n, double AbsVal, double RelVal, double ZeroVal);
 @author O.C.
 */
 
-/** Computes magnetic field created by object obj in np equidistant points along a line segment from P1 to P2; the field component is specified by the id input variable.
-@param B [out] computed field value(s)
-@param nB [out] number of field values computed
-@param obj [in] reference number of the object creating the magnetic field
-@param id [in] string identifying magnetic field components to be computed
-@param P1 [in] array of 3 real numbers specifying cartesian coordinates of an edge point of the line segment
-@param P2 [in] array of 3 real numbers specifying cartesian coordinates of another edge point of the line segment
-@param np [in] number of points where the magnetic field should be calculated
-@param ArgOrNoArg [in] string specifying whether or not to output a longitudinal position for each point where the field is computed ("arg|noarg")
-@param start [in] start value for the longitudinal position
-@return integer error code (0 : no error, >0 : error number, <0 : warning number)
-@author O.C.
-*/
-EXP int CALL RadFldLst(double* B, int* nB, int obj, char* id, double* P1, double* P2, int np, char* ArgOrNoArg, double start);
 
 
 

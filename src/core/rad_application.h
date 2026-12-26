@@ -398,7 +398,6 @@ public:
 	                                 double* points, int container_handle, bool parallel = true,
                                const radThg* retained = nullptr);
 
-	void ComputeField(int ElemKey, char* FieldChar, double* StObsPoi, long lenStObsPoi, double* FiObsPoi, long lenFiObsPoi, int Np, char* ShowArgFlag, double StrtArg);
 	void ComputeField(int ElemKey, char* FieldChar, radTVectorOfVector3d& VectorOfVector3d, radTVectInputCell& VectInputCell);
 	void ComputeField(int ElemKey, char* FieldChar, double** Points, long LenPoints);
 

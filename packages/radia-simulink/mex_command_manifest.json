@@ -1080,13 +1080,6 @@
       "status": "implemented_unverified"
     },
     {
-      "matlab_wrapper": "matlab/+radia/FldLst.m",
-      "native_command": "radia.FldLst",
-      "wave": "W1",
-      "pybind11_oracle_entry": "radia._radia_pybind.FldLst",
-      "status": "implemented_unverified"
-    },
-    {
       "matlab_wrapper": "matlab/+radia/getClusterStrategy.m",
       "native_command": "radia.GetClusterStrategy",
       "wave": "W3",

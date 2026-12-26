@@ -115,7 +115,6 @@ int MatHysSaveState( int, double*, int* );
 int MatHysRestoreState( int, const double*, int );
 int MatHysCommitState( int );
 
-void Field( int, char*, double,double,double, double,double,double, int, char*, double );
 //void FieldArbitraryPointsStruct();
 void FieldArbitraryPointsStruct( int, char* ); //OCTEST18042016
 void FieldArbitraryPointsArray( long, const char*, double**, long );
@@ -1718,15 +1717,6 @@ void MultipoleThresholds(double a0, double a1, double a2, double a3)
 
 //-------------------------------------------------------------------------
 
-void Field(int ElemKey, char* FieldChar, double x1, double y1, double z1,
-		   double x2, double y2, double z2, int Np, char* ShowArgFlag, double StrtArg)
-{
-	double StObsPoi[] = {radCR.Double(x1), radCR.Double(y1), radCR.Double(z1)};
-	double FiObsPoi[] = {radCR.Double(x2), radCR.Double(y2), radCR.Double(z2)};
-	rad.ComputeField(ElemKey, FieldChar, StObsPoi, 3, FiObsPoi, 3, Np, ShowArgFlag, radCR.Double(StrtArg));
-}
-
-//-------------------------------------------------------------------------
 /**
 void FieldArbitraryPointsStruct()
 {

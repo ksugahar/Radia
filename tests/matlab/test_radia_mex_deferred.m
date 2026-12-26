@@ -232,12 +232,6 @@ verifyEqual(testCase, exist("radia.ObjMltExtPgn", "file"), 0);
 verifyEqual(testCase, exist("radia.ObjMltExtRtg", "file"), 0);
 verifyEqual(testCase, exist("radia.ObjMltExtTri", "file"), 0);
 
-points = radia.FldLst(cylinder, "b", [-1, 0, 0], [1, 0, 0], 5);
-pointsWithArg = radia.FldLst(cylinder, "bz", [-1, 0, 0], [1, 0, 0], 5, "arg", 10);
-verifySize(testCase, points, [5, 3]);
-verifySize(testCase, pointsWithArg, [5, 2]);
-verifyTrue(testCase, all(isfinite([points, pointsWithArg]), "all"));
-
 centerField = radia.ObjCenFld(cylinder, "B");
 verifySize(testCase, centerField.center, [1, 3]);
 verifySize(testCase, centerField.field, [1, 3]);

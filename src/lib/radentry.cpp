@@ -117,7 +117,6 @@ void ComputeVectorPotentialBatch( double*, int, double*, int );
 void ComputeVectorPotentialBatchSerial( double*, int, double*, int );
 
 void FieldArbitraryPointsArray( long, const char*, double**, long );
-void Field( int, char*, double,double,double, double,double,double, int, char*, double );
 // FieldEnergy / FieldForceThroughEnergy / FieldTorqueThroughEnergy REMOVED (Phase C, 2026-04-16)
 //void FocusingKickPer( int, double,double,double, double,double,double, double,int, double,double,double, double,int,double,int, const char*, int,int,double,double );
 void FocusingKickPer( int, double,double,double, double,double,double, double,double, double,double,double, double,int,double,int, const char*, int,int,double,double, const char*, double, const char* ); //OC03112019
@@ -986,24 +985,6 @@ int CALL RadFld(double* pB, int* pNb, int Obj, char* ID, double* pCoord, int Np)
 // RadFldEnr / RadFldEnrFrc / RadFldEnrTrq (energy-based API) REMOVED (Phase C, 2026-04-16)
 
 //-------------------------------------------------------------------------
-
-int CALL RadFldLst(double* pF, int* pNf, int Obj, char* id, double* P1, double* P2, int np, char* ArgOrNoArg, double Strt)
-{
-	Field(Obj, id, P1[0], P1[1], P1[2], P2[0], P2[1], P2[2], np, ArgOrNoArg, Strt);
-
-	int ErrStat = ioBuffer.OutErrorStatus();
-	if(ErrStat > 0) return ErrStat;
-
-	int Dims[20];
-	int NumDims;
-	ioBuffer.OutMultiDimArrayOfDouble(pF, Dims, NumDims);
-
-	int TotLen = 1;
-	for(int k=0; k<NumDims; k++) TotLen *= Dims[k];
-	*pNf = TotLen;
-	return ErrStat;
-}
-
 
 //-------------------------------------------------------------------------
 
