@@ -93,16 +93,16 @@ def test_initial_strain(name, value):
 ])
 def test_space(kind, plane):
     stage, _, _ = strain_record()
+    set_space(stage, kind, plane)
+    validate_laws(round_trip(stage))
+
+
+def set_space(stage, kind, plane=None):
     space = stage.GetDefaultPrim()
     space.AddAppliedSchema("ModelSpaceAPI")
     space.GetAttribute("space:kind").Set(kind)
     if plane is not None:
         space.GetAttribute("space:planeFormulation").Set(plane)
-    if plane == "plane_stress":
-        with pytest.raises(ValueError, match="space:planeFormulation"):
-            validate_laws(stage)
-    else:
-        validate_laws(round_trip(stage))
 
 
 @pytest.mark.parametrize("imported", [False, True])
@@ -180,16 +180,108 @@ def test_reference_energy():
     force = (lam / 2 + mu) * s * (s**2 - 1)
     assert (force[1] - force[0]) / (2 * step) == pytest.approx(0., abs=1e-8)
 
-@pytest.mark.parametrize("rule,space", [
-    ("edge_midpoints", "planar"), ("fourteen_point", "three_dimensional"),
+
+@pytest.mark.parametrize("kind,plane,rule,element,finite_strain,rejection", [
+    ("planar", "plane_stress", "edge_midpoints", "tri6", True, None),
+    ("planar", "plane_strain", "edge_midpoints", "tri6", True, None),
+    ("planar", "plane_strain", "edge_midpoints", "tri6", False, "expected plane_stress"),
+    ("axisymmetric", None, "edge_midpoints", "tri6", True, "expected planar"),
+    ("three_dimensional", None, "edge_midpoints", "tri6", True, "expected planar"),
+    ("three_dimensional", None, "fourteen_point", "hex20", True, "incompatible"),
+    ("planar", "plane_stress", "edge_midpoints", "quad8", True, "expected tri6"),
+    ("planar", "plane_stress", "edge_midpoints", "tri6", True, "isotropic elasticity"),
 ])
-def test_small_strain_quadrature_is_incompatible(rule, space):
+def test_finite_strain_stiffness_rule(kind, plane, rule, element, finite_strain, rejection):
     stage, field, _ = strain_record()
-    model = stage.GetDefaultPrim()
-    model.ApplyAPI("ModelSpaceAPI")
-    model.GetAttribute("space:kind").Set(space)
-    if space == "planar":
-        model.GetAttribute("space:planeFormulation").Set("plane_strain")
+    set_space(stage, kind, plane)
+    if not finite_strain:
+        field.GetAttribute(LAW).Block()
     field.GetAttribute("field:stiffnessQuadrature").Set(rule)
-    with pytest.raises(ValueError, match="field:stiffnessQuadrature.*small-strain"):
-        validate_laws(round_trip(stage))
+    body = stage.DefinePrim("/Model/Body")
+    field.GetRelationship("field:bodies").SetTargets([body.GetPath()])
+    api(stage, "Binding", "GeometryBindingAPI", [("geometry:elementKind", element)],
+        targets=[("geometry:body", [body.GetPath()])])
+    if kind == "planar":
+        api(stage, "SolidRegion", "RegionAPI", [("region:thickness", .2)],
+            targets=[("region:material", ["/Model/Mat"])] if rejection == "isotropic elasticity" else [])
+    if rejection == "isotropic elasticity":
+        api(stage, "Mat", "MaterialAPI")
+        api(stage, "Mat", "ElasticMaterialAPI",
+            [("elastic:stiffnessTensor", np.eye(6).ravel().tolist())])
+    stage = round_trip(stage)
+    if rejection:
+        with pytest.raises(ValueError, match="field:stiffnessQuadrature.*" + rejection):
+            validate_laws(stage)
+    else:
+        validate_laws(stage)
+
+
+@pytest.mark.parametrize("isotropic", [True, False])
+def test_plane_stress_condensation(isotropic):
+    # Engineering shear strains, ordered as (11, 22, 12, 33, 13, 23).
+    lam, mu = 4., 3.
+    trace = np.array([1., 1., 0., 1., 0., 0.])
+    stiffness = np.diag([2*mu, 2*mu, mu, 2*mu, mu, mu]) + lam * np.outer(trace, trace)
+    if not isotropic:
+        coupling = np.array([1., 2., 3., 4., 5., 6.]) / 4
+        stiffness += np.outer(coupling, coupling)
+    in_plane = np.array([.12, -.045, .08])
+    elimination = np.linalg.solve(stiffness[3:, 3:], stiffness[3:, :3])
+    condensed = stiffness[:3, :3] - stiffness[:3, 3:] @ elimination
+    out_of_plane = -elimination @ in_plane
+    if isotropic:
+        nu = lam / (2 * (lam + mu))
+        expected = -nu / (1 - nu) * sum(in_plane[:2])
+        np.testing.assert_allclose(out_of_plane, [expected, 0., 0.], atol=1e-14)
+        out_of_plane = [expected, 0., 0.]
+    else:
+        assert np.all(np.abs(out_of_plane) > 1e-3)
+    stress = stiffness @ np.r_[in_plane, out_of_plane]
+    np.testing.assert_allclose(stress[:3], condensed @ in_plane, atol=1e-14)
+    np.testing.assert_allclose(stress[3:], 0., atol=1e-14)
+
+
+def test_curved_triangle_edge_midpoint_force_is_energy_gradient():
+    nodes = np.array([[0., 0.], [1., 0.], [0., 1.],
+                      [.5, -.08], [.56, .56], [-.04, .5]])
+    displacement = np.array([[.01, -.03], [.06, .02], [-.03, .04],
+                             [.01, -.01], [.04, .02], [-.05, .02]])
+    gradients = []
+    weights = []
+    barycentric_gradients = np.array([[-1., -1.], [1., 0.], [0., 1.]])
+    for point in ([.5, .5, 0.], [0., .5, .5], [.5, 0., .5]):
+        derivatives = [(4*b - 1) * g for b, g in zip(point, barycentric_gradients)]
+        for i, j in ((0, 1), (1, 2), (2, 0)):
+            derivatives.append(4 * (point[i] * barycentric_gradients[j]
+                                    + point[j] * barycentric_gradients[i]))
+        derivatives = np.array(derivatives)
+        jacobian = nodes.T @ derivatives
+        gradients.append(np.linalg.solve(jacobian.T, derivatives.T).T)
+        weights.append(.2 * np.linalg.det(jacobian) / 6)
+    assert min(weights) > 0 and np.ptp(weights) > 1e-3
+
+    mu, nu = 3., .25
+    lam_ps = 2 * mu * nu / (1 - nu)
+    identity = np.eye(2)
+
+    def energy(values):
+        total = 0.
+        for gradient, weight in zip(gradients, weights):
+            deformation = identity + values.T @ gradient
+            strain = (deformation.T @ deformation - identity) / 2
+            total += weight * (mu * np.sum(strain**2) + lam_ps * np.trace(strain)**2 / 2)
+        return total
+
+    force = np.zeros_like(displacement)
+    for gradient, weight in zip(gradients, weights):
+        deformation = identity + displacement.T @ gradient
+        strain = (deformation.T @ deformation - identity) / 2
+        stress = 2 * mu * strain + lam_ps * np.trace(strain) * identity
+        force += weight * gradient @ (deformation @ stress).T
+    numerical = np.empty_like(force)
+    step = 1e-6
+    for index in np.ndindex(force.shape):
+        increment = np.zeros_like(displacement)
+        increment[index] = step
+        numerical[index] = (energy(displacement + increment) - energy(displacement - increment)) / (2 * step)
+    np.testing.assert_allclose(force, numerical, rtol=1e-7, atol=1e-9)

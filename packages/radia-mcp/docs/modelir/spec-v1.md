@@ -2452,8 +2452,10 @@ one third of the reference triangle area by the Jacobian determinant and
 evaluate the stiffness using the geometry at that point. This gives the
 exact stiffness on a straight triangle. On a curved triangle it is an
 approximation. The reader states its own rule for the thermal strain load
-and refuses temperature-dependent or anisotropic elasticity, plane strain,
-and axisymmetric elasticity with this quadrature.
+and refuses temperature-dependent or anisotropic elasticity with this
+quadrature. Small-strain elastic fields use it only in plane stress. The
+Green–Lagrange linear law uses it in plane stress or plane strain as
+described below.
 
 From ModelIR 1.2.0, `field:stiffnessQuadrature = fourteen_point` integrates
 the small-strain stiffness Bᵀ C B of three-dimensional elastic fields on
@@ -2866,7 +2868,8 @@ convention for reproducing a calculation, with no status as a physical law.
 The choice is independent of the
 time integration scheme and `field:massQuadrature`. It is incompatible
 with `field:inertia = neglected`. Initial acceleration from equilibrium
-uses the same measure. Without the token, the reader states its choice.
+uses the same measure. In plane stress, only `reference` is allowed.
+Without the token, the reader states its choice within these restrictions.
 
 From ModelIR 1.2.0, a transient elastic study can state
 `study:prescribedNodeInertia` as `consistent` or `omitted`. Let f be the free
@@ -2886,14 +2889,28 @@ study kinds and when every elastic field of the study has
 Load definitions independently specify whether traction or
 pressure follows deformation. When stated, `field:stiffnessQuadrature`
 selects the points on the undeformed element for both S : δE and its
-consistent tangent. The small-strain rules `edge_midpoints` and
-`fourteen_point` are refused with this finite-strain law.
+consistent tangent, including its geometric term. The `edge_midpoints`
+rule applies to planar isotropic elastic fields in plane stress or plane
+strain on straight or curved six-node triangles. Each reference edge
+midpoint has weight 1/6 times the local Jacobian determinant of the
+undeformed element and its undeformed thickness. The law refuses
+`fourteen_point`.
 
-The law applies in three dimensions, plane strain and axisymmetry without
+The law applies in three dimensions, plane stress, plane strain and axisymmetry without
 swirl. In axisymmetry \(F_\theta=1+u_r/r\) and
 \(E_\theta=u_r/r+(u_r/r)^2/2\), with weight \(2\pi r\) for undeformed
 radius \(r\). On the axis \(u_r=0\) and \(u_r/r\) tends to \(du_r/dr\).
-Thermal strain and plane stress with this law are undefined. Shells, plates,
+In plane stress the in-plane deformation gradient determines the in-plane
+Green–Lagrange strain. Set \(S_{33}=S_{13}=S_{23}=0\) and condense the
+stated three-dimensional stiffness on \(E_{33}, E_{13}, E_{23}\).
+The in-plane stress is \(S_{\parallel}=C_{\mathrm{ps}}:E_{\parallel}\),
+where \(C_{\mathrm{ps}}\) is the condensed stiffness. For isotropy it
+is the usual plane-stress stiffness and
+\(E_{33}=-\nu(E_{11}+E_{22})/(1-\nu)\). Integrate over the undeformed
+area times the authored undeformed thickness throughout equilibrium.
+Prony materials are excluded in plane stress.
+
+Thermal strain with this law is undefined. Shells, plates,
 initial strain, initial stress and combinations with hyperelasticity,
 plasticity or creep are excluded. For a Prony material, the same hereditary
 update uses \(S_0=C:E\) and the ordinary trace of \(E\) in the undeformed
@@ -2908,7 +2925,9 @@ applies to its base study. The eigenfrequency study must state
 `study:linearizationStrainMeasure = green_lagrange`, which uses the same
 energy. `small_strain_deformed_geometry` is incompatible.
 
-A reader requires \(\det F>0\) at its evaluation points. The law softens
+At its evaluation points a reader requires \(\det F>0\). In plane stress
+this check requires both \(\det F_{\parallel}>0\) and \(1+2E_{33}>0\).
+The law softens
 in compression. Under uniaxial strain the force has zero slope at stretch
 \(1/\sqrt{3}\), a property of the law.
 

@@ -10,7 +10,7 @@ from radia_mcp.modelir.laws import validate_laws
 from radia_mcp.modelir.names import scan_names
 from radia_mcp.modelir.prony_laws import hereditary_increment, relaxation_modulus
 from test_modelir_acoustic_laws import api, round_trip
-from test_modelir_finite_strain import strain_record
+from test_modelir_finite_strain import set_space, strain_record
 
 
 HEREDITARY = "study:hereditaryIntegration"
@@ -31,6 +31,16 @@ def solid_record():
 def add_prony(material):
     material.GetAttribute("prony:deviatoricRatios").Set([.2, .35])
     material.GetAttribute("prony:deviatoricTimes").Set([.5, 2.])
+
+
+def test_plane_stress_refuses_prony():
+    stage, _, study, material = solid_record()
+    study.GetAttribute("study:kind").Set("transient")
+    set_space(stage, "planar", "plane_stress")
+    validate_laws(round_trip(stage))
+    add_prony(material)
+    with pytest.raises(ValueError, match="prony:deviatoricRatios.*plane stress"):
+        validate_laws(round_trip(stage))
 
 
 def assert_version_gate(stage, name):
@@ -145,6 +155,18 @@ def test_short_time_limit():
 
 
 DENSITY = "study:inertiaDensityMeasure"
+
+
+def test_plane_stress_uses_reference_inertia_density():
+    stage, _, study, _ = solid_record()
+    set_space(stage, "planar", "plane_stress")
+    study.GetAttribute("study:kind").Set("transient")
+    measure = study.GetAttribute(DENSITY)
+    measure.Set("reference")
+    validate_laws(round_trip(stage))
+    measure.Set("reference_over_volume_ratio")
+    with pytest.raises(ValueError, match=DENSITY + ".*requires reference"):
+        validate_laws(round_trip(stage))
 
 
 def test_inertia_density_record():

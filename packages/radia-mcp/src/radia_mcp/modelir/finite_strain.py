@@ -21,7 +21,7 @@ def validate_finite_strain(stage):
             _fail(field, name, f"got formulation {formulation!r}, expected elastic on FieldAPI")
 
         quadrature = "field:stiffnessQuadrature"
-        if _value(field, quadrature) in ("edge_midpoints", "fourteen_point"):
+        if _value(field, quadrature) == "fourteen_point":
             _fail(field, quadrature, f"small-strain rule is incompatible with {name}")
 
         space = _model_space(field)
@@ -29,8 +29,9 @@ def validate_finite_strain(stage):
         if kind not in (None, "three_dimensional", "planar", "axisymmetric"):
             _fail(space, "space:kind", f"got {kind!r}, expected three_dimensional, planar or axisymmetric for {name}")
         plane = _value(space, "space:planeFormulation")
-        if kind == "planar" and plane not in (None, "plane_strain"):
-            _fail(space, "space:planeFormulation", f"got {plane!r}, expected plane_strain for {name}")
+        if kind == "planar" and plane not in (None, "plane_strain", "plane_stress"):
+            _fail(space, "space:planeFormulation", f"got {plane!r}, expected plane_strain or plane_stress for {name}")
+        plane_stress = kind == "planar" and plane == "plane_stress"
 
         regions = _targets(field, "field:regions")
         materials = []
@@ -38,7 +39,11 @@ def validate_finite_strain(stage):
             if region.HasAPI("RegionAPI") and (not regions or region.GetPath() in regions):
                 _validate_strain_region(stage, region, name)
                 materials.extend(_prim(stage, link) for link in _targets(region, "region:material"))
-        shifted = any(_value(material, "prony:shiftLaw") not in (None, "none")
+        if plane_stress:
+            for material in materials:
+                if _value(material, "prony:deviatoricRatios") is not None:
+                    _fail(material, "prony:deviatoricRatios", f"Prony material is incompatible with plane stress for {name}")
+        shifted = not plane_stress and any(_value(material, "prony:shiftLaw") not in (None, "none")
                       for material in materials)
         allow_temperature = shifted and not any(_has_expansion(material) for material in materials)
         _validate_strain_studies(stage, prims, field, name, allow_temperature)

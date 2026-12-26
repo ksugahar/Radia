@@ -238,6 +238,11 @@ def _inertia_density_measure(stage, study, fields):
     for field in _elastic_study_fields(stage, study, fields, name):
         if _value(field, "field:finiteStrainLaw") != "green_lagrange_linear":
             _fail(field, name, "requires field:finiteStrainLaw green_lagrange_linear")
+        space = _model_space(field)
+        if (_value(study, name) == "reference_over_volume_ratio"
+                and _value(space, "space:kind") == "planar"
+                and _value(space, "space:planeFormulation") == "plane_stress"):
+            _fail(study, name, "requires reference for finite-strain plane stress")
         if _value(field, "field:inertia") == "neglected":
             _fail(field, name, "requires inertia")
 

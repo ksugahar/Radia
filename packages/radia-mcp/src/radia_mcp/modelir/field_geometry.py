@@ -263,8 +263,11 @@ def _validate_quadrature(field, study_kinds, materials, prims):
             if space not in (None, "planar"):
                 _fail(field, name, f"got space {space!r}; expected planar")
             plane = _value(model_space, "space:planeFormulation")
-            if formulation in elastic and plane not in (None, "plane_stress"):
-                _fail(field, name, f"got plane formulation {plane!r}; expected plane_stress")
+            allowed_planes = ("plane_stress",)
+            if _value(field, "field:finiteStrainLaw") == "green_lagrange_linear":
+                allowed_planes += ("plane_strain",)
+            if formulation in elastic and plane is not None and plane not in allowed_planes:
+                _fail(field, name, f"got plane formulation {plane!r}; expected {' or '.join(allowed_planes)}")
             continue
         if name == "field:stiffnessQuadrature" and rule == "fourteen_point":
             if formulation not in (None, *FORMULATIONS_BY_PHYSICS["elasticity"]):
