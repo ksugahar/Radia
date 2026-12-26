@@ -237,20 +237,26 @@ def test_invalid_input_is_refused():
         pm.tet_inductance(TET, np.array([[0, 1, 2, 4]], dtype=np.int32), coef, dof, 4)
     with pytest.raises(ValueError, match="out of range"):
         pm.tet_inductance(TET, tets, coef, np.array([[0, 1, 2, 9]], dtype=np.int32), 4)
+    from netgen.occ import Box, Glue, OCCGeometry, X
+
+    left = Box((R0 - 1e-3, 0, 0), (R0, 1e-3, 1e-3))
+    right = Box((R0, 0, 0), (R0 + 1e-3, 1e-3, 1e-3))
+    left.faces.Max(X).name = "cut"
+    right.faces.Min(X).name = "cut"
+    mesh = ng.Mesh(OCCGeometry(Glue([left, right])).GenerateMesh(maxh=4e-3))
     with pytest.raises(ValueError, match="cut surface"):
-        SolveTetrahedralPEEC(ring_mesh(4e-3), SIGMA, 100.0, "missing")
+        SolveTetrahedralPEEC(mesh, SIGMA, 100.0, "missing")
     with pytest.raises(ValueError, match="operator must be"):
-        SolveTetrahedralPEEC(ring_mesh(4e-3), SIGMA, 100.0, "cut", operator="sparse")
+        SolveTetrahedralPEEC(mesh, SIGMA, 100.0, "cut", operator="sparse")
     for bad in (-SIGMA, 0.0, float("nan"), ng.IfPos(ng.x - R0, -SIGMA, SIGMA)):
         with pytest.raises(ValueError, match="sigma must be"):
-            SolveTetrahedralPEEC(ring_mesh(4e-3), bad, 100.0, "cut")
-    curved = ring_mesh(4e-3)
-    curved.Curve(2)
+            SolveTetrahedralPEEC(mesh, bad, 100.0, "cut")
+    mesh.Curve(2)
     with pytest.raises(ValueError, match="curved"):
-        SolveTetrahedralPEEC(curved, SIGMA, 100.0, "cut")
-    from netgen.occ import Box, Glue, OCCGeometry, X
+        SolveTetrahedralPEEC(mesh, SIGMA, 100.0, "cut")
+
     a, b = Box((0, 0, 0), (1e-3, 1e-3, 1e-3)), Box((3e-3, 0, 0), (4e-3, 1e-3, 1e-3))
     a.faces.Min(X).name = "cut"
-    two = ng.Mesh(OCCGeometry(Glue([a, b])).GenerateMesh(maxh=5e-4))
+    two = ng.Mesh(OCCGeometry(Glue([a, b])).GenerateMesh(maxh=4e-3))
     with pytest.raises(ValueError, match="face-connected bodies"):
         SolveTetrahedralPEEC(two, SIGMA, 100.0, "cut")
