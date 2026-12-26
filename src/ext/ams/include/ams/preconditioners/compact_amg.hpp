@@ -31,6 +31,7 @@
 #include <random>
 #include <algorithm>
 #include <stdexcept>
+#include <exception>
 #include <iostream>
 #include <atomic>
 #include <array>
@@ -39,20 +40,48 @@
 
 namespace ngla {
 
-template<class Indices, class Values>
-inline void ValidateAMGSmootherRow(int row, const Indices& indices, const Values& values) {
-    double diagonal = 0;
-    bool coupled = false;
-    for (size_t i = 0; i < indices.Size(); ++i) {
-        const double value = values[i];
-        // Inspect the exponent even in builds that assume finite FP operands.
-        if ((std::bit_cast<uint64_t>(value) & 0x7ff0000000000000ULL) == 0x7ff0000000000000ULL)
-            throw std::runtime_error("Nonfinite AMS smoother coefficient at row " + std::to_string(row));
-        if (indices[i] == row) diagonal = value;
-        else coupled |= value != 0;
+inline bool FiniteAMGCoefficient(double value) {
+    // Inspect the exponent even when the compiler assumes finite operands.
+    return (std::bit_cast<uint64_t>(value) & 0x7ff0000000000000ULL) != 0x7ff0000000000000ULL;
+}
+
+inline int CheckedAMSHeight(size_t height) {
+    if (height >= size_t(std::numeric_limits<int>::max()))
+        throw std::overflow_error("AMS graph height exceeds the CSR offset limit");
+    return static_cast<int>(height);
+}
+
+inline void ValidateAMSMatrix(const SparseMatrix<double>& A, const BitArray* free = nullptr) {
+    double scale = 0, suspect = 0;
+    size_t suspect_row = 0;
+    for (size_t row = 0; row < A.Height(); ++row) {
+        auto cols = A.GetRowIndices(row);
+        auto vals = A.GetRowValues(row);
+        double diagonal = 0, largest = 0;
+        for (size_t j = 0; j < cols.Size(); ++j) {
+            const double value = vals[j];
+            if (!FiniteAMGCoefficient(value))
+                throw std::runtime_error("Nonfinite AMS matrix coefficient at row " + std::to_string(row));
+            largest = std::max(largest, std::abs(value));
+            if (cols[j] == row) diagonal = value;
+        }
+        scale = std::max(scale, largest);
+        if ((!free || free->Test(row)) && diagonal <= 0 && largest > suspect) {
+            suspect = largest;
+            suspect_row = row;
+        }
     }
-    if (diagonal < 0 || (diagonal == 0 && coupled))
-        throw std::runtime_error("Invalid AMS smoother diagonal at row " + std::to_string(row));
+    // A Galerkin cancellation can leave a row at the scale of a few rounding errors.
+    constexpr double rounding = 8 * std::numeric_limits<double>::epsilon();
+    if (suspect > rounding * scale)
+        throw std::runtime_error("Invalid AMS smoother diagonal at row " + std::to_string(suspect_row));
+}
+
+template<class Values>
+inline double AMSNonpositiveRowNorm(const Values& values) {
+    double norm = 0;
+    for (size_t j = 0; j < values.Size(); ++j) norm += std::abs(values[j]);
+    return norm;
 }
 
 // Keep NGSolve's sparse factorization, but visit its solve blocks in a fixed
@@ -477,7 +506,8 @@ private:
     }
 
     void BuildBegin() {
-        CheckGraphHeight(mat_->Height());
+        CheckedAMSHeight(mat_->Height());
+        ValidateAMSMatrix(*mat_, freedofs_.get());
         levels_.clear();
         setup_workers_ = 0;
         // Level 0: finest level
@@ -609,6 +639,7 @@ private:
             for (int i = 0; i < cur.ndof; i++) if (cf_marker[i] == 1) id[i] = c++;
             next_lev.order.resize(cur.order.size());
             for (size_t b = 0; b < cur.order.size(); b++) for (int i : cur.order[b]) if (id[i] >= 0) next_lev.order[b].push_back(id[i]);
+            ValidateAMSMatrix(*next_lev.A);
             ComputeL1Norms(*next_lev.A, next_lev.l1_norms);
             AllocWorkVectors(next_lev);
             phase(5);
@@ -651,6 +682,7 @@ public:
 #ifndef RADIA_AMS_SERIAL_AMS_SETUP
         ngcore::RegionTaskManager tasks;
 #endif
+        ValidateAMSMatrix(*mat, freedofs_.get());
         auto& fine = levels_[0];
         // fine.A carries the previous matrix pattern (a BC-modified copy or
         // the previous matrix itself).
@@ -676,6 +708,7 @@ public:
             } else {
                 in_place_products_++;
             }
+            ValidateAMSMatrix(*next.A);
             ComputeL1Norms(*next.A, next.l1_norms);
             if (!next.gs.empty()) BuildLevelBlocks(next);
         }
@@ -706,6 +739,7 @@ public:
         for (size_t l = 0; l < levels_.size(); l++) {
             auto& lev = levels_[l];
             const auto rows = FlaggedRows(flags);
+            ValidateAMSMatrix(*lev.A);
             RefreshRowNorms(lev, rows);
             if (!rows.empty() && !lev.gs.empty()) BuildLevelBlocks(lev);
             if (l + 1 == levels_.size()) { coarsest_changed = !rows.empty(); break; }
@@ -835,7 +869,7 @@ public:
     }
 
     void MultTrans(const BaseVector& b, BaseVector& x) const override {
-        Mult(b, x);  // Symmetric preconditioner with l1-GS (forward pre, backward post)
+        Mult(b, x);  // The V-cycle is symmetric.
     }
 
     /// Dual Mult: apply AMG V-cycle to two RHS simultaneously with fused SpMV.
@@ -1220,7 +1254,7 @@ private:
     }
 
     // =====================================================================
-    // Classical Direct Interpolation
+    // Extended+i interpolation
     // =====================================================================
 
     // Extended+i interpolation (doi:10.1002/nla.559), at most 4 entries per row, row sum kept.
@@ -1241,13 +1275,22 @@ private:
         ParallelForRange(n, [&](IntRange range) {
             static thread_local std::vector<int> pos, cand;
             static thread_local std::vector<double> w;
-            pos.assign(n, -1);
+            pos.resize(n, -1);
+            struct ResetMarks {
+                std::vector<int>& pos;
+                const std::vector<int>& cand;
+                int exceptions = std::uncaught_exceptions();
+                ~ResetMarks() {
+                    if (std::uncaught_exceptions() > exceptions)
+                        for (int c : cand) pos[c] = -1;
+                }
+            } reset{pos, cand};
             for (auto ii : range) {
                 const int i = int(ii);
                 if (cf[i] == 1) { cnt[i] = 1; pc[size_t(i) * K] = coarse[i]; pv[size_t(i) * K] = 1.0; continue; }
                 auto cols = A.GetRowIndices(i); auto vals = A.GetRowValues(i); const size_t base = A.First(i);
                 cand.clear();
-                auto add = [&](int c) { if (pos[c] < 0) { pos[c] = int(cand.size()); cand.push_back(c); } };
+                auto add = [&](int c) { if (pos[c] < 0) { cand.push_back(c); pos[c] = int(cand.size() - 1); } };
                 for (int j = 0; j < cols.Size(); j++) if (strong[base + j]) {
                     const int k = cols[j];
                     if (cf[k] == 1) add(k);
@@ -1334,8 +1377,8 @@ private:
                 g.off.push_back(g.col.size());
                 for (int k = 0; k < cols.Size(); k++) if (vals[k] != 0 && owner[cols[k]] != int(b)) { g.col.push_back(cols[k]); g.val.push_back(vals[k]); o += std::abs(vals[k]); }
                 g.in.push_back(g.col.size());
-                ValidateAMGSmootherRow(i, cols, vals);
                 double l1 = d + 0.5 * o; if (l1 <= 4. / 3. * d) l1 = d;
+                if (d <= 0) l1 = AMSNonpositiveRowNorm(vals);
                 g.d.push_back(d); g.dinv.push_back(l1 > 0 ? 1 / l1 : 1.0);
             }
             g.z1.resize(g.row.size()); g.z2.resize(g.row.size());
@@ -1432,21 +1475,6 @@ private:
         });
     }
 
-    /// Copy BaseVector data via FlatVector
-    static void CopyVector(const BaseVector& src, BaseVector& dst) {
-        auto fv_s = src.FVDouble();
-        auto fv_d = dst.FVDouble();
-        ParallelFor(fv_s.Size(), [&](size_t i) { fv_d[i] = fv_s[i]; });
-    }
-
-    /// res = b - A x in one pass over the rows (no separate copy of b).
-    static void ResidualInto(const SparseMatrix<double>& A, const BaseVector& b,
-                             const BaseVector& x, BaseVector& res) {
-        ResidualWithValues(A, nullptr, b, x, res);
-    }
-
-    /// Level residual; with mixed precision A's values come from the level's
-    /// float32 mirror (vectors and accumulation stay double).
     static bool HasCoarseSolve(const Level& lev) { return lev.inv || !lev.dense_inv.empty(); }
 
     /// Factor the coarsest level: a dense inverse for a lean coarsest level of
@@ -1710,6 +1738,8 @@ private:
         }
     }
 
+    /// Level residual; with mixed precision A's values come from the level's
+    /// float32 mirror (vectors and accumulation stay double).
     void LevelResidual(const Level& lev, const BaseVector& b, const BaseVector& x,
                        BaseVector& res) const {
         ResidualWithValues(*lev.A, mixed_precision_ ? lev.values_f.data() : nullptr, b, x, res);
@@ -1771,7 +1801,7 @@ private:
             stamp=end;
         };
         const auto& A = *levels_.front().A;
-        const int n = A.Height();
+        const int n = CheckedAMSHeight(A.Height());
         std::vector<std::array<double,3>> strongest(n);
         struct Link { int a,b; double weight; };
         std::vector<Link> links;

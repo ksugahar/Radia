@@ -108,9 +108,10 @@ def test_complex_block_sweeps_are_symmetric(cycle, sweeps):
     np.testing.assert_allclose(bv @ pav, av @ pbv, rtol=1e-11, atol=1e-11)
 
 @pytest.mark.parametrize("bad", [float("nan"), float("inf"), 0.0])
-def test_amg_rejects_invalid_coupled_row(bad):
+@pytest.mark.parametrize("min_coarse", [10, 300])
+def test_amg_rejects_invalid_coupled_row(bad, min_coarse):
     """Guards: Invalid smoother coefficients fail at the offending row.
-    Assumes: The tridiagonal problem builds a nonterminal AMG level.
+    Assumes: The two coarse-size limits exercise multilevel and terminal AMG.
     """
     SetNumThreads(2)
     n = 257
@@ -122,12 +123,13 @@ def test_amg_rejects_invalid_coupled_row(bad):
         np.r_[diagonal, -np.ones(2 * (n - 1))].tolist(), n, n,
     )
     with pytest.raises(RuntimeError, match="row 5"):
-        ams.AMGPreconditioner(matrix, min_coarse=10)
+        ams.AMGPreconditioner(matrix, min_coarse=min_coarse)
 
 
-def test_reused_hierarchy_recovers_after_failed_update():
+@pytest.mark.parametrize("bad_entry", ["negative diagonal", "NaN diagonal", "NaN coupling"])
+def test_reused_hierarchy_recovers_after_failed_update(bad_entry):
     """Guards: A failed in-place update forces a full rebuild on retry.
-    Assumes: Negating the positive operator fails while building its auxiliary hierarchy.
+    Assumes: The assembled matrix has a free row with both diagonal and off-diagonal entries.
     """
     from ngsolve import BilinearForm, HCurl, curl, dx
     from ngsolve.meshes import MakeStructured3DMesh
@@ -138,14 +140,35 @@ def test_reused_hierarchy_recovers_after_failed_update():
     u, v = space.TnT()
     with TaskManager():
         initial = BilinearForm((curl(u) * curl(v) + u * v) * dx).Assemble()
-        bad = BilinearForm(-(curl(u) * curl(v) + u * v) * dx).Assemble()
+        bad = BilinearForm((curl(u) * curl(v) + u * v) * dx).Assemble()
         good = BilinearForm((curl(u) * curl(v) + 3 * u * v) * dx).Assemble()
         gradient, _ = space.CreateGradient()
     x, y, z = np.asarray(mesh.ngmesh.Coordinates()).T.tolist()
     args = dict(grad_mat=gradient, freedofs=space.FreeDofs(), coord_x=x, coord_y=y, coord_z=z)
+    rows, cols, values = bad.mat.COO()
+    values = np.asarray(values).copy()
+    free = space.FreeDofs()
+    for k, (row, col) in enumerate(zip(rows, cols)):
+        if free[row] and free[col] and (row != col) == (bad_entry == "NaN coupling"):
+            values[k] = -values[k] if bad_entry == "negative diagonal" else np.nan
+            break
+    else:
+        pytest.fail("missing free entry to modify")
+    bad_matrix = RealSparseMatrixType().CreateFromCOO(
+        list(rows), list(cols), values.tolist(), space.ndof, space.ndof
+    )
+    with pytest.raises(RuntimeError, match=f"row {row}"):
+        ams.AMSPreconditioner(bad_matrix, **args)
+    full = ams.AMSPreconditioner(initial.mat, **args)
+    with pytest.raises(RuntimeError, match=f"row {row}"):
+        full.Update(bad_matrix)
     reused = ams.AMSPreconditioner(initial.mat, reuse_hierarchy=True, **args)
-    with pytest.raises(RuntimeError):
-        reused.Update(bad.mat)
+    with pytest.raises(RuntimeError, match=f"row {row}"):
+        reused.Update(bad_matrix)
+    with pytest.raises(RuntimeError, match="successful Update"):
+        reused.Mult(reused.CreateColVector(), reused.CreateRowVector())
+    with pytest.raises(RuntimeError, match="successful Update"):
+        reused._accelerator_snapshot()
     reused.Update(good.mat)
     assert reused.hierarchy_refreshes == 0
     fresh = ams.AMSPreconditioner(good.mat, **args)
@@ -156,7 +179,8 @@ def test_reused_hierarchy_recovers_after_failed_update():
     np.testing.assert_allclose(a.FV().NumPy(), b.FV().NumPy(), rtol=1e-11, atol=1e-11)
 
 
-def test_periodic_vertex_product_has_unique_columns():
+@pytest.mark.parametrize("stored_zeros", [False, True])
+def test_periodic_vertex_product_has_unique_columns(stored_zeros):
     """Guards: Parallel periodic edges do not duplicate entries in the nodal product.
     Assumes: Identifying the two end faces produces parallel edges on a two-cell mesh.
     """
@@ -180,6 +204,12 @@ def test_periodic_vertex_product_has_unique_columns():
         pairs.setdefault(row, []).append(col)
     ends = [tuple(sorted(pair)) for pair in pairs.values()]
     assert len(set(ends)) < len(ends)
+    if stored_zeros:
+        extra = [(row, next(col for col in range(mesh.nv) if col not in pair))
+                 for row, pair in pairs.items()]
+        rows = np.r_[rows, [row for row, _ in extra]]
+        cols = np.r_[cols, [col for _, col in extra]]
+        vals = np.r_[vals, np.zeros(len(extra))]
     gradient = RealSparseMatrixType().CreateFromCOO(
         rows.tolist(), cols.tolist(), vals.tolist(), space.ndof, mesh.nv,
     )
@@ -196,13 +226,16 @@ def test_periodic_vertex_product_has_unique_columns():
         return result
 
     a = dense(snapshot["A"], (space.ndof, space.ndof))
-    for aux in snapshot["spaces"][1:]:
+    for aux in snapshot["spaces"]:
         p = dense(aux["P"], (space.ndof, mesh.nv))
         coarse = dense(aux["levels"][0]["A"], (mesh.nv, mesh.nv))
         expected = p.T @ a @ p
         # AMG regularizes structurally zero auxiliary rows.
         empty = np.flatnonzero(~np.any(p, axis=0))
-        expected[empty, empty] = 1.0
+        level = aux["levels"][0]["A"]
+        offsets, columns = np.asarray(level["rowptr"]), np.asarray(level["columns"])
+        for row in empty:
+            expected[row, row] = float(row in columns[offsets[row]:offsets[row + 1]])
         np.testing.assert_allclose(coarse, expected, rtol=1e-11, atol=1e-12)
 
 
@@ -238,3 +271,27 @@ def test_thin_prism_complex_ams_converges():
         residual = (rhs - a.mat * solution).Evaluate()
     assert solver.iterations < 30
     assert np.linalg.norm(residual.FV().NumPy()[mask]) <= 1e-8 * ng.Norm(rhs)
+
+
+@pytest.mark.parametrize("diagonal,coupling", [(-1e-16, -1e-16), (0.0, 1e-16)])
+def test_amg_accepts_rounding_size_row(diagonal, coupling):
+    """Guards: Cancellation at the matrix rounding scale is accepted.
+    Assumes: The isolated tiny row is adjacent to order-one tridiagonal rows.
+    """
+    SetNumThreads(2)
+    n = 257
+    i = np.arange(n)
+    d = np.full(n, 2.1)
+    d[5] = diagonal
+    off = -np.ones(n - 1)
+    off[4:6] = coupling
+    matrix = RealSparseMatrixType().CreateFromCOO(
+        np.r_[i, i[:-1], i[1:]].tolist(), np.r_[i, i[1:], i[:-1]].tolist(),
+        np.r_[d, off, off].tolist(), n, n,
+    )
+    pre = ams.AMGPreconditioner(matrix, min_coarse=10)
+    rhs, result = matrix.CreateColVector(), matrix.CreateRowVector()
+    rhs.FV().NumPy()[:] = 1
+    with TaskManager():
+        pre.Mult(rhs, result)
+    assert np.isfinite(result.FV().NumPy()).all()

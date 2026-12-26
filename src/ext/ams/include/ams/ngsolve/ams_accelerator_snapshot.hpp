@@ -80,6 +80,7 @@ inline py::list AcceleratorAMG(const AMGPreconditioner& amg) {
     return levels;
 }
 inline py::dict AcceleratorAMS(const AMSPreconditioner& ams) {
+    if (!ams.IsMatrixReady()) throw std::runtime_error("AMS requires a successful Update before snapshot export");
     if (ams.GetMixedPrecision()) throw std::runtime_error("AMS CUDA snapshot requires FP64");
     if (ams.GetNumSmooth()<1 || (ams.GetCycleType()!=1 && ams.GetCycleType()!=7))
         throw std::runtime_error("AMS CUDA snapshot requires cycle 1 or 7 and positive smoothing count");

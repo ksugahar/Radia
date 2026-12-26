@@ -50,7 +50,7 @@ public:
         bool auto_line_smoothing = false,
         int line_max_length = 256,
         int line_min_length = 16)
-        : ndof_complex_(ndof_complex > 0 ? ndof_complex : a_real_mat->Height())
+        : ndof_complex_(ndof_complex > 0 ? ndof_complex : CheckedAMSHeight(a_real_mat->Height()))
     {
         // The wirebasket flags select their existing lean or sparse policy.
 #ifdef RADIA_BLAS_MKL
@@ -144,7 +144,7 @@ public:
         auto x_im = x_im_->FVDouble();
 
         auto fd = ams_->GetFreeDofs();
-        // forward block sweep, gradient, nodal, gradient, backward block sweep
+        // Symmetric edge sweeps bracket the auxiliary corrections.
         Tick();
         ParallelFor(ndof_hc_, [&](size_t i) {
             bool free = !fd || fd->Test(i);
@@ -192,7 +192,7 @@ public:
         Mult(f, u);
     }
 
-    /// Seconds per stage of the one-sweep 01210 cycle: split, gradient
+    /// Seconds per stage of the one-sweep 01210 cycle: split and initial/middle sweeps, gradient
     /// residual / restrict / AMG / prolong, nodal residual / restrict / AMG /
     /// prolong, final sweep; and the number of such cycles.
     std::vector<double> StageSeconds() const { return std::vector<double>(t_stage_, t_stage_ + 10); }
@@ -272,7 +272,7 @@ private:
                 for (int k = 0; k < cols.Size(); k++) if (owner[cols[k]] >= 0 && owner[cols[k]] != int(b)) { g.col.push_back(cols[k]); g.val.push_back(vals[k]); o += std::abs(vals[k]); }
                 g.in.push_back(g.col.size());
                 double l1 = d + 0.5 * o; if (l1 <= 4. / 3. * d) l1 = d;
-                ValidateAMGSmootherRow(e, cols, vals);
+                if (d <= 0) l1 = AMSNonpositiveRowNorm(vals);
                 g.d.push_back(d); g.dinv.push_back(l1 > 0 ? 1 / l1 : 1.0);
             }
             for (auto* z : {&g.zr, &g.zi, &g.wr, &g.wi}) z->resize(g.row.size());
@@ -547,12 +547,14 @@ private:
             Tock(8);
             return;
         }
+        Tick();
         FusedProlongate(ams_->GetPix(), correction_weight_,
                         gPx_re_->FVDouble(), x_re, gPx_im_->FVDouble(), x_im);
         FusedProlongate(ams_->GetPiy(), correction_weight_,
                         gPy_re_->FVDouble(), x_re, gPy_im_->FVDouble(), x_im);
         FusedProlongate(ams_->GetPiz(), correction_weight_,
                         gPz_re_->FVDouble(), x_re, gPz_im_->FVDouble(), x_im);
+        Tock(8);
     }
 };
 

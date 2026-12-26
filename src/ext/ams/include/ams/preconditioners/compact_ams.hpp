@@ -106,7 +106,7 @@ public:
                bool lines_with_gradient = false, int line_min_length = 16,
                int paired_dense_coarse_max = 0)
         : mat_(mat), grad_(grad), freedofs_(freedofs),
-          ndof_hc_(mat->Height()), ndof_h1_(grad->Width()),
+          ndof_hc_(CheckedAMSHeight(mat->Height())), ndof_h1_(CheckedAMSHeight(grad->Width())),
           cycle_type_(cycle_type), num_smooth_(num_smooth),
           print_level_(print_level), correction_weight_(correction_weight),
           subspace_solver_(subspace_solver), amg_theta_(amg_theta), beta_zero_(beta_zero),
@@ -218,6 +218,7 @@ public:
     AutoVector CreateColVector() const override { return mat_->CreateColVector(); }
 
     // Const accessors for fused Re/Im preconditioner (ComplexAMSPreconditioner)
+    bool IsMatrixReady() const { return matrix_ready_; }
     const SparseMatrix<double>& GetAbc() const { return *A_bc_; }
     const SparseMatrix<double>& GetGrad() const { return *grad_; }
     const SparseMatrix<double>& GetGradT() const { return *grad_t_; }
@@ -613,7 +614,7 @@ private:
                 }
                 if (j < i) continue;
                 const double upper = values[k], lower = entries[opposite];
-                if (!std::isfinite(upper) || !std::isfinite(lower))
+                if (!FiniteAMGCoefficient(upper) || !FiniteAMGCoefficient(lower))
                     throw std::runtime_error("AMS gradient Galerkin matrix is nonfinite");
                 if (j == i || upper == lower) continue;
                 // A symmetric input update can change a projected coefficient
@@ -633,6 +634,7 @@ private:
     // Called on every Update() — geometry is preserved.
     // =====================================================================
     void RebuildMatrix(bool allow_reuse = true) {
+        ValidateAMSMatrix(*mat_, freedofs_.get());
         setup_workers_ = 0;
         auto t_rebuild = std::chrono::high_resolution_clock::now();
 
@@ -656,10 +658,6 @@ private:
                 std::vector<char> changed_edges;
                 if (freedofs_) FillBCModifiedValuesTracked(*mat_, *freedofs_, *A_bc_, changed_edges);
                 else { A_bc_ = mat_; changed_edges.assign(ndof_hc_, 1); }
-                ParallelFor(ndof_hc_, [&](size_t row) {
-                    if (changed_edges[row])
-                        ValidateAMGSmootherRow(int(row), A_bc_->GetRowIndices(row), A_bc_->GetRowValues(row));
-                });
                 changed_edges_ = changed_edges;
                 changed_nodes_ = AffectedGalerkinRows(*Pix_t_, changed_edges);
                 const auto node_rows = FlaggedRows(changed_nodes_);
@@ -682,7 +680,6 @@ private:
                     changed_gradient_nodes_ = AffectedGalerkinRows(*grad_t_, changed_edges);
                 }
                 in_place = nodal && gradient;
-                if (in_place) in_place_updates_++;
             }
         }
         if (!in_place) pi_shared_pattern_ = -1;  // the products below get new patterns
@@ -917,18 +914,22 @@ private:
                 double diag = 0, off_diag = 0;
                 for (int j = 0; j < cols.Size(); j++) {
                     if (cols[j] == (int)i)
-                        diag = std::abs(vals[j]);
+                        diag = vals[j];
                     else
                         off_diag += std::abs(vals[j]);
                 }
                 double temp = diag + 0.5 * off_diag;
-                if (temp <= (4.0/3.0) * diag)
+                if (diag <= 0) {
+                    const double norm = std::abs(diag) + off_diag;
+                    fine_l1_norms_[i] = norm > 0 ? norm : 1.0;
+                } else if (temp <= (4.0/3.0) * diag)
                     fine_l1_norms_[i] = (diag > 0) ? diag : 1.0;
                 else
                     fine_l1_norms_[i] = (temp > 0) ? temp : 1.0;
             });
         }
 
+        if (in_place) in_place_updates_++;
         if (print_level_ > 0) {
             auto t_end = std::chrono::high_resolution_clock::now();
             std::cout << "\n  RebuildMatrix: "
@@ -1035,10 +1036,9 @@ private:
     /// and the other endpoint of each of its edges, sorted.
     shared_ptr<SparseMatrix<double>> VertexEdgePattern() const {
         Array<int> counts(ndof_h1_);
-        std::vector<std::vector<int>> neighbors(ndof_h1_);
         std::atomic<bool> valid{true};
-        ParallelFor(ndof_h1_, [&](size_t v) {
-            auto& columns = neighbors[v];
+        auto collect = [&](size_t v, std::vector<int>& columns) {
+            columns.clear();
             columns.push_back(int(v));
             for (int edge : Pix_t_->GetRowIndices(v)) {
                 auto indices = grad_->GetRowIndices(edge);
@@ -1052,21 +1052,33 @@ private:
                     else other = indices[k];
                 }
                 if (nonzeros != 2 || !contains_vertex || other < 0) {
-                    valid = false;
-                    return;
+                    return false;
                 }
                 columns.push_back(other);
             }
             std::sort(columns.begin(), columns.end());
             columns.erase(std::unique(columns.begin(), columns.end()), columns.end());
-            counts[v] = int(columns.size());
+            return true;
+        };
+        ParallelForRange(ndof_h1_, [&](IntRange range) {
+            std::vector<int> columns;
+            for (auto v : range) {
+                if (!collect(v, columns)) {
+                    valid.store(false, std::memory_order_relaxed);
+                    return;
+                }
+                counts[v] = int(columns.size());
+            }
         });
-        if (!valid) return GalerkinPattern(*Pix_t_, *A_bc_, *Pix_);
+        if (!valid.load(std::memory_order_relaxed)) return GalerkinPattern(*Pix_t_, *A_bc_, *Pix_);
         auto C = make_shared<SparseMatrix<double>>(counts, ndof_h1_);
-        ParallelFor(ndof_h1_, [&](size_t v) {
-            auto cols = C->GetRowIndices(v);
-            std::copy(neighbors[v].begin(), neighbors[v].end(), cols.Data());
-            C->GetRowValues(v) = 0.0;
+        ParallelForRange(ndof_h1_, [&](IntRange range) {
+            std::vector<int> columns;
+            for (auto v : range) {
+                collect(v, columns);
+                std::copy(columns.begin(), columns.end(), C->GetRowIndices(v).Data());
+                C->GetRowValues(v) = 0.0;
+            }
         });
         return C;
     }
@@ -1142,13 +1154,6 @@ private:
     // Reference: Baker et al., "Multigrid Smoothers for Ultraparallel Computing",
     //            SIAM J. Sci. Comput. 33(5), 2011, Remark 6.2.
     // =====================================================================
-
-    /// Copy BaseVector data via FlatVector
-    static void CopyVector(const BaseVector& src, BaseVector& dst) {
-        auto fv_s = src.FVDouble();
-        auto fv_d = dst.FVDouble();
-        ParallelFor(fv_s.Size(), [&](size_t i) { fv_d[i] = fv_s[i]; });
-    }
 
     /// res = b - A_bc x in one pass over the rows (no separate copy of b); with
     /// mixed precision A_bc's values come from its float32 mirror.
