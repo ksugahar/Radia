@@ -1344,7 +1344,8 @@ stored energy is K/(2 |A| |B|) times the integral over A and B of
 There is no initial force. Both signs of elongation contribute, and K is
 independent of the centroid distance. For rigid translations t_A and t_B,
 the force on A along d is K d · (t_B - t_A), with opposite force on B.
-The reader refuses `global_xyz` with this law. Without the law token the
+The law does not select integration points on the faces, and the reader
+states its rule. The reader refuses `global_xyz` with this law. Without the law token the
 reader refuses the spring or states its chosen law.
 
 ## Rigid coupling
@@ -1388,7 +1389,12 @@ Let u₀ be the linear static displacement under the given loads, ε the
 symmetric displacement gradient, C the elastic stiffness tensor, σ₀ = C : ε(u₀),
 and K the linear stiffness. Solve (K + λ K₁) φ = 0, with λ multiplying the
 given loads. The mode φ has no defined amplitude. The loads retain their
-direction and size per undeformed area.
+direction and size per undeformed area. Nonzero prescribed displacements
+belong to the given loads, so u₀ includes their effect and λ multiplies
+them too. The components they prescribe, like all restrained components,
+are zero in φ and in the test function v. A reader refuses initial or
+thermal strain, which this definition of σ₀ does not contain. An authored
+`field:stiffnessQuadrature` applies to K and K₁ alike.
 
 For `initial_stress`, the bilinear form K₁(v, φ) is the volume integral of
 σ₀ : (∇φᵀ ∇v). For `initial_stress_and_displacement`, also integrate
