@@ -33,6 +33,8 @@ These results can be wrong, and those versions gave no error or warning. Recalcu
 
 ### Changes
 
+- Experimental HDDM solver for linear, current-driven complex HCurl eddy-current problems. Import it with `from radia.hddm import HDDM`. Supports orders up to 3 in one process on Windows and Linux.
+
 - Fix the arc potentials and the beam maps named above.
 - Add `radia.beam.LieMap`: the transfer map of a static field about a curved design orbit from the transverse Taylor coefficients of B, at a selectable order from 1 to 6. It uses the exact Hamiltonian without the paraxial approximation and no derivative along the orbit. Maps evaluate as polynomials (`Evaluate`), track symplectically (`Track`) and combine with `@`.
 - `radia.IntegrateField` and `radia.Force` now integrate `radia.Field` adaptively, also through magnets and with solved soft iron. They raise if the integral does not converge, and a line integral raises if the path touches a line current.

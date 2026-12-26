@@ -8,13 +8,10 @@ import sys
 
 from netgen.meshing import Element2D, Element3D, FaceDescriptor, Mesh, MeshPoint, Pnt
 
-import importlib.util
 
 import ngsolve as ng
 import pytest
 
-if importlib.util.find_spec("radia.hddm") is None:
-    pytest.skip("HDDM extension has not been built", allow_module_level=True)
 from radia.hddm import HDDM
 
 def layered(n, *, outer=False):

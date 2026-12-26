@@ -28,7 +28,7 @@ ARTIFACT = 'solver-heavy-validation-v1'
 SCHEMA = 'radia.validated-source.v1'
 MAX_AGE = timedelta(days=30)
 JOB_CONTEXT_KEYS = frozenset({'RADIA_CI_VENV', 'RADIA_CI_OUTPUT_DIR'})
-NATIVE_NAMES = ('_radia_pybind.pyd', 'ams.pyd', 'peec_matrices.pyd', 'axifem.pyd')
+NATIVE_NAMES = ('_radia_pybind.pyd', 'ams.pyd', 'peec_matrices.pyd', 'axifem.pyd', 'hddm.pyd')
 BUILD_METADATA = frozenset({'CMakeCache.txt', '.ninja_deps', '.ninja_log',
     'build.ninja', 'build_temp_msvc.bat', 'build.log', 'cmake_install.cmake',
     'CTestTestfile.cmake', 'DartConfiguration.tcl', 'radia-provider.json',

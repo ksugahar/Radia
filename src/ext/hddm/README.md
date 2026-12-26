@@ -52,8 +52,9 @@ the selected path, and reports workpiece heat.
 ## Standalone development build
 
 Configure this directory with the nanobind-enabled NGSolve SDK on
-`CMAKE_PREFIX_PATH`, `Python_EXECUTABLE` set to the corresponding Python,
-and `HDDM_MKL_ROOT` and `HDDM_METIS_ROOT` set to the dependency prefixes.
-Build METIS 5.1.0 as a static library with OpenMP disabled and, on Linux,
-position-independent code. The module links to the SDK's shared nanobind
+`CMAKE_PREFIX_PATH`, `Python3_EXECUTABLE` set to the corresponding Python,
+and `HDDM_MKL_ROOT` set to the oneMKL prefix. CMake builds the pinned
+METIS 5.1.0-p12 archive as a private static library. For offline builds,
+set `HDDM_METIS_ARCHIVE` to a local copy of the archive. Both sources
+are checked against the same SHA-256. The module links to the SDK's shared nanobind
 runtime for cross-module type registration.

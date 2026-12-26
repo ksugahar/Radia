@@ -1087,6 +1087,8 @@
     "solver-numerics": {
       "description": "Required NGSolve contracts for mixed Omega, HDiv/topology, eddy currents, SIBC and IH thermal coupling; no partial dependency run.",
       "paths": [
+        "tests/test_hddm_contract.py",
+        "tests/test_hddm_heat.py",
         "tests/test_ih_fembem.py",
         "tests/test_topology_optimization.py",
         "validation_test/bem/test_loop_extension_ring.py",

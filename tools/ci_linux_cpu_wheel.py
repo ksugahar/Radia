@@ -13,6 +13,7 @@ from zipfile import ZipFile
 
 from ci_fork_wheels import digest
 from ci_linux_hmatrix_diagnostic import NODE, diagnose
+from verify_cpu_wheel import verify_hddm_payload
 
 ROOT = Path(__file__).resolve().parents[1]
 JOB = Path("/job")
@@ -64,6 +65,7 @@ def repair():
     if POLICY not in wheel.stem.split("-")[-1].split("."):
         raise RuntimeError(f"Expected a {POLICY} wheel, got {wheel.name}")
     with ZipFile(wheel) as archive:
+        verify_hddm_payload(archive.namelist(), ".so")
         if any(Path(name).name.startswith("libpython") for name in archive.namelist()):
             raise RuntimeError("The wheel must not bundle libpython")
     with (EVIDENCE / "auditwheel-show.txt").open("w", encoding="utf-8") as log:

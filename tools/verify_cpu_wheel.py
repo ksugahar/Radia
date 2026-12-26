@@ -104,6 +104,16 @@ def verify_import(*, bundled_gpu=False):
 
 
 
+def verify_hddm_payload(names, suffix):
+    names = set(names)
+    metadata, = (name for name in names if name.endswith(".dist-info/METADATA"))
+    licenses = metadata.removesuffix("METADATA") + "licenses/"
+    required = {f"radia/hddm{suffix}", "radia/hddm.pyi",
+                licenses + "LICENSE-APACHE-2.0", licenses + "THIRD_PARTY_NOTICES.md"}
+    if missing := required - names:
+        raise ValueError("Missing HDDM wheel content: " + ", ".join(sorted(missing)))
+
+
 def verify(path: Path, *, cuda_free=False, bundled_gpu=False, source_sha=None) -> dict:
     with zipfile.ZipFile(path) as archive:
         names = archive.namelist()

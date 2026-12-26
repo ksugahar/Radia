@@ -45,7 +45,7 @@ EXTERNAL = set(sys.stdlib_module_names) | {
     'torch', 'kan', 'build123d', 'OCP', 'cubit', 'netCDF4', 'PySide6',
     'skimage',  # Upstream optional CAD/inspection packages; not local code.
 }
-NATIVE_MODULES = {'_radia_pybind', 'ams', 'peec_matrices', 'axifem'}
+NATIVE_MODULES = {'_radia_pybind', 'ams', 'peec_matrices', 'axifem', 'hddm'}
 
 
 def git(root, *args):

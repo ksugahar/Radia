@@ -5,13 +5,10 @@ import numpy as np
 from netgen.csg import unit_cube
 from netgen.meshing import Element3D, Mesh, MeshPoint, Pnt
 
-import importlib.util
 
 import ngsolve as ng
 import pytest
 
-if importlib.util.find_spec("radia.hddm") is None:
-    pytest.skip("HDDM extension has not been built", allow_module_level=True)
 from radia.hddm import HDDM
 
 def mesh_case(mixed):

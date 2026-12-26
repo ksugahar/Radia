@@ -78,6 +78,12 @@ if (-not $SkipBuild) {
     # ------------------------------------------------------------------------
     Write-Host "[2/5] Building wheel..." -ForegroundColor Cyan
 
+    foreach ($name in @('hddm.pyd', 'hddm.pyi')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $ProjectRoot "src/radia/$name") -PathType Leaf)) {
+            throw "Missing required wheel input $name"
+        }
+    }
+
     # Fail on the first build error. CI retries hide reproducible packaging
     # failures and delay diagnosis; the captured log preserves the subprocess
     # output needed to investigate transient infrastructure failures separately.
@@ -110,6 +116,14 @@ if (-not $SkipBuild) {
     if (-not $OrigWheel) {
         Write-Host "ERROR: No wheel found in dist/" -ForegroundColor Red
         exit 1
+    }
+
+    Push-Location $ProjectRoot
+    try {
+        python -c "import sys, zipfile; from tools.verify_cpu_wheel import verify_hddm_payload; verify_hddm_payload(zipfile.ZipFile(sys.argv[1]).namelist(), '.pyd')" $OrigWheel.FullName
+        if ($LASTEXITCODE -ne 0) { throw "HDDM wheel content check failed" }
+    } finally {
+        Pop-Location
     }
 
     # Extract wheel to temp directory for inspection and repack

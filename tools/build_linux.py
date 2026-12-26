@@ -20,7 +20,7 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGETS = ("_radia_pybind", "peec_matrices", "ams", "axifem")
+TARGETS = ("_radia_pybind", "peec_matrices", "ams", "axifem", "hddm")
 
 
 # Provider, default compilers, and compiler family/version.
@@ -118,7 +118,7 @@ def main(argv=None):
                         help="defaults to Intel on x86_64 and the historical Type II profile on aarch64. "
                              "t1-gcc-test is for compatibility testing only")
     parser.add_argument("--provider", choices=("mkl", "nvpl"), help="must match the target architecture")
-    parser.add_argument("--targets", nargs="+", choices=TARGETS, default=list(TARGETS))
+    parser.add_argument("--targets", nargs="+", choices=TARGETS)
     parser.add_argument("--require-clean-source", action="store_true",
                         help="reject dirty source before configuring an acceptance build")
     args = parser.parse_args(argv)
@@ -128,6 +128,13 @@ def main(argv=None):
         parser.error("Use Python 3.12 in an isolated job venv")
     if args.jobs < 1:
         parser.error("--jobs must be positive")
+
+    machine = platform.machine()
+    supported_targets = TARGETS[:-1] if machine.lower() in {"aarch64", "arm64"} else TARGETS
+    if args.targets is None:
+        args.targets = list(supported_targets)
+    elif set(args.targets) - set(supported_targets):
+        parser.error("HDDM requires the oneMKL provider")
 
     build = args.build_dir.resolve()
     if build == ROOT or build.is_relative_to(ROOT / "src"):
@@ -148,7 +155,6 @@ def main(argv=None):
         if args.require_clean_source and start["source_dirty"]:
             raise RuntimeError("Clean source is required for this build")
         report["versions"] = check_versions()
-        machine = platform.machine()
         profile = args.profile or ("t2-gb200" if machine.lower() in {"aarch64", "arm64"}
                                    else "t1-deploy-intel")
         provider_name, default_cc, default_cxx, compiler_pattern = PROFILES[profile]
@@ -167,10 +173,12 @@ def main(argv=None):
         report["compiler"] = {"cc": cc, "cxx": cxx, "version": compiler_version, "c_version": c_version}
         for target in args.targets:
             Path(str(ROOT / "src/radia" / f"{target}.so") + ".build.json").unlink(missing_ok=True)
+        offline_metis = os.environ.get("HDDM_METIS_ARCHIVE")
+        metis_args = [f"-DHDDM_METIS_ARCHIVE={offline_metis}"] if offline_metis else []
         run([cmake, "-S", ROOT, "-B", build, "-G", "Ninja",
              "-DCMAKE_BUILD_TYPE=Release", f"-DCMAKE_C_COMPILER={cc}",
              f"-DCMAKE_CXX_COMPILER={cxx}", f"-DPython3_EXECUTABLE={sys.executable}",
-             f"-DRADIA_BLAS_PROVIDER={provider['name']}"])
+             f"-DRADIA_BLAS_PROVIDER={provider['name']}", *metis_args])
         run([cmake, "--build", build, "--target", *args.targets, "--parallel", args.jobs])
         # Import from this checkout, never an unrelated installed Radia.
         env = dict(os.environ, PYTHONPATH=str(ROOT / "src"), PYTHONNOUSERSITE="1")

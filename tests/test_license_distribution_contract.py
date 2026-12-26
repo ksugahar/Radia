@@ -44,6 +44,18 @@ def test_distribution_license_metadata(project, monkeypatch):
     assert set(command.filelist.files) == expected
 
 
+def test_hddm_wheel_requires_extension_stub_and_licenses():
+    from tools.verify_cpu_wheel import verify_hddm_payload
+
+    info = "radia-6.0.0.dist-info/"
+    names = {info + "METADATA", info + "licenses/LICENSE-APACHE-2.0",
+             info + "licenses/THIRD_PARTY_NOTICES.md", "radia/hddm.pyi", "radia/hddm.pyd"}
+    verify_hddm_payload(names, ".pyd")
+    for member in names - {info + "METADATA"}:
+        with pytest.raises(ValueError, match="Missing HDDM wheel content"):
+            verify_hddm_payload(names - {member}, ".pyd")
+
+
 def test_no_external_runtime_dlls_in_package_sources():
     roots = [ROOT / "src", ROOT / "packages"]
     forbidden = ("mkl", "libiomp", "libng", "ngsolve", "netgen", "cudart", "cublas", "cusparse", "cusolver", "cufft", "curand", "nvrtc", "nvjitlink", "cudnn", "nvcuda")

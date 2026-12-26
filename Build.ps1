@@ -533,6 +533,16 @@ if errorlevel 1 (
 
 echo.
 echo ========================================
+echo   Building hddm
+echo ========================================
+"$CMAKE_EXE" --build . --config Release --target hddm -j $BuildJobs
+if errorlevel 1 (
+    echo ERROR: hddm build failed
+    exit /b 1
+)
+
+echo.
+echo ========================================
 echo   Building axifem
 echo ========================================
 "$CMAKE_EXE" --build . --config Release --target axifem -j $BuildJobs
@@ -641,13 +651,21 @@ try {
         -BuildDirectory 'build-msvc' `
         -StartIdentity $NativeBuildSourceIdentity
 
+    if (-not $RadiaOnly) {
+        Write-NativeBuildProvenance `
+            -BinaryPath "$PROJECT_DIR\src\radia\hddm.pyd" `
+            -RepoRoot $PROJECT_DIR `
+            -BuildDirectory 'build-msvc' `
+            -StartIdentity $NativeBuildSourceIdentity
+    }
+
     # A copied .pyd is not necessarily usable: changing the pinned NGSolve
     # release can leave a loadable-looking but ABI-incompatible binary behind.
     # Probe each required extension in its own process and verify that Python
     # resolved it from this source tree rather than from stale site-packages.
     $NativeAbiModules = @("radia._radia_pybind")
     if (-not $RadiaOnly) {
-        $NativeAbiModules += "radia.peec_matrices"
+        $NativeAbiModules += @("radia.peec_matrices", "radia.hddm")
     }
     $NativeAbiArgs = @(
         "$PROJECT_DIR\tools\check_native_module_abi.py",
@@ -680,6 +698,7 @@ try {
                 if (-not $RadiaOnly) {
                     $installList += @(
                         'peec_matrices.pyd',
+                        'hddm.pyd',
                         'radia_motor_rom.dll'
                     )
                 }

@@ -4,7 +4,7 @@ See the component texts in LICENSE.
 
 ## Statically linked components
 
-METIS 5.1.0 provides graph partitioning for experimental HDDM.
+METIS 5.1.0 (PETSc package revision p12) provides graph partitioning for experimental HDDM.
 
 > Copyright & License Notice
 > ---------------------------

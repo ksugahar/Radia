@@ -951,6 +951,11 @@ add_custom_command(TARGET ams POST_BUILD
 
 message(STATUS "ams module configured (NGSolve preconditioners)")
 
+# HDDM uses oneMKL directly. The separate NVPL build does not ship it.
+if(RADIA_BLAS_PROVIDER STREQUAL "mkl")
+    add_subdirectory(src/ext/hddm)
+endif()
+
 # ========================================
 # axifem module (Henrotte/Meeker axisymmetric FE for NGSolve)
 # ========================================
