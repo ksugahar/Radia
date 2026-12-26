@@ -2294,16 +2294,20 @@ condition is absent.
 ### Coil current by material
 
 From ModelIR 1.2.0, `coil:currentDistribution = stationary_conduction_by_material`
-uses each conducting part's scalar `material:electricConductivity` sigma,
-with J = -sigma grad phi. The potential phi and normal current are continuous
-between volume parts. Normal current vanishes on the external conductor
-surface away from terminals.
+defines the coil current of a stationary study. The conductor consists of all
+parts named by `source:supports` of the coil. Each part uses its scalar
+`material:electricConductivity` sigma, with J = -sigma grad phi. The potential
+phi and normal current are continuous between volume parts. Normal current
+vanishes on the surface of the conductor away from terminals, also where it
+touches a conducting part outside the coil.
 
 A sheet with `geometry:sheetThickness` t carries K = -sigma t grad_S phi.
 The surface divergence of K equals the net normal inflow from both sides.
 The same potential is used on the sheet and in the adjoining volumes on both
-sides. The weak form adds the surface integral of sigma t grad_S phi dot
-grad_S psi to the volume integral of sigma grad phi dot grad psi.
+sides. The current through an edge of a sheet away from terminals is zero.
+Where several sheets meet in an edge, their outward edge currents sum to zero.
+The weak form adds the surface integral of sigma t grad_S phi dot grad_S psi to
+the volume integral of sigma grad phi dot grad psi.
 This is a continuous problem. The interpolation of phi is the reader's
 discretization choice, and the reader states it, because the discrete current
 and resistance depend on it.
@@ -2311,17 +2315,21 @@ and resistance depend on it.
 The potential is constant on each of the required `coil:positiveTerminal`
 and `coil:negativeTerminal`. Each terminal is a set of faces or, for a sheet,
 edges. The current through an edge terminal integrates K dot n_edge along
-the edge, with n_edge the outward in-surface normal. Positive net current
-enters at the positive terminal and leaves at the negative terminal. Its
-value is `coil:turnCount` times `coil:current`.
+the edge, with n_edge the outward in-surface normal. With N I the product of
+`coil:turnCount` and `coil:current`, the outward integral is -N I at the
+positive terminal and +N I at the negative one: positive current enters the
+conductor at the positive terminal.
 
-A reader refuses missing terminals, missing conductivity in a conducting
-part, or missing sheet thickness. USD validation accepts these missing facts
-and refuses `coil:returnConvention = closed_loop`, authored `coil:cutSurfaces`
-and authored `coil:cutCondition` with this distribution. Earlier versions
-refuse the new token. `stationary_conduction` remains the uniform-conductivity
-rule. `coil:divergenceTreatment` can be used with either distribution and
-applies to the total load of volumes and sheets.
+A reader refuses missing terminals, a coil part whose conductivity is missing
+or not positive, a missing sheet thickness, a sheet that touches a volume part
+of the coil only along an edge, and any study that is not stationary. USD
+validation accepts missing facts and refuses `coil:returnConvention =
+closed_loop`, authored `coil:cutSurfaces` and authored `coil:cutCondition` with
+this distribution. Earlier versions refuse the new token.
+`stationary_conduction` remains the uniform-conductivity rule.
+`coil:divergenceTreatment = edge_incidence_projection` acts on the total load
+of volumes and sheets. `volume_weighted_projection` is defined for volume
+current only, so a reader refuses it for a coil with sheets.
 
 ### Magnetic sheets
 
@@ -2334,15 +2342,20 @@ integral of (t/mu_s)(n dot curl A)(n dot curl v) to the bilinear form, where A
 is the magnetic vector potential, v is its test function and mu_s is the
 sheet permeability. Integrate this contribution exactly on straight
 triangles. It accounts for the magnetic energy of flux through the sheet
-thickness. The tangential magnetic field adds no term. The sheet current K
-loads the field by the surface integral of K dot v.
+thickness. The thickness is added to the model: the volume elements on both
+sides keep their full extent, nothing is subtracted for the space of the
+sheet, and the term does not vanish for a sheet with the permeability of its
+surroundings. The rule leaves out the energy of the tangential field in the
+sheet. This is a choice of the approximation, and a reader does not add it.
+The sheet current K loads the field by the surface integral of K dot v.
 
-The relation is verified for vacuum permeability mu_s = mu0. A reader
-refuses other permeabilities, curved sheets, time-harmonic, transient and
-nonlinear problems, and other formulations. The kind of problem follows from
-the study, so USD validation does not refuse it from the formulation. It also refuses a sheet carrying
-coil current if the source field is absent from its
-`geometry:sheetMagneticFields`.
+The relation is verified for vacuum permeability mu_s = mu0 and sheets with
+volume elements on both sides. A reader refuses other or missing
+permeabilities, sheets on an outer or symmetry face, curved sheets,
+time-harmonic, transient and nonlinear problems, and other formulations. The
+kind of problem follows from the study, so USD validation does not refuse it
+from the formulation. A reader also refuses a sheet carrying coil current if
+the source field is absent from its `geometry:sheetMagneticFields`.
 
 USD validation requires each target to exist and have `FieldAPI`. When stated,
 the formulation must be a magnetic vector-potential formulation, the space
@@ -2352,7 +2365,9 @@ finite. Missing formulation, space and thickness remain unknown.
 With `coil:currentDistribution = stationary_conduction_by_material`,
 `coil:sheetCurrentQuadrature = edge_midpoints` evaluates the sheet load K dot
 v at the three edge midpoints of each straight triangle with weights area/3.
-If the word is absent, the reader states its quadrature rule.
+With second-order edge functions this is exact for linear phi and differs
+from exact integration for quadratic phi. If the word is absent, the reader
+states its quadrature rule.
 
 ### Discrete coil load projection
 
