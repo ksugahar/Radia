@@ -2136,9 +2136,9 @@ Here a = (5+3*sqrt(5))/20, b = (5-sqrt(5))/20,
 c = (1+sqrt(5/14))/4, d = 1/2-c,
 e = (6+sqrt(15))/21, f = (6-sqrt(15))/21.
 
-`field:stiffnessQuadrature = four_point` uses four tetrahedral points for terms
-with a gradient of both trial and test functions. It covers elastic strain-stress terms,
-electrostatic grad v · ε grad φ, and the elastic, coupling, and permittivity
+`field:stiffnessQuadrature = four_point` uses four tetrahedral points for
+terms with a gradient of both trial and test functions. It covers elastic
+strain-stress terms, electrostatic grad v · ε grad φ, and the elastic, coupling, and permittivity
 terms of piezoelectricity. In a coupled pair the elastic field's rule
 covers elasticity and coupling, and the electric field's rule covers
 permittivity. A single piezoelectric field's rule covers all three. A
@@ -2188,8 +2188,8 @@ or transient studies, with the same study applicability as four_point and
 eleven_point. Piezoelectric fields and three-dimensional space refuse
 seven_point.
 
-`field:stiffnessQuadrature = edge_midpoints` on planar acoustic fields with six-node triangles integrates grad p . grad q / rho.
-It is exact through degree 2 and gives the exact stiffness matrix for a
+`field:stiffnessQuadrature = edge_midpoints` integrates grad p . grad q / rho
+on planar acoustic fields with six-node triangles. It is exact through degree 2 and gives the exact stiffness matrix for a
 straight triangle with constant material. Axisymmetric acoustic stiffness
 has no quadrature word. The reader states its own rule for that term.
 

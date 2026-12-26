@@ -10,6 +10,7 @@ from time import perf_counter
 
 from pxr import Usd
 
+from .names import _INTRODUCED_IN
 from .usd_io import _read_model_with_stage, _stage_version
 
 RESULT_SCHEMA = "radia-mcp.modelir-result.v1"
@@ -201,9 +202,8 @@ def _solve_modelir(path, out_path, handles):
         scheme = prim.GetAttribute("study:timeIntegrationScheme")
         if scheme and scheme.Get() == "backward_euler":
             unsupported.add("study:timeIntegrationScheme=backward_euler")
-        for name in ("field:edgeSpace", "field:edgeVolumeQuadrature", "field:inertia", "study:initialPrescribedValues", "study:boundaryCoefficientTime",
-                     "study:sourceTimeEvaluation", "coupling:heatQuadrature", "coupling:sourceTimeEvaluation",
-                     "coupling:temperatureEvaluation", "coupling:interfaceQuadrature"):
+        # No route implements a name introduced after ModelIR 1.1.0.
+        for name in _INTRODUCED_IN:
             option = prim.GetAttribute(name)
             if option and option.HasAuthoredValueOpinion():
                 unsupported.add(f"{name}={option.Get()}")
@@ -212,9 +212,6 @@ def _solve_modelir(path, out_path, handles):
             relationship = prim.GetRelationship(name)
             if relationship and relationship.HasAuthoredTargets():
                 unsupported.add(feature)
-        evaluation = prim.GetAttribute("incidentWave:evaluation")
-        if current_rules and evaluation and evaluation.HasAuthoredValueOpinion():
-            unsupported.add(f"incidentWave:evaluation={evaluation.Get()}")
         kind = prim.GetAttribute("boundary:kind")
         if current_rules and kind:
             if (kind.Get() == "normal_particle_velocity"

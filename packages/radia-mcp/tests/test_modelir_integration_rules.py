@@ -423,7 +423,6 @@ def test_edge_volume_tapered_prism():
     assert abs(value - fine) > 1e-9
 
 
-
 def test_fourteen_point_brick_stiffness():
     """Guards: Cube rule moments, stiffness accuracy, and rigid-mode count."""
     from itertools import product

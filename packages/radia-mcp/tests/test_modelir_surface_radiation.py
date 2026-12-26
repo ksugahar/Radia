@@ -67,5 +67,5 @@ def test_solve_refuses_study_radiation_override(tmp_path):
     study.ApplyAPI("StudyAPI")
     study.GetAttribute("study:stefanBoltzmannConstant").Set(6e-8)
     stage.GetRootLayer().Save()
-    with pytest.raises(ValueError, match="does not support ModelIR features: surface_radiation"):
+    with pytest.raises(ValueError, match="does not support ModelIR features: .*surface_radiation"):
         SolveModelIR(path)
