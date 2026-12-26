@@ -1,4 +1,4 @@
-// axifem.cpp — pybind11 module entry.
+// axifem.cpp — nanobind module entry.
 //
 // The Radia build defines RADIA_AXIFEM_PHASE_2B and exports the custom
 // FiniteElement / FESpace / BFI implementation.  The version() and hello()
@@ -9,13 +9,15 @@
 
 #ifdef RADIA_AXIFEM_PHASE_2B
 namespace axifem {
-    void ExportAxiHenrotteFE(pybind11::module& m);
-    void ExportAxiHenrotteFESpace(pybind11::module& m);
-    void ExportAxiHenrotteIntegrators(pybind11::module& m);
+    void ExportAxiHenrotteFE(nanobind::module_& m);
+    void ExportAxiHenrotteFESpace(nanobind::module_& m);
+    void ExportAxiHenrotteIntegrators(nanobind::module_& m);
 }
 #endif
 
-PYBIND11_MODULE(axifem, m) {
+NB_MODULE(axifem, m) {
+    nanobind::module_::import_("ngsolve");
+    ngcore::NanobindModuleInit();
     m.doc() = "axifem — FEMM/Henrotte axisymmetric finite elements for NGSolve.";
     m.attr("__version__") = "0.1.0";
 

@@ -1022,14 +1022,11 @@ target_include_directories(axifem PRIVATE
 	${AXIFEM_DIR}
 )
 
-# pybind11 ABI fix (same rationale as _radia_pybind line ~575): force
-# ngsolve's bundled pybind11 headers ahead of system pybind11.  Without
-# this, axifem.pyd is built against system pybind11 3.0.2 and
-# fails at import with `ImportError: generic_type: ... referenced unknown
-# base type "ngfem::FiniteElement"` when ngsolve 2606 uses bundled
-# 3.1.0a0 at runtime.  (Caught by v4.80.2 CI 2026-05-28 by the axifem
-# import tests.)
-target_include_directories(axifem BEFORE PRIVATE ${NGSOLVE_BUNDLED_INC} ${NGSOLVE_COMPAT_INC})
+# The fork's ngsolve target links its shared nanobind runtime.
+if(WIN32)
+    find_package(Python3 3.12 REQUIRED COMPONENTS Development.SABIModule)
+    target_link_libraries(axifem PRIVATE Python3::SABIModule)
+endif()
 
 target_compile_definitions(axifem PRIVATE
 	RADIA_AXIFEM_PHASE_2B

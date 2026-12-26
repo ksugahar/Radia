@@ -98,3 +98,37 @@ def test_straight_submicron_elements_far_from_axis_pass_the_map_checks(quads, or
         0.2, 0.2 + w, 0.0731, 0.0731 + w, quads=quads, nx=4, ny=4, stem="axifem_submicron"
     )
     _assemble_stiffness(mesh, order=order, **flags)
+
+
+@pytest.mark.parametrize("invalid", [None, "invalid"])
+def test_axifem_rejects_invalid_ngsolve_objects(invalid):
+    """Guards: foreign object conversions fail before native dereferences."""
+    import radia.axifem as axifem
+
+    for constructor in (
+        axifem.H1Henrotte,
+        axifem.AxiHenrotteStiffnessBFI,
+        axifem.AxiHenrotteSigmaMassBFI,
+    ):
+        with pytest.raises(TypeError, match="incompatible function arguments|must be an NGSolve"):
+            constructor(invalid)
+
+
+def test_axifem_factory_and_integrators_use_ngsolve_types():
+    """Guards: the factory retains derived identity and converts supported flags."""
+    import radia.axifem as axifem
+
+    mesh = _skew_quad_mesh()
+    fes = axifem.H1Henrotte(mesh, order=2, curvedquad=True,
+                            complex=True, dirichlet="bottom")
+    assert isinstance(fes, axifem.AxiHenrotteFESpace)
+    assert fes.is_complex
+    assert 0 < sum(fes.FreeDofs()) < fes.ndof
+    solution = ngsolve.GridFunction(fes)
+    assert solution.vec.is_complex
+    for constructor in (axifem.AxiHenrotteStiffnessBFI, axifem.AxiHenrotteSigmaMassBFI):
+        form = BilinearForm(fes)
+        form += constructor(CF(1.0))
+        with TaskManager():
+            form.Assemble()
+        assert form.mat.height == fes.ndof

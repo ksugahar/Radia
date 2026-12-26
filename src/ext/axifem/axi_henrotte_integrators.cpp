@@ -22,8 +22,8 @@
 
 #include <comp.hpp>
 #include <python_comp.hpp>
-#include <pybind11/numpy.h>
-#include <pybind11/stl.h>
+#include "../../lib/rad_nanobind_array.h"
+
 #include <cmath>
 #include "axi_henrotte_integrators.hpp"
 #include "axi_henrotte_fe.hpp"
@@ -278,9 +278,9 @@ void AxiHenrotteSigmaMassBFI::CalcElementMatrix(
 // Python bindings
 // ---------------------------------------------------------------------------
 
-void ExportAxiHenrotteIntegrators(pybind11::module & m)
+void ExportAxiHenrotteIntegrators(nanobind::module_ & m)
 {
-    namespace py = pybind11;
+    namespace py = nanobind;
 
     m.def(
         "q1_magnetic_element_matrices",
@@ -289,12 +289,8 @@ void ExportAxiHenrotteIntegrators(pybind11::module & m)
             const auto matrices = numeric::ComputeQ1MagneticElementMatrices(
                 ra, rb, za, zb, mu, sigma);
             auto as_numpy = [](const numeric::Matrix4 & values) {
-                py::array_t<double> result({
-                    static_cast<py::ssize_t>(4), static_cast<py::ssize_t>(4)});
-                auto view = result.mutable_unchecked<2>();
-                for (py::ssize_t i = 0; i < 4; ++i)
-                    for (py::ssize_t j = 0; j < 4; ++j)
-                        view(i, j) = values[4 * i + j];
+                auto result = radia::NumpyOutput<double>({4, 4});
+                std::copy(values.begin(), values.end(), result.data());
                 return result;
             };
             py::dict result;
@@ -317,12 +313,8 @@ void ExportAxiHenrotteIntegrators(pybind11::module & m)
             const auto matrices = numeric::ComputeQ2MagneticElementMatrices(
                 ra, rb, za, zb, mu, sigma);
             auto as_numpy = [](const numeric::Matrix9 & values) {
-                py::array_t<double> result({
-                    static_cast<py::ssize_t>(9), static_cast<py::ssize_t>(9)});
-                auto view = result.mutable_unchecked<2>();
-                for (py::ssize_t i = 0; i < 9; ++i)
-                    for (py::ssize_t j = 0; j < 9; ++j)
-                        view(i, j) = values[9 * i + j];
+                auto result = radia::NumpyOutput<double>({9, 9});
+                std::copy(values.begin(), values.end(), result.data());
                 return result;
             };
             py::dict result;
@@ -339,23 +331,25 @@ void ExportAxiHenrotteIntegrators(pybind11::module & m)
         py::arg("mu"), py::arg("sigma"),
         "Return shared-native Q2 Henrotte stiffness and sigma-mass matrices.");
 
-    py::class_<AxiHenrotteStiffnessBFI, BilinearFormIntegrator,
-               shared_ptr<AxiHenrotteStiffnessBFI>>(
+    py::class_<AxiHenrotteStiffnessBFI, BilinearFormIntegrator>(
         m, "AxiHenrotteStiffnessBFI",
         "Closed-form axisymmetric stiffness integrator (Henrotte basis).\n"
         "Bypasses NGSolve quadrature; uses Mathematica-derived element matrices\n"
         "exact for the 1/r-weighted axisymmetric weak form.")
-        .def(py::init<shared_ptr<CoefficientFunction>>(),
-             py::arg("mu"));
+        .def(py::new_([](shared_ptr<CoefficientFunction> coefficient) {
+            if (!coefficient) throw py::type_error("mu must be an NGSolve CoefficientFunction");
+            return make_shared<AxiHenrotteStiffnessBFI>(std::move(coefficient));
+        }), py::arg("mu"));
 
-    py::class_<AxiHenrotteSigmaMassBFI, BilinearFormIntegrator,
-               shared_ptr<AxiHenrotteSigmaMassBFI>>(
+    py::class_<AxiHenrotteSigmaMassBFI, BilinearFormIntegrator>(
         m, "AxiHenrotteSigmaMassBFI",
         "Closed-form axisymmetric sigma-mass integrator (Henrotte basis).\n"
         "Axis-aligned Q1/Q2 quads use closed forms; P1/P2 triangles and general\n"
         "Q2 quads use the s-isoparametric quadrature (axi_henrotte_siso.hpp).")
-        .def(py::init<shared_ptr<CoefficientFunction>>(),
-             py::arg("sigma"));
+        .def(py::new_([](shared_ptr<CoefficientFunction> coefficient) {
+            if (!coefficient) throw py::type_error("sigma must be an NGSolve CoefficientFunction");
+            return make_shared<AxiHenrotteSigmaMassBFI>(std::move(coefficient));
+        }), py::arg("sigma"));
 }
 
 }  // namespace axifem

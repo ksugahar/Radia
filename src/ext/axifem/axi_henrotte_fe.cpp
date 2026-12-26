@@ -1,10 +1,8 @@
 // axi_henrotte_fe.cpp — Henrotte/Meeker axisymmetric FE implementation.
-// Pybind11 bindings included via <python_comp.hpp> which sets up the
-// pybind11 namespace alias and pulls in the dependent NGSolve headers.
 
 #include <comp.hpp>
 #include <python_comp.hpp>
-#include <pybind11/stl.h>
+#include <nanobind/stl/array.h>
 #include <algorithm>
 #include <cmath>
 #include "axi_henrotte_fe.hpp"
@@ -364,33 +362,30 @@ void AxiHenrotteFE_Edge::CalcVdof(const IntegrationPoint & ip, double * n,
 // Python bindings (constructors for inspection)
 // ---------------------------------------------------------------------------
 
-void ExportAxiHenrotteFE(pybind11::module & m) {
-    namespace py = pybind11;
-    py::class_<AxiHenrotteFE_Q1_AxisAligned, ngfem::FiniteElement,
-               std::shared_ptr<AxiHenrotteFE_Q1_AxisAligned>>(
+void ExportAxiHenrotteFE(nanobind::module_ & m) {
+    namespace py = nanobind;
+    py::class_<AxiHenrotteFE_Q1_AxisAligned, ngfem::FiniteElement>(
         m, "AxiHenrotteFE_Q1_AxisAligned",
         "Q1 Henrotte FE on an axis-aligned rectangle [r_a, r_b] x [z_a, z_b]:\n"
         "psi bilinear in (s = r^2, z), basis N_i = r_i psi_i / r.")
         .def(py::init<double, double, double, double>(),
              py::arg("r_a"), py::arg("r_b"), py::arg("z_a"), py::arg("z_b"));
 
-    py::class_<AxiHenrotteFE_Q2_AxisAligned, ngfem::FiniteElement,
-               std::shared_ptr<AxiHenrotteFE_Q2_AxisAligned>>(
+    py::class_<AxiHenrotteFE_Q2_AxisAligned, ngfem::FiniteElement>(
         m, "AxiHenrotteFE_Q2_AxisAligned",
         "Q2 Henrotte FE on an axis-aligned rectangle: psi biquadratic in\n"
         "(s = r^2, z) with s-midpoint nodes, basis N_i = r_i psi_i / r.\n"
         "Axis-touching elements use the 6 non-axis nodes.")
         .def(py::init<double, double, double, double>(),
              py::arg("r_a"), py::arg("r_b"), py::arg("z_a"), py::arg("z_b"))
-        .def_readonly("is_axis", &AxiHenrotteFE_Q2_AxisAligned::is_axis)
-        .def_readonly("n_nz",    &AxiHenrotteFE_Q2_AxisAligned::n_nz);
+        .def_ro("is_axis", &AxiHenrotteFE_Q2_AxisAligned::is_axis)
+        .def_ro("n_nz",    &AxiHenrotteFE_Q2_AxisAligned::n_nz);
 
-    py::class_<AxiHenrotteFE_P1_Triangle, ngfem::FiniteElement,
-               std::shared_ptr<AxiHenrotteFE_P1_Triangle>>(
+    py::class_<AxiHenrotteFE_P1_Triangle, ngfem::FiniteElement>(
         m, "AxiHenrotteFE_P1_Triangle",
         "P1 Henrotte FE on a straight triangle: linear reference basis on the\n"
         "quadratic (s, z) map, basis N_i = r_i psi_i / r.")
-        .def(py::init([](std::array<double, 3> rs, std::array<double, 3> zs) {
+        .def(py::new_([](std::array<double, 3> rs, std::array<double, 3> zs) {
                 double r6[6] = { rs[0], rs[1], rs[2], 0.5 * (rs[0] + rs[1]),
                                  0.5 * (rs[1] + rs[2]), 0.5 * (rs[2] + rs[0]) };
                 double z6[6] = { zs[0], zs[1], zs[2], 0.5 * (zs[0] + zs[1]),
@@ -399,12 +394,11 @@ void ExportAxiHenrotteFE(pybind11::module & m) {
             }),
              py::arg("rs"), py::arg("zs"));
 
-    py::class_<AxiHenrotteFE_P2_Triangle, ngfem::FiniteElement,
-               std::shared_ptr<AxiHenrotteFE_P2_Triangle>>(
+    py::class_<AxiHenrotteFE_P2_Triangle, ngfem::FiniteElement>(
         m, "AxiHenrotteFE_P2_Triangle",
         "P2 Henrotte FE on a straight triangle, nodes [v0, v1, v2, m01, m12,\n"
         "m20]: quadratic reference basis on the (s, z) map, N_i = r_i psi_i / r.")
-        .def(py::init([](std::array<double, 6> rs, std::array<double, 6> zs) {
+        .def(py::new_([](std::array<double, 6> rs, std::array<double, 6> zs) {
                 return std::make_shared<AxiHenrotteFE_P2_Triangle>(rs.data(), zs.data());
             }),
              py::arg("rs"), py::arg("zs"));

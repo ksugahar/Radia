@@ -616,8 +616,8 @@ static shared_ptr<FESpace> CreateAxiHenrotteFESpace(
     return make_shared<AxiHenrotteFESpace>(ma, flags);
 }
 
-void ExportAxiHenrotteFESpace(pybind11::module & m) {
-    namespace py = pybind11;
+void ExportAxiHenrotteFESpace(nanobind::module_ & m) {
+    namespace py = nanobind;
 
     static bool registered = []() {
         ngcomp::GetFESpaceClasses().AddFESpace(
@@ -628,13 +628,14 @@ void ExportAxiHenrotteFESpace(pybind11::module & m) {
     }();
     (void)registered;
 
-    py::class_<AxiHenrotteFESpace, FESpace, shared_ptr<AxiHenrotteFESpace>>(
+    py::class_<AxiHenrotteFESpace, FESpace>(
         m, "AxiHenrotteFESpace",
         "FESpace with FEMM/Henrotte axisymmetric basis on physical (r, z).");
 
     m.def("H1Henrotte",
           [](shared_ptr<MeshAccess> ma, int order, py::kwargs kwargs)
               -> shared_ptr<FESpace> {
+              if (!ma) throw py::type_error("mesh must be an NGSolve Mesh");
               Flags flags;
               flags.SetFlag("order", double(order));
               for (auto item : kwargs) {
@@ -661,7 +662,7 @@ void ExportAxiHenrotteFESpace(pybind11::module & m) {
               fes->FinalizeUpdate();
               return fes;
           },
-          py::arg("mesh"), py::arg("order") = 1,
+          py::arg("mesh"), py::arg("order") = 1, py::arg("kwargs"),
           "Construct an AxiHenrotteFESpace for the given mesh.\n"
           "  order=1 (default): Q1 quad / P1 triangle, vertex DOFs only.\n"
           "  order=2          : Q2 axis-aligned quad (9 DOFs) or P2 triangle\n"
