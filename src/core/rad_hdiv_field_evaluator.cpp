@@ -1,6 +1,7 @@
 #include "rad_hdiv_field_evaluator.h"
 
-#include "rad_hdiv_vim.h"
+#include "rad_hdiv_field_tree.h"
+#include "rad_hdiv_field_derivatives.h"
 #include <type_traits>
 
 #ifndef RADIA_FIELD_SERIAL_ONLY
@@ -16,6 +17,7 @@
 #include <cstdint>
 #include <iomanip>
 #include <limits>
+#include <mutex>
 #include <numeric>
 #include <sstream>
 #include <stdexcept>
@@ -372,31 +374,38 @@ struct HDivFieldEvaluator::Impl {
 
 
     struct FarHost {
-        FieldMultipole data{};
-        std::size_t begin=0, end=0;
+        std::size_t begin=0, end=0;   // atoms of the host
     };
     std::vector<FarHost> far_hosts;
+    std::vector<FieldMultipole> far_moments;   // of the hosts, until the tree holds them
+    FieldTree far_tree;
+    FieldTree gradient_tree;                   // of gradient_hosts, built by the first gradient
+    std::once_flag gradient_tree_built;
+    std::vector<MappedHost<4>> simplex_hosts;  // TET and TRI sources for the derivatives, in the order of far_hosts
+    std::once_flag simplex_hosts_built;
 
     template<class Source>
     void AppendFarHosts(const std::vector<Source>& sources, std::size_t offset, std::size_t width) {
         if (sources.size()%width != 0)
             throw std::logic_error("Invalid affine field host decomposition");
-        for (std::size_t i=0;i<sources.size();i+=width) {
-            FarHost host;
-            host.begin=offset+i;
-            host.end=host.begin+width;
+        const std::size_t known=far_hosts.size();
+        far_hosts.resize(known+sources.size()/width);
+        far_moments.resize(far_hosts.size());
+        const auto fill=[&](std::size_t index) {
+            const std::size_t i=index*width;
+            FieldMultipole host{};
             const auto& first=sources[i];
             if (width > 1) {
-                std::copy_n(first.origin,3,host.data.center);
+                std::copy_n(first.origin,3,host.center);
             } else {
                 const double count=sizeof(first.v)/sizeof(first.v[0]);
                 for (const auto& vertex : first.v)
-                    for (int axis=0;axis<3;++axis) host.data.center[axis]+=vertex[axis]/count;
+                    for (int axis=0;axis<3;++axis) host.center[axis]+=vertex[axis]/count;
             }
             for (std::size_t j=i;j<i+width;++j)
                 for (const auto& vertex : sources[j].v)
-                    host.data.radius2=std::max(host.data.radius2,FieldSquaredDistance(vertex,host.data.center));
-            if (!(host.data.radius2>0 && std::isfinite(host.data.radius2)))
+                    host.radius2=std::max(host.radius2,FieldSquaredDistance(vertex,host.center));
+            if (!(host.radius2>0 && std::isfinite(host.radius2)))
                 throw std::runtime_error("Invalid affine field host radius");
             for (std::size_t j=i;j<i+width;++j) {
                 const auto& source=sources[j];
@@ -406,21 +415,226 @@ struct HDivFieldEvaluator::Impl {
                                              source.hessian[1][0],source.hessian[1][1],source.hessian[1][2],
                                              source.hessian[2][0],source.hessian[2][1],source.hessian[2][2]};
                     FieldQuadraticPolynomial(source.sigma0,source.slope,hessian,polynomial);
-                    IntegrateFarHostSimplex(host.data,source.v,source.origin,polynomial,2);
+                    IntegrateFarHostSimplex(host,source.v,source.origin,polynomial,2);
                 } else {
-                    IntegrateFarHostSimplex(host.data,source.v,source.origin,source.coefficient,source.degree);
+                    IntegrateFarHostSimplex(host,source.v,source.origin,source.coefficient,source.degree);
                 }
             }
-            for (double value : host.data.moments)
+            for (double value : host.moments)
                 if (!std::isfinite(value)) throw std::runtime_error("Nonfinite affine field moment");
-            far_hosts.push_back(host);
+            far_hosts[known+index]={offset+i,offset+i+width};
+            far_moments[known+index]=host;
+        };
+        ForHosts(sources.size()/width,fill);
+    }
+
+    // Fills moments[index] for all hosts, over the threads when there are any.
+    template<class Fill>
+    static void ForHosts(std::size_t count, const Fill& fill) {
+#ifdef RADIA_FIELD_SERIAL_ONLY
+        for (std::size_t index=0;index<count;++index) fill(index);
+#else
+        ngcore::RegionTaskManager task_manager;
+        ngcore::ParallelFor(ngcore::IntRange(count),fill);
+#endif
+    }
+
+    static FieldMultipole ExpandMappedHost(const MappedTensorHost& host) {
+        FieldMultipole expansion{};
+        std::copy_n(host.centre,3,expansion.center);
+        expansion.radius2=host.radius*host.radius;
+        if (!(expansion.radius2>0 && std::isfinite(expansion.radius2)))
+            throw std::runtime_error("Invalid mapped field host radius");
+        host.expand(expansion);
+        for (double value : expansion.moments)
+            if (!std::isfinite(value)) throw std::runtime_error("Nonfinite mapped field moment");
+        return expansion;
+    }
+
+    void BuildGradientTree() {
+        if (gradient_hosts.empty()) return;   // the mapped hosts of the field serve the gradient
+        std::call_once(gradient_tree_built,[&] {
+            std::vector<FieldMultipole> moments(gradient_hosts.size());
+            ForHosts(moments.size(),[&](std::size_t index) { moments[index]=ExpandMappedHost(gradient_hosts[index]); });
+            FieldTree tree=BuildFieldTree(moments);
+            SumFieldTreeMoments(moments,tree);
+            gradient_tree=std::move(tree);
+        });
+    }
+
+    // A straight simplex as a collapsed cube, x = v0 + u e1 + (1-u) v e2 + (1-u)(1-v) w e3. The density times the Jacobian has degree
+    // three per axis at most, so its values at four places per axis fix it.
+    template<class Density>
+    static MappedHost<4> SimplexHost(const double (*v)[3], int dimension, Density&& density) {
+        const auto map=[&](const double* u, double* x) {
+            const double share[3]={u[0],(1-u[0])*u[1],(1-u[0])*(1-u[1])*u[2]};
+            for (int k=0;k<3;++k) {
+                x[k]=v[0][k];
+                for (int i=0;i<dimension;++i) x[k]+=share[i]*(v[i+1][k]-v[0][k]);
+            }
+        };
+        double nodes[81]={};
+        for (int m=0;m<(dimension==3 ? 27 : 9);++m) {
+            const double u[3]={.5*(m%3),.5*(m/3%3),.5*(m/9)};
+            map(u,nodes+3*m);
         }
+        MappedHost<4> host;
+        SetMappedHostGeometry(host,nodes,dimension);
+        double e[3][3]={};
+        for (int i=0;i<dimension;++i) for (int k=0;k<3;++k) e[i][k]=v[i+1][k]-v[0][k];
+        const Vec normal=Cross(Vec{e[0][0],e[0][1],e[0][2]},Vec{e[1][0],e[1][1],e[1][2]});
+        const double measure=dimension==3 ? std::fabs(normal[0]*e[2][0]+normal[1]*e[2][1]+normal[2]*e[2][2]) : Norm(normal);
+        double value[64]={};
+        for (int m=0;m<(dimension==3 ? 64 : 16);++m) {
+            const double u[3]={(m%4)/3.,(m/4%4)/3.,(m/16)/3.};
+            double x[3];
+            map(u,x);
+            value[m]=density(x)*measure*(1-u[0])*(dimension==3 ? (1-u[0])*(1-u[1]) : 1);
+        }
+        for (int axis=0;axis<dimension;++axis) {
+            const int step=axis==0 ? 1 : axis==1 ? 4 : 16;
+            for (int m=0;m<64;++m) {
+                if (m/step%4) continue;
+                const double a=value[m],b=value[m+step],c=value[m+2*step],d=value[m+3*step];
+                value[m+step]=(-11*a+18*b-9*c+2*d)/2;
+                value[m+2*step]=4.5*(2*a-5*b+4*c-d);
+                value[m+3*step]=4.5*(-a+3*b-3*c+d);
+            }
+        }
+        for (int m=0;m<64;++m) host.c[m][3]=value[m];
+        return host;
+    }
+
+    void BuildSimplexHosts() {
+        std::call_once(simplex_hosts_built,[&] {
+            std::vector<MappedHost<4>> hosts(tets.size()+triangles.size());
+            ForHosts(hosts.size(),[&](std::size_t index) {
+                if (index<tets.size()) {
+                    const TetSource& tet=tets[index];
+                    for (int i=4;i<(tet.degree<=3 ? 20 : 84);++i)
+                        if (tet.coefficient[i]!=0) throw std::runtime_error("HDivFieldEvaluator.potential_taylor: straight TET charges of degree two and more are not implemented");
+                    hosts[index]=SimplexHost(tet.v,3,[&](const double* x) { return TetDensity(tet,{x[0],x[1],x[2]}); });
+                } else {
+                    const TriSource& face=triangles[index-tets.size()];
+                    hosts[index]=SimplexHost(face.v,2,[&](const double* x) {
+                        return TrianglePolynomialCharge(face.sigma0,face.slope,face.hessian,face.origin,x);
+                    });
+                }
+            });
+            simplex_hosts=std::move(hosts);
+        });
+    }
+
+    struct SimplexForms {
+        void Face(const double (&v)[3][3], const SimplexDensity& density, double* field) const {
+            const double target[3]={};
+            QuadTriField(v,target,density.constant,density.slope,density.hessian,field);
+        }
+        void Cell(const double (&v)[4][3], const SimplexDensity& density, double* field) const {
+            const double target[3]={};
+            TetVolFieldLinear(v,target,density.constant,density.slope,field);
+        }
+    };
+    // A density about `origin` as a polynomial of the position from the target.
+    static SimplexDensity AboutTarget(double constant, const double* slope, const double (*hessian)[3], const double* origin, const double* target) {
+        SimplexDensity out;
+        out.constant=constant;
+        for (int k=0;k<3;++k) {
+            const double from=target[k]-origin[k];
+            out.slope[k]=slope[k];
+            out.constant+=slope[k]*from;
+            if (slope[k]!=0) out.degree=std::max(out.degree,1);
+            if (!hessian) continue;
+            for (int l=0;l<3;++l) {
+                out.hessian[k][l]=.5*(hessian[k][l]+hessian[l][k]);
+                out.slope[k]+=2*out.hessian[k][l]*(target[l]-origin[l]);
+                out.constant+=from*out.hessian[k][l]*(target[l]-origin[l]);
+                if (out.hessian[k][l]!=0) out.degree=2;
+            }
+        }
+        return out;
+    }
+
+    // One TET or TRI source: by parts near the target, by quadrature far from it, where the boundary terms cancel.
+    bool AddSimplexTaylor(std::size_t index, const MappedRules& rules, const double* target, int degree, double* taylor) const {
+        const MappedHost<4>& host=simplex_hosts[index];
+        double distance;
+        if (!MappedAirDistance(host,target,distance)) return false;
+        if (distance>6*host.radius) return AddMappedTaylorOf(host,rules,target,degree,taylor);
+        if (!MappedHostCharged(host)) return true;
+        const auto local=[&](const double* vertex, double* out) { for (int k=0;k<3;++k) out[k]=vertex[k]-target[k]; };
+        WithTaylorDegree(degree,[&](auto l) {
+            constexpr int L=decltype(l)::value;
+            if (index<tets.size()) {
+                const TetSource& tet=tets[index];
+                double v[4][3];
+                for (int i=0;i<4;++i) local(tet.v[i],v[i]);
+                const double slope[3]={tet.coefficient[PolynomialIndex(1,0,0)],tet.coefficient[PolynomialIndex(0,1,0)],tet.coefficient[PolynomialIndex(0,0,1)]};
+                AddTetTaylor<L>(v,AboutTarget(tet.coefficient[0],slope,nullptr,tet.origin,target),rules,SimplexForms{},taylor);
+            } else {
+                const TriSource& face=triangles[index-tets.size()];
+                double v[3][3];
+                for (int i=0;i<3;++i) local(face.v[i],v[i]);
+                AddTriTaylor<L>(v,AboutTarget(face.sigma0,face.slope,face.hessian,face.origin,target),rules,SimplexForms{},taylor);
+            }
+        });
+        return true;
+    }
+
+    void PrepareTaylor(bool expand) {
+        if (!gradient_hosts.empty()) { if (expand) BuildGradientTree(); return; }
+        if (!mapped_hosts.empty() && mapped_hosts.size()==atoms.size()) return;
+        if (atoms.size()!=tets.size()+triangles.size())
+            throw std::runtime_error("HDivFieldEvaluator.potential_taylor: curved TET, cubic TRI and point sources are not implemented");
+        BuildSimplexHosts();
+    }
+
+    void EvaluateTaylorAt(const double r[3], int degree, double* taylor, bool expand) const {
+        const double margin=1+field_taylor_margin*(degree-1);
+        static const MappedRules rules=MakeMappedRules();
+        const auto& hosts=gradient_hosts.empty() ? mapped_hosts : gradient_hosts;
+        const FieldTree& tree=gradient_hosts.empty() ? far_tree : gradient_tree;
+        const std::size_t count=hosts.empty() ? simplex_hosts.size() : hosts.size();
+        std::fill_n(taylor,FieldTaylorCount(degree),0.);
+        for (std::size_t index=0;index<=images.size();++index) {
+            double seen[3]={r[0],r[1],r[2]}, sum[FieldTaylorCount(field_taylor_limit)]={};
+            MappedImage image;
+            if (index) {
+                const ImageTerm& term=images[index-1];
+                ImageInversePoint(term,r,seen);
+                image={term.mask,term.sign,std::cos(term.angle),std::sin(term.angle)};
+            }
+            const auto exact=[&](std::size_t host) {
+                if (hosts.empty() ? AddSimplexTaylor(host,rules,seen,degree,sum) : hosts[host].derivatives(seen,degree,sum)) return;
+                char text[256];
+                std::snprintf(text,sizeof(text),"HDivFieldEvaluator.potential_taylor: the target (%.12g, %.12g, %.12g) must lie in the air: "
+                              "it is in the iron, on its surface, or too near to it",r[0],r[1],r[2]);
+                throw std::runtime_error(text);
+            };
+            WithTaylorDegree(degree,[&](auto l) {
+                constexpr int L=decltype(l)::value;
+                if (expand) WalkFieldTree(tree.nodes.data(),seen,[&](const FieldTreeNode& node) { AddFarTaylor<L>(node.expansion,seen,sum); },
+                                          [&](int position) { exact(static_cast<std::size_t>(tree.order[position])); },margin);
+                else for (std::size_t host=0;host<count;++host) exact(host);
+                AddImageTaylor<L>(image,sum,taylor);
+            });
+        }
+        taylor[0]=0;   // the potential itself is not formed near a straight simplex
+        for (int k=0;k<FieldTaylorCount(degree);++k)
+            if (!std::isfinite(taylor[k])) throw std::runtime_error("HDivFieldEvaluator.potential_taylor: nonfinite result");
+    }
+
+    void BuildFarTree() {
+        far_tree=BuildFieldTree(far_moments);
+        SumFieldTreeMoments(far_moments,far_tree);
+        far_moments={};
     }
 
     void BuildFarHosts(std::size_t tet_width, std::size_t tri_width) {
         AppendFarHosts(tets,0,tet_width);
         AppendFarHosts(triangles,tets.size(),tri_width);
         AppendFarHosts(cubic_triangles,tets.size()+triangles.size(),tri_width);
+        BuildFarTree();
     }
 
     void ValidateOptions() {
@@ -728,21 +942,39 @@ struct HDivFieldEvaluator::Impl {
         }
     }
 
-    void EvaluateBaseGradient(const double r[3], double gradient[9]) const {
+    // Gradient of the sources at one target. `near_atoms` receives the atoms that were not expanded.
+    void EvaluateBaseGradient(const double r[3], double gradient[9], bool expand, std::vector<std::size_t>& near_atoms) const {
         std::fill(gradient, gradient+9, 0.0);
+        near_atoms.clear();
+        if (expand && !far_hosts.empty()) {
+            double sum[6] = {};
+            WalkFieldTree(far_tree.nodes.data(), r, [&](const FieldTreeNode& node) { AddFarHost<6>(node.expansion, r, sum); },
+                          [&](int position) {
+                const FarHost& host = far_hosts[static_cast<std::size_t>(far_tree.order[position])];
+                for (std::size_t i = host.begin; i < host.end; ++i) near_atoms.push_back(i);
+            });
+            for (int k = 0; k < 6; ++k) gradient[gradient_row[k]] = gradient[gradient_mirrored[k]] = sum[k];
+        } else {
+            near_atoms.resize(atoms.size());
+            std::iota(near_atoms.begin(), near_atoms.end(), std::size_t{0});
+        }
         for (int input = 0; input < 3; ++input) {
             double direction[3] = {0.0, 0.0, 0.0};
             direction[input] = 1.0;
             double column[3] = {0.0, 0.0, 0.0};
-            for (const SourceAtom& atom : atoms)
-                AddExactDirectional(atom, r, direction, column);
+            for (std::size_t atom : near_atoms)
+                AddExactDirectional(atoms[atom], r, direction, column);
             for (int output = 0; output < 3; ++output)
-                gradient[3*output+input] = column[output];
+                gradient[3*output+input] += column[output];
         }
     }
 
+    // Places of xx, yy, zz, xy, xz, yz in the matrix.
+    static constexpr int gradient_row[6] = {0, 4, 8, 1, 2, 5}, gradient_mirrored[6] = {0, 4, 8, 3, 6, 7};
+
     // Gradient of mapped hosts that hold all charges, with all images.
-    void EvaluateMappedGradient(const std::vector<MappedTensorHost>& hosts, const double r[3], double gradient[9]) const {
+    void EvaluateMappedGradient(const std::vector<MappedTensorHost>& hosts, const FieldTree& tree, const double r[3], double gradient[9],
+                                bool expand) const {
         MappedTotal<6> total;
         for (std::size_t index = 0; index <= images.size(); ++index) {
             double seen[3] = {r[0], r[1], r[2]};
@@ -752,15 +984,23 @@ struct HDivFieldEvaluator::Impl {
                 ImageInversePoint(term, r, seen);
                 image = {term.mask, term.sign, std::cos(term.angle), std::sin(term.angle)};
             }
-            for (const MappedTensorHost& host : hosts) {
+            const auto exact = [&](const MappedTensorHost& host) {
                 MappedPart<6> part;
                 const bool held = host.gradient(seen, part);
                 total.Add(part, image, held);
+            };
+            if (expand) {
+                double sum[6] = {}, turned[6];
+                WalkFieldTree(tree.nodes.data(), seen, [&](const FieldTreeNode& node) { AddFarHost<6>(node.expansion, seen, sum); },
+                              [&](int position) { exact(hosts[static_cast<std::size_t>(tree.order[position])]); });
+                MappedImageValue(image, sum, turned, static_cast<MappedSum<6>*>(nullptr));
+                for (int k = 0; k < 6; ++k) total.value[k] += turned[k];
+            } else {
+                for (const MappedTensorHost& host : hosts) exact(host);
             }
         }
         if (!total.Finish()) ThrowNoGradient(r);
-        constexpr int row[6] = {0, 4, 8, 1, 2, 5}, mirrored[6] = {0, 4, 8, 3, 6, 7};
-        for (int k = 0; k < 6; ++k) gradient[row[k]] = gradient[mirrored[k]] = total.value[k];
+        for (int k = 0; k < 6; ++k) gradient[gradient_row[k]] = gradient[gradient_mirrored[k]] = total.value[k];
     }
 
     [[noreturn]] static void ThrowNoGradient(const double r[3]) {
@@ -772,7 +1012,8 @@ struct HDivFieldEvaluator::Impl {
 
     // The closed forms of flat TET and TRI sources return the mean of both sides at a target on a face. Refuse it where the sides
     // differ: a charged face, or a jump of the volume density, which is zero where the TETs do not fill the space around the target.
-    void CheckFlatGradientExists(const double r[3], const double gradient[9]) const {
+    // near_atoms[i] lists the atoms near the target seen by image i; no other atom touches it.
+    void CheckFlatGradientExists(const double r[3], const double gradient[9], const std::vector<std::vector<std::size_t>>& near_atoms) const {
         double low = 0.0, high = 0.0, solid = 0.0, surface = 0.0, charged = 0.0, normal[3] = {};
         bool held = false, on_face = false, bent = false;
         for (std::size_t index = 0; index <= images.size(); ++index) {
@@ -799,7 +1040,9 @@ struct HDivFieldEvaluator::Impl {
                 for (int k = 0; k < 3; ++k) size = std::max({size, std::fabs(a[k]), std::fabs(b[k]), std::fabs(a[k]-b[k])});
                 return 1e-15*size;
             };
-            for (const TetSource& tet : tets) {
+            for (std::size_t atom : near_atoms[index]) {
+                if (atoms[atom].kind != SourceKind::Tet) continue;
+                const TetSource& tet = tets[atoms[atom].index];
                 const double tolerance = slack(tet.v[0], tet.v[1]);
                 bool touched[4] = {}, outside = false;
                 for (int f = 0; f < 4 && !outside; ++f) {
@@ -826,7 +1069,9 @@ struct HDivFieldEvaluator::Impl {
                     solid += 2.0*std::atan2(std::fabs(triple), l[0]*l[1]*l[2]+dot(0, 1)*l[2]+dot(1, 2)*l[0]+dot(2, 0)*l[1]);
                 }
             }
-            for (const TriSource& face : triangles) {
+            for (std::size_t atom : near_atoms[index]) {
+                if (atoms[atom].kind != SourceKind::Triangle) continue;
+                const TriSource& face = triangles[atoms[atom].index];
                 const double tolerance = slack(face.v[0], face.v[1]);
                 double unit[3], edge_normal[3], tip[3];
                 if (std::fabs(distance(face.v[0], face.v[1], face.v[2], face.v[0], unit)) > tolerance) continue;
@@ -855,22 +1100,24 @@ struct HDivFieldEvaluator::Impl {
             || !(4.0*mappedPi/3.0*(high-low) <= mappedTolerance*std::sqrt(size))) ThrowNoGradient(r);
     }
 
-    void EvaluatePhysicalGradient(const double r[3], double gradient[9]) const {
-        const auto& hosts = gradient_hosts.empty() ? mapped_hosts : gradient_hosts;
-        if (!hosts.empty()) { EvaluateMappedGradient(hosts, r, gradient); return; }
-        EvaluateBaseGradient(r, gradient);
-        for (const ImageTerm& image : images) {
-            double reflected[3];
+    void EvaluatePhysicalGradient(const double r[3], double gradient[9], bool expand) const {
+        if (!gradient_hosts.empty()) { EvaluateMappedGradient(gradient_hosts, gradient_tree, r, gradient, expand); return; }
+        if (!mapped_hosts.empty()) { EvaluateMappedGradient(mapped_hosts, far_tree, r, gradient, expand); return; }
+        std::vector<std::vector<std::size_t>> near_atoms(1+images.size());
+        EvaluateBaseGradient(r, gradient, expand, near_atoms[0]);
+        for (std::size_t index = 0; index < images.size(); ++index) {
+            const ImageTerm& image = images[index];
+            double reflected[3], base[9];
             ImageInversePoint(image, r, reflected);
+            EvaluateBaseGradient(reflected, base, expand, near_atoms[index+1]);
             for (int input = 0; input < 3; ++input) {
                 double direction[3] = {0.0, 0.0, 0.0};
                 direction[input] = 1.0;
                 double inverse_direction[3];
                 ImageInversePoint(image, direction, inverse_direction);
                 double column[3] = {0.0, 0.0, 0.0};
-                for (const SourceAtom& atom : atoms)
-                    AddExactDirectional(
-                        atom, reflected, inverse_direction, column);
+                for (int output = 0; output < 3; ++output)
+                    for (int axis = 0; axis < 3; ++axis) column[output] += base[3*output+axis]*inverse_direction[axis];
                 double mapped[3];
                 ImageForwardVector(image, column, mapped);
                 for (int output = 0; output < 3; ++output)
@@ -878,7 +1125,7 @@ struct HDivFieldEvaluator::Impl {
                         image.sign*mapped[output];
             }
         }
-        if (!tets.empty()) CheckFlatGradientExists(r, gradient);
+        if (!tets.empty()) CheckFlatGradientExists(r, gradient, near_atoms);
     }
 
     void AddMultipole(const TreeNode& node, const double r[3], double out[3]) const {
@@ -908,18 +1155,18 @@ struct HDivFieldEvaluator::Impl {
             AddTree(0, r, out);
         } else if (algorithm == HDivFieldEvaluator::Algorithm::Multipole && !far_hosts.empty()) {
             CompensatedVec3 accumulated;
-            for (const FarHost& host : far_hosts) {
+            WalkFieldTree(far_tree.nodes.data(),r,[&](const FieldTreeNode& node) {
                 double value[3] = {};
-                if (AddFarHostField(host.data,r,value)) {
-                    accumulated.Add(value);
-                    continue;
-                }
+                AddFarHost<3>(node.expansion,r,value);
+                accumulated.Add(value);
+            },[&](int position) {
+                const FarHost& host=far_hosts[static_cast<std::size_t>(far_tree.order[position])];
                 for (std::size_t i=host.begin;i<host.end;++i) {
                     double exact[3] = {};
                     AddExact(atoms[i],r,exact);
                     accumulated.Add(exact);
                 }
-            }
+            });
             accumulated.Store(out);
         } else {
             // Every source owns exactly one atom, and AddExact dispatches on
@@ -1291,6 +1538,8 @@ std::shared_ptr<HDivFieldEvaluator> HDivFieldEvaluator::FromMappedTensor(
     impl->SetImages(std::move(image_masks), std::move(image_signs));
     impl->host_moments = host_moments;
     impl->AppendPolynomialTets(volume, surface, volume_origins, surface_origins);
+    impl->AppendFarHosts(impl->tets, 0, 1);
+    impl->AppendFarHosts(impl->triangles, impl->tets.size(), 1);
     impl->mapped_hosts = std::move(hosts);
     for (std::size_t i = 0; i < impl->mapped_hosts.size(); ++i) {
         auto& host = impl->mapped_hosts[i];
@@ -1298,6 +1547,7 @@ std::shared_ptr<HDivFieldEvaluator> HDivFieldEvaluator::FromMappedTensor(
         atom.kind = SourceKind::MappedTensor;
         atom.index = i;
         SetBounds(atom, host.support);
+        impl->far_hosts.push_back({impl->atoms.size(), impl->atoms.size()+1});
         for (std::size_t q = 0; q < host.strength.size(); ++q) {
             const Vec x = {host.xyz[3*q], host.xyz[3*q+1], host.xyz[3*q+2]};
             AddMoment(atom, x, host.strength[q]);
@@ -1306,12 +1556,19 @@ std::shared_ptr<HDivFieldEvaluator> HDivFieldEvaluator::FromMappedTensor(
         host.xyz = {};
         host.strength = {};
     }
+    const std::size_t straight = impl->far_moments.size();
+    impl->far_moments.resize(impl->far_hosts.size());
+    Impl::ForHosts(impl->mapped_hosts.size(), [&](std::size_t index) {
+        impl->far_moments[straight+index] = Impl::ExpandMappedHost(impl->mapped_hosts[index]);
+    });
+    impl->BuildFarTree();
     impl->BuildTree();
     return std::shared_ptr<HDivFieldEvaluator>(new HDivFieldEvaluator(std::move(impl)));
 }
 
 void HDivFieldEvaluator::SetGradientHosts(std::vector<MappedTensorHost> hosts) {
     for (MappedTensorHost& host : hosts) { host.xyz = {}; host.strength = {}; }   // samples serve the field only
+    if (!m_impl->gradient_hosts.empty()) throw std::logic_error("HDivFieldEvaluator: the gradient hosts are already set");
     m_impl->gradient_hosts = std::move(hosts);
 }
 
@@ -1449,37 +1706,59 @@ void HDivFieldEvaluator::EvaluateSerial(const double* observations, std::size_t 
     }
 }
 
+namespace {
+bool GradientExpands(HDivFieldEvaluator::Algorithm algorithm) {
+    if (algorithm == HDivFieldEvaluator::Algorithm::Multipole) return true;
+    if (algorithm == HDivFieldEvaluator::Algorithm::Direct) return false;
+    throw std::invalid_argument("HDivFieldEvaluator.field_gradient: algorithm must be 'direct' or 'multipole'");
+}
+}
+
 void HDivFieldEvaluator::EvaluateGradient(
     const double* observations, std::size_t n_observations,
-    double* gradient_out) const {
+    double* gradient_out, Algorithm algorithm) const {
 #ifdef RADIA_FIELD_SERIAL_ONLY
-    EvaluateGradientSerial(observations, n_observations, gradient_out);
+    EvaluateGradientSerial(observations, n_observations, gradient_out, algorithm);
 #else
     if (!observations || !gradient_out) {
         if (n_observations == 0) return;
         throw std::invalid_argument(
             "HDivFieldEvaluator.field_gradient: null observation/output buffer");
     }
+    const bool expand = GradientExpands(algorithm);
+    if (expand) m_impl->BuildGradientTree();
     ngcore::RegionTaskManager task_manager;
     ngcore::ParallelFor(
         ngcore::IntRange(n_observations), [&](std::size_t index) {
             m_impl->EvaluatePhysicalGradient(
-                observations+3*index, gradient_out+9*index);
+                observations+3*index, gradient_out+9*index, expand);
         });
 #endif
 }
 
 void HDivFieldEvaluator::EvaluateGradientSerial(
     const double* observations, std::size_t n_observations,
-    double* gradient_out) const {
+    double* gradient_out, Algorithm algorithm) const {
     if (!observations || !gradient_out) {
         if (n_observations == 0) return;
         throw std::invalid_argument(
             "HDivFieldEvaluator.field_gradient: null observation/output buffer");
     }
+    const bool expand = GradientExpands(algorithm);
+    if (expand) m_impl->BuildGradientTree();
     for (std::size_t index = 0; index < n_observations; ++index)
         m_impl->EvaluatePhysicalGradient(
-            observations+3*index, gradient_out+9*index);
+            observations+3*index, gradient_out+9*index, expand);
+}
+
+void HDivFieldEvaluator::EvaluateTaylor(const double* observations, std::size_t n_observations, int degree, double* taylor_out,
+                                        Algorithm algorithm) const {
+    if (degree<1 || degree>field_taylor_limit) throw std::invalid_argument("HDivFieldEvaluator.potential_taylor: degree must be in [1, 8]");
+    const bool expand=GradientExpands(algorithm);
+    m_impl->PrepareTaylor(expand);
+    Impl::ForHosts(n_observations,[&](std::size_t index) {
+        m_impl->EvaluateTaylorAt(observations+3*index,degree,taylor_out+FieldTaylorCount(degree)*index,expand);
+    });
 }
 
 HDivFieldEvaluator::Algorithm HDivFieldEvaluator::AlgorithmFor(std::size_t n_observations) const {
@@ -1580,8 +1859,9 @@ std::size_t HDivFieldEvaluator::FieldHostCount() const {
 std::size_t HDivFieldEvaluator::FarFieldPairCount(const double* observations, std::size_t count) const {
     std::size_t accepted=0;
     auto add=[&](const double* point) {
-        for (const auto& host : m_impl->far_hosts)
-            accepted+=FieldHostAdmissible(host.data,FieldSquaredDistance(point,host.data.center));
+        if (!m_impl->far_hosts.empty())
+            WalkFieldTree(m_impl->far_tree.nodes.data(),point,
+                          [&](const FieldTreeNode& node) { accepted+=static_cast<std::size_t>(node.end-node.begin); },[](int) {});
     };
     for (std::size_t i=0;i<count;++i) {
         add(observations+3*i);

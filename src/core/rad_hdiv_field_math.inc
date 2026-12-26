@@ -190,6 +190,8 @@ constexpr int FAR_MAX_NODES = 24;
 // Targets closer than this multiple of the source circumradius keep the
 // closed forms, which are accurate to about 1e-11 there.
 constexpr RAD_FIELD_REAL FAR_RATIO = RAD_FIELD_CONSTANT(2.0);
+// A linear charge cancels less: up to here its closed form is accurate to about 1e-11 too, in a tenth of the time of the rule.
+constexpr RAD_FIELD_REAL LINEAR_FAR_RATIO = RAD_FIELD_RANGE(6.0, 2.0f);
 // Half of ln(1e14): ellipse^(-2n) <= 1e-14.  A 1e-16 target measured the
 // same field error, which the charge-neutral cancellation bounds instead.
 constexpr RAD_FIELD_REAL FAR_DIGITS = RAD_FIELD_CONSTANT(16.1);
@@ -1922,10 +1924,20 @@ RAD_FIELD_KERNEL void TetVolFieldCubic(const RAD_FIELD_REAL V[4][3], const RAD_F
                       const RAD_FIELD_REAL coefficient[20], RAD_FIELD_REAL out[3])
 {
     out[0]=out[1]=out[2]=RAD_FIELD_CONSTANT(0.0);
-    if(const int n=FarNodes(FarRatio(V,4,r),3)){
+    // The charge of BDM1 and BDM2 is linear at most.
+    bool linear=true;
+    for(int index=4;index<20 && linear;++index) linear=coefficient[index]==RAD_FIELD_CONSTANT(0.0);   // the order is 1, z, y, x
+    const int degree=linear ? 1 : 3, count=linear ? 4 : 20;
+    const RAD_FIELD_REAL ratio=FarRatio(V,4,r);
+    if(linear && ratio<LINEAR_FAR_RATIO){
+        const RAD_FIELD_REAL slope[3]={coefficient[3],coefficient[2],coefficient[1]};
+        TetVolFieldLinear(V,r,coefficient[0],slope,out);
+        return;
+    }
+    if(const int n=FarNodes(ratio,degree)){
         RAD_FIELD_REAL basis[20][3]={};
-        TetFarMonomialFields(V,r,3,n,basis);
-        for(int index=0;index<20;++index)
+        TetFarMonomialFields(V,r,degree,n,basis);
+        for(int index=0;index<count;++index)
             for(int k=0;k<3;++k)out[k]+=coefficient[index]*basis[index][k];
         return;
     }

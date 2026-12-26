@@ -320,3 +320,50 @@ def test_tet_shape_field_derivative_raises_at_charged_face(entry):
             else:
                 gram.configured_field_values_shape_derivative(
                     target, state, np.zeros_like(state)[None], cells, faces)
+
+
+@native
+@pytest.mark.parametrize("shape", ["straight-hex", "warped-hex", "prism", "tet"])
+def test_field_and_gradient_tree_match_direct_with_few_exact_hosts(shape):
+    """Guards: moments of every host family, their shift to clusters and the tree walk.
+
+    Assumes: the direct sum of the same charges. A probe in the air leaves few hosts to integrate exactly.
+    """
+    import ngsolve as ng
+    from ngsolve.meshes import MakeStructured3DMesh
+    from radia.vim._field_batch import field_from_solution
+    from radia.vim._vim import build_charge_gram
+
+    def warp(x, y, z):
+        return x*(1 + .1*y*z), y*(1 + .08*x), z*(1 + .06*x*y)
+
+    mesh = MakeStructured3DMesh(hexes=shape.endswith("hex"), prism=shape == "prism", nx=4, ny=4, nz=4,
+                                mapping=warp if shape in ("warped-hex", "prism") else None)
+    rng = np.random.default_rng(5)
+    plane, depth = rng.uniform(.05, .95, (12, 2)), rng.uniform(0., 1., 12)
+    near = np.c_[plane, 1.2 + .1*depth]
+    distant = np.c_[plane, 3. + depth]
+    with ng.TaskManager():
+        space = ng.HDiv(mesh, order=1, discontinuous=False)
+        magnetization = ng.GridFunction(space)
+        magnetization.Set(ng.CF((ng.y*ng.z, ng.sin(ng.x), 1 + ng.z*ng.x)))
+        _, gram, _ = build_charge_gram(space, _build_hmatrix=False)
+        result = {"gfM": magnetization, "order": 1, "_charge_gram": gram,
+                  "_m_coefficients": magnetization.vec.FV().NumPy()}
+        for probes, most in ((near, .2), (distant, 0.)):
+            direct = field_from_solution(result, probes, "direct")
+            field = field_from_solution(result, probes, "multipole")
+            error = np.linalg.norm(field - direct, axis=1)/np.linalg.norm(direct, axis=1)
+            assert error.max() <= 1e-7, error
+            evaluator = result["_field_evaluator"]
+            exact = np.asarray(evaluator.field_gradient(probes, "direct")).reshape(-1, 9)
+            gradient = np.asarray(evaluator.field_gradient(probes)).reshape(-1, 9)
+            error = np.linalg.norm(gradient - exact, axis=1)/np.linalg.norm(exact, axis=1)
+            assert not np.array_equal(gradient, exact)
+            assert error.max() <= 2e-7, error
+            pairs = evaluator.field_pair_counts(probes)
+            share = pairs["exact_pairs"]/(pairs["exact_pairs"] + pairs["far_pairs"])
+            assert share <= most, pairs
+        for unknown in ("tree", "auto", "octree"):
+            with pytest.raises((ValueError, RuntimeError), match="algorithm"):
+                evaluator.field_gradient(near, unknown)

@@ -3396,7 +3396,8 @@ NB_MODULE(_radia_pybind, m) {
         }, py::arg("observations"), py::arg("algorithm") = "auto",
            "Evaluate all physical and IMA sources in one TaskManager-parallel call; returns NO 1/(4pi).")
         .def("field_gradient", [](const FieldEvaluator& evaluator,
-                ngcore::NumpyArray<double> observations) {
+                ngcore::NumpyArray<double> observations,
+                const std::string& algorithm) {
             auto input = DescribeArray(observations);
             if (input.ndim != 2 || input.shape[1] != 3)
                 throw std::runtime_error(
@@ -3405,15 +3406,36 @@ NB_MODULE(_radia_pybind, m) {
             ngcore::NumpyArray<double> output({
                 static_cast<Py_ssize_t>(count), Py_ssize_t(3),
                 Py_ssize_t(3)});
+            const auto selected = FieldEvaluator::ParseAlgorithm(algorithm);
             {
                 py::gil_scoped_release release;
                 evaluator.EvaluateGradient(
                     static_cast<const double*>(input.ptr), count,
-                    output.mutable_data());
+                    output.mutable_data(), selected);
             }
             return output;
-        }, py::arg("observations"),
+        }, py::arg("observations"), py::arg("algorithm") = "multipole",
            "Exact flat-TET/TRI spatial Jacobian dH_i/dx_j; returns NO 1/(4pi).")
+        .def("potential_taylor", [](const FieldEvaluator& evaluator,
+                ngcore::NumpyArray<double> observations, int degree,
+                const std::string& algorithm) {
+            if (observations.ndim() != 2 || observations.shape(1) != 3)
+                throw std::invalid_argument("Field probes must have shape (n,3)");
+            if (degree < 1 || degree > 8)
+                throw std::invalid_argument("potential_taylor: degree must be in [1, 8]");
+            const auto selected = FieldEvaluator::ParseAlgorithm(algorithm);
+            const auto count = static_cast<std::size_t>(observations.shape(0));
+            ngcore::NumpyArray<double> output({static_cast<Py_ssize_t>(count),
+                Py_ssize_t((degree + 1) * (degree + 1))});
+            const double* in = observations.data();
+            double* out = output.mutable_data();
+            {
+                py::gil_scoped_release release;
+                evaluator.EvaluateTaylor(in, count, degree, out, selected);
+            }
+            return output;
+        }, py::arg("observations"), py::arg("degree"), py::arg("algorithm") = "multipole",
+           "Taylor coefficients of the charge potential at targets in the air, z exponents 0 and 1 of each degree; NO 1/(4pi).")
         .def("field_pair_counts", [](const FieldEvaluator& evaluator,
                 ngcore::NumpyArray<double> observations,
                 const std::string& algorithm) {

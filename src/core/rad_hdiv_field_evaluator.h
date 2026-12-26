@@ -18,6 +18,8 @@
 
 namespace rad_hdiv {
 
+struct FieldMultipole;
+
 // CPU affine triangle boundary classification and finite-part evaluation.
 unsigned TriangleBoundaryEdges(const double v[3][3], const double r[3], double normal[3]);
 void QuadTriFieldOnBoundary(const double v[3][3], const double r[3], double constant,
@@ -95,10 +97,12 @@ public:
 
     // A host integrated at every target (rad_hdiv_mapped_field.h). xyz and strength are samples for the tree moments.
     struct MappedTensorHost {
-        double support[2][3]{};
+        double support[2][3]{}, centre[3]{}, radius = 0.0;   // box and ball around the host
         std::vector<double> xyz, strength;
         std::function<bool(const double* target, MappedPart<3>& part)> field;      // both return whether the
         std::function<bool(const double* target, MappedPart<6>& part)> gradient;   // cell holds the target
+        std::function<bool(const double* target, int degree, double* taylor)> derivatives;   // AddMappedTaylor
+        std::function<void(FieldMultipole& ball)> expand;                          // adds the moments of the host
     };
     // host_moments: the tree uses the moments of single far hosts instead of integrating the hosts of a leaf.
     // volume and surface hold the straight TET and TRI hosts of a mixed mesh in the layout of FromPolynomialTet.
@@ -148,10 +152,15 @@ public:
     // on the surface of the iron, or on a face between two densities) and for curved TET/TRI sources.  Always the direct sum.
     void EvaluateGradient(const double* observations,
                           std::size_t n_observations,
-                          double* gradient_out) const;
+                          double* gradient_out,
+                          Algorithm algorithm = Algorithm::Multipole) const;
+    // Taylor coefficients of the potential at targets in the air (rad_hdiv_field_derivatives.h), (degree+1)^2 per target.
+    void EvaluateTaylor(const double* observations, std::size_t n_observations, int degree, double* taylor_out,
+                        Algorithm algorithm = Algorithm::Multipole) const;
     void EvaluateGradientSerial(const double* observations,
                                 std::size_t n_observations,
-                                double* gradient_out) const;
+                                double* gradient_out,
+                                Algorithm algorithm = Algorithm::Multipole) const;
 
     Algorithm AlgorithmFor(std::size_t n_observations) const;
     static Algorithm ParseAlgorithm(const std::string& name);

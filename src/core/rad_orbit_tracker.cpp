@@ -222,10 +222,10 @@ OrbitTrackResult TrackReferenceOrbit3DToPlaneImpl(
         exit_plane_normal[0]*exit_plane_normal[0]
         + exit_plane_normal[1]*exit_plane_normal[1]
         + exit_plane_normal[2]*exit_plane_normal[2]);
-    if (iron_algorithm < -1 || iron_algorithm > 1)
+    if (iron_algorithm < -1 || iron_algorithm > 2)
         throw std::invalid_argument(
             "orbit tracker: iron_algorithm must be -1 (auto), 0 (direct), "
-            "or 1 (tree)");
+            "1 (tree), or 2 (multipole)");
     if (!(magnetic_rigidity != 0.0) || !(step_m > 0.0)
         || !(maximum_path_m > step_m) || !(planarity_tolerance_m > 0.0)
         || !(plane_normal_norm > 0.0) || station_count < 2)
@@ -236,7 +236,9 @@ OrbitTrackResult TrackReferenceOrbit3DToPlaneImpl(
         ? rad_hdiv::HDivFieldEvaluator::Algorithm::Auto
         : (iron_algorithm == 0
             ? rad_hdiv::HDivFieldEvaluator::Algorithm::Direct
-            : rad_hdiv::HDivFieldEvaluator::Algorithm::Tree);
+            : (iron_algorithm == 1
+                ? rad_hdiv::HDivFieldEvaluator::Algorithm::Tree
+                : rad_hdiv::HDivFieldEvaluator::Algorithm::Multipole));
     const CompositeField field{iron, iron_scale, selected_algorithm,
                                radia_object, mirror_z != 0,
                                constant_field_t};

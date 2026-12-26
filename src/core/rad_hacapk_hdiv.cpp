@@ -16,6 +16,7 @@
 #include "rad_two_stage_aca.h"
 #include "rad_lattice_kernel_symmetry.h"
 #include "rad_hdiv_lattice_fft.h"
+#include "rad_hdiv_field_derivatives.h"
 #include "rad_hdiv_mapped_field.h"
 #include "rad_hdiv_quadrature.h"
 #include "rad_parallel.h"
@@ -14439,6 +14440,8 @@ RadHACApKChargeGram::CreateConfiguredFieldEvaluator(
         if (dimension == 2 && (!rad_hdiv::MappedHostCharged(geometry)
                                || rad_hdiv::MappedFaceCancels(nodes, images.data(), static_cast<int>(images.size())))) return;
         rad_hdiv::HDivFieldEvaluator::MappedTensorHost host;
+        std::copy_n(geometry.centre, 3, host.centre);
+        host.radius = geometry.radius;
         rad_hdiv::MappedPolynomial control = rad_hdiv::MappedGeometry(geometry);
         rad_hdiv::MappedControlPoints(control, rad_hdiv::MappedBox{});
         for (int axis = 0; axis < 3; ++axis) {
@@ -14448,21 +14451,23 @@ RadHACApKChargeGram::CreateConfiguredFieldEvaluator(
                 host.support[1][axis] = std::max(host.support[1][axis], control.c[m][axis]);
             }
         }
-        const int order = rad_hdiv::MappedRuleOrder(0);
-        for (int k = 0; k < (dimension == 3 ? order : 1); ++k)
-            for (int j = 0; j < order; ++j)
-                for (int i = 0; i < order; ++i) {
-                    const double at[3] = {rules.x[i], rules.x[j], dimension == 3 ? rules.x[k] : 0.0};
-                    const auto local = rad_hdiv::MappedHostAbout(geometry, at);
-                    host.xyz.insert(host.xyz.end(), local.c[0], local.c[0]+3);
-                    host.strength.push_back(local.c[0][3]*rules.w[i]*rules.w[j]*(dimension == 3 ? rules.w[k] : 1.0));
-                }
+        rad_hdiv::SampleMappedHost(geometry, rules, [&](const double* x, double strength) {
+            host.xyz.insert(host.xyz.end(), x, x+3);
+            host.strength.push_back(strength);
+        });
         const auto shared = std::make_shared<const decltype(geometry)>(geometry);
         host.field = [shared](const double* target, rad_hdiv::MappedPart<3>& part) {
             return rad_hdiv::EvaluateMappedHost(*shared, rules, target, part);
         };
         host.gradient = [shared](const double* target, rad_hdiv::MappedPart<6>& part) {
             return rad_hdiv::EvaluateMappedHost(*shared, rules, target, part);
+        };
+        host.derivatives = [shared](const double* target, int degree, double* taylor) {
+            return rad_hdiv::AddMappedTaylorOf(*shared, rules, target, degree, taylor);
+        };
+        host.expand = [shared](rad_hdiv::FieldMultipole& ball) {
+            const double unit = 1.0/std::sqrt(ball.radius2);
+            rad_hdiv::SampleMappedHost(*shared, rules, [&](const double* x, double strength) { rad_hdiv::AddFieldMoment(ball, x, unit, strength); });
         };
         hosts.push_back(std::move(host));
     };

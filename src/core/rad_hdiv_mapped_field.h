@@ -19,12 +19,14 @@ namespace rad_hdiv {
 
 constexpr double mappedPi = 3.14159265358979323846;
 constexpr double mappedTolerance = 1e-7;
+constexpr double mappedTaylorRatio = 2.0;   // of the boxes for high derivatives; 1.5 serves the field and its gradient
 
 // ---- Gauss rules. A rung compares a coarse and a fine one, rules 2r and 2r+1; the first four are also tried in turn on a whole host.
 constexpr int mappedRungs = 3, mappedRulePoints = 60;
 RAD_HDIV_MAPPED_HD constexpr int MappedRuleOrder(int rule) { return rule < 4 ? 4 + 2*rule : rule == 4 ? 14 : 18; }
 RAD_HDIV_MAPPED_HD constexpr int MappedRuleFirst(int rule) { return rule < 4 ? rule*(rule + 3) : rule == 4 ? 28 : 42; }
 static_assert(MappedRuleFirst(5) + MappedRuleOrder(5) == mappedRulePoints && MappedRuleFirst(3) + MappedRuleOrder(3) == MappedRuleFirst(4));
+constexpr int mappedLinePoints = 18;   // the longest rule
 struct MappedRules { double x[mappedRulePoints], w[mappedRulePoints]; };   // orders 4, 6, 8, 10, 14, 18 on [0, 1]
 inline MappedRules MakeMappedRules()
 {
@@ -259,6 +261,8 @@ template<int N> RAD_HDIV_MAPPED_HD inline void KeepMappedSum(MappedPart<N>& part
     if (fine) part.scale += sum.scale;
 }
 
+// The points of all lines of a box, for integrands other than the field and its gradient (rad_hdiv_field_derivatives.h).
+template<int N> struct MappedLineSum;
 // Tensor rule on one box. `lane` of `lanes` takes its share of the lines; the CPU is lane 0 of 1.
 template<int N, int D>
 RAD_HDIV_MAPPED_HD inline void AddMappedBox(const MappedHost<D>& host, const MappedBox& box, const MappedRules& rules, int rule,
@@ -270,15 +274,34 @@ RAD_HDIV_MAPPED_HD inline void AddMappedBox(const MappedHost<D>& host, const Map
     const double measure = box.len[0]*box.len[1]*(cell ? box.len[2] : 1.0);
     double plane[D*D][4];
     int last = -1;
-    for (int index = lane; index < (cell ? n*n : n); index += lanes) {
-        const int k = index/n, j = index%n;
-        if (k != last) { MappedPlane<D>(host, 2, cell ? box.lo[2] + box.len[2]*x[k] : 0.0, 0, 1, plane); last = k; }
-        const MappedLine<D> line = MappedRow<D>(plane, box.lo[1] + box.len[1]*x[j]);
-        const double weight = measure*w[j]*(cell ? w[k] : 1.0);
-        for (int i = 0; i < n; ++i) {
-            double point[4];
-            MappedLinePoint(line, box.lo[0] + box.len[0]*x[i], point);
-            AddMappedPoint(target[0]-point[0], target[1]-point[1], target[2]-point[2], point[3]*weight*w[i], sum);
+    if constexpr (N != 3 && N != 6) {
+        MappedLineSum<N> lines_sum;
+        for (int index = lane; index < (cell ? n*n : n); index += lanes) {
+            const int k = index/n, j = index%n;
+            if (k != last) { MappedPlane<D>(host, 2, cell ? box.lo[2] + box.len[2]*x[k] : 0.0, 0, 1, plane); last = k; }
+            const MappedLine<D> line = MappedRow<D>(plane, box.lo[1] + box.len[1]*x[j]);
+            const double weight = measure*w[j]*(cell ? w[k] : 1.0);
+            double r[3][mappedLinePoints], q[mappedLinePoints];
+            for (int i = 0; i < n; ++i) {
+                double point[4];
+                MappedLinePoint(line, box.lo[0] + box.len[0]*x[i], point);
+                for (int a = 0; a < 3; ++a) r[a][i] = target[a]-point[a];
+                q[i] = point[3]*weight*w[i];
+            }
+            lines_sum.Add(r, q, n);
+        }
+        lines_sum.Finish(n, sum);
+    } else {
+        for (int index = lane; index < (cell ? n*n : n); index += lanes) {
+            const int k = index/n, j = index%n;
+            if (k != last) { MappedPlane<D>(host, 2, cell ? box.lo[2] + box.len[2]*x[k] : 0.0, 0, 1, plane); last = k; }
+            const MappedLine<D> line = MappedRow<D>(plane, box.lo[1] + box.len[1]*x[j]);
+            const double weight = measure*w[j]*(cell ? w[k] : 1.0);
+            for (int i = 0; i < n; ++i) {
+                double point[4];
+                MappedLinePoint(line, box.lo[0] + box.len[0]*x[i], point);
+                AddMappedPoint(target[0]-point[0], target[1]-point[1], target[2]-point[2], point[3]*weight*w[i], sum);
+            }
         }
     }
 }
@@ -511,7 +534,7 @@ template<int N, int D>
 RAD_HDIV_MAPPED_HD inline void IntegrateMappedHost(const MappedHost<D>& host, const MappedRules& rules, int rung, const double* target,
                                                    const double* at, MappedPart<N>& part, int lane = 0, int lanes = 1)
 {
-    if (at) { AddMappedCones(host, rules, rung, at, part, lane, lanes); return; }
+    if constexpr (N == 3 || N == 6) if (at) { AddMappedCones(host, rules, rung, at, part, lane, lanes); return; }
     if (MappedHostFar(host, target)) { IntegrateMappedWhole(host, rules, rung, target, part, lane, lanes); return; }
     // Nearer to a face than this, the side of the target and the field at an edge are lost in the roundoff of the coordinates.
     double nearest[3], offset[3], floor = host.radius, size2 = 0.0;
@@ -529,7 +552,7 @@ RAD_HDIV_MAPPED_HD inline void IntegrateMappedHost(const MappedHost<D>& host, co
     for (int visited = 0; count > 0; ++visited) {
         if (visited == mappedBoxLimit) { part.failed = 1; return; }
         const MappedBox box = pending[--count];
-        if (!MappedBoxApart(seen, box, 1.5, 0, axis, &size2)) {
+        if (!MappedBoxApart(seen, box, N == 3 || N == 6 ? 1.5 : mappedTaylorRatio, 0, axis, &size2)) {
             if (host.dimension == 2 && size2 <= floor*floor) { part.failed = 1; return; }
             // A face has no third axis: its map does not vary along it, so it is never chosen.
             if (!HalveMappedBox(pending, count, box, axis)) { part.failed = 1; return; }
@@ -542,8 +565,17 @@ RAD_HDIV_MAPPED_HD inline void IntegrateMappedHost(const MappedHost<D>& host, co
         }
     }
 }
+// Any other N holds derivatives of the potential (rad_hdiv_field_derivatives.h), judged degree by degree in units of their unsigned sums.
+template<int N> RAD_HDIV_MAPPED_HD inline double MappedTaylorError(const MappedPart<N>& part);
+template<int N> RAD_HDIV_MAPPED_HD inline double MappedReference(const MappedPart<N>& part)
+{
+    if constexpr (N == 3) return part.scale;
+    else if constexpr (N == 6) return MappedSize<N>(part.fine);
+    else return 1.0;
+}
 template<int N> RAD_HDIV_MAPPED_HD inline double MappedError(const MappedPart<N>& part)
 {
+    if constexpr (N != 3 && N != 6) return MappedTaylorError(part);
     double change[N];
     for (int k = 0; k < N; ++k) change[k] = part.coarse[k]-part.fine[k];
     return MappedSize<N>(change);
@@ -552,7 +584,7 @@ template<int N> RAD_HDIV_MAPPED_HD inline double MappedError(const MappedPart<N>
 // value: its unsigned sum grows like 1/distance beside a face.
 template<int N> RAD_HDIV_MAPPED_HD inline bool MappedConverged(const MappedPart<N>& part)
 {
-    return MappedError(part) <= mappedTolerance*(N == 3 ? part.scale : MappedSize<N>(part.fine));
+    return MappedError(part) <= mappedTolerance*MappedReference(part);
 }
 
 // Adds the share of another lane; all lanes take the same boxes, so density and failure agree.
@@ -606,8 +638,8 @@ RAD_HDIV_MAPPED_HD inline bool MappedWholeLadder(const MappedHost<D>& host, cons
         KeepMappedSum(part, sum, true);
         for (int k = 0; k < N; ++k) { part.coarse[k] = last[k]; last[k] = part.fine[k]; }
         if (rule == 0) continue;
-        if (rule == 1) before = (N == 3 ? 1.0 : 2.4494897427831781)*part.scale/(rho*rho);   // sqrt(6): norm of the gradient of a point charge
-        const double latest = MappedError(part), limit = 0.1*mappedTolerance*(N == 3 ? part.scale : MappedSize<N>(part.fine));
+        if (rule == 1) before = (N == 3 ? part.scale : N == 6 ? 2.4494897427831781*part.scale : 1.0)/(rho*rho);   // sqrt(6): norm of the gradient of a point charge
+        const double latest = MappedError(part), limit = 0.1*mappedTolerance*MappedReference(part);
         if (rule > 1 && !(latest < before)) return false;
         const double change = std::fmax(latest, before*slowest), ratio = rule == 1 || before == 0.0 ? slowest : change/before;
         if (change <= 10.0*limit || change*ratio <= limit) {
@@ -670,6 +702,37 @@ struct MappedTotal {
         return good;
     }
 };
+
+// Calls sample(point, charge) at a rule of eight points per axis, for the multipole moments of the host. It is exact for straight edges.
+// Quadratic edges reach degree 24; 14 points per axis changed nothing measurable there.
+template<int D, class Sample> RAD_HDIV_MAPPED_HD inline void SampleMappedHost(const MappedHost<D>& host, const MappedRules& rules, Sample&& sample)
+{
+    const double *x = rules.x + MappedRuleFirst(2), *w = rules.w + MappedRuleFirst(2);
+    const int n = MappedRuleOrder(2);
+    const bool cell = host.dimension == 3;
+    for (int k = 0; k < (cell ? n : 1); ++k) {
+        double plane[D*D][4];   // the host at this height, then on this line, by Horner's rule
+        for (int m = 0; m < D*D; ++m) for (int c = 0; c < 4; ++c) {
+            plane[m][c] = host.c[(cell ? (D-1)*D*D : 0)+m][c];
+            if (cell) for (int e = D-2; e >= 0; --e) plane[m][c] = plane[m][c]*x[k]+host.c[e*D*D+m][c];
+        }
+        for (int j = 0; j < n; ++j) {
+            double line[D][4];
+            for (int m = 0; m < D; ++m) for (int c = 0; c < 4; ++c) {
+                line[m][c] = plane[(D-1)*D+m][c];
+                for (int e = D-2; e >= 0; --e) line[m][c] = line[m][c]*x[j]+plane[e*D+m][c];
+            }
+            for (int i = 0; i < n; ++i) {
+                double value[4];
+                for (int c = 0; c < 4; ++c) {
+                    value[c] = line[D-1][c];
+                    for (int e = D-2; e >= 0; --e) value[c] = value[c]*x[i]+line[e][c];
+                }
+                sample(value, value[3]*w[i]*w[j]*(cell ? w[k] : 1.0));
+            }
+        }
+    }
+}
 
 // CPU evaluation of one host with its retries. Returns whether the cell holds the target.
 template<int N, int D> inline bool EvaluateMappedHost(const MappedHost<D>& host, const MappedRules& rules, const double* target, MappedPart<N>& part)

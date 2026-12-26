@@ -19,10 +19,9 @@
 
 namespace rad_hdiv {
 
-constexpr int field_multipole_order = 8;
+constexpr int field_multipole_order = 12;
 constexpr int field_multipole_terms =
     (field_multipole_order+1)*(field_multipole_order+2)*(field_multipole_order+3)/6;
-constexpr double field_multipole_ratio = 6.0;
 
 struct FieldMultipole {
     double center[3];
@@ -55,65 +54,89 @@ RADIA_MULTIPOLE_FUNCTION void AddFieldMoment(FieldMultipole& host, const double*
                 host.moments[index++] += charge*powers[0][x]*powers[1][y]*powers[2][n-x-y];
 }
 
-// Gradient of the truncated Laplace potential series. The scalar recurrence is
-// from (1-2tA+t²B)^(-3/2); the field numerator contributes the lower-degree term.
-RADIA_MULTIPOLE_FUNCTION bool FieldHostAdmissible(const FieldMultipole& host, double distance2) {
-    return host.radius2 > 0 && distance2 >= field_multipole_ratio*field_multipole_ratio*host.radius2;
-}
-
-RADIA_MULTIPOLE_FUNCTION bool AddFarHostField(const FieldMultipole& host, const double* probe, double* output) {
-    const double distance2 = FieldSquaredDistance(probe, host.center);
-    if (!FieldHostAdmissible(host,distance2))
-        return false;
-    const double inv_distance = 1/std::sqrt(distance2);
-    const double q2 = host.radius2/distance2;
-    const double q = std::sqrt(q2);
-    const double e[3] = {(probe[0]-host.center[0])*inv_distance,
-                         (probe[1]-host.center[1])*inv_distance,
-                         (probe[2]-host.center[2])*inv_distance};
-    double c[field_multipole_terms];
-    c[0] = 1;
-    double total = host.moments[0];
-    double correction[3] = {};
-    for (int n = 1; n <= field_multipole_order; ++n) {
-        const double a = (2*n+1.0)*q/n, b = (n+1.0)*q2/n;
-        const int degree_start = FieldMomentIndex(n, 0, 0);
-        for (int x = 0; x <= n; ++x) {
-            for (int y = 0; y <= n-x; ++y) {
-                const int index = degree_start+x*(n+1)-x*(x-1)/2+y;
-                const int exponent[3] = {x,y,n-x-y};
-                double linear = 0, quadratic = 0;
-                for (int axis = 0; axis < 3; ++axis) {
-                    if (exponent[axis] > 0) {
-                        const double lower = c[FieldMomentIndex(n-1,x-(axis==0),y-(axis==1))];
-                        linear += e[axis]*lower;
-                        correction[axis] += host.moments[index]*lower;
-                    }
-                    if (exponent[axis] > 1)
-                        quadratic += c[FieldMomentIndex(n-2,x-2*(axis==0),y-2*(axis==1))];
-                }
-                c[index] = a*linear-b*quadratic;
-                total += host.moments[index]*c[index];
-            }
-        }
+// Field (N = 3) or its gradient (N = 6: xx, yy, zz, xy, xz, yz) of the truncated expansion. With the unit vector e to the probe and
+// a source at s in units of the radius, the field sums (e-qs)(1-2qe.s+q^2 s^2)^(-3/2) and the gradient takes trace(T)-3T of
+// T = (e-qs)(e-qs)(1-2qe.s+q^2 s^2)^(-5/2). `level` holds the coefficients of the power by the exponents of s.
+// The caller decides that the probe is far enough (rad_hdiv_field_tree.h). Distances and the scale of the moments stay FP64;
+// Real is the type of the recurrence.
+template<int N, class Real = double>
+RADIA_MULTIPOLE_FUNCTION void AddFarHost(const FieldMultipole& host, const double* probe, double* output) {
+    static_assert(N == 3 || N == 6);
+    double largest = 1;
+    if constexpr (sizeof(Real) < sizeof(double)) {   // keep the range of the moments
+        largest = 0;
+        for (double moment : host.moments) largest = std::fmax(largest, std::fabs(moment));
+        if (largest == 0) return;
     }
-    for (int axis = 0; axis < 3; ++axis)
-        output[axis] += (e[axis]*total-q*correction[axis])/distance2;
-    return true;
+    const double distance2 = FieldSquaredDistance(probe, host.center);
+    const double inv_distance = 1/std::sqrt(distance2);
+    const Real q2 = Real(host.radius2/distance2), q = Real(std::sqrt(host.radius2)*inv_distance);
+    const Real ex = Real((probe[0]-host.center[0])*inv_distance), ey = Real((probe[1]-host.center[1])*inv_distance),
+               ez = Real((probe[2]-host.center[2])*inv_distance);
+    // The margin of zeros stands for negative exponents.
+    constexpr int side = field_multipole_order+3;
+    Real level[3][side][side] = {};
+    level[0][2][2] = 1;
+    const double unit = 1/largest;
+    Real total = Real(host.moments[0]*unit), cx = 0, cy = 0, cz = 0, second[6] = {};
+    int index = 1;
+    for (int n = 1; n <= field_multipole_order; ++n) {
+        const Real a = (N == 3 ? 2*n+1 : 2*n+3)*q/n, b = (N == 3 ? n+1 : n+3)*q2/n;
+        auto& now = level[n%3];
+        const auto& one = level[(n+2)%3];
+        const auto& two = level[(n+1)%3];
+        for (int x = 2; x <= n+2; ++x)
+            for (int y = 2; y <= n+4-x; ++y) {
+                const Real moment = Real(host.moments[index++]*unit);
+                const Real lx = one[x-1][y], ly = one[x][y-1], lz = one[x][y];
+                const Real value = a*(ex*lx+ey*ly+ez*lz)-b*(two[x-2][y]+two[x][y-2]+two[x][y]);
+                if constexpr (N == 6) {
+                    second[0] += moment*two[x-2][y];
+                    second[1] += moment*two[x][y-2];
+                    second[2] += moment*two[x][y];
+                    second[3] += moment*two[x-1][y-1];
+                    second[4] += moment*two[x-1][y];
+                    second[5] += moment*two[x][y-1];
+                }
+                now[x][y] = value;
+                total += moment*value;
+                cx += moment*lx;
+                cy += moment*ly;
+                cz += moment*lz;
+            }
+    }
+    if constexpr (N == 3) {
+        const double scale = largest/distance2;
+        output[0] += double(ex*total-q*cx)*scale;
+        output[1] += double(ey*total-q*cy)*scale;
+        output[2] += double(ez*total-q*cz)*scale;
+    } else {
+        const double scale = largest*inv_distance/distance2;
+        const Real xx = ex*ex*total-2*q*ex*cx+q2*second[0], yy = ey*ey*total-2*q*ey*cy+q2*second[1],
+                   zz = ez*ez*total-2*q*ez*cz+q2*second[2], trace = xx+yy+zz;
+        output[0] += double(trace-3*xx)*scale;
+        output[1] += double(trace-3*yy)*scale;
+        output[2] += double(trace-3*zz)*scale;
+        output[3] -= 3*double(ex*ey*total-q*(ex*cy+ey*cx)+q2*second[3])*scale;
+        output[4] -= 3*double(ex*ez*total-q*(ex*cz+ez*cx)+q2*second[4])*scale;
+        output[5] -= 3*double(ey*ez*total-q*(ey*cz+ez*cy)+q2*second[5])*scale;
+    }
 }
 
-// Ten Gauss nodes integrate the degree-eight moments of a polynomial of
-// degree up to six, including the degree-two Duffy Jacobian.
+// Eleven Gauss nodes integrate the moments of a polynomial of degree up to six exactly: 12+6+2 with the Duffy Jacobian.
+static_assert(field_multipole_order <= 13);
 template<int N>
 RADIA_MULTIPOLE_FUNCTION void IntegrateFarHostSimplex(FieldMultipole& host, const double (&vertices)[N][3],
                                                      const double* origin, const double* polynomial, int degree) {
-    constexpr int quadrature = 10;
+    constexpr int quadrature = 11;
     const double nodes[quadrature] = {
-        .013046735741414128,.06746831665550773,.16029521585048778,.2833023029353764,.4255628305091844,
-        .5744371694908156,.7166976970646236,.8397047841495122,.9325316833444923,.9869532642585859};
+        .010885670926971514,.05646870011595234,.13492399721297532,.2404519353965941,
+        .36522842202382755,.5,.6347715779761725,.7595480646034058,
+        .8650760027870247,.9435312998840477,.9891143290730284};
     const double weights[quadrature] = {
-        .03333567215434407,.0747256745752903,.109543181257991,.1346333596549982,.14776211235737645,
-        .14776211235737645,.1346333596549982,.109543181257991,.0747256745752903,.03333567215434407};
+        .027834283558086963,.06279018473245217,.09314510546386714,.11659688229599528,
+        .13140227225512327,.13646254338895025,.13140227225512327,.11659688229599528,
+        .09314510546386714,.06279018473245217,.027834283558086963};
     double edges[N-1][3];
     for (int i=0;i<N-1;++i)
         for (int k=0;k<3;++k) edges[i][k] = vertices[i+1][k]-vertices[0][k];

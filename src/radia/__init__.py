@@ -365,6 +365,9 @@ if "Field" in globals():
         return _cpp_Field(obj, *args, **kwargs)
 
 
+    from .field_derivatives import FieldDerivatives  # noqa: E402,F401
+
+
 if "FieldCoefficient" in globals():
     _cpp_FieldCoefficient = FieldCoefficient
 
