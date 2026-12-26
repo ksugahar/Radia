@@ -48,6 +48,19 @@ def symplectic_defects(transfer, state):
             for matrix in (transfer.matrix, jacobian)]
 
 
+def check_mutations(report):
+    """Require each mutation to worsen an independently resolved comparison."""
+    amplitudes = np.asarray(report["amplitudes"])
+    floor = np.asarray(report["tracker_floor"])
+    for order, record in report["orbit_errors"].items():
+        baseline = np.asarray(record["errors"])
+        resolved = (amplitudes <= .32768) & (baseline > floor)
+        for name in ("without_bs", "without_highest_degree"):
+            mutated = np.asarray(record[name])
+            if not np.any(resolved & (mutated - baseline > floor)):
+                raise RuntimeError(f"order {order} comparison did not detect {name}")
+
+
 def verify(steps, reference_steps):
     obj, solve_time = solved_dipole()
     rigidity = 1.
@@ -101,6 +114,7 @@ def verify(steps, reference_steps):
         radii={str(radius): dict(residual=norm(result.residual),
                                  uncertainty=[norm(u) for u in result.uncertainty])
                for radius, result in ((.008, fine), (.010, other_radius))})
+    check_mutations(report)
     return report
 
 
