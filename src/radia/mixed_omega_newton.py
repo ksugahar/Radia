@@ -266,10 +266,6 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
         if converged:
             break
         row = {"iteration": iteration, "residual_relative_before": norm / reference_norm}
-        previous.vec.data = solution.vec
-        before_h = -ng.grad(previous if condense_matching_trace else previous.components[1])
-        before_mag = ng.sqrt(ng.InnerProduct(before_h, before_h) + 1e-24)
-        before_b = (b_of(before_mag) / before_mag * before_h).Compile()
         t0 = time.perf_counter()
         if Backend == "gpu":
             if device is None:
@@ -350,22 +346,30 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
             history.append(row)
             reason = "residual backtracking failed"
             break
+        t0 = time.perf_counter()
+        residual_relative = trial_norm / reference_norm
+        check_field_change = residual_relative <= residual_tolerance
+        if check_field_change:
+            previous.vec.data = solution.vec
+            before_h = -ng.grad(previous if condense_matching_trace else previous.components[1])
+            before_mag = ng.sqrt(ng.InnerProduct(before_h, before_h) + 1e-24)
+            before_b = (b_of(before_mag) / before_mag * before_h).Compile()
         solution.vec.data = trial
         norm = trial_norm
-        t0 = time.perf_counter()
-        delta = (iron_b - before_b).Compile()
-        numerator = float(ng.Integrate(ng.InnerProduct(delta, delta), mesh,
-                                      definedon=selector, order=integration_order))
-        denominator = float(ng.Integrate(ng.InnerProduct(iron_b, iron_b), mesh,
-                                        definedon=selector, order=integration_order))
-        relative_change = math.sqrt(max(numerator, 0.) / max(denominator, 1e-60))
+        if check_field_change:
+            delta = (iron_b - before_b).Compile()
+            numerator = float(ng.Integrate(ng.InnerProduct(delta, delta), mesh,
+                                          definedon=selector, order=integration_order))
+            denominator = float(ng.Integrate(ng.InnerProduct(iron_b, iron_b), mesh,
+                                            definedon=selector, order=integration_order))
+            relative_change = math.sqrt(max(numerator, 0.) / max(denominator, 1e-60))
         row["field_change_s"] = time.perf_counter() - t0
-        row.update(residual_relative=norm / reference_norm,
-                   relative_B_change=relative_change)
+        row.update(residual_relative=residual_relative,
+                   relative_B_change=relative_change if check_field_change else None)
         history.append(row)
         if progress_callback is not None:
             progress_callback(dict(row))
-        converged = norm / reference_norm <= residual_tolerance and relative_change <= tolerance
+        converged = check_field_change and relative_change <= tolerance
 
     stats = dict(method="quadrature_pchip_newton", material_sampling="integration_point",
                  matching_trace_condensed=bool(condense_matching_trace), linear_solver=linear_solver,

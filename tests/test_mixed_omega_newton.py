@@ -15,6 +15,20 @@ from radia.mixed_omega_newton import (
 
 @pytest.fixture(scope='module')
 def case():
+    return _case()
+
+
+@pytest.fixture
+def serial_case():
+    """The same problem, built and solved on one thread for reproducible counts."""
+    with ng.TaskManager():
+        threads = ng.GetNumThreads()  # one outside a TaskManager region
+    ng.SetNumThreads(1)
+    yield _case()
+    ng.SetNumThreads(threads)
+
+
+def _case():
     spec = importlib.util.spec_from_file_location('mixed_helpers', Path(__file__).with_name('test_kelvin_mixed_omega.py'))
     helper = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(helper)
@@ -317,11 +331,11 @@ def _newton_against_ad(monkeypatch, solve):
             row.get(key) for row in reference["history"]]
 
 
-def test_mixed_omega_newton_ad_parity(case, monkeypatch):
+def test_mixed_omega_newton_ad_parity(serial_case, monkeypatch):
     def solve():
-        result = run(case, order=2, condense_matching_trace=True, linear_solver="cg")
+        result = run(serial_case, order=2, condense_matching_trace=True, linear_solver="cg")
         points = [(0.5, 0.1, 0.2), (-0.5, 0.1, 0.2)]
-        return np.array([result["B_cf"](case[0](*p)) for p in points]), result["nonlinear_stats"]
+        return np.array([result["B_cf"](serial_case[0](*p)) for p in points]), result["nonlinear_stats"]
 
     _newton_against_ad(monkeypatch, solve)
 

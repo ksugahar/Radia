@@ -1178,8 +1178,6 @@ def _matching_trace_direct_inverse(matrix, fes, *, order, cache=None, primal_cg=
     """
     from radia.ngsolve_sparse import RealSparseMatrixType
     import ngsolve as ng
-    from scipy.sparse import coo_matrix, diags
-    from scipy.sparse.linalg import norm as sparse_norm
 
     if int(order) < 1 or len(fes.components) != 3:
         raise ValueError("trace elimination requires three matching H1 spaces")
@@ -1189,13 +1187,6 @@ def _matching_trace_direct_inverse(matrix, fes, *, order, cache=None, primal_cg=
     free = np.fromiter(fes.FreeDofs(), dtype=bool, count=fes.ndof)
     primal = np.flatnonzero(free[:multiplier_offset])
     lambdas = np.flatnonzero(free[multiplier_offset:])
-    rows, cols, values = matrix.COO()
-    assembled = coo_matrix((np.asarray(values), (np.asarray(rows), np.asarray(cols))),
-                           shape=(fes.ndof, fes.ndof)).tocsr()
-    if isinstance(matrix, RealSparseMatrixType(symmetric=True)):
-        assembled = assembled + assembled.T - diags(assembled.diagonal())
-    app = assembled[primal][:, primal].tocsr()
-    constraint = assembled[multiplier_offset + lambdas][:, primal].tocsr()
     if not len(lambdas):
         raise ValueError("trace elimination requires active interface constraints")
 
@@ -1205,7 +1196,7 @@ def _matching_trace_direct_inverse(matrix, fes, *, order, cache=None, primal_cg=
         work_cache.clear()
         work_cache.update(space=fes, signature=signature)
     if "topology" in work_cache:
-        eliminated, signs, active_rows, transform = work_cache["topology"]
+        pivots, signs, active_lambdas, transform, transform_t, trace_rows, pivot_map = work_cache["topology"]
     else:
         position = {int(d): i for i, d in enumerate(primal)}
         pairs = {}
@@ -1253,48 +1244,69 @@ def _matching_trace_direct_inverse(matrix, fes, *, order, cache=None, primal_cg=
                 if partner not in reduced_position:
                     raise ValueError("interface constraints form an unsupported elimination cycle")
                 tr.append(e); tc.append(reduced_position[partner])
-        transform = coo_matrix((np.ones(len(tr)), (tr, tc)),
-                               shape=(len(primal), len(remaining))).tocsr()
-        work_cache["topology"] = (eliminated, signs, active_rows, transform)
-    c_norm = max(float(sparse_norm(constraint)), 1e-300)
-    if sparse_norm(constraint @ transform) > 1e-11*c_norm:
-        raise ValueError("entity trace elimination does not preserve the assembled constraint")
-    lambdas = lambdas[active_rows]
-    constraint = constraint[active_rows]
-    signs = np.asarray(signs)
-    trace_mass = (constraint[:, eliminated] @ diags(signs)).tocsr()
-    if sparse_norm(trace_mass-trace_mass.T) > 1e-11*c_norm:
-        raise ValueError("interface trace mass is not symmetric in the matched numbering")
-    if np.any(trace_mass.diagonal() <= 0):
-        raise ValueError("interface trace mass must have positive diagonal")
-    constrained_primal = (transform.T @ app @ transform).tocsr()
+        sparse_type = RealSparseMatrixType()
+        transform = sparse_type.CreateFromCOO(
+            primal[tr], tc, np.ones(len(tr)), fes.ndof, len(remaining))
+        transform_t = transform.CreateTranspose()
+        pivots = primal[eliminated]
+        signs = np.asarray(signs)
+        active_lambdas = multiplier_offset + lambdas[active_rows]
+        trace_rows = sparse_type.CreateFromCOO(
+            np.arange(len(lambdas)), multiplier_offset + lambdas,
+            np.ones(len(lambdas)), len(lambdas), fes.ndof)
+        active_rows = sparse_type.CreateFromCOO(
+            np.arange(len(pivots)), active_lambdas, np.ones(len(pivots)),
+            len(pivots), fes.ndof)
+        pivot_map = sparse_type.CreateFromCOO(
+            pivots, np.arange(len(pivots)), signs, fes.ndof, len(pivots))
+        work_cache["topology"] = (pivots, signs, active_lambdas, transform,
+                                  transform_t, trace_rows, pivot_map)
+        work_cache["active_rows"] = active_rows
 
-    def factor(sparse, name):
-        sparse.sort_indices()
+    assembled = matrix
+    if isinstance(matrix, RealSparseMatrixType(symmetric=True)):
+        rows, cols, values = map(np.asarray, matrix.COO())
+        off = rows != cols
+        assembled = RealSparseMatrixType().CreateFromCOO(
+            np.concatenate((rows, cols[off])), np.concatenate((cols, rows[off])),
+            np.concatenate((values, values[off])), fes.ndof, fes.ndof)
+
+    def sparse_norm(operator):
+        return float(np.linalg.norm(operator.AsVector().FV().NumPy()))
+
+    trace = trace_rows @ assembled
+    data, columns, _ = trace.CSR()
+    primal_columns = np.zeros(fes.ndof, dtype=bool)
+    primal_columns[primal] = True
+    c_norm = max(float(np.linalg.norm(np.asarray(data)[primal_columns[np.asarray(columns)]])),
+                 1e-300)
+    if sparse_norm(trace @ transform) > 1e-11*c_norm:
+        raise ValueError("entity trace elimination does not preserve the assembled constraint")
+    del trace
+    trace_mass = work_cache["active_rows"] @ assembled @ pivot_map
+    if sparse_norm((trace_mass - trace_mass.CreateTranspose()).CreateSparseMatrix()) > 1e-11*c_norm:
+        raise ValueError("interface trace mass is not symmetric in the matched numbering")
+    rows, cols, values = map(np.asarray, trace_mass.COO())
+    diagonal = rows == cols
+    if np.count_nonzero(diagonal) != len(pivots) or np.any(values[diagonal] <= 0):
+        raise ValueError("interface trace mass must have positive diagonal")
+    constrained_primal = (transform_t @ assembled) @ transform
+    del assembled
+
+    def factor(native, name):
+        values, columns, offsets = map(np.asarray, native.CSR())
         previous = work_cache.get(name)
-        if (previous is not None
-                and previous[0] == sparse.shape
-                and np.array_equal(previous[1], sparse.indptr)
-                and np.array_equal(previous[2], sparse.indices)):
-            _, _, _, old_values, native, inverse = previous
-            if not np.array_equal(old_values, sparse.data):
-                native.AsVector().FV().NumPy()[:] = sparse.data
+        if (previous is not None and previous[0].shape == native.shape
+                and np.array_equal(previous[2], columns)
+                and np.array_equal(previous[3], offsets)):
+            stored, inverse, _, _ = previous
+            stored_values = stored.AsVector().FV().NumPy()
+            if not np.array_equal(stored_values, values):
+                stored_values[:] = values
                 inverse.Update()
-                old_values[:] = sparse.data
-            return native, inverse
-        data = sparse.tocoo()
-        native = RealSparseMatrixType().CreateFromCOO(
-            data.row, data.col, data.data, *data.shape)
+            return stored, inverse
         inverse = native.Inverse(inverse="sparsecholesky")
-        # Reuse storage only when NGSolve preserves the CSR ordering exactly.
-        # A different graph still uses the same checked direct factorization.
-        _, columns, offsets = native.CSR()
-        if (np.array_equal(columns, sparse.indices)
-                and np.array_equal(offsets, sparse.indptr)):
-            work_cache[name] = (sparse.shape, sparse.indptr.copy(),
-                sparse.indices.copy(), sparse.data.copy(), native, inverse)
-        else:
-            work_cache.pop(name, None)
+        work_cache[name] = (native, inverse, columns.copy(), offsets.copy())
         return native, inverse
 
     trace_native, trace_inverse = factor(trace_mass, "trace_factor")
@@ -1303,23 +1315,14 @@ def _matching_trace_direct_inverse(matrix, fes, *, order, cache=None, primal_cg=
         from ngsolve.krylovspace import CGSolver
         from radia.ams import AMGPreconditioner
 
-        data = constrained_primal.tocoo()
-        primal_native = RealSparseMatrixType().CreateFromCOO(
-            data.row, data.col, data.data, *data.shape)
         started = time.perf_counter()
-        preconditioner = AMGPreconditioner(primal_native)
+        preconditioner = AMGPreconditioner(constrained_primal)
         amg_setup_seconds = time.perf_counter() - started
+        primal_native = constrained_primal
         primal_inverse = CGSolver(primal_native, preconditioner,
                                   tol=float(primal_tolerance), maxiter=3000, printrates=False)
     else:
         primal_native, primal_inverse = factor(constrained_primal, "primal_factor")
-
-    def apply(native, inverse, values):
-        rhs = native.CreateColVector()
-        rhs.FV().NumPy()[:] = values
-        answer = native.CreateRowVector()
-        answer.data = inverse * rhs
-        return answer.FV().NumPy().copy()
 
     class TraceInverse:
         iterations = None
@@ -1327,27 +1330,36 @@ def _matching_trace_direct_inverse(matrix, fes, *, order, cache=None, primal_cg=
 
         def __mul__(self, rhs):
             b = rhs.FV().NumPy()
-            lift = np.zeros(len(primal))
-            lift[eliminated] = signs * apply(
-                trace_native, trace_inverse, b[multiplier_offset + lambdas])
-            reduced_rhs = transform.T @ (b[primal] - app @ lift)
-            reduced_solution = apply(primal_native, primal_inverse, reduced_rhs)
+            trace_rhs = trace_native.CreateColVector()
+            trace_rhs.FV().NumPy()[:] = b[active_lambdas]
+            trace_solution = trace_native.CreateRowVector()
+            trace_solution.data = trace_inverse * trace_rhs
+
+            lift = matrix.CreateColVector()
+            lift[:] = 0.
+            lift.FV().NumPy()[pivots] = signs * trace_solution.FV().NumPy()
+            remainder = rhs.CreateVector()
+            remainder.data = rhs - matrix * lift
+            reduced_rhs = primal_native.CreateColVector()
+            reduced_rhs.data = transform_t * remainder
+            reduced_solution = primal_native.CreateRowVector()
+            reduced_solution.data = primal_inverse * reduced_rhs
             if primal_cg:
                 from radia._residual_gate import RELATIVE_LIMIT, residual_scale
 
                 self.iterations = int(primal_inverse.iterations)
-                relative = float(np.linalg.norm(constrained_primal @ reduced_solution - reduced_rhs))
-                relative /= residual_scale(np.linalg.norm(reduced_rhs))
+                error = reduced_rhs.CreateVector()
+                error.data = constrained_primal * reduced_solution - reduced_rhs
+                relative = error.Norm() / residual_scale(reduced_rhs.Norm())
                 if not np.isfinite(relative) or relative > RELATIVE_LIMIT:
                     raise RuntimeError(f"mixed Omega primal CG true relative residual {relative:.3e} "
                                        f"exceeds {RELATIVE_LIMIT:g}")
-            u = lift + transform @ reduced_solution
-            lm = apply(trace_native, trace_inverse,
-                       signs * (b[primal] - app @ u)[eliminated])
             answer = matrix.CreateColVector()
-            answer[:] = 0.
-            answer.FV().NumPy()[primal] = u
-            answer.FV().NumPy()[multiplier_offset + lambdas] = lm
+            answer.data = lift + transform * reduced_solution
+            remainder.data = rhs - matrix * answer
+            trace_rhs.FV().NumPy()[:] = signs * remainder.FV().NumPy()[pivots]
+            trace_solution.data = trace_inverse * trace_rhs
+            answer.FV().NumPy()[active_lambdas] = trace_solution.FV().NumPy()
             return answer
 
     return TraceInverse()
