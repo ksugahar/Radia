@@ -114,7 +114,6 @@ public:
 		FieldPtr->J += locJ;
 	}
 
-	// Note: B_intComp is now handled through numerical integration for line integrals.
 	// The analytical elliptic integral method (B_compElliptic) is used for point field computation.
 
 	double Volume() { return 0.5*(Phi_max - Phi_min)*(R_max*R_max - R_min*R_min)*Height;}
@@ -209,21 +208,6 @@ public:
 			TVector3d BufA(FieldPtr->P.z*BackgrB.y, FieldPtr->P.x*BackgrB.z, FieldPtr->P.y*BackgrB.x);
 			FieldPtr->A += BufA;
 		}
-	}
-	void B_intComp(radTField* FieldPtr)
-	{
-		if(FieldPtr->FieldKey.FinInt_)
-		{
-			TVector3d D = FieldPtr->NextP - FieldPtr->P;
-			double pathLength = sqrt(D.x*D.x + D.y*D.y + D.z*D.z);
-			// BackgrB is in Tesla, convert to appropriate units for integrals
-			TVector3d BufIb = pathLength * BackgrB;  // Ib: Integral of B
-			if(FieldPtr->FieldKey.Ib_) FieldPtr->Ib += BufIb;
-			// Ih: Integral of H = Integral of (B/μ₀)
-			TVector3d BufIh = pathLength * BackgrB * 795774.715459;  // 1/μ₀
-			if(FieldPtr->FieldKey.Ih_) FieldPtr->Ih += BufIh;
-		}
-		// Infinite integral is set to zero (though, formally, its contribution is infinite)
 	}
 
 	// Dump / DumpBin REMOVED (Phase B2b/B2c, 2026-04-15)

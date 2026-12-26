@@ -91,22 +91,12 @@ public:
 	void NestedFor_B(radTField*, const radTlphg::iterator&);
 	inline void B_comp_Or_NestedFor(radTField*, const radTlphg::iterator&);
 
-	virtual void B_intComp(radTField*) {}
-	void B_intCompFinNum(radTField*);
 
 	// EnergyForceTorqueComp / NestedFor_Energy / SimpleEnergyComp / MarkFurtherSubdNeed* / SetupFurtherSubdInd
 	// CreateAuxCompData / CheckIfMoreEnrFrcTrqCompNeededAndUpdate / Next+ProceedNextStepEnergyForceTorqueComp
 	// REMOVED (Phase C, 2026-04-16)
 
-	void NormStressTensor(radTField*);
 
-	void IntOverShape_Or_NestedFor(radTField* FieldPtr, const radTlphg::iterator& Iter)
-	{
-		if(Iter == g3dListOfTransform.end()) IntOverShape(FieldPtr);
-		else NestedFor_IntOverShape(FieldPtr, Iter);
-	}
-	void NestedFor_IntOverShape(radTField*, const radTlphg::iterator&);
-	virtual void IntOverShape(radTField*) {}
 
 	// SubdivideItself* / CutItself / CheckAxesExchangeForSubdInLabFrame / TransferSubdivisionStructToLocalFrame
 	// FindLowestAndUppestVertices REMOVED (Phase C, 2026-04-16)
@@ -184,10 +174,10 @@ public:
 //-------------------------------------------------------------------------
 
 struct radTFieldKey { 
-	short B_, H_, A_, M_, J_, Phi_, PreRelax_, Ib_, Ih_, FinInt_, Force_, ForceEnr_, Torque_, Energy_, Q_;
-	radTFieldKey(short InB_ =0, short InH_ =0, short InA_ =0, short InM_ =0, short InJ_ =0, short InPhi_ =0, short InPreRelax_ =0, short InIb_ =0, short InIh_ =0, short InFinInt_ =0, short InForce_ =0, short InForceEnr_ =0, short InTorque_ =0, short InEnergy_ =0, short InQ_ =0)
+	short B_, H_, A_, M_, J_, Phi_, PreRelax_, Q_;
+	radTFieldKey(short InB_ =0, short InH_ =0, short InA_ =0, short InM_ =0, short InJ_ =0, short InPhi_ =0, short InPreRelax_ =0, short InQ_ =0)
 	{ 
-		B_=InB_; H_=InH_; A_=InA_; M_=InM_; J_=InJ_; Phi_=InPhi_; PreRelax_=InPreRelax_; Ib_=InIb_; Ih_=InIh_; FinInt_=InFinInt_; Force_=InForce_; ForceEnr_=InForceEnr_; Torque_=InTorque_; Energy_=InEnergy_; Q_=InQ_;
+		B_=InB_; H_=InH_; A_=InA_; M_=InM_; J_=InJ_; Phi_=InPhi_; PreRelax_=InPreRelax_; Q_=InQ_;
 		if(Q_)
 		{
 			B_= H_= PreRelax_= 1;
@@ -203,11 +193,6 @@ struct radTFieldKey {
 		if(M_) nVal += 3;
 		if(J_) nVal += 3;
 		if(Phi_) nVal++;
-		if(Ib_) nVal += 3;
-		if(Ih_) nVal += 3;
-		if(Force_) nVal += 3;
-		if(Torque_) nVal += 3;
-		if(Energy_) nVal++; //?
 		return nVal;
 	}
 };
@@ -219,10 +204,6 @@ struct radTCompCriterium {
 	short BasedOnPrecLevel; // Actually this is used nowhere at the moment
 	double AbsPrecB;
 	double AbsPrecA;
-	double AbsPrecB_int;
-	double AbsPrecForce;
-	double AbsPrecTorque;
-	double AbsPrecEnergy;
 	double AbsPrecTrjCoord;
 	double AbsPrecTrjAngle;
 	double MltplThresh[4]; // Threshold ratios for 4 diff. orders of multipole approx. at field computation
@@ -236,10 +217,6 @@ struct radTCompCriterium {
 		//Default values for all the Project:
 		AbsPrecB = 0.0001; // Tesla
 		AbsPrecA = 0.001;  // Tesla * mm
-		AbsPrecB_int = 0.001;  // Tesla * mm
-		AbsPrecForce = 1.;  // Newton
-		AbsPrecTorque = 10.;  // Newton * mm
-		AbsPrecEnergy = 10.;
 		AbsPrecTrjCoord = AbsPrecTrjAngle = -1.;
 
 		WorstRelPrec = 0.1;  // Used for Force computation through energy
@@ -254,31 +231,14 @@ struct radTCompCriterium {
 
 //-------------------------------------------------------------------------
 
-struct radTStructForShapeInt {
-	radThg HandleOfSource, HandleOfShape;
-	int IntegrandLength; // Number of elements in TVector3d* to be integrated over a Shape
-	TVector3d Normal;
-	TVector3d* VectArray;
-	char* VectTypeArray; // 'a' - axial, 'r' - regular
-	void (radTg3d::*IntegrandFunPtr)(radTField*);
-	short IntOverLine_, IntOverSurf_, IntOverVol_;
-	double* AbsPrecArray;
-
-	radTStructForShapeInt(const radTStructForShapeInt&);
-	radTStructForShapeInt() {}
-	~radTStructForShapeInt() {}
-};
-
-//-------------------------------------------------------------------------
-
 // radTStructForEnergyForceTorqueComp / radTHandleStructForEnergyForceTorqueComp REMOVED (Phase C, 2026-04-16)
 
 //-------------------------------------------------------------------------
 
 class radTField {
 public:
-	TVector3d P, B, H, A, M, J, Ib, Ih, NextP, Force, Torque;
-	double Phi, Energy;
+	TVector3d P, B, H, A, M, J;
+	double Phi;
 	int AmOfIntrctElemWithSym; // Place this into separate Relaxation dedicated structure, if more Relax specific data appear
 	short PointIsInsideFrame; // This is only used with Polyhedrons (or not used at all ?)
 
@@ -286,7 +246,6 @@ public:
 	radTCompCriterium CompCriterium;
 
 	// HandleEnergyForceTorqueCompData REMOVED (Phase C, 2026-04-16)
-	radTStructForShapeInt* ShapeIntDataPtr;
 
 	radTField(const radTFieldKey& InFieldKey, const radTCompCriterium& InCompCriterium, 
 			  const TVector3d& InP, const TVector3d& InB, const TVector3d& InH, 
@@ -295,23 +254,6 @@ public:
 		FieldKey = InFieldKey;
 		P = InP; B = InB; H = InH; A = InA; M = InM; J = InJ; Phi = InPhi;
 		CompCriterium = InCompCriterium;
-		PointIsInsideFrame = 0;
-	}
-	radTField(const radTFieldKey& InFieldKey, const radTCompCriterium& InCompCriterium, 
-			  const TVector3d& InP, const TVector3d& InNextP, const TVector3d& InIb, const TVector3d& InIh)
-	{// This is for Field Integral
-		FieldKey = InFieldKey;
-		P = InP; NextP = InNextP; Ib = InIb; Ih = InIh;
-		CompCriterium = InCompCriterium;
-		PointIsInsideFrame = 0;
-	}
-	radTField(const radTFieldKey& InFieldKey, const radTCompCriterium& InCompCriterium, 
-			  radTStructForShapeInt* InShapeIntDataPtr =nullptr)
-	{// This is used in NestedFor_IntOverShape
-		FieldKey = InFieldKey; CompCriterium = InCompCriterium; ShapeIntDataPtr = InShapeIntDataPtr;
-		TVector3d ZeroVect(0.,0.,0.);
-		B = H = A = M = J = Ib = Ih = Force = Torque = ZeroVect; // Add here more members should they appear
-		Phi = Energy = 0.;
 		PointIsInsideFrame = 0;
 	}
 	// radTField(const radTFieldKey&, const radTCompCriterium&, radTHandleStructForEnergyForceTorqueComp&) REMOVED (Phase C, 2026-04-16)
@@ -352,8 +294,6 @@ public:
 		if(FieldKey.M_) M+=AnotherField.M;
 		if(FieldKey.J_) J+=AnotherField.J;
 		if(FieldKey.Phi_) Phi+=AnotherField.Phi;
-		if(FieldKey.Ib_) Ib+=AnotherField.Ib;
-		if(FieldKey.Ih_) Ih+=AnotherField.Ih;
 		
 		if(FieldKey.Q_) //matrix for H calculation //OC191005
 		{
@@ -373,11 +313,6 @@ public:
 		if(key.M_) { *(t_ar++) = M.x; *(t_ar++) = M.y; *(t_ar++) = M.z;}
 		if(key.J_) { *(t_ar++) = J.x; *(t_ar++) = J.y; *(t_ar++) = J.z;}
 		if(key.Phi_) { *(t_ar++) = Phi;}
-		if(key.Ib_) { *(t_ar++) = Ib.x; *(t_ar++) = Ib.y; *(t_ar++) = Ib.z;}
-		if(key.Ih_) { *(t_ar++) = Ih.x; *(t_ar++) = Ih.y; *(t_ar++) = Ih.z;}
-		if(key.Force_) { *(t_ar++) = Force.x; *(t_ar++) = Force.y; *(t_ar++) = Force.z;}
-		if(key.Torque_) { *(t_ar++) = Torque.x; *(t_ar++) = Torque.y; *(t_ar++) = Torque.z;}
-		if(key.Energy_) { *(t_ar++) = Energy;}
 	}
 	void InVals(const radTFieldKey& key, double*& t_ar) //OC02012020
 	{
@@ -387,11 +322,6 @@ public:
 		if(key.M_) { M.x = *(t_ar++); M.y = *(t_ar++); M.z = *(t_ar++);}
 		if(key.J_) { J.x = *(t_ar++); J.y = *(t_ar++); J.z = *(t_ar++);}
 		if(key.Phi_) { Phi = *(t_ar++);}
-		if(key.Ib_) { Ib.x = *(t_ar++); Ib.y = *(t_ar++); Ib.z = *(t_ar++);}
-		if(key.Ih_) { Ih.x = *(t_ar++); Ih.y = *(t_ar++); Ih.z = *(t_ar++);}
-		if(key.Force_) { Force.x = *(t_ar++); Force.y = *(t_ar++); Force.z = *(t_ar++);}
-		if(key.Torque_) { Torque.x = *(t_ar++); Torque.y = *(t_ar++); Torque.z = *(t_ar++);}
-		if(key.Energy_) { Energy = *(t_ar++);}
 	}
 
 
@@ -411,8 +341,6 @@ inline radTField operator +(const radTField& F1, const radTField& F2)
 	if(F1.FieldKey.M_ && F2.FieldKey.M_) resF.M += F2.M;
 	if(F1.FieldKey.J_ && F2.FieldKey.J_) resF.J += F2.J;
 	if(F1.FieldKey.Phi_ && F2.FieldKey.Phi_) resF.Phi += F2.Phi;
-	if(F1.FieldKey.Ib_ && F2.FieldKey.Ib_) resF.Ib += F2.Ib;
-	if(F1.FieldKey.Ih_ && F2.FieldKey.Ih_) resF.Ih += F2.Ih;
 	
 	if(F1.FieldKey.Q_ && F2.FieldKey.Q_) //matrix for H calculation //OC191005
 	{
@@ -434,8 +362,6 @@ inline radTField operator -(const radTField& F1, const radTField& F2)
 	if(F1.FieldKey.M_ && F2.FieldKey.M_) resF.M -= F2.M;
 	if(F1.FieldKey.J_ && F2.FieldKey.J_) resF.J -= F2.J;
 	if(F1.FieldKey.Phi_ && F2.FieldKey.Phi_) resF.Phi -= F2.Phi;
-	if(F1.FieldKey.Ib_ && F2.FieldKey.Ib_) resF.Ib -= F2.Ib;
-	if(F1.FieldKey.Ih_ && F2.FieldKey.Ih_) resF.Ih -= F2.Ih;
 	
 	if(F1.FieldKey.Q_ && F2.FieldKey.Q_) //matrix for H calculation //OC191005
 	{
@@ -588,8 +514,7 @@ inline void radTg3d::B_comp_Or_NestedFor(radTField* FieldPtr, const radTlphg::it
 {
 	if(Iter == g3dListOfTransform.end())
 	{
-		if(FieldPtr->FieldKey.Ib_ || FieldPtr->FieldKey.Ih_) B_intComp(FieldPtr);
-		else B_comp(FieldPtr);
+		B_comp(FieldPtr);
 	}
 	else NestedFor_B(FieldPtr, Iter);
 }

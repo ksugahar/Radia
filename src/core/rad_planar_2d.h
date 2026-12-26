@@ -23,87 +23,6 @@
 #include <algorithm>
 
 //-------------------------------------------------------------------------
-//-------------------------------------------------------------------------
-
-struct radTRectangleSurfIntData {
-	TVector3d PointOnSurface;
-	int IntegrandLen;
-	void (radTg3d::*IntegrandFunPtr)(radTField*);
-	radTField Field;
-
-	double* InnerAbsPrecAndLimitsArray;
-	short* InnerElemCompNotFinished;
-	TVector3d** InnerIntegVal;
-};
-
-//-------------------------------------------------------------------------
-
-class radTRectangle : public radTg3d {
-	radTRectangleSurfIntData* SurfIntDataPtr;
-
-public:
-	//TVector3d CentrPoint; //moved to radTg3d
-	TVector2d Dimensions;
-	// Something concerning material
-
-	radTRectangle(const TVector3d& InCentrPoint, const TVector2d& InDimensions)
-	{
-		CentrPoint = InCentrPoint; Dimensions = InDimensions;
-	}
-	radTRectangle() {}
-
-	int Type_g3d() { return 5;}
-
-	void IntOverShape(radTField* FieldPtr) 
-	{
-		if(FieldPtr->ShapeIntDataPtr->IntOverSurf_) IntOverSurf(FieldPtr);
-		else if(FieldPtr->ShapeIntDataPtr->IntOverLine_) IntOverLine(FieldPtr);
-	}
-	void IntOverSurf(radTField*);
-	inline void FunForOuterIntAtSurfInt(double, TVector3d*);
-	inline void FunForInnerIntAtSurfInt(double, TVector3d*);
-	void IntOverLine(radTField*) {}
-
-	int NumberOfDegOfFreedom() { return 0;}
-
-	// Dump REMOVED (Phase B2b, 2026-04-15)
-
-	int SizeOfThis() { return sizeof(radTRectangle);}
-};
-//-------------------------------------------------------------------------
-
-inline void radTRectangle::FunForOuterIntAtSurfInt(double Arg, TVector3d* VectArray)
-{
-	const double PrecEnhFact = 1.; // Don't make it >1 : it's dangerous for convergence of outer itegral !
-	double* OuterIntPrecArray = SurfIntDataPtr->Field.ShapeIntDataPtr->AbsPrecArray;
-
-	double SmallPositive = 1.E-10;
-
-	for(int i=0; i<SurfIntDataPtr->IntegrandLen; i++)
-		(SurfIntDataPtr->InnerAbsPrecAndLimitsArray)[i] = PrecEnhFact*OuterIntPrecArray[i]/Dimensions.y;
-	(SurfIntDataPtr->InnerAbsPrecAndLimitsArray)[SurfIntDataPtr->IntegrandLen] = CentrPoint.x - 0.5*Dimensions.x + SmallPositive;
-	(SurfIntDataPtr->InnerAbsPrecAndLimitsArray)[SurfIntDataPtr->IntegrandLen + 1] = CentrPoint.x + 0.5*Dimensions.x;
-	SurfIntDataPtr->PointOnSurface.y = Arg;
-
-	FormalOneFoldInteg(this, &radTRectangle::FunForInnerIntAtSurfInt, SurfIntDataPtr->IntegrandLen, 
-					   SurfIntDataPtr->InnerAbsPrecAndLimitsArray, 
-					   SurfIntDataPtr->InnerElemCompNotFinished, SurfIntDataPtr->InnerIntegVal);
-
-	for(int ii=0; ii<SurfIntDataPtr->IntegrandLen; ii++) VectArray[ii] = ((SurfIntDataPtr->InnerIntegVal)[0])[ii];
-}
-
-//-------------------------------------------------------------------------
-
-inline void radTRectangle::FunForInnerIntAtSurfInt(double Arg, TVector3d* VectArray)
-{
-	SurfIntDataPtr->PointOnSurface.x = Arg;
-
-	SurfIntDataPtr->Field.P = SurfIntDataPtr->PointOnSurface;
-	(((radTg3d*)this)->*(SurfIntDataPtr->IntegrandFunPtr))(&(SurfIntDataPtr->Field));
-
-	for(int i=0; i<SurfIntDataPtr->IntegrandLen; i++) 
-		VectArray[i] = (SurfIntDataPtr->Field.ShapeIntDataPtr->VectArray)[i];
-}
 
 //-------------------------------------------------------------------------
 //-------------------------------------------------------------------------
@@ -261,8 +180,6 @@ public:
 	void CheckAndRearrangeEdgePoints(radTVect2dVect&);
 
 		void B_comp(radTField*);
-	void B_intComp(radTField*);
-	void B_intCompSpecCases(radTField*, const TSpecCaseID&);
 
 	//void B_comp_frJ(radTField*);
 

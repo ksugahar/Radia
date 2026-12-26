@@ -31,7 +31,6 @@ void RaceTrack( double,double,double, double,double, double,double, double, int,
 void FlmCurDLL( double*, int, double );
 void ScaleCurInObj( int,double );
 void BackgroundFieldSource( double,double,double );
-void Rectngl( double,double,double, double,double );
 void Group( int*, long );
 void AddToGroup( int, int*, long );
 void OutGroupSize( int );
@@ -119,14 +118,12 @@ void ComputeVectorPotentialBatchSerial( double*, int, double*, int );
 
 void FieldArbitraryPointsArray( long, const char*, double**, long );
 void Field( int, char*, double,double,double, double,double,double, int, char*, double );
-void FieldForce( int, int );
 // FieldEnergy / FieldForceThroughEnergy / FieldTorqueThroughEnergy REMOVED (Phase C, 2026-04-16)
 //void FocusingKickPer( int, double,double,double, double,double,double, double,int, double,double,double, double,int,double,int, const char*, int,int,double,double );
 void FocusingKickPer( int, double,double,double, double,double,double, double,double, double,double,double, double,int,double,int, const char*, int,int,double,double, const char*, double, const char* ); //OC03112019
 void FocusingKickPerFormStrRep( double*,double*,double*,double*,double*, int,int, double, int, const char* );
 
-void FieldInt( int, char*, char*, double,double,double, double,double,double );
-void CompCriterium( double, double, double, double, double,double );
+void CompCriterium( double, double, double, double );
 void CompPrecisionOpt( const char*, const char*, const char*, const char*, const char*, const char*, const char*, const char* );
 void PhysicalUnits();
 void PhysicalUnitsSet(const char*);
@@ -990,42 +987,6 @@ int CALL RadFld(double* pB, int* pNb, int Obj, char* ID, double* pCoord, int Np)
 
 //-------------------------------------------------------------------------
 
-int CALL RadFldFrc(double* pF, int* pNf, int Obj, int Shape)
-{
-	FieldForce(Obj, Shape);
-
-	int ErrStat = ioBuffer.OutErrorStatus();
-	if(ErrStat > 0) return ErrStat;
-
-	int Dims[20];
-	int NumDims;
-	ioBuffer.OutMultiDimArrayOfDouble(pF, Dims, NumDims);
-	*pNf = Dims[0];
-	return ErrStat;
-}
-
-
-//-------------------------------------------------------------------------
-
-int CALL RadFldInt(double* pF, int* pNf, int Obj, char* InfOrFin, char* id, double* P1, double* P2)
-{
-	FieldInt(Obj, InfOrFin, id, P1[0], P1[1], P1[2], P2[0], P2[1], P2[2]);
-
-	int ErrStat = ioBuffer.OutErrorStatus();
-	if(ErrStat > 0) return ErrStat;
-
-	int Dims[20];
-	int NumDims;
-	ioBuffer.OutMultiDimArrayOfDouble(pF, Dims, NumDims);
-
-	int TotLen = 1;
-	for(int k=0; k<NumDims; k++) TotLen *= Dims[k];
-	*pNf = TotLen;
-	return ErrStat;
-}
-
-//-------------------------------------------------------------------------
-
 int CALL RadFldLst(double* pF, int* pNf, int Obj, char* id, double* P1, double* P2, int np, char* ArgOrNoArg, double Strt)
 {
 	Field(Obj, id, P1[0], P1[1], P1[2], P2[0], P2[1], P2[2], np, ArgOrNoArg, Strt);
@@ -1046,9 +1007,9 @@ int CALL RadFldLst(double* pF, int* pNf, int Obj, char* id, double* P1, double* 
 
 //-------------------------------------------------------------------------
 
-int CALL RadFldCmpCrt(int* n, double PrcB, double PrcA, double PrcBInt, double PrcFrc, double PrcTrjCrd, double PrcTrjAng)
+int CALL RadFldCmpCrt(int* n, double PrcB, double PrcA, double PrcTrjCrd, double PrcTrjAng)
 {
-	CompCriterium(PrcB, PrcA, PrcBInt, PrcFrc, PrcTrjCrd, PrcTrjAng);
+	CompCriterium(PrcB, PrcA, PrcTrjCrd, PrcTrjAng);
 
 	*n = ioBuffer.OutInt();
 	return ioBuffer.OutErrorStatus();
@@ -1088,16 +1049,6 @@ int CALL RadFldCmpPrc(int* n, char* Opt)
 
 	CompPrecisionOpt(arOpt[0], arOpt[1], arOpt[2], arOpt[3], arOpt[4], arOpt[5], arOpt[6], arOpt[7]); //OC18122019
 	//CompPrecisionOpt(Opt1, Opt2, Opt3, Opt4, Opt5, Opt6, Opt7, Opt8);
-
-	*n = ioBuffer.OutInt();
-	return ioBuffer.OutErrorStatus();
-}
-
-//-------------------------------------------------------------------------
-
-int CALL RadFldFrcShpRtg(int* n, double* pP, double* pW)
-{
-	Rectngl(pP[0], pP[1], pP[2], pW[0], pW[1]);
 
 	*n = ioBuffer.OutInt();
 	return ioBuffer.OutErrorStatus();

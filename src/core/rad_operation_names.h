@@ -24,7 +24,7 @@
 //-------------------------------------------------------------------------
 
 struct radTOptionNames {
-	char B[25], A[25], BInt[25], Force[25], Torque[25], Energy[25], Coord[25], Angle[25]; // Precisions
+	char B[25], A[25], Coord[25], Angle[25]; // Precisions
 
 	char Frame[25], FrameValues[3][25];
 	char SubdParamCode[25], SubdParamBorderCode[25], SubdParamCodeValues[2][25];
@@ -50,10 +50,6 @@ struct radTOptionNames {
 		//partially obsolete definitions:
 		strncpy(B, "PrcB", 24); B[24] = '\0';
 		strncpy(A, "PrcA", 24); A[24] = '\0';
-		strncpy(BInt, "PrcBInt", 24); BInt[24] = '\0';
-		strncpy(Force, "PrcForce", 24); Force[24] = '\0';
-		strncpy(Torque, "PrcTorque", 24); Torque[24] = '\0';
-		strncpy(Energy, "PrcEnergy", 24); Energy[24] = '\0';
 		strncpy(Coord, "PrcCoord", 24); Coord[24] = '\0';
 		strncpy(Angle, "PrcAngle", 24); Angle[24] = '\0';
 
@@ -126,10 +122,6 @@ struct radTOptionNames {
 		vRealVal["d"] = 0;
 		mOptData[B] = vRealVal;
 		mOptData[A] = vRealVal;
-		mOptData[BInt] = vRealVal;
-		mOptData[Force] = vRealVal;
-		mOptData[Torque] = vRealVal;
-		mOptData[Energy] = vRealVal;
 		mOptData[Coord] = vRealVal;
 		mOptData[Angle] = vRealVal;
 		mOptData[TriAngMin] = vRealVal;

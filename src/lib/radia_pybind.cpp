@@ -2330,44 +2330,11 @@ namespace radia_field_ext {
 
 // FldEnr (energy-based) REMOVED (Phase C, 2026-04-16)
 
-class ForceSurface : public OwnedElement {
-public:
-    ForceSurface(const ngcore::NumpyArray<double>& center, const ngcore::NumpyArray<double>& size)
-        : OwnedElement(Create(center, size)) {}
 
-private:
-    static int Create(const ngcore::NumpyArray<double>& center, const ngcore::NumpyArray<double>& size) {
-        auto c = center.unchecked<1>();
-        auto d = size.unchecked<1>();
-        if (c.shape(0) != 3 || d.shape(0) != 2) {
-            throw py::value_error("ForceSurface requires three center coordinates and two dimensions");
-        }
-        double p[3] = {c(0), c(1), c(2)};
-        double width[2] = {d(0), d(1)};
-        int key = 0;
-        check_error(RadFldFrcShpRtg(&key, p, width));
-        return key;
-    }
-};
 
-ngcore::NumpyArray<double> Force(py::handle obj, const ForceSurface& surface) {
-    double f[6] = {0};
-    int nf = 6;
-
-    int err = RadFldFrc(f, &nf, SourceKey(obj), surface.Key());
-    check_error(err);
-
-    ngcore::NumpyArray<double> result(nf);
-    auto r = result.mutable_unchecked<1>();
-    for (int i = 0; i < nf; i++) {
-        r(i) = f[i];
-    }
-    return result;
-}
-
-void SetFieldPrecision(double prcB, double prcA, double prcBInt, double prcFrc, double prcTrjCrd, double prcTrjAng) {
+void SetFieldPrecision(double prcB, double prcA, double prcTrjCrd, double prcTrjAng) {
     int n = 0;
-    int err = RadFldCmpCrt(&n, prcB, prcA, prcBInt, prcFrc, prcTrjCrd, prcTrjAng);
+    int err = RadFldCmpCrt(&n, prcB, prcA, prcTrjCrd, prcTrjAng);
     check_error(err);
 }
 
@@ -6015,34 +5982,8 @@ NB_MODULE(_radia_pybind, m) {
 
     // FldEnr binding REMOVED (Phase C, 2026-04-16)
 
-    py::class_<radia_field_ext::ForceSurface>(m, "ForceSurface",
-        "Rectangular integration surface in the xy plane with normal +z.")
-        .def(py::init<const ngcore::NumpyArray<double>&, const ngcore::NumpyArray<double>&>(),
-             py::arg("center"), py::arg("size"));
-
-    m.def("Force", &radia_field_ext::Force,
-          py::arg("obj"), py::arg("surface"),
-          R"pbdoc(
-              Integrate the magnetic Maxwell stress over an integration shape.
-
-              F = oint_S (1/mu0) [ (B.n) B - 0.5 |B|^2 n ] dS  [N]
-
-              The shape carries its own normal n (ForceSurface puts the
-              rectangle in the plane z = center[2] with n = +z), so the result
-              is the force on the material on the -n side of the surface.
-
-              Args:
-                  obj: Object handle (the field source)
-                  surface: Integration surface created with ForceSurface
-
-              Returns:
-                  Array [Fx, Fy, Fz] in newtons.  Force only -- this API does
-                  not compute torque.
-          )pbdoc");
-
     m.def("SetFieldPrecision", &radia_field_ext::SetFieldPrecision,
-          py::arg("prcB"), py::arg("prcA"), py::arg("prcBInt"),
-          py::arg("prcFrc"), py::arg("prcTrjCrd"), py::arg("prcTrjAng"),
+          py::arg("prcB"), py::arg("prcA"), py::arg("prcTrjCrd"), py::arg("prcTrjAng"),
           "Set field computation precision criteria.");
 
     m.def("SetLengthRandomization", &radia_field_ext::SetLengthRandomization,
@@ -6052,60 +5993,6 @@ NB_MODULE(_radia_pybind, m) {
     // ========================================================================
     // Extended Field Functions
     // ========================================================================
-
-    m.def("IntegrateField", [](py::handle obj, std::string field,
-                               const py::list& p1, const py::list& p2) -> py::object {
-        auto v1 = to_vector(py::cast<py::object>(p1));
-        auto v2 = to_vector(py::cast<py::object>(p2));
-        if (v1.size() != 3 || v2.size() != 3) {
-            throw std::runtime_error("Points must have 3 coordinates");
-        }
-
-        NativeDoubleResult pending;
-        int nf = 0;
-
-        if (field.empty())
-            throw py::value_error("Integral field selector must include b or h");
-        for (std::size_t i = 0; i < field.size(); ++i) {
-            if (field[i] != 'b' && field[i] != 'h')
-                throw py::value_error("Integral field selector supports b and h with optional x, y or z");
-            if (i + 1 < field.size() &&
-                (field[i + 1] == 'x' || field[i + 1] == 'y' || field[i + 1] == 'z'))
-                ++i;
-        }
-        char finite_segment[] = "fin";
-        check_error(RadFldInt(nullptr, &nf, SourceKey(obj), finite_segment, field.data(),
-                              v1.data(), v2.data()));
-        int columns = 0, rows = 0;
-        const double* result = RadDoubleResultView(nf, &columns, &rows);
-        if (nf > 0 && !result)
-            throw std::runtime_error("Unexpected field integral result shape");
-
-        if (nf == 1) {
-            return py::cast(result[0]);
-        } else {
-            py::list out;
-            for (int i = 0; i < nf; ++i) {
-                out.append(result[i]);
-            }
-            return out;
-        }
-    },
-    py::arg("obj"), py::arg("field"),
-    py::arg("p1"), py::arg("p2"),
-    R"pbdoc(
-        Integrate the requested B or H components over a finite segment.
-
-        Args:
-            obj: Object handle
-            field: "b", "h", or components such as "bz" and "hx".
-                   Concatenate selectors to integrate multiple components.
-            p1: Start point [x, y, z]
-            p2: End point [x, y, z]
-
-        Returns:
-            Integrated B (T m) or H (A).
-    )pbdoc");
 
     // Private coverage of the native multi-row center-field result.
     m.def("_test_native_center_field", [](py::handle obj, const std::string& field_type) -> py::dict {

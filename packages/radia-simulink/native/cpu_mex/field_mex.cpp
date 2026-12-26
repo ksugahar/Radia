@@ -226,9 +226,9 @@ void dispatch_field_control(std::string_view command, int outputs, int inputs,
     };
     int result = 0;
     int status = 0;
-    if (command == "radia.FldCmpCrt" && inputs == 6) {
+    if (command == "radia.FldCmpCrt" && inputs == 4) {
         status = RadFldCmpCrt(&result, scalar(in[0]), scalar(in[1]), scalar(in[2]),
-                              scalar(in[3]), scalar(in[4]), scalar(in[5]));
+                              scalar(in[3]));
     } else if (command == "radia.FldLenTol" && (inputs == 2 || inputs == 3)) {
         status = RadFldLenTol(&result, scalar(in[0]), scalar(in[1]),
                               inputs == 3 ? scalar(in[2]) : 0.0);

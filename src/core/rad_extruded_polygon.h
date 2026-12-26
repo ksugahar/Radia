@@ -53,8 +53,6 @@ public:
 	int Type_g3dRelax() { return 2;}
 
 	void B_comp(radTField*);
-	void B_intComp(radTField*);
-	void B_intCompSpecCases(radTField*, const TSpecCaseID&);
 
 	// Dump / DumpPureObjInfo / DumpBin REMOVED (Phase B2b/B2c, 2026-04-15)
 

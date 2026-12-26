@@ -85,8 +85,6 @@ public:
 		}
 		
 		if(InField.FieldKey.M_) OutField.M = TrVectField(InField.M);
-		if(InField.FieldKey.Ib_) OutField.Ib = TrVectField(InField.Ib);
-		if(InField.FieldKey.Ih_) OutField.Ih = TrVectField(InField.Ih);
 		return OutField;
 	}
 	radTField TrField_inv(const radTField& InField)
@@ -107,8 +105,6 @@ public:
 		}
 		
 		if(InField.FieldKey.M_) OutField.M = TrVectField_inv(InField.M);    // Really _inv here ?
-		if(InField.FieldKey.Ib_) OutField.Ib = TrVectField_inv(InField.Ib);
-		if(InField.FieldKey.Ih_) OutField.Ih = TrVectField_inv(InField.Ih);
 		return OutField;
 	}
 	//void Invert()

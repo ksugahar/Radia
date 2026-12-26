@@ -160,46 +160,6 @@ int radTApplication::ValidateFieldChar(char* FieldChar, radTFieldKey* FieldKeyPt
 
 //-------------------------------------------------------------------------
 
-int radTApplication::ValidateFieldIntChar(char* FieldIntChar, char* FinOrInfChar, radTFieldKey* FieldKeyPtr, bool LocSendRequired)
-{
-	char* BufChar = FieldIntChar;
-	short I_used = 0;
-	if(*FieldIntChar == '\0') {	FieldKeyPtr->Ib_=1; FieldKeyPtr->FinInt_=0;}
-	else
-	{
-		while(*BufChar != '\0') 
-		{
-			if((*BufChar == 'B') || (*BufChar == 'b')) FieldKeyPtr->Ib_ = 1;
-			if((*BufChar == 'H') || (*BufChar == 'h')) FieldKeyPtr->Ih_ = 1;
-			if((*BufChar == 'I') || (*BufChar == 'i')) I_used = 1;
-			BufChar++;
-		}
-	}
-	if((!FieldKeyPtr->Ib_) && (!FieldKeyPtr->Ih_))
-	{
-		if(I_used) { FieldKeyPtr->Ib_=1; FieldKeyPtr->FinInt_=0;}
-		else 
-		{ 
-			if(LocSendRequired) Send.ErrorMessage("Radia::Error032"); 
-			return 0;
-		}
-	}
-
-	if((!strcmp(FinOrInfChar, "inf")) || (!strcmp(FinOrInfChar, "Inf")) || (!strcmp(FinOrInfChar, "INF"))) 
-		FieldKeyPtr->FinInt_=0;
-	else if((!strcmp(FinOrInfChar, "fin")) || (!strcmp(FinOrInfChar, "Fin")) || (!strcmp(FinOrInfChar, "FIN"))) 
-		FieldKeyPtr->FinInt_=1;
-	else 
-	{ 
-		if(LocSendRequired) Send.ErrorMessage("Radia::Error033"); 
-		return 0;
-	}
-
-	return 1;
-}
-
-//-------------------------------------------------------------------------
-
 // ValidateFieldEnergyForceChar REMOVED (Phase C, 2026-04-16, energy-based API gone)
 
 //-------------------------------------------------------------------------
@@ -1703,32 +1663,6 @@ int radTApplication::SetArcCur(double* CPoi, long lenCPoi, double* Radii, long l
 
 		//ElemKey = OrientObjAlongMainAxis(ElemKey, CPoi, 'Z', *Orient);
 		temporary.Keep(ElemKey);
-		if(SendingIsRequired) Send.Int(ElemKey);
-		return ElemKey;
-	}
-	catch(...)
-	{
-		Initialize(); return 0;
-	}
-}
-
-//-------------------------------------------------------------------------
-
-int radTApplication::SetRectangle(double* CPoi, long lenCPoi, double* Dims, long lenDims)
-{
-	try
-	{
-		TVector3d CPoiVect;
-		TVector2d DimsVect;
-		if(!ValidateVector3d(CPoi, lenCPoi, &CPoiVect)) return 0;
-		if(!ValidateVector2d(Dims, lenDims, &DimsVect)) return 0;
-		// May be not necessary?
-		if((Dims[0]<0.) || (Dims[1]<0.))
-		{
-			Send.ErrorMessage("Radia::Error001"); return 0;
-		}
-		radThg hg(new radTRectangle(CPoiVect, DimsVect));
-		int ElemKey = AddElementToContainer(hg);
 		if(SendingIsRequired) Send.Int(ElemKey);
 		return ElemKey;
 	}

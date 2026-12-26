@@ -1783,90 +1783,6 @@ void radTApplication::ParseAndSendOneFieldValue(radTField* FieldPtr, char* BufCh
 
 //-------------------------------------------------------------------------
 /**
-void radTApplication::OutFieldIntCompRes(char* FieldIntChar, radTField* FieldPtr)
-{
-	char* BufChar = FieldIntChar;
-	char* BufCharPrev = nullptr;
-	char* EqEmptyStr = "Ib";
-
-	short I_used = 0;
-	int ItemCount = 0;
-	if(*BufChar != '\0')
-	{
-		while (*BufChar != '\0') 
-		{
-			if(((*BufChar == 'B') || (*BufChar == 'b') || 
-			    (*BufChar == 'H') || (*BufChar == 'h')) ||
-			   (((*BufChar == 'X') || (*BufChar == 'x') ||
-			     (*BufChar == 'Y') || (*BufChar == 'y') ||
-				 (*BufChar == 'Z') || (*BufChar == 'z')) &&
-				(*BufCharPrev != 'B') && (*BufCharPrev != 'b') &&
-				(*BufCharPrev != 'H') && (*BufCharPrev != 'h'))) ItemCount++;
-
-			if((*BufChar == 'I') || (*BufChar == 'i')) I_used = 1;
-			BufCharPrev = BufChar;
-			BufChar++;
-		}
-		BufChar = FieldIntChar;
-	}
-	else
-	{
-		BufChar = EqEmptyStr;
-		ItemCount = 1;
-	}
-	if(I_used && (ItemCount == 0))
-	{
-		BufChar = EqEmptyStr;
-		ItemCount = 1;
-	}
-
-	if(ItemCount > 1) Send.InitOutList(ItemCount);
-
-	while (*BufChar != '\0') 
-	{
-		char* BufChar_pl_1 = BufChar+1;
-		char* BufChar_mi_1 = BufChar-1;
-
-		if((*BufChar =='I') || (*BufChar == 'i'))
-		{
-			if((*BufChar_pl_1 == 'X') || (*BufChar_pl_1 == 'x')) Send.Double(FieldPtr->Ib.x);
-			else if((*BufChar_pl_1 == 'Y') || (*BufChar_pl_1 == 'y')) Send.Double(FieldPtr->Ib.y);
-			else if((*BufChar_pl_1 == 'Z') || (*BufChar_pl_1 == 'z')) Send.Double(FieldPtr->Ib.z);
-			else if((*BufChar_pl_1 != 'B') && (*BufChar_pl_1 != 'b') &&
-					(*BufChar_pl_1 != 'H') && (*BufChar_pl_1 != 'h') &&
-					(*BufChar_pl_1 != 'X') && (*BufChar_pl_1 != 'x') &&
-					(*BufChar_pl_1 != 'Y') && (*BufChar_pl_1 != 'y') &&
-					(*BufChar_pl_1 != 'Z') && (*BufChar_pl_1 != 'z')) { Send.Vector3d(&(FieldPtr->Ib));	break;}
-		}
-		else if((*BufChar == 'B') || (*BufChar == 'b'))
-		{
-			if((*BufChar_pl_1 == 'X') || (*BufChar_pl_1 == 'x')) Send.Double(FieldPtr->Ib.x);
-			else if((*BufChar_pl_1 == 'Y') || (*BufChar_pl_1 == 'y')) Send.Double(FieldPtr->Ib.y);
-			else if((*BufChar_pl_1 == 'Z') || (*BufChar_pl_1 == 'z')) Send.Double(FieldPtr->Ib.z);
-			else Send.Vector3d(&(FieldPtr->Ib));
-		}
-		else if((*BufChar == 'H') || (*BufChar == 'h'))
-		{
-			if((*BufChar_pl_1 == 'X') || (*BufChar_pl_1 == 'x')) Send.Double(FieldPtr->Ih.x);
-			else if((*BufChar_pl_1 == 'Y') || (*BufChar_pl_1 == 'y')) Send.Double(FieldPtr->Ih.y);
-			else if((*BufChar_pl_1 == 'Z') || (*BufChar_pl_1 == 'z')) Send.Double(FieldPtr->Ih.z);
-			else Send.Vector3d(&(FieldPtr->Ih));
-		}
-		else if(((*BufChar == 'X') || (*BufChar == 'x')) &&
-				(*BufChar_mi_1 != 'I') && (*BufChar_mi_1 != 'i') &&
-				(*BufChar_mi_1 != 'B') && (*BufChar_mi_1 != 'b') &&
- 				(*BufChar_mi_1 != 'H') && (*BufChar_mi_1 != 'h')) Send.Double(FieldPtr->Ib.x);
-		else if(((*BufChar == 'Y') || (*BufChar == 'y')) &&
-				(*BufChar_mi_1 != 'I') && (*BufChar_mi_1 != 'i') &&
-				(*BufChar_mi_1 != 'B') && (*BufChar_mi_1 != 'b') &&
- 				(*BufChar_mi_1 != 'H') && (*BufChar_mi_1 != 'h')) Send.Double(FieldPtr->Ib.y);
-		else if(((*BufChar == 'Z') || (*BufChar == 'z')) &&
-				(*BufChar_mi_1 != 'I') && (*BufChar_mi_1 != 'i') &&
-				(*BufChar_mi_1 != 'B') && (*BufChar_mi_1 != 'b') &&
- 				(*BufChar_mi_1 != 'H') && (*BufChar_mi_1 != 'h')) Send.Double(FieldPtr->Ib.z);
-		BufChar++;
-	}
-}
 **/
 //-------------------------------------------------------------------------
 
@@ -1902,10 +1818,6 @@ int radTApplication::SetCompPrecisions(const char** ValNames, double* Values, in
 		{
 			if(!strcmp(*BufString, OptionNames.B)) CompCriterium.AbsPrecB = *Ptr;
 			else if(!strcmp(*BufString, OptionNames.A)) CompCriterium.AbsPrecA = *Ptr;
-			else if(!strcmp(*BufString, OptionNames.BInt)) CompCriterium.AbsPrecB_int = *Ptr;
-			else if(!strcmp(*BufString, OptionNames.Force)) CompCriterium.AbsPrecForce = *Ptr;
-			else if(!strcmp(*BufString, OptionNames.Torque)) CompCriterium.AbsPrecTorque = *Ptr;
-			else if(!strcmp(*BufString, OptionNames.Energy)) CompCriterium.AbsPrecEnergy = *Ptr;
 			else if(!strcmp(*BufString, OptionNames.Coord)) CompCriterium.AbsPrecTrjCoord = *Ptr;
 			else if(!strcmp(*BufString, OptionNames.Angle)) CompCriterium.AbsPrecTrjAngle = *Ptr;
 			else { Send.ErrorMessage("Radia::Error057"); return 0;}
@@ -1919,7 +1831,7 @@ int radTApplication::SetCompPrecisions(const char** ValNames, double* Values, in
 
 //-------------------------------------------------------------------------
 
-int radTApplication::SetCompCriterium(double InAbsPrecB, double InAbsPrecA, double InAbsPrecB_int, double InAbsPrecFrc, double InAbsPrecTrjCoord, double InAbsPrecTrjAngle)
+int radTApplication::SetCompCriterium(double InAbsPrecB, double InAbsPrecA, double InAbsPrecTrjCoord, double InAbsPrecTrjAngle)
 {
 	short InBasedOnPrecFlag = 0;
 
@@ -1928,8 +1840,6 @@ int radTApplication::SetCompCriterium(double InAbsPrecB, double InAbsPrecA, doub
 		CompCriterium.BasedOnPrecLevel = InBasedOnPrecFlag; 
 		CompCriterium.AbsPrecB = InAbsPrecB;
 		CompCriterium.AbsPrecA = InAbsPrecA;
-		CompCriterium.AbsPrecB_int = InAbsPrecB_int;
-		CompCriterium.AbsPrecForce = InAbsPrecFrc;
 		CompCriterium.AbsPrecTrjCoord = InAbsPrecTrjCoord;
 		CompCriterium.AbsPrecTrjAngle = InAbsPrecTrjAngle;
 

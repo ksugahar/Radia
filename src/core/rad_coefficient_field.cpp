@@ -202,51 +202,6 @@ void radTCoefficientFunctionFieldSource::B_comp(radTField* FieldPtr)
 
 //-------------------------------------------------------------------------
 
-void radTCoefficientFunctionFieldSource::B_intComp(radTField* FieldPtr)
-{
-	if(!cf_callback) return;
-
-	if(FieldPtr->FieldKey.FinInt_)
-	{
-		// For arbitrary field, use numerical integration
-		// Simple trapezoidal rule: Integral ~= (B(P1) + B(P2))/2 * L
-
-		TVector3d P1 = FieldPtr->P;
-		TVector3d P2 = FieldPtr->NextP;
-		TVector3d D = P2 - P1;
-		double L = sqrt(D.x*D.x + D.y*D.y + D.z*D.z);
-
-		// Evaluate field at both endpoints
-		radTField F1 = *FieldPtr;
-		F1.P = P1;
-		F1.B.Zero();
-		F1.H.Zero();
-		F1.FieldKey.FinInt_ = 0;  // Disable infinite integral for evaluation
-		B_comp(&F1);
-
-		radTField F2 = *FieldPtr;
-		F2.P = P2;
-		F2.B.Zero();
-		F2.H.Zero();
-		F2.FieldKey.FinInt_ = 0;
-		B_comp(&F2);
-
-		// Average and multiply by length
-		TVector3d B_avg = (F1.B + F2.B) * 0.5;
-		TVector3d H_avg = (F1.H + F2.H) * 0.5;
-
-		TVector3d BufIb = L * B_avg;
-		TVector3d BufIh = L * H_avg;
-
-		if(FieldPtr->FieldKey.Ib_) FieldPtr->Ib += BufIb;
-		if(FieldPtr->FieldKey.Ih_) FieldPtr->Ih += BufIh;
-	}
-
-	// Infinite integral: set to zero (formally infinite for non-localized fields)
-}
-
-//-------------------------------------------------------------------------
-
 
 //-------------------------------------------------------------------------
 

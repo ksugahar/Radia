@@ -1066,27 +1066,6 @@
       "status": "implemented_unverified"
     },
     {
-      "matlab_wrapper": "matlab/+radia/FldFrc.m",
-      "native_command": "radia.FldFrc",
-      "wave": "W1",
-      "pybind11_oracle_entry": "radia._radia_pybind.FldFrc",
-      "status": "implemented_unverified"
-    },
-    {
-      "matlab_wrapper": "matlab/+radia/FldFrcShpRtg.m",
-      "native_command": "radia.FldFrcShpRtg",
-      "wave": "W1",
-      "pybind11_oracle_entry": "radia._radia_pybind.FldFrcShpRtg",
-      "status": "implemented_unverified"
-    },
-    {
-      "matlab_wrapper": "matlab/+radia/FldInt.m",
-      "native_command": "radia.FldInt",
-      "wave": "W1",
-      "pybind11_oracle_entry": "radia._radia_pybind.FldInt",
-      "status": "implemented_unverified"
-    },
-    {
       "matlab_wrapper": "matlab/+radia/FldLenRndSw.m",
       "native_command": "radia.FldLenRndSw",
       "wave": "W1",

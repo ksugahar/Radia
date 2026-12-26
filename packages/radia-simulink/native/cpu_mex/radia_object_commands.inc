@@ -316,71 +316,23 @@ void RadiaObjectField(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
     radia::matlab::write_row_major(values, out[0]);
 }
 
-void RadiaForceRectangle(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
-    CheckArity(nrhs, 3, nlhs, 1, "FldFrcShpRtg requires center and dimensions");
-    auto center = FixedRealVector(in[1], 3, "center");
-    auto dimensions = FixedRealVector(in[2], 2, "dimensions");
-    if (!std::all_of(center.begin(), center.end(),
-                     [](double value) { return std::isfinite(value); })
-        || !std::all_of(dimensions.begin(), dimensions.end(),
-                       [](double value) { return std::isfinite(value) && value > 0; }))
-        BadArgument("FldFrcShpRtg requires a finite center and positive finite dimensions");
-
-    out[0] = RegisterRadiaObject([&](int* key) {
-        return RadFldFrcShpRtg(key, center.data(), dimensions.data());
-    }, "Radia could not construct the rectangular force surface");
-}
-
-void RadiaFieldForce(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
-    CheckArity(nrhs, 3, nlhs, 1, "FldFrc requires source and shape handles");
-    std::unique_ptr<mxArray, decltype(&mxDestroyArray)> result(
-        mxCreateDoubleMatrix(1, 3, mxREAL), &mxDestroyArray);
-    std::lock_guard<std::mutex> guard(registry_mutex);
-    const auto source = CheckedRadiaObject(Handle(in[1]));
-    const auto shape = CheckedRadiaObject(Handle(in[2]));
-    int count = 0;
-    auto* force = mxGetDoubles(result.get());
-    if (RadFldFrc(force, &count, source.key, shape.key) > 0
-        || source.epoch != RadObjectRegistryEpoch() || count != 3
-        || !std::all_of(force, force + 3, [](double value) { return std::isfinite(value); }))
-        BadArgument("Radia could not compute a finite three-component force");
-    out[0] = result.release();
-}
-
-template <bool IsList>
 void RadiaFieldOnLine(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
-    CheckArity(nrhs, IsList ? 8 : 6, nlhs, 1, "field-on-line arguments do not match the command");
-    auto field = Text(in[IsList ? 2 : 3], "field");
-    auto first = FixedRealVector(in[IsList ? 3 : 4], 3, "first point");
-    auto last = FixedRealVector(in[IsList ? 4 : 5], 3, "last point");
+    CheckArity(nrhs, 8, nlhs, 1, "field-on-line arguments do not match the command");
+    auto field = Text(in[2], "field");
+    auto first = FixedRealVector(in[3], 3, "first point");
+    auto last = FixedRealVector(in[4], 3, "last point");
     if (!AllFinite(first) || !AllFinite(last))
         BadArgument("line endpoints must be finite");
 
-    int points = 1;
-    double start = 0.0;
-    std::string mode;
-    if constexpr (IsList) {
-        points = PositiveInteger(in[5], "point count");
-        mode = Text(in[6], "argument mode");
-        std::transform(mode.begin(), mode.end(), mode.begin(),
-                       [](unsigned char value) { return static_cast<char>(std::tolower(value)); });
-        start = Scalar(in[7], "start");
-        if (mode != "arg" && mode != "noarg")
-            BadArgument("argument mode must be arg or noarg");
-        if (points > INT_MAX / 46 || field.size() > 15)
-            BadArgument("field-on-line request exceeds the native output index range");
-    } else {
-        mode = Text(in[2], "integration mode");
-        std::transform(mode.begin(), mode.end(), mode.begin(),
-                       [](unsigned char value) { return static_cast<char>(std::tolower(value)); });
-        if (mode != "fin" && mode != "inf")
-            BadArgument("integration mode must be fin or inf");
-        if (first == last)
-            BadArgument("field integral requires distinct endpoints");
-        if (field.size() > 15 || (!field.empty()
-            && std::string_view("xXyYzZ").find(field.front()) != std::string_view::npos))
-            BadArgument("field integral selector must use a field prefix before the first component");
-    }
+    const int points = PositiveInteger(in[5], "point count");
+    auto mode = Text(in[6], "argument mode");
+    std::transform(mode.begin(), mode.end(), mode.begin(),
+                   [](unsigned char value) { return static_cast<char>(std::tolower(value)); });
+    const double start = Scalar(in[7], "start");
+    if (mode != "arg" && mode != "noarg")
+        BadArgument("argument mode must be arg or noarg");
+    if (points > INT_MAX / 46 || field.size() > 15)
+        BadArgument("field-on-line request exceeds the native output index range");
 
     std::lock_guard<std::mutex> guard(registry_mutex);
     const auto object = CheckedRadiaObject(Handle(in[1]));
@@ -389,14 +341,8 @@ void RadiaFieldOnLine(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
         ~ClearResult() { RadDoubleResultClear(); }
     } clear_result;
     int count = 0;
-    int status = 0;
-    if constexpr (IsList) {
-        status = RadFldLst(nullptr, &count, object.key, field.data(), first.data(),
-                           last.data(), points, mode.data(), start);
-    } else {
-        status = RadFldInt(nullptr, &count, object.key, mode.data(), field.data(),
-                           first.data(), last.data());
-    }
+    const int status = RadFldLst(nullptr, &count, object.key, field.data(), first.data(),
+                                 last.data(), points, mode.data(), start);
     if (status > 0 || object.epoch != RadObjectRegistryEpoch() || count <= 0)
         BadArgument("Radia returned an invalid field-on-line result");
     int columns = 0, rows = 0;

@@ -43,6 +43,8 @@ These results can be wrong, and those versions gave no error or warning. Recalcu
 - Add `radia.FieldDerivatives`: the field and its derivatives through a chosen order at points in the air, for example along a reference orbit. For solved iron the kernel of the charges is differentiated, through order 7. The other sources are sampled on a small sphere around each point, and `uncertainty` estimates the error this leaves in each derivative: enlarge the sphere if it is not small.
 - Expand far charges of every element family, and groups of them, in `radia.Field` of solved iron and in its gradient. The cost of many points on large meshes grows much more slowly with the number of elements. The values change by less than 1e-7.
 - Remove the unused native entry points `_planar_cone`, `_hdiv_cone` and `RadFldShimSig`.
+- Remove the old native line integral and force code. `radia.IntegrateField` and `radia.Force` do not use it.
+- `radia.SetFieldPrecision` with numbers takes four values, for B, A, trajectory coordinate and trajectory angle. The options `PrcBInt`, `PrcForce`, `PrcTorque` and `PrcEnergy` are gone, because nothing reads them.
 - `radia.Field` of a Compound now sums the solution of each soft iron and the field of every other object in it, at any depth. The magnetization of the iron stays as solved: solve again, with all irons and sources in one Compound, to include their effect on each other. `radia.Field` also accepts a 3D or planar `radia.SoftIron`.
 - Changing solved soft iron now raises until it is valid again:
   - Moved, rotated or mirrored, or given another element material: build `radia.SoftIron` from a mesh at the new position, or with the new material, and solve it.

@@ -232,25 +232,18 @@ verifyEqual(testCase, exist("radia.ObjMltExtPgn", "file"), 0);
 verifyEqual(testCase, exist("radia.ObjMltExtRtg", "file"), 0);
 verifyEqual(testCase, exist("radia.ObjMltExtTri", "file"), 0);
 
-shape = radia.FldFrcShpRtg([0, 0, 1], [1, 1]);
-force = radia.FldFrc(cylinder, shape);
-verifySize(testCase, force, [1, 3]);
-verifyTrue(testCase, all(isfinite(force)));
-
 points = radia.FldLst(cylinder, "b", [-1, 0, 0], [1, 0, 0], 5);
 pointsWithArg = radia.FldLst(cylinder, "bz", [-1, 0, 0], [1, 0, 0], 5, "arg", 10);
 verifySize(testCase, points, [5, 3]);
 verifySize(testCase, pointsWithArg, [5, 2]);
 verifyTrue(testCase, all(isfinite([points, pointsWithArg]), "all"));
 
-integral = radia.FldInt(cylinder, "fin", "ibz", [-1, 0, 0], [1, 0, 0]);
 centerField = radia.ObjCenFld(cylinder, "B");
-verifyTrue(testCase, isscalar(integral) && isfinite(integral));
 verifySize(testCase, centerField.center, [1, 3]);
 verifySize(testCase, centerField.field, [1, 3]);
 verifyTrue(testCase, all(isfinite([centerField.center, centerField.field])));
 
-radia.FldCmpCrt(1e-8, 1e-8, 1e-8, 1e-8, 1e-8, 1e-8);
+radia.FldCmpCrt(1e-8, 1e-8, 1e-8, 1e-8);
 radia.FldCmpPrc("PrcB->1e-8");
 radia.FldLenTol(1e-12, 1e-11, 1e-12);
 radia.FldLenRndSw("off");

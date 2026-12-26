@@ -798,22 +798,20 @@ EXP int CALL RadGetSolveStats(double* dOut, int* nOut);
 */
 EXP int CALL RadFld(double* B, int* nB, int obj, char* id, double* Coords, int np);
 
-/** Sets general absolute accuracy levels for computation of magnetic field induction (prcB), vector potential (prcA), induction integrals along straight line (prcBint), field force (prcFrc), relativistic particle trajectory coordinates (prcTrjCrd) and angles (prcTrjAng).
+/** Sets general absolute accuracy levels for computation of magnetic field induction (prcB), vector potential (prcA), relativistic particle trajectory coordinates (prcTrjCrd) and angles (prcTrjAng).
 @param n [out] dummy
 @param prcB [in] absolute accuracy level for magnetic field induction [T]
 @param prcA [in] absolute accuracy level for vector potential
-@param prcBInt [in] absolute accuracy level for magnetic field induction integrals along straight line [T*mm]
-@param prcFrc [in] absolute accuracy level for the force [N]
 @param prcTrjCrd [in] absolute accuracy level for particle trajectory coordinate
 @param prcTrjAng [in] absolute accuracy level for particle trajectory angle
 @return integer error code (0 : no error, >0 : error number, <0 : warning number)
 @author O.C.
 */
-EXP int CALL RadFldCmpCrt(int* n, double prcB, double prcA, double prcBInt, double prcFrc, double prcTrjCrd, double prcTrjAng);
+EXP int CALL RadFldCmpCrt(int* n, double prcB, double prcA, double prcTrjCrd, double prcTrjAng);
 
-/** Sets general absolute accuracy levels for computation of magnetic field induction (PrcB), vector potential (PrcA), induction integral along straight line (PrcBInt), field force (PrcForce), torque (PrcTorque), energy (PrcEnergy); relativistic charged particle trajectory coordinates (PrcCoord) and angles (PrcAngle). The function works according to the mechanism of string options. The name(s) of the option(s) should be: PrcB, PrcA, PrcBInt, PrcForce, PrcTorque, PrcEnergy, PrcCoord, PrcAngle.
+/** Sets general absolute accuracy levels for computation of magnetic field induction (PrcB), vector potential (PrcA); relativistic charged particle trajectory coordinates (PrcCoord) and angles (PrcAngle). The function works according to the mechanism of string options. The name(s) of the option(s) should be: PrcB, PrcA, PrcCoord, PrcAngle.
 @param n [out] dummy
-@param opt [in] pointer to an option string, which can be "PrcB->..." or "PrcA->..." or "PrcBInt->..." or "PrcForce->..." or "PrcTorque->..." or "PrcEnergy->..." or "PrcCoord->..." or "PrcAngle->...", where "..." should be replaced by the appropriate absolute accuracy level.
+@param opt [in] pointer to an option string, which can be "PrcB->..." or "PrcA->..." or "PrcCoord->..." or "PrcAngle->...", where "..." should be replaced by the appropriate absolute accuracy level.
 @return integer error code (0 : no error, >0 : error number, <0 : warning number)
 @author O.C.
 */
@@ -839,16 +837,6 @@ EXP int CALL RadFldLenTol(int* n, double AbsVal, double RelVal, double ZeroVal);
 
 /* RadFldEnr / RadFldEnrFrc / RadFldEnrTrq (energy-based force/torque/energy API) REMOVED (Phase C, 2026-04-16) */
 
-/** Computes force of the field produced by the object obj into a shape defined by shape. shape can be the result of RadObjRecMag (parallelepiped) or RadFldFrcShpRtg (rectangular surface). This function uses the algorithm based on Maxwell tensor, which may not always provide high efficiency.
-@param f [out] computed force component(s)
-@param nf [out] number of force components computed
-@param obj [in] reference number of the magnetic field source object
-@param shape [in] reference number of the shape object
-@return integer error code (0 : no error, >0 : error number, <0 : warning number)
-@author O.C.
-*/
-EXP int CALL RadFldFrc(double* f, int* nf, int obj, int shape);
-
 /** Computes "focusing potential" for trajectory of relativistic charged particle in magnetic field produced by the object obj. The integration is made from P1 to P2 with np equidistant points.
 @param d [out] computed focusing potential value
 @param obj [in] reference number of the magnetic field source object
@@ -858,19 +846,6 @@ EXP int CALL RadFldFrc(double* f, int* nf, int obj, int shape);
 @return integer error code (0 : no error, >0 : error number, <0 : warning number)
 @author O.C.
 */
-
-/** Computes magnetic field integral produced by the object obj along a straight line specified by points P1 and P2; depending on the InfOrFin variable value, the integral is infinite ("inf") or finite ("fin"), from P1 to P2; the field integral component is specified by the id input variable. The unit is T*mm.
-@param f [out] computed field integral component(s)
-@param nf [out] number of field integral components computed
-@param obj [in] reference number of the object creating the magnetic field
-@param InfOrFin [in] string specifying the type of field integral: finite ("fin") or infinite ("inf")
-@param id [in] string identifying the field integral components to be computed (ibx|iby|ibz)
-@param P1 [in] array of 3 real numbers specifying cartesian coordinates of a point on the integration line
-@param P2 [in] array of 3 real numbers specifying cartesian coordinates of another point on the integration line
-@return integer error code (0 : no error, >0 : error number, <0 : warning number)
-@author O.C.
-*/
-EXP int CALL RadFldInt(double* f, int* nf, int obj, char* InfOrFin, char* id, double* P1, double* P2);
 
 /** Computes magnetic field created by object obj in np equidistant points along a line segment from P1 to P2; the field component is specified by the id input variable.
 @param B [out] computed field value(s)
@@ -888,15 +863,6 @@ EXP int CALL RadFldInt(double* f, int* nf, int obj, char* InfOrFin, char* id, do
 EXP int CALL RadFldLst(double* B, int* nB, int obj, char* id, double* P1, double* P2, int np, char* ArgOrNoArg, double start);
 
 
-
-/** Creates a rectangle with central point P and dimensions W (to be used for force computation via Maxwell tensor).
-@param n [out] reference number of the object created
-@param P [in] array of 3 real numbers specifying cartesian coordinates of the center point
-@param W [in] array of 2 real numbers specifying dimensions of the rectangle
-@return integer error code (0 : no error, >0 : error number, <0 : warning number)
-@author O.C.
-*/
-EXP int CALL RadFldFrcShpRtg(int* n, double* P, double* W);
 
 /** Deletes object obj.
 @param n [out] dummy

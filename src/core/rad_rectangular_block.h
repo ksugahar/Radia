@@ -34,26 +34,11 @@ extern radTConvergRepair& radCR;
 namespace rad_classic_field { struct LengthRepair; }
 
 //-------------------------------------------------------------------------
-//-------------------------------------------------------------------------
-
-struct radTParallelepSurfIntData {
-	TVector3d PointOnSurface;
-	int SurfBoundInd;
-// Surface bound indicator: 1 - lower, 2 - upper, 3 - left, 4 - right, 5 - back, 6 - front, 0 - No
-	int IntegrandLen;
-	void (radTg3d::*IntegrandFunPtr)(radTField*);
-	radTField Field;
-
-	double* InnerAbsPrecAndLimitsArray;
-	short* InnerElemCompNotFinished;
-	TVector3d** InnerIntegVal;
-};
 
 //-------------------------------------------------------------------------
 //-------------------------------------------------------------------------
 
 class radTRecCur : public radTg3dRelax {
-	radTParallelepSurfIntData* SurfIntDataPtr;
 public:
 	TVector3d Dimensions;
 	TVector3d J;
@@ -91,18 +76,8 @@ public:
 	void B_comp(radTField*);
 	void B_comp_with_repair(radTField*, const rad_classic_field::LengthRepair&);
 	// B_compMultipole (magnetization multipole expansion) REMOVED 2026-06-28: radTRecCur is current-only.
-	void B_intComp(radTField*);
 	void B_intUtilSpecCaseZeroVxVy(const TVector3d&, const TVector3d&, short, TMatrix3d&, TVector3d&);
 
-	void IntOverShape(radTField* FieldPtr) 
-	{
-		if(FieldPtr->ShapeIntDataPtr->IntOverSurf_) IntOverSurf(FieldPtr);
-		else if(FieldPtr->ShapeIntDataPtr->IntOverVol_) IntOverVol(FieldPtr);
-	}
-	void IntOverSurf(radTField*);
-	void FunForOuterIntAtSurfInt(double, TVector3d*);
-	inline void FunForInnerIntAtSurfInt(double, TVector3d*);
-	void IntOverVol(radTField*) {}
 
 	double Volume() { return Dimensions.x*Dimensions.y*Dimensions.z;}
 	void VerticesInLocFrame(radTVectorOfVector3d& OutVect, bool EnsureUnique);
@@ -230,23 +205,6 @@ public:
 		}
 	}
 };
-
-//-------------------------------------------------------------------------
-
-inline void radTRecCur::FunForInnerIntAtSurfInt(double Arg, TVector3d* VectArray)
-{
-	if(SurfIntDataPtr->SurfBoundInd==1 || SurfIntDataPtr->SurfBoundInd==2 || 
-	   SurfIntDataPtr->SurfBoundInd==3 || SurfIntDataPtr->SurfBoundInd==4)
-		SurfIntDataPtr->PointOnSurface.x = Arg;
-	else if(SurfIntDataPtr->SurfBoundInd==5 || SurfIntDataPtr->SurfBoundInd==6)
-		SurfIntDataPtr->PointOnSurface.y = Arg;
-
-	SurfIntDataPtr->Field.P = SurfIntDataPtr->PointOnSurface;
-	(((radTg3d*)this)->*(SurfIntDataPtr->IntegrandFunPtr))(&(SurfIntDataPtr->Field));
-
-	for(int i=0; i<SurfIntDataPtr->IntegrandLen; i++) 
-		VectArray[i] = (SurfIntDataPtr->Field.ShapeIntDataPtr->VectArray)[i];
-}
 
 //-------------------------------------------------------------------------
 

@@ -63,7 +63,6 @@ public:
 
 	void ArrayOfPairOfVect3d(radTVectPairOfVect3d* pVectPairOfVect3d);
 	// OutFieldForceOrTorqueThroughEnergyCompRes REMOVED (Phase C, 2026-04-16)
-	void OutFieldIntCompRes(char* FieldIntChar, radTField* FieldPtr, double* ArgArray = 0, int Np = 1);
 	void OutFieldCompRes(char* FieldChar, radTField* FieldArray, double* ArgArray, int Np);
 	void OutRelaxResultsInfo(double* RelaxStatusParamArray, int lenRelaxStatusParamArray, int ActualIterNum);
 	void OutMagnetizCompRes(char* MagnChar, TVector3d& M_vect);

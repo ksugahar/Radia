@@ -46,7 +46,6 @@ public:
 	inline static radTExtrPolygon* ExtrPolygonCast(radTg3dRelax* g3dRelaxPtr);
 	inline static radTPolyhedron* PolyhedronCast(radTg3dRelax* g3dRelaxPtr);
 
-	inline static radTRectangle* RectangleCast(radTg3d* g3dPtr);
 	inline static radTFlmLinCur* FlmLinCurCast(radTg3d* g3dPtr);
 	inline static radTrans* TransCast(radTg* gPtr);
 	inline static radTrans* IdentTransCast(radTrans* TransPtr);
@@ -122,15 +121,6 @@ inline radTPolyhedron* radTCast::PolyhedronCast(radTg3dRelax* g3dRelaxPtr)
 //-------------------------------------------------------------------------
 
 // SubdPolyhedronCastFromGroup REMOVED (Phase C, 2026-04-16)
-
-//-------------------------------------------------------------------------
-
-inline radTRectangle* radTCast::RectangleCast(radTg3d* g3dPtr)
-{
-	radTRectangle Rectangle;
-	if(g3dPtr->Type_g3d()==Rectangle.Type_g3d()) return (radTRectangle*)g3dPtr;
-	else return 0;
-}
 
 //-------------------------------------------------------------------------
 

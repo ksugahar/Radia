@@ -37,7 +37,6 @@ public:
 	// Batch callers can hold the Python GIL while evaluating the source.
 	bool RequiresSerialFieldEvaluation() const override { return true; }
 
-	void B_intComp(radTField* FieldPtr);
 
 
 	// Dump / DumpBin REMOVED (Phase B2b/B2c, 2026-04-15)

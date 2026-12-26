@@ -53,7 +53,6 @@ public:
 	// g3dListOfTransform by transforming the observation point / field (NestedFor_B).
 	// Field evaluation must never mutate shared element state -- batch evaluation
 	// (rad.Fld / RadiaField CF) calls B_genComp concurrently from ParallelFor threads.
-	void B_intComp(radTField* FieldPtr) { B_comp(FieldPtr);} // This is not an Error!!!
 
 	// Dump / DumpPureObjInfo / DumpBin REMOVED (Phase B2b/B2c, 2026-04-15)
 

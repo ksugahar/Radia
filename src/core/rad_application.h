@@ -243,7 +243,6 @@ public:
     }
     bool RegistryReadExcludesWriter(int key);
 	int ValidateFieldChar(char* FieldChar, radTFieldKey* FieldKeyPtr, bool LocSendRequired = true);
-	int ValidateFieldIntChar(char* FieldIntChar, char* FinOrInfChar, radTFieldKey* FieldKeyPtr, bool LocSendRequired = true);
 	// ValidateFieldEnergyForceChar REMOVED (Phase C, 2026-04-16, energy-based API gone)
 	int ValidateMagnChar(char* MagnChar);
 	// ValidateForceChar / ValidateTorqueChar REMOVED (Phase C, 2026-04-16, energy-based API gone)
@@ -303,7 +302,6 @@ public:
 
 	int SetRaceTrack(double* CPoi, long lenCPoi, double* Radii, long lenRadii, double* StrPartDims, long lenStrPartDims, double InHeight, double InJ_azim, int NumberOfSegm, char* ManOrAuto, char* Orient, bool perturb = true);
 	int SetFlmCur(double I, TVector3d* ArrayOfPoints, int lenArrayOfPoints);
-	int SetRectangle(double* CPoi, long lenCPoi, double* Dims, long lenDims);
 	int SetBackgroundFieldSource(double* B, long lenB);
 	int SetCoefficientFunctionFieldSource(PyObject* callback);
 
@@ -404,8 +402,6 @@ public:
 	void ComputeField(int ElemKey, char* FieldChar, radTVectorOfVector3d& VectorOfVector3d, radTVectInputCell& VectInputCell);
 	void ComputeField(int ElemKey, char* FieldChar, double** Points, long LenPoints);
 
-	void ComputeFieldInt(int ElemKey, char* IntID, char* FieldIntChar, double* StPoi, long lenStPoi, double* FiPoi, long lenFiPoi);
-	void ComputeFieldForce(int ElemKey, int ShapeElemKey);
 	// ComputeFieldEnergy / ComputeFieldForceThroughEnergy / ComputeFieldTorqueThroughEnergy REMOVED (Phase C, 2026-04-16)
 	// CheckForAutoDestSubdivision REMOVED (Phase C, 2026-04-16, ComputeField*ThroughEnergy gone)
 
@@ -421,7 +417,7 @@ public:
 	// OutFieldEnergyForceCompRes REMOVED (Phase C, 2026-04-16, energy-based API gone)
 
 	int SetCompPrecisions(const char** ValNames, double* Values, int ValCount);
-	int SetCompCriterium(double InAbsPrecB, double InAbsPrecA, double InAbsPrecB_int, double InAbsPrecFrc, double InAbsPrecTrjCoord, double InAbsPrecTrjAngle);
+	int SetCompCriterium(double InAbsPrecB, double InAbsPrecA, double InAbsPrecTrjCoord, double InAbsPrecTrjAngle);
 	int SetMltplThresh(double* InMltplThresh); // Maybe to be removed later
 	int SetTolForConvergence(double AbsRandMagnitude, double RelRandMagnitude, double ZeroRandMagnitude);
 	int RandomizationOnOrOff(char* OnOrOff);

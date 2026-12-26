@@ -393,12 +393,9 @@ public:
 	int FillInTransAndFacesInLocFrames(TVector3d*, int**, int*, TVector3d*);
 
 	//void B_comp(radTField*);
-	//void B_intComp(radTField*);
 
 	void B_comp_frM(radTField*);
 	void B_comp_frJ(radTField*);
-	void B_intComp_frM(radTField*);
-	void B_intComp_frJ(radTField*);
 
 	// Element type detection (surface-charge face-charge support)
 	bool IsTetrahedron() const { return AmOfFaces == 4; }
@@ -560,12 +557,6 @@ public:
 		bool M_IsNotZero = !Magn.isZero();
 		if(M_IsNotZero || (pField->FieldKey.PreRelax_)) B_comp_frM(pField);
 		if(J_IsNotZero) B_comp_frJ(pField);
-	}
-	void B_intComp(radTField* pField)
-	{
-		bool M_IsNotZero = !Magn.isZero();
-		if(M_IsNotZero) B_intComp_frM(pField);
-		if(J_IsNotZero) B_intComp_frJ(pField);
 	}
 
 	int DuplicateItself(radThg& hg, radTApplication*, char)

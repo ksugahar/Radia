@@ -43,7 +43,6 @@ public:
 	void SetNativeRotation(const TVector3d&, double);
 
 	void B_comp(radTField*);
-	void B_intComp(radTField*);
 
 	// SimpleEnergyComp REMOVED (Phase C, 2026-04-16, energy-based API gone)
 

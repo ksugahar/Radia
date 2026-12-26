@@ -31,18 +31,14 @@ extern radTApplication rad;
 
 void radTg3d::B_genComp(radTField* FieldPtr)
 {
-	radTFieldKey& FieldKey = FieldPtr->FieldKey;
 
 	if(g3dListOfTransform.empty())
 	{
-		if(FieldKey.Ib_ || FieldKey.Ih_) B_intComp(FieldPtr);
-		else if(FieldKey.Force_) IntOverShape(FieldPtr);
-		else B_comp(FieldPtr);
+		B_comp(FieldPtr);
 	}
 	else
 	{
-		if(FieldKey.Force_) NestedFor_IntOverShape(FieldPtr, g3dListOfTransform.begin());
-		else NestedFor_B(FieldPtr, g3dListOfTransform.begin());
+		NestedFor_B(FieldPtr, g3dListOfTransform.begin());
 	}
 }
 
@@ -56,38 +52,26 @@ void radTg3d::NestedFor_B(radTField* FieldPtr, const radTlphg::iterator& Iter)
 
 	TVector3d ZeroVect(0.,0.,0.);
 
-	short FldIntNeeded = FieldPtr->FieldKey.Ib_ || FieldPtr->FieldKey.Ih_; // Plus this string
 
 	if((*Iter).m == 1)
 	{
 		radTField BufField = TransPtr->TrField_inv(*FieldPtr);
 		BufField.P = TransPtr->TrPoint_inv(FieldPtr->P);
-		if(FldIntNeeded) BufField.NextP = TransPtr->TrPoint_inv(FieldPtr->NextP); // Plus this string
 
 		B_comp_Or_NestedFor(&BufField, LocalNextIter);
 
 		BufField.P = FieldPtr->P;
-		if(FldIntNeeded) BufField.NextP = FieldPtr->NextP; // Plus this string
 
 		*FieldPtr = TransPtr->TrField(BufField);
 	}
 	else
 	{
 		radTField BufField(FieldPtr->FieldKey, FieldPtr->CompCriterium, FieldPtr->P, ZeroVect, ZeroVect, ZeroVect, ZeroVect, 0.);
-		if(FldIntNeeded) // Plus this
-		{
-			BufField.Ib = ZeroVect; BufField.Ih = ZeroVect; BufField.NextP = FieldPtr->NextP;
-		}
 
 		B_comp_Or_NestedFor(&BufField, LocalNextIter);
 		radTField BufField1 = BufField;
 
 		BufField = radTField(FieldPtr->FieldKey, FieldPtr->CompCriterium, TransPtr->TrPoint_inv(BufField.P), ZeroVect, ZeroVect, ZeroVect, ZeroVect, 0.);
-		if(FldIntNeeded) // Plus this
-		{
-			BufField.Ib = ZeroVect; BufField.Ih = ZeroVect; 
-			BufField.NextP = TransPtr->TrPoint_inv(BufField1.NextP);
-		}
 
 		int Mult = (*Iter).m;
 		for(int km = 1; km < Mult-1; km++)
@@ -95,7 +79,6 @@ void radTg3d::NestedFor_B(radTField* FieldPtr, const radTlphg::iterator& Iter)
 			B_comp_Or_NestedFor(&BufField, LocalNextIter);
 			BufField = TransPtr->TrField_inv(BufField);
 			BufField.P = TransPtr->TrPoint_inv(BufField.P);
-			if(FldIntNeeded) BufField.NextP = TransPtr->TrPoint_inv(BufField.NextP); // Plus this string
 		}
 
 		B_comp_Or_NestedFor(&BufField, LocalNextIter);
@@ -111,210 +94,6 @@ void radTg3d::NestedFor_B(radTField* FieldPtr, const radTlphg::iterator& Iter)
 //-------------------------------------------------------------------------
 
 // radTg3d::NestedFor_Energy REMOVED (Phase C, 2026-04-16)
-
-//-------------------------------------------------------------------------
-
-void radTg3d::NestedFor_IntOverShape(radTField* FieldPtr, const radTlphg::iterator& Iter)
-{
-	radTrans* TransPtr = (radTrans*)(((*Iter).Handler_g).rep);
-	radTlphg::iterator LocalNextIter = Iter;
-	LocalNextIter++;
-
-	radTg3d* SourcePtr = (radTg3d*)((FieldPtr->ShapeIntDataPtr->HandleOfSource).rep);
-	radTrans* InvTransPtr = new radTrans(*TransPtr); // This is to let handler work correctly
-	InvTransPtr->Invert();
-	radThg hInvTrans((radTg*)InvTransPtr);
-
-	int LocLenVal = FieldPtr->ShapeIntDataPtr->IntegrandLength;
-	TVector3d* LocVectArray = FieldPtr->ShapeIntDataPtr->VectArray;
-	char* LocVectTypeArray = FieldPtr->ShapeIntDataPtr->VectTypeArray;
-	TVector3d ZeroVect(0.,0.,0.);
-
-	if((*Iter).m == 1)
-	{
-		for(int i=0; i<LocLenVal; i++)
-		{
-			if(LocVectTypeArray[i]=='r') LocVectArray[i] = TransPtr->TrVectField_inv(LocVectArray[i]);
-			if(LocVectTypeArray[i]=='a') LocVectArray[i] = TransPtr->TrVectPoten_inv(LocVectArray[i]);
-		}
-		SourcePtr->AddTransform(1, hInvTrans);
-
-		IntOverShape_Or_NestedFor(FieldPtr, LocalNextIter);
-
-		for(int ii=0; ii<LocLenVal; ii++)
-		{
-			if(LocVectTypeArray[ii]=='r') LocVectArray[ii] = TransPtr->TrVectField(LocVectArray[ii]);
-			if(LocVectTypeArray[ii]=='a') LocVectArray[ii] = TransPtr->TrVectPoten(LocVectArray[ii]);
-		}
-		SourcePtr->EraseOuterTransform();
-	}
-	else
-	{
-		radTStructForShapeInt LocStructForShapeInt1 = *(FieldPtr->ShapeIntDataPtr);
-		radTStructForShapeInt LocStructForShapeInt = *(FieldPtr->ShapeIntDataPtr);
-		std::vector<TVector3d> vLocVectArrayMult1(LocLenVal);
-		std::vector<TVector3d> vLocVectArrayMult(LocLenVal);
-		TVector3d* LocVectArrayMult1 = vLocVectArrayMult1.data();
-		TVector3d* LocVectArrayMult = vLocVectArrayMult.data();
-		LocStructForShapeInt1.VectArray = LocVectArrayMult1;
-		LocStructForShapeInt.VectArray = LocVectArrayMult;
-		for(int i=0; i<LocLenVal; i++)
-		{
-			LocVectArrayMult1[i] = LocVectArrayMult[i] = ZeroVect;
-		}
-		radTField BufField(FieldPtr->FieldKey, FieldPtr->CompCriterium, &LocStructForShapeInt1);
-
-		IntOverShape_Or_NestedFor(&BufField, LocalNextIter);
-
-		BufField = radTField(FieldPtr->FieldKey, FieldPtr->CompCriterium, &LocStructForShapeInt);
-		SourcePtr->AddTransform(1, hInvTrans);
-
-		int Mult = (*Iter).m;
-		for(int km = 1; km < Mult-1; km++)
-		{
-			IntOverShape_Or_NestedFor(&BufField, LocalNextIter);
-
-			for(int ii=0; ii<LocLenVal; ii++)
-			{
-				if(LocVectTypeArray[ii]=='r') LocVectArrayMult[ii] = TransPtr->TrVectField_inv(LocVectArrayMult[ii]);
-				if(LocVectTypeArray[ii]=='a') LocVectArrayMult[ii] = TransPtr->TrVectPoten_inv(LocVectArrayMult[ii]);
-			}
-			SourcePtr->AddTransform(1, hInvTrans);
-		}
-
-		IntOverShape_Or_NestedFor(&BufField, LocalNextIter);
-		for(int km1 = 1; km1 < Mult; km1++)
-		{
-			for(int iii=0; iii<LocLenVal; iii++)
-			{
-				if(LocVectTypeArray[iii]=='r') LocVectArrayMult[iii] = TransPtr->TrVectField(LocVectArrayMult[iii]);
-				if(LocVectTypeArray[iii]=='a') LocVectArrayMult[iii] = TransPtr->TrVectPoten(LocVectArrayMult[iii]);
-			}
-			SourcePtr->EraseOuterTransform();
-		}
-		for(int iiii=0; iiii<LocLenVal; iiii++) LocVectArray[iiii] += LocVectArrayMult1[iiii] + LocVectArrayMult[iiii];
-		// RAII: automatic cleanup
-	}
-}
-
-//-------------------------------------------------------------------------
-
-void radTg3d::B_intCompFinNum(radTField* FieldPtr)
-{// This uses Newton method (n=3)
-	const double IntegWeight[] = {3./8., 9./8., 9./8., 3./4.};
-
-	TVector3d VectV = FieldPtr->NextP - FieldPtr->P;
-	double Fact = sqrt(VectV.x*VectV.x + VectV.y*VectV.y + VectV.z*VectV.z);
-
-	radTFieldKey LocFieldKey;
-	short LocIb_ = FieldPtr->FieldKey.Ib_;
-	short LocIh_ = FieldPtr->FieldKey.Ih_;
-	LocFieldKey.B_ = LocIb_;
-	LocFieldKey.H_ = LocIh_;
-
-	radTCompCriterium LocCompCriterium;
-	LocCompCriterium = FieldPtr->CompCriterium;
-
-	TVector3d ZeroVect(0.,0.,0.), S_forB, S_forH, GenS_forB(0.,0.,0.), GenS_forH(0.,0.,0.),
-			  IntForB(1.E+23, 1.E+23, 1.E+23), IntForH(1.E+23, 1.E+23, 1.E+23),
-			  PrIntForB, PrIntForH;
-
-	radTField LocField(LocFieldKey, LocCompCriterium, FieldPtr->P, ZeroVect, ZeroVect, ZeroVect, ZeroVect, 0.);
-
-	double t_min = 0.;
-	double Step_t, t;
-	short IndForWeight, IndForPass;
-	short NotFirstPass = 0;
-
-	int AmOfPoi = 4;
-	int AmOfPoi_mi_1;
-	double PrecParamB_int, PrecParamH_int, PrecParamInt;
-	PrecParamB_int = PrecParamH_int = 0.;
-	PrecParamInt = 1.E+23; 
-
-	while(PrecParamInt > FieldPtr->CompCriterium.AbsPrecB_int)
-	{
-		AmOfPoi_mi_1 = AmOfPoi - 1;
-		Step_t = 1./AmOfPoi_mi_1;
-		t = t_min;
-
-		PrIntForB = IntForB; PrIntForH = IntForH;
-		S_forB = ZeroVect; S_forH = ZeroVect;
-
-		IndForWeight = IndForPass = 0;
-
-		for(int i=0; i<AmOfPoi; i++)
-		{
-			if(IndForPass==2) IndForPass = 0;
-			if(IndForWeight==4) IndForWeight = 1;
-			if(NotFirstPass && (IndForPass==0)) goto BottomOfThisLoop;
-			if(i==AmOfPoi_mi_1) IndForWeight = 0;
-
-			LocField.P = FieldPtr->P + (t * VectV);
-			if(LocIb_) LocField.B = ZeroVect;
-			if(LocIh_) LocField.H = ZeroVect;
-
-			B_comp(&LocField);
-						
-			if(LocIb_) S_forB += IntegWeight[IndForWeight] * LocField.B;
-			if(LocIh_) S_forH += IntegWeight[IndForWeight] * LocField.H;
-
-BottomOfThisLoop:
-			IndForPass++; IndForWeight++;
-			t += Step_t;
-		}
-
-		if(LocIb_)
-		{
-			GenS_forB += S_forB; 
-			IntForB = Step_t * GenS_forB;
-			PrecParamB_int = Fact * Max( Max( Abs(IntForB.x-PrIntForB.x), Abs(IntForB.y-PrIntForB.y)), Abs(IntForB.z-PrIntForB.z));
-		}
-		if(LocIh_)
-		{
-			GenS_forH += S_forH; 
-			IntForH = Step_t * GenS_forH;
-			PrecParamH_int = Fact * Max( Max( Abs(IntForH.x-PrIntForH.x), Abs(IntForH.y-PrIntForH.y)), Abs(IntForH.z-PrIntForH.z));
-		}
-
-		PrecParamInt = Max(PrecParamB_int, PrecParamH_int);
-		AmOfPoi = AmOfPoi_mi_1 * 2 + 1;
-		NotFirstPass = 1;
-	}
-
-	if(LocIb_) FieldPtr->Ib += Fact * IntForB;
-	if(LocIh_) FieldPtr->Ih += Fact * IntForH;
-}
-
-//-------------------------------------------------------------------------
-
-void radTg3d::NormStressTensor(radTField* FieldPtr)
-{
-	TVector3d ZeroVect(0.,0.,0.);
-	FieldPtr->FieldKey.Force_= 0; 
-	short PrevB_= FieldPtr->FieldKey.B_; FieldPtr->FieldKey.B_= 1;
-	FieldPtr->B = ZeroVect;
-
-	(static_cast<radTg3d*>(FieldPtr->ShapeIntDataPtr->HandleOfSource.rep))->B_genComp(FieldPtr);
-
-	// Maxwell stress tensor.  The field this integrand receives through
-	// B_genComp is the MAGNETIC FIELD STRENGTH H in A/m, not B in tesla, so
-	// the SI stress is
-	//     T = mu_0 * (H H - 0.5 |H|^2 I)   [Pa]
-	// and the prefactor is mu_0, NOT 1/mu_0.  Writing 1/mu_0 here scales the
-	// whole rad.Force API by 1/mu_0^2 ~ 6.33e11 (verified 2026-09-10 against
-	// the exact uniform-field result and against radia.force; locked by
-	// tests/test_fldfrc_golden.py).
-	const double ConForStrTensInSI = 4*3.14159265358979*1.E-07;
-	TVector3d LocB = FieldPtr->B;
-
-	//Out normal projection of the Maxwell Stress Tensor
-	*(FieldPtr->ShapeIntDataPtr->VectArray) =
-		ConForStrTensInSI*((LocB*FieldPtr->ShapeIntDataPtr->Normal)*LocB
-		-(0.5*(LocB*LocB))*FieldPtr->ShapeIntDataPtr->Normal);
-
-	FieldPtr->FieldKey.Force_= 1; FieldPtr->FieldKey.B_= PrevB_;
-}
 
 //-------------------------------------------------------------------------
 
@@ -581,21 +360,5 @@ void radTg3dRelax::Push_backCenterPointAndField(radTFieldKey* pFieldKey, radTVec
 }
 
 //-------------------------------------------------------------------------
-//-------------------------------------------------------------------------
-
-radTStructForShapeInt::radTStructForShapeInt(const radTStructForShapeInt& InStr) 
-{
-	HandleOfSource = InStr.HandleOfSource;
-	HandleOfShape = InStr.HandleOfShape;
-	IntegrandLength = InStr.IntegrandLength;
-	Normal = InStr.Normal;
-	VectArray = InStr.VectArray;
-	VectTypeArray = InStr.VectTypeArray;
-	IntegrandFunPtr = InStr.IntegrandFunPtr;
-	IntOverLine_ = InStr.IntOverLine_;
-	IntOverSurf_ = InStr.IntOverSurf_;
-	IntOverVol_ = InStr.IntOverVol_;
-	AbsPrecArray = InStr.AbsPrecArray;
-}
 
 //-------------------------------------------------------------------------

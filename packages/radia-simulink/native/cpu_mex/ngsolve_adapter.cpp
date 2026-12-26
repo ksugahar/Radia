@@ -101,13 +101,9 @@ int RadFldA(double* a, int n_points, double* points, int source);
 int RadFldPhi(double* phi, int n_points, double* points, int source);
 int RadFldLst(double* data, int* count, int source, char* field, double* first,
               double* last, int points, char* argument, double start);
-int RadFldInt(double* data, int* count, int source, char* mode, char* field,
-              double* first, double* last);
 int RadObjGeoVol(double* result, int key);
 int RadObjDegFre(int* result, int key);
 int RadObjScaleCur(int key, double scale);
-int RadFldFrcShpRtg(int* result, double* center, double* dimensions);
-int RadFldFrc(double* force, int* count, int source, int shape);
 int RadTrfTrsl(int* result, double* displacement);
 int RadTrfRot(int* result, double* point, double* axis, double angle);
 int RadTrfInv(int* result);

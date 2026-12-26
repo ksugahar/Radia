@@ -56,7 +56,6 @@ void RaceTrack( double,double,double, double,double, double,double, double, int,
 void FlmCur();
 void FlmCurOpt( double**, long, double );
 void FlmCurDLL( double*, int, double );
-void Rectngl( double,double,double, double,double );
 void Group( int*, long );
 void AddToGroup(int, int*, long);
 void OutGroupSize( int );
@@ -120,10 +119,8 @@ void Field( int, char*, double,double,double, double,double,double, int, char*, 
 //void FieldArbitraryPointsStruct();
 void FieldArbitraryPointsStruct( int, char* ); //OCTEST18042016
 void FieldArbitraryPointsArray( long, const char*, double**, long );
-void FieldInt( int, char*, char*, double,double,double, double,double,double );
-void FieldForce( int, int );
 // FieldEnergy / FieldForceThroughEnergy / FieldTorqueThroughEnergy REMOVED (Phase C, 2026-04-16)
-void CompCriterium( double, double, double, double, double,double );
+void CompCriterium( double, double, double, double );
 void CompPrecision();
 void CompPrecisionOpt( const char*, const char*, const char*, const char*, const char*, const char*, const char*, const char* );
 void MultipoleThresholds(double, double, double, double); // Maybe to be removed later
@@ -836,15 +833,6 @@ void FlmCurDLL(double* Points, int LenPoints, double Cur)
 	}
 	rad.SetFlmCur(Cur, ArrayOfPoints, (int)LenPoints);
 	// RAII: automatic cleanup
-}
-
-//-------------------------------------------------------------------------
-
-void Rectngl(double xc, double yc, double zc, double Lx, double Ly)
-{
-	double CPoi[] = {radCR.Double(xc), radCR.Double(yc), radCR.Double(zc)};
-	double Dims[] = {radCR.Double(Lx), radCR.Double(Ly)};
-	rad.SetRectangle(CPoi, 3, Dims, 2);
 }
 
 //-------------------------------------------------------------------------
@@ -1670,10 +1658,9 @@ int BuildIMAMatrix(int InteractKey)
 
 //-------------------------------------------------------------------------
 
-void CompCriterium(double InAbsPrecB, double InAbsPrecA, double InAbsPrecB_int, 
-				   double InAbsPrecFrc, double InAbsPrecTrjCoord, double InAbsPrecTrjAngle)
+void CompCriterium(double InAbsPrecB, double InAbsPrecA, double InAbsPrecTrjCoord, double InAbsPrecTrjAngle)
 {
-	rad.SetCompCriterium(InAbsPrecB, InAbsPrecA, InAbsPrecB_int, InAbsPrecFrc, InAbsPrecTrjCoord, InAbsPrecTrjAngle);
+	rad.SetCompCriterium(InAbsPrecB, InAbsPrecA, InAbsPrecTrjCoord, InAbsPrecTrjAngle);
 }
 
 //-------------------------------------------------------------------------
@@ -1786,22 +1773,6 @@ void FieldArbitraryPointsArray(long ElemKey, const char* FieldChar, double** Poi
 	LocStr[49] = '\0';
 
 	rad.ComputeField((int)ElemKey, LocStr, Points, LenPoints);
-}
-
-//-------------------------------------------------------------------------
-
-void FieldInt(int ElemKey, char* IntID, char* FieldIntChar, double x1, double y1, double z1, double x2, double y2, double z2)
-{
-	double StPoi[] = {radCR.Double(x1), radCR.Double(y1), radCR.Double(z1)};
-	double FiPoi[] = {radCR.Double(x2), radCR.Double(y2), radCR.Double(z2)};
-	rad.ComputeFieldInt(ElemKey, IntID, FieldIntChar, StPoi, 3, FiPoi, 3);
-}
-
-//-------------------------------------------------------------------------
-
-void FieldForce(int ElemKey, int ShapeElemKey)
-{
-	rad.ComputeFieldForce(ElemKey, ShapeElemKey);
 }
 
 //-------------------------------------------------------------------------
