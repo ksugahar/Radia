@@ -105,7 +105,9 @@ def test_builder_compiles_windows_release_targets_with_compute75_ptx(tmp_path, m
         assert not list((tmp_path / "built").glob("*.build.json"))
         return
     builder.main()
-    cuda = commands[0]
+    cuda = next(command for command in commands if Path(command[0]).name == 'nvcc.exe')
+    assert any(Path(arg).name == 'nb_combined.cpp' for arg in commands[0])
+    assert any(Path(arg).name == 'nanobind.obj' for arg in commands[-1])
     assert [arg for arg in cuda if "code=sm_" in arg] == [
         f"-gencode=arch=compute_{arch},code=sm_{arch}"
         for arch in ("75",)

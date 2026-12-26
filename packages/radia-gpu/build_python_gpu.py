@@ -400,6 +400,31 @@ def main():
         })
     header_hashes = {p.relative_to(include).as_posix(): sha(p) for p in (include / "pybind11").rglob("*") if p.is_file()}
     commands = []
+    nanobind_modules = {"_gpu_csr", "_gpu_resident_amg", "_gpu_ams", "_peec_fin_cuda"} | linux_peec_names
+    nanobind_object = None
+    if nanobind_modules.intersection(args.components) and not args.compile_only:
+        import nanobind
+
+        if metadata.version("nanobind") != "3.1.0":
+            raise RuntimeError("GPU host bindings require nanobind==3.1.0")
+        nb_root = Path(nanobind.__file__).resolve().parent
+        nb_includes = [nb_root / "include", nb_root / "ext/robin_map/include"]
+        nb_source = nb_root / "src/nb_combined.cpp"
+        nanobind_object = out / ("nanobind.obj" if windows else "nanobind.o")
+        if windows:
+            nb_flags = ["/nologo", "/c", "/EHsc", "/MD", "/O2", "/std:c++20",
+                        "/DNDEBUG", "/bigobj", "/utf-8", "/Fo" + str(nanobind_object)]
+            nb_include_flags = ["/I" + str(path) for path in nb_includes]
+            python_include = "/I" + sysconfig.get_path("include")
+        else:
+            nb_flags = ["-c", "-O2", "-std=c++20", "-DNDEBUG", "-fPIC",
+                        "-fvisibility=hidden", "-fno-strict-aliasing", "-o", nanobind_object]
+            nb_include_flags = ["-I" + str(path) for path in nb_includes]
+            python_include = "-I" + sysconfig.get_path("include")
+        execute([args.host_compiler, *nb_flags, *nb_include_flags, python_include, nb_source],
+                out, "nanobind-host", commands)
+        helper = ROOT / "src/lib/rad_nanobind_array.h"
+        source_hashes[helper.relative_to(ROOT).as_posix()] = sha(helper)
     objects = {}
     ptx_architectures = list(payload.WINDOWS_PTX_ARCHITECTURES) if windows and not args.workstation_validation else []
     for module, cpp, cu in components:
@@ -410,8 +435,9 @@ def main():
         cuda_command = [nvcc, "-c", "-std=c++17", "-O2", "-ccbin", args.host_compiler,
                         "-I" + str(CORE), "-I" + str(sdk), "-o", obj, CORE / cu]
         if cpp is None:
-            cuda_command += ["-DRAD_MATLAB_HOST", "-I" + str(include),
-                             "-I" + sysconfig.get_path("include")]
+            cuda_command += ["-DRAD_MATLAB_HOST", "-I" + sysconfig.get_path("include"),
+                             "-I" + str(ROOT / "src/lib")]
+            cuda_command.extend("-I" + str(path) for path in nb_includes)
         cuda_command += cuda_sdk_flags
         cuda_command += ["-gencode=arch=compute_" + arch + ",code=sm_" + arch for arch in args.architectures]
         cuda_command += [f"-gencode=arch=compute_{arch},code=compute_{arch}" for arch in ptx_architectures]
@@ -461,6 +487,10 @@ def main():
                 command += [libraries["libcusolver.so.11"]["path"]]
             if module == "_peec_fin_cuda":
                 command += [libraries["libcublas.so.12"]["path"], libraries["libcusolver.so.11"]["path"]]
+        if module in nanobind_modules:
+            include_prefix = "/I" if windows else "-I"
+            command[1:1] = [*nb_include_flags, include_prefix + str(ROOT / "src/lib")]
+            command.insert(command.index(obj) + 1, nanobind_object)
         if module != "_hdiv_cuda":
             execute(command, out, module + "-host", commands)
         if identity() != commit or any(sha(ROOT / name) != digest for name, digest in source_hashes.items()):

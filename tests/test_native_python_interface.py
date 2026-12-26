@@ -86,3 +86,59 @@ def test_ngsolve_coupled_interfaces():
     assert single.shape == (3,)
     assert batch.shape == (1, 3)
     np.testing.assert_array_equal(single, batch[0])
+
+def cuda_binding(name):
+    try:
+        from radia._gpu.gpu import _native
+
+        return _native(name)
+    except ImportError as exc:
+        pytest.skip(f"Optional CUDA binding unavailable: {exc}")
+
+
+@pytest.mark.parametrize(("convert", "error"), [
+    (lambda _: None, TypeError),
+    (lambda _: "invalid", TypeError),
+    (lambda a: a.reshape(1, -1), ValueError),
+    (lambda a: a.astype(np.int32), TypeError),
+    (lambda a: a.astype(np.float32), TypeError),
+    (lambda a: a.astype(np.complex128), TypeError),
+    (lambda a: np.repeat(a, 2)[::2], TypeError),
+    (readonly, ValueError),
+])
+def test_cuda_csr_argument_contract(convert, error):
+    csr = cuda_binding('_gpu_csr')
+    # The intentionally short row pointer array makes every accepted RHS
+    # fail host validation before device allocation.
+    with pytest.raises(error):
+        csr.solve(np.array([0], dtype=np.int32), np.array([0], dtype=np.int32),
+                  np.array([1.0]), convert(np.array([1.0, 2.0])),
+                  np.array([1.0, 1.0]), 1e-8, 5)
+
+
+@pytest.mark.parametrize(("module", "call", "error"), [
+    ("_gpu_ams", lambda m: m.Resident(None), TypeError),
+    ("_gpu_ams", lambda m: m.Resident({"invalid": np.array([1j])}), ValueError),
+    ("_gpu_ams", lambda m: m.Resident({"invalid": np.ones((1, 1))}), ValueError),
+    ("_gpu_resident_amg", lambda m: m.Resident([], np.ones((1, 1))), ValueError),
+    ("_gpu_resident_amg", lambda m: m.Resident(None, np.ones((1, 1))), TypeError),
+    ("_peec_fin_cuda", lambda m: m.energy_gate(None), TypeError),
+    ("_peec_fin_cuda", lambda m: m.energy_gate(np.array([1.])), ValueError),
+    ("_peec_fin_cuda", lambda m: m.energy_gate(np.array([[1]], dtype=np.int32)), TypeError),
+    ("_peec_fin_cuda", lambda m: m.energy_gate(readonly(np.array([[np.nan]]))), ValueError),
+])
+def test_cuda_host_refusals(module, call, error):
+    with pytest.raises(error):
+        call(cuda_binding(module))
+
+def test_cuda_hacapk_checks_geometry_before_device_use():
+    resident = cuda_binding("_peec_hacapk_cuda").ResidentPEEC
+    with pytest.raises(ValueError, match="three-dimensional center"):
+        resident([0, 0, 0], [[1, 0, 0]], [1], [1], [1], [1], 8, 1e-6)
+
+
+def test_cuda_bem_checks_geometry_before_device_use():
+    bem = cuda_binding("_peec_bem_cuda")
+    with pytest.raises(ValueError, match="vertices has the wrong shape"):
+        bem.solve_weak([0, 0, 0], [], [], [], [], [], [], [],
+                       bem.Excitation(), 1, np.empty(0, dtype=np.complex128))

@@ -5,6 +5,7 @@
 #include <nanobind/stl/complex.h>
 
 #include <complex>
+#include <cstdint>
 #include <initializer_list>
 #include <type_traits>
 
@@ -29,6 +30,8 @@ ConstNumpyArray<T> ContiguousNumpyInput(nanobind::handle input) {
     } else if constexpr (std::is_same_v<T, int>) {
         static_assert(sizeof(int) == 4);
         dtype = "int32";
+    } else if constexpr (std::is_same_v<T, std::int64_t>) {
+        dtype = "int64";
     } else {
         static_assert(std::is_same_v<T, std::complex<double>>);
         dtype = "complex128";
