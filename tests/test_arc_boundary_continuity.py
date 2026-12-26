@@ -81,10 +81,8 @@ def test_exact_arc_geometry_against_elliptic_loop_field():
     default_error = np.linalg.norm(default_field - reference, axis=1) / scale
     assert np.max(default_error) > 1e-13, default_error
 
-    # The vector-potential path samples discrete filaments inside the section.
-    # This point lies on its outermost positive Gauss node in both coordinates.
+    # The volume potential is finite even at a former filament quadrature node.
     node = 0.8611363115940526
     radius = .5*(.070 + .035) + .5*(.070 - .035)*node
     z = .5*.105*node
-    with pytest.raises((RuntimeError, ValueError)):
-        radia.Field(exact, "a", [radius, 0, z])
+    assert np.all(np.isfinite(radia.Field(exact, "a", [radius, 0, z])))

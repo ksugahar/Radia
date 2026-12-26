@@ -112,3 +112,68 @@ def test_full_circle_far_off_axis(distance):
     actual=np.asarray(radia.Field(obj,'b',point))
     assert actual.shape==(3,)
     assert np.linalg.norm(actual-expected)<2e-7*np.linalg.norm(expected)
+
+
+@pytest.mark.parametrize("point", [
+    [.075, .055, .038],
+    [.06 + np.sqrt(.12**2 - .025**2) - 1e-9, 0., .04],
+    [.06 + np.sqrt(.12**2 - .025**2) + 1e-9, 0., .04],
+])
+def test_arc_potentials_against_independent_integrals(point):
+    """Guards: true volume measure for A and sector solid angle for Phi.
+    Assumes: smooth integrands at this exterior observation point.
+    """
+    ri, ro, height, density = .04, .06, .03, 1e6
+    x, y, z = point
+    nodes, weights = np.polynomial.legendre.leggauss(64)
+
+    def integrate(lo, hi, span, scalar):
+        radius = ((lo+hi)/2+(hi-lo)/2*nodes)[:, None, None]
+        phi = (span/2*(1+nodes))[None, None, :]
+        dz = z-(height/2*nodes)[None, :, None]
+        measure = (hi-lo)*height*span/8 * np.einsum("i,j,k->ijk", weights, weights, weights)
+        measure *= radius
+        distance = np.sqrt((x-radius*np.cos(phi))**2+(y-radius*np.sin(phi))**2+dz**2)
+        if scalar:
+            return np.sum(measure*np.minimum(ro-ri,ro-radius)*dz/distance**3)
+        return np.array([np.sum(-measure*np.sin(phi)/distance),
+                         np.sum(measure*np.cos(phi)/distance), 0.])
+
+    for span in (np.pi/2, 2*np.pi):
+        expected_a = 1e-7*density*integrate(ri, ro, span, False)
+        expected_phi = density/(4*np.pi)*(integrate(0., ri, span, True)
+                                          + integrate(ri, ro, span, True))
+        for sectors in (4, 40):
+            obj = radia.ArcCurrent([0,0,0], [ri,ro], [0,span], height,
+                                   sectors, "man", "z", density, Perturb=False)
+            np.testing.assert_allclose(radia.Field(obj, "a", point), expected_a,
+                                       rtol=1e-9, atol=2e-14)
+            np.testing.assert_allclose(radia.Field(obj, "phi", point), expected_phi,
+                                       rtol=1e-9, atol=0.)
+
+
+def test_arc_vector_potential_is_additive_and_curls_to_b():
+    """Guards: angular subdivision, including the full-ring branch, and curl A.
+    Assumes: centered differences at exterior points approximate curl A.
+    """
+    def coil(lo, hi, sectors):
+        return radia.ArcCurrent([0,0,0], [.04,.06], [lo,hi], .03, sectors,
+                                "man", "z", 1e6, Perturb=False)
+
+    points = np.array([[.075,.055,.038], [.051,.017,.019], [0.,0.,.04]])
+    for span, parts in ((np.pi/2, 2), (2*np.pi, 4)):
+        obj = coil(0., span, 4)
+        intervals = np.linspace(0., span, parts+1)
+        pieces = [coil(lo, hi, 40) for lo,hi in zip(intervals, intervals[1:])]
+        a = np.asarray(radia.Field(obj, "a", points))
+        summed = sum(np.asarray(radia.Field(piece, "a", points)) for piece in pieces)
+        np.testing.assert_allclose(a, summed, rtol=1e-9, atol=2e-14)
+        step = 1e-6
+        grads = np.asarray([
+            (np.asarray(radia.Field(obj, "a", points+offset))
+             - np.asarray(radia.Field(obj, "a", points-offset)))/(2*step)
+            for offset in step*np.eye(3)
+        ])
+        curl = np.stack((grads[1,:,2]-grads[2,:,1], grads[2,:,0]-grads[0,:,2],
+                         grads[0,:,1]-grads[1,:,0]), axis=1)
+        np.testing.assert_allclose(curl, radia.Field(obj, "b", points), rtol=1e-6, atol=2e-10)
