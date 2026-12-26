@@ -133,6 +133,8 @@ def test_partial_relief_record(record):
     selected.Set(["translation_x"])
     validate_structural(stage)
     selected.Clear()
+    validate_structural(stage)
+    version.Set("1.1.0")
     with pytest.raises(ValueError, match="incompatible with inertia relief"):
         validate_structural(stage)
 

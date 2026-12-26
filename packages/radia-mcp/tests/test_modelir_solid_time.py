@@ -164,3 +164,50 @@ def test_uniform_volume_change():
     reference = volume * density * acceleration @ virtual_displacement
     scaled = volume * (density / volume_ratio) * acceleration @ virtual_displacement
     assert scaled / reference == pytest.approx(1 / volume_ratio)
+
+
+
+def test_full_relief_with_nodal_restraint():
+    stage, field, study, _ = solid_record()
+    field.RemoveProperty("field:finiteStrainLaw")
+    study.GetAttribute("study:inertiaRelief").Set(True)
+    study.GetAttribute("study:suppressRigidBodyMotion").Set(True)
+    with pytest.raises(ValueError, match="incompatible with inertia relief"):
+        validate_laws(round_trip(stage))
+    study.GetAttribute("study:rigidModeRestraints").Set(["nodal_mean_zero"])
+    validate_laws(round_trip(stage))
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.1.0")
+    with pytest.raises(ValueError, match="incompatible with inertia relief"):
+        validate_laws(round_trip(stage))
+
+
+def test_equal_nodal_reactions():
+    rng = np.random.default_rng(419)
+    points = rng.normal(size=(9, 3))
+    offsets = points - points.mean(axis=0)
+    translations = np.broadcast_to(np.eye(3), (len(points), 3, 3))
+    rotations = np.cross(np.eye(3), offsets[:, None, :])
+    modes = np.concatenate((translations, rotations.transpose(0, 2, 1)), axis=2).reshape(-1, 6)
+    orthogonal, _ = np.linalg.qr(modes, mode="complete")
+    rigid, free = orthogonal[:, :6], orthogonal[:, 6:]
+    sample = rng.normal(size=(free.shape[1], free.shape[1]))
+    stiffness = free @ (sample.T @ sample + np.eye(len(sample))) @ free.T
+    force = rng.normal(size=stiffness.shape[0])
+
+    saddle = np.block([[stiffness, modes], [modes.T, np.zeros((6, 6))]])
+    displacement = np.linalg.solve(saddle, np.r_[force, np.zeros(6)])[:-6]
+    projected = force - rigid @ (rigid.T @ force)
+    np.testing.assert_allclose(displacement, np.linalg.pinv(stiffness) @ projected, atol=3e-14)
+
+    forces = force.reshape(-1, 3)
+    resultant = forces.sum(axis=0)
+    moment = np.cross(offsets, forces).sum(axis=0)
+    assert np.linalg.norm(moment) > 1
+    inertia = np.sum(offsets**2) * np.eye(3) - offsets.T @ offsets
+    reactions = -resultant / len(points) + np.cross(np.linalg.solve(inertia, -moment), offsets)
+    np.testing.assert_allclose(stiffness @ displacement - force, reactions.ravel(), atol=3e-14)
+
+    weighted_modes = np.repeat(np.arange(1, len(points) + 1), 3)[:, None] * modes
+    weighted_saddle = np.block([[stiffness, weighted_modes], [weighted_modes.T, np.zeros((6, 6))]])
+    weighted = np.linalg.solve(weighted_saddle, np.r_[force, np.zeros(6)])[:-6]
+    assert not np.allclose(stiffness @ weighted, projected)

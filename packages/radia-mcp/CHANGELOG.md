@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Specify the ModelIR 1.2 equal-node restraint reactions for unbalanced loads and allow the restraint with full inertia relief.
+
 - Define ModelIR 1.2 inertia density measures for transient Green–Lagrange elasticity.
 
 - Define ModelIR 1.2 exponential hereditary integration for Prony materials, including Green–Lagrange elasticity.

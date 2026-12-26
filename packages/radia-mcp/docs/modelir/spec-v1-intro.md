@@ -2445,8 +2445,27 @@ refuses unless the record specifies another applicable balance method.
 `study:rigidModeRestraints` describes how. The token `nodal_mean_zero`
 requires suppression and sets the plain nodal mean of u and of
 (x - node centroid) cross u to zero in the free modes. The constraint is
-mesh dependent. Stress and strain are independent of the choice of rigid
-motion. Compare displacements after removing the best-fit rigid motion.
+mesh dependent. Changing only the rigid displacement leaves stress and
+strain unchanged. Compare displacements after removing the best-fit rigid motion.
+
+From ModelIR 1.2.0, in a stationary three-dimensional elastic study of one
+connected body with all six rigid modes free, every node has equal weight,
+including midside nodes. Volume and mass weights are excluded. The ideal
+constraint can balance a net load in the sense of `study:freeMotionBalance`.
+Let the columns of \(O\) be the six rigid motions at the nodes, orthonormal
+under the plain nodal sum. For the nodal load vector \(F\) in the Lagrange
+basis, the solved load is \(F-O(O^TF)\). The nodal reactions use the
+inertia-relief reaction formula above, with the applied resultant force
+and the applied moment about the node centroid as the residuals.
+
+The displacement and, for an unbalanced load, the stress depend on the
+mesh. This is a convention of the discrete equations and requires the
+same mesh and nodes for reproduction. The rule covers only a single
+three-dimensional body. For balanced loads the reactions vanish and the
+stress is independent of the restraint. Full inertia relief with its
+acceleration list omitted may be combined with this restraint from
+ModelIR 1.2.0. In that combination inertia relief balances the load and
+the restraint only fixes the displacement.
 
 In a stationary elastic study, `study:weakSpringStabilization = true`
 enables a mesh-dependent numerical aid. A reader refuses if its law
@@ -2754,7 +2773,8 @@ integrate over the undeformed volume. The token `reference` uses
 \(\int(\rho_0/J)a\cdot v\,dV_0\), where \(J=\det(I+\nabla_Xu)\)
 is evaluated at the same time level as the acceleration and updated within
 the nonlinear iteration. This measure changes the total mass and is a
-convention for reproducing a calculation. The choice is independent of the
+convention for reproducing a calculation, with no status as a physical law.
+The choice is independent of the
 time integration scheme and `field:massQuadrature`. It is incompatible
 with `field:inertia = neglected`. Initial acceleration from equilibrium
 uses the same measure. Without the token, the reader states its choice.

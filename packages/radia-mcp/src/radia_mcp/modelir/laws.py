@@ -473,7 +473,8 @@ def validate_structural(stage):
             _fail(prim, "study:inertiaRelief", "requires an elastic field")
         if partial:
             _validate_relief_accelerations(prim, _value(prim, _RELIEF_ACCELERATIONS), fields)
-        nodal_restraint = (partial and _value(prim, "study:suppressRigidBodyMotion") is True
+        supports_nodal_restraint = partial or version is None or version >= (1, 2, 0)
+        nodal_restraint = (supports_nodal_restraint and _value(prim, "study:suppressRigidBodyMotion") is True
                            and "nodal_mean_zero" in (_value(prim, "study:rigidModeRestraints") or ()))
         for name in ("study:suppressRigidBodyMotion", "study:rigidModeRestraints"):
             if _value(prim, name) and not nodal_restraint:

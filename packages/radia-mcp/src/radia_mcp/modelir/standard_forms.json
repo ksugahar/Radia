@@ -915,7 +915,7 @@
         }
       ],
       "notes": [
-        "All integrals, x and n belong to the undeformed body. Isotropic. The stress is linear in the strain E, the equation is nonlinear in u: this is the residual, not a linearised operator.",
+        "All integrals, x and n belong to the undeformed body. Isotropic. This residual uses the instantaneous stress linear in E and the reference inertia density. The residual is nonlinear in u.",
         "Anisotropic stiffness is outside this isotropic law.",
         "Eigenfrequencies about a deformed state use the tangent of this residual.",
         "The traction term integrates over the undeformed face. It excludes boundary:loadConfiguration = previous_step."
