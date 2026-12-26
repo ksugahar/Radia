@@ -1,5 +1,7 @@
 """Direct-solver guidance for Radia's supported FE and legacy dense paths."""
 
+from radia_mcp.matrix_solvers.hddm_knowledge import HDDM_POINTER
+
 SOLVER_CAPACITY = r"""
 # Solver capacity and measured diagnosis
 
@@ -58,7 +60,10 @@ Windows long counter is a source-level risk, not an established crash cause.
 The reproduction was memory-confounded; no universal threshold was established.
 A production pre-factorization symbolic-storage guard is not yet implemented.
 This guidance does not implement or validate such a guard.
-"""
+
+## Large complex eddy-current models
+
+""" + HDDM_POINTER + "\n"
 
 OVERVIEW = r"""
 # Radia direct-solver policy

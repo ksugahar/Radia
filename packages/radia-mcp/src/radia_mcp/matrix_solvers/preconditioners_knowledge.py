@@ -1,5 +1,7 @@
 """Preconditioner catalog: classical, AMG, AMS (Hiptmair-Xu)."""
 
+from radia_mcp.matrix_solvers.hddm_knowledge import HDDM
+
 LOWEST_ORDER_HCURL_ROUTING = """
 # Lowest-order H(curl) solver routing
 
@@ -33,7 +35,7 @@ apply AND make M^{-1} A well conditioned.
 | **Sparse approximate inverse** | SPAI, FSAI, AINV | GPU-friendly | O(nnz(M^{-1})) |
 | **Algebraic multigrid** | Ruge-Stuben, Smoothed Aggregation, BoomerAMG | Large elliptic | O(N) |
 | **Auxiliary space** | AMS (Hiptmair-Xu), ADS | H(curl), H(div) ★ | O(N) |
-| **Domain decomposition** | BDDC, FETI-DP, Schwarz | Distributed | O(N/p) |
+| **Domain decomposition** | BDDC, FETI-DP, Schwarz, HDDM (topic `hddm`) | Large or distributed | O(N/p) |
 | **Block** | Block-Jacobi, Block-Gauss-Seidel | Saddle-point | O(N) |
 """
 
@@ -446,6 +448,7 @@ def get_preconditioners_knowledge(topic: str = "catalog") -> str:
         amg            - Algebraic multigrid (Ruge-Stuben, BoomerAMG, AMGPreconditioner)
         ams_hiptmair_xu - ★ AMS (Hiptmair-Xu 2007) — lab AMSPreconditioner
         shifted        - Shifted preconditioner for air+conductor HCurl
+        hddm           - radia.hddm for large complex eddy-current systems
         all            - Everything
     """
     topic = topic.lower().strip()
@@ -459,8 +462,10 @@ def get_preconditioners_knowledge(topic: str = "catalog") -> str:
         return AMS_HIPTMAIR_XU
     if topic in ("shifted", "shifted_prec", "air_conductor"):
         return SHIFTED_PRECONDITIONER
+    if topic in ("hddm", "domain_decomposition"):
+        return HDDM
     if topic == "all":
         return "\n\n".join([CATALOG, CLASSICAL, AMG, AMS_HIPTMAIR_XU,
-                            SHIFTED_PRECONDITIONER])
+                            SHIFTED_PRECONDITIONER, HDDM])
     return (f"Unknown topic '{topic}'. Available: catalog, classical, amg, "
-            "ams_hiptmair_xu, shifted, all.")
+            "ams_hiptmair_xu, shifted, hddm, all.")

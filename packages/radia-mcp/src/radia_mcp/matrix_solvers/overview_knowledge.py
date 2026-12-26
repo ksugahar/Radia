@@ -61,6 +61,7 @@ DECISION_TREE = r"""
    ├── Complex symmetric (eddy current)
    │   ├── HCurl, order 1     → validated COCR + ComplexAMSPreconditioner path
    │   ├── HCurl, order 2/3   → validated BDDC + AMS coarse path
+   │   ├── Large, order 2/3 or flattened elements → radia.hddm (Radia 6.0.0+, experimental)
    │   └── Direct FE choice   → SparseCholesky + true-residual check
    │
    └── Complex non-symmetric  → GMRES(m) + ILU(0) (rarely needed for MQS)

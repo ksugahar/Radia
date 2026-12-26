@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Explain the experimental `radia.hddm` solver of Radia 6.0.0 for large complex eddy-current systems, and when to prefer AMS or the direct solver.
+
 - Describe Radia's Python bindings as nanobind, matching the next Radia release.
 
 - Define ModelIR 1.2 joint loads with uniform traction over the mesh area.

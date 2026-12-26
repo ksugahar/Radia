@@ -184,6 +184,7 @@ BEST_PRACTICES = r"""# Best practices
 | Coupled T–Omega | Block AMS on T and AMG on Omega. Convergence has yet to be verified. |
 | Small systems with a suitable matrix | sparsecholesky |
 | Complex-symmetric eddy currents | COCR with ComplexAMSPreconditioner on supported spaces |
+| Large complex eddy currents of order 2/3, or many flattened elements | `radia.hddm` (Radia 6.0.0+): matrix_solvers_preconditioners('hddm') |
 | Hermitian positive definite | CG with conjugate=True |
 
 ## Complex-Valued Problems: conjugate Setting

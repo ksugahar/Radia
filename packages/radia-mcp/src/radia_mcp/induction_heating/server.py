@@ -77,7 +77,8 @@ def induction_heating(topic: str = "all") -> str:
             "workpiece_methods" - ESIM-T, axisymmetric FEM-BEM or 3D FEM-BEM:
                               which to use, material and calls
             "failed_approaches" - Approaches tried and rejected
-            "memory"        - Solver capacity, actual IH chain and diagnostic reporting
+            "memory"        - Solver capacity, slow or out-of-memory 3-D solves,
+                              actual IH chain and diagnostic reporting
                               (aliases solvers, capacity, diagnostics, bddc)
     """
     return get_induction_heating_documentation(topic)

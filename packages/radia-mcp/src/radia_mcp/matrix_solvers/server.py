@@ -25,6 +25,7 @@ from .overview_knowledge import get_overview_knowledge
 from .direct_solvers_knowledge import get_direct_solvers_knowledge
 from .krylov_knowledge import get_krylov_knowledge
 from .preconditioners_knowledge import get_preconditioners_knowledge
+from .hddm_knowledge import HDDM_POINTER
 from .em_specific_knowledge import get_em_specific_knowledge
 
 
@@ -107,6 +108,9 @@ def matrix_solvers_preconditioners(topic: str = "catalog") -> str:
             "ams_hiptmair_xu"    - ★ AMS (Hiptmair-Xu 2007) = lab AMSPreconditioner
             "shifted"            - Shifted preconditioner for air+conductor
                                    HCurl (lab production config)
+            "hddm"               - radia.hddm: large 3-D eddy current or
+                                   induction heating, sparsecholesky slow or
+                                   out of memory (Radia 6.0.0+)
             "all"                - Everything
     """
     return get_preconditioners_knowledge(topic)
@@ -177,6 +181,7 @@ def pick_a_solver(problem_class: str) -> str:
             "   → matrix_solvers_em_specific('eddy_current_stab')\n"
             "4. Code recipe via radia.ams\n"
             "   → radia_ngsolve MCP, tool ams('example_complex_ams')\n"
+            f"5. {HDDM_POINTER}\n"
         ),
         "frequency_sweep": (
             "Frequency sweep / multiple right-hand sides:\n"

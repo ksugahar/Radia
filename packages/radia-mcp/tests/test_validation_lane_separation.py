@@ -13,6 +13,7 @@ REPOSITORY_MCP_CONTRACTS = {
     "mcp_integration/test_hdiv_vim_magnetic_conductor_evidence.py",
     "mcp_integration/test_hdiv_vim_nonlinear_iron_esim_evidence.py",
     "mcp_integration/test_inverse_solver_contract.py",
+    "mcp_integration/test_hddm_source_contract.py",
     "mcp_integration/test_matlab_source_contract.py",
     "mcp_integration/test_repo_msh_assets.py",
     "mcp_integration/test_solver_capacity_report_contract.py",
