@@ -1,14 +1,12 @@
 #include "weak_genus_zero.cuh"
 
-#include <pybind11/complex.h>
-#include <pybind11/numpy.h>
-#include <pybind11/pybind11.h>
-#include <pybind11/stl.h>
+#include "rad_nanobind_array.h"
+#include <nanobind/stl/vector.h>
 
 namespace {
-namespace py=pybind11;
+namespace py = nanobind;
 namespace weak=radia_weak_device;
-template<class T> using Array=py::array_t<T,py::array::c_style|py::array::forcecast>;
+template<class T> using Array=radia::ConstNumpyArray<T>;
 
 template<class T>
 void require_columns(const Array<T>& values,int columns,const char* name) {
@@ -28,12 +26,21 @@ py::dict ledger(const radia_device_aca::Ledger& item) {
     return result;
 }
 
-py::dict solve_weak_genus_zero(const Array<double>& vertices,const Array<int64_t>& faces,
-        const Array<double>& field_segments,const Array<int>& field_winding,
-        const Array<double>& branch_geometry,const Array<int>& cross_section,
-        const Array<int>& parent,const Array<int>& filament,weak::Excitation scalar,
-        std::complex<double> impedance,const Array<std::complex<double>>& panel_impedance,
+py::dict solve_weak_genus_zero(py::handle vertices_input,py::handle faces_input,
+        py::handle field_segments_input,py::handle field_winding_input,
+        py::handle branch_geometry_input,py::handle cross_section_input,
+        py::handle parent_input,py::handle filament_input,weak::Excitation scalar,
+        std::complex<double> impedance,py::handle panel_impedance_input,
         py::object loop_data = py::none(),py::object esim_data=py::none()) {
+    auto vertices = radia::ContiguousNumpyInput<double>(vertices_input);
+    auto faces = radia::ContiguousNumpyInput<int64_t>(faces_input);
+    auto field_segments = radia::ContiguousNumpyInput<double>(field_segments_input);
+    auto field_winding = radia::ContiguousNumpyInput<int>(field_winding_input);
+    auto branch_geometry = radia::ContiguousNumpyInput<double>(branch_geometry_input);
+    auto cross_section = radia::ContiguousNumpyInput<int>(cross_section_input);
+    auto parent = radia::ContiguousNumpyInput<int>(parent_input);
+    auto filament = radia::ContiguousNumpyInput<int>(filament_input);
+    auto panel_impedance = radia::ContiguousNumpyInput<std::complex<double>>(panel_impedance_input);
     require_columns(vertices,3,"vertices");
     require_columns(faces,3,"faces");
     require_columns(field_segments,6,"field_segments");
@@ -49,30 +56,30 @@ py::dict solve_weak_genus_zero(const Array<double>& vertices,const Array<int64_t
     geometry.vertices.reserve(vertices.shape(0));
     geometry.faces.reserve(faces.shape(0));
     geometry.segments.reserve(ns);
-    for (py::ssize_t i=0;i<vertices.shape(0);++i)
-        geometry.vertices.push_back(vector(vertices.data(i,0)));
-    for (py::ssize_t i=0;i<faces.shape(0);++i) {
-        const auto* triangle=faces.data(i,0);
+    for (std::ptrdiff_t i=0;i<vertices.shape(0);++i)
+        geometry.vertices.push_back(vector((vertices.data()+i*vertices.shape(1))));
+    for (std::ptrdiff_t i=0;i<faces.shape(0);++i) {
+        const auto* triangle=(faces.data()+i*faces.shape(1));
         geometry.faces.push_back({triangle[0],triangle[1],triangle[2]});
     }
-    for (py::ssize_t i=0;i<ns;++i) {
-        const auto* segment=field_segments.data(i,0);
-        geometry.segments.push_back({vector(segment),vector(segment+3),*field_winding.data(i)});
+    for (std::ptrdiff_t i=0;i<ns;++i) {
+        const auto* segment=(field_segments.data()+i*field_segments.shape(1));
+        geometry.segments.push_back({vector(segment),vector(segment+3),field_winding.data()[i]});
     }
     scalar.branches.reserve(nb);
     scalar.filament.assign(filament.data(),filament.data()+nb);
-    for (py::ssize_t i=0;i<nb;++i) {
-        const auto* g=branch_geometry.data(i,0);
-        const auto kind=*cross_section.data(i);
+    for (std::ptrdiff_t i=0;i<nb;++i) {
+        const auto* g=(branch_geometry.data()+i*branch_geometry.shape(1));
+        const auto kind=cross_section.data()[i];
         if (kind<0 || kind>1) throw std::invalid_argument("unsupported branch cross-section");
         scalar.branches.push_back({
             {g[0],g[1],g[2]},{g[3],g[4],g[5]},g[6],g[7],g[8],g[9],
-            static_cast<radia_peec_filament::CrossSectionType>(kind),*parent.data(i)});
+            static_cast<radia_peec_filament::CrossSectionType>(kind),parent.data()[i]});
     }
     std::vector<cuDoubleComplex> panel;
     panel.reserve(panel_impedance.size());
-    for (py::ssize_t i=0;i<panel_impedance.size();++i) {
-        const std::complex<double> z=*panel_impedance.data(i);
+    for (std::ptrdiff_t i=0;i<panel_impedance.size();++i) {
+        const std::complex<double> z=panel_impedance.data()[i];
         if (!std::isfinite(z.real()) || !std::isfinite(z.imag()) || z.real()<0.)
             throw std::invalid_argument("panel impedance must be finite and passive");
         panel.push_back(make_cuDoubleComplex(z.real(),z.imag()));
@@ -84,12 +91,12 @@ py::dict solve_weak_genus_zero(const Array<double>& vertices,const Array<int64_t
     if (!loop_data.is_none()) {
         if (vertices.shape(0)>10000 || faces.shape(0)>20000)
             throw std::invalid_argument("GPU weak genus-1 retains its 10000-node and 20000-face limits");
-        const auto parameters=loop_data.cast<py::dict>();
-        const auto open_vertices=parameters["vertices"].cast<Array<double>>();
-        const auto open_faces=parameters["triangles"].cast<Array<int64_t>>();
-        const auto tree=parameters["parent"].cast<Array<int>>();
-        const auto ring=parameters["ring"].cast<Array<double>>();
-        const auto seam=parameters["seam"].cast<Array<int>>();
+        const auto parameters=py::cast<py::dict>(loop_data);
+        const auto open_vertices=radia::ContiguousNumpyInput<double>(parameters["vertices"]);
+        const auto open_faces=radia::ContiguousNumpyInput<int64_t>(parameters["triangles"]);
+        const auto tree=radia::ContiguousNumpyInput<int>(parameters["parent"]);
+        const auto ring=radia::ContiguousNumpyInput<double>(parameters["ring"]);
+        const auto seam=radia::ContiguousNumpyInput<int>(parameters["seam"]);
         require_columns(open_vertices,3,"open_vertices");
         require_columns(open_faces,3,"open_triangles");
         require_columns(ring,3,"carrier_ring");
@@ -99,43 +106,45 @@ py::dict solve_weak_genus_zero(const Array<double>& vertices,const Array<int64_t
             throw std::invalid_argument("invalid cohomology parent or face layout");
         loop=std::make_unique<weak::CohomologyGeometry>();
         loop->parent.assign(tree.data(),tree.data()+tree.size());
-        for (py::ssize_t i=0;i<open_vertices.shape(0);++i)
-            loop->vertices.push_back(vector(open_vertices.data(i,0)));
-        for (py::ssize_t i=0;i<open_faces.shape(0);++i) {
-            const auto* f=open_faces.data(i,0);
+        for (std::ptrdiff_t i=0;i<open_vertices.shape(0);++i)
+            loop->vertices.push_back(vector((open_vertices.data()+i*open_vertices.shape(1))));
+        for (std::ptrdiff_t i=0;i<open_faces.shape(0);++i) {
+            const auto* f=(open_faces.data()+i*open_faces.shape(1));
             loop->triangles.push_back({f[0],f[1],f[2]});
         }
-        for (py::ssize_t i=0;i<ring.shape(0);++i)
-            loop->ring.push_back(vector(ring.data(i,0)));
-        for (py::ssize_t i=0;i<seam.shape(0);++i) {
-            const auto* p=seam.data(i,0);
+        for (std::ptrdiff_t i=0;i<ring.shape(0);++i)
+            loop->ring.push_back(vector((ring.data()+i*ring.shape(1))));
+        for (std::ptrdiff_t i=0;i<seam.shape(0);++i) {
+            const auto* p=(seam.data()+i*seam.shape(1));
             loop->seam.push_back({p[0],p[1]});
         }
     }
 
-    py::function table_provider;
+    py::object table_provider;
     std::unique_ptr<weak::PanelMaterial> material;
     if (!esim_data.is_none()) {
-        const auto settings=esim_data.cast<py::dict>();
+        const auto settings=py::cast<py::dict>(esim_data);
         material=std::make_unique<weak::PanelMaterial>();
-        material->max_iterations=settings["max_iterations"].cast<int>();
-        material->relaxation=settings["relaxation"].cast<double>();
-        material->tolerance=settings["tolerance"].cast<double>();
-        table_provider=settings["prepare_table"].cast<py::function>();
+        material->max_iterations=py::cast<int>(settings["max_iterations"]);
+        material->relaxation=py::cast<double>(settings["relaxation"]);
+        material->tolerance=py::cast<double>(settings["tolerance"]);
+        table_provider=settings["prepare_table"];
+        if (!PyCallable_Check(table_provider.ptr()))
+            throw py::type_error("prepare_table must be callable");
         // The synchronous solve may copy this callback while the GIL is released.
         material->prepare_table=[&table_provider](double minimum,double maximum) {
             py::gil_scoped_acquire acquire;
-            const auto payload=table_provider(minimum,maximum).cast<py::tuple>();
-            if (payload.size()!=2) throw std::invalid_argument("ESIM provider must return fields and impedances");
-            const auto fields=payload[0].cast<Array<double>>();
-            const auto values=payload[1].cast<Array<std::complex<double>>>();
+            const auto payload=py::cast<py::tuple>(table_provider(minimum,maximum));
+            if (py::len(payload)!=2) throw std::invalid_argument("ESIM provider must return fields and impedances");
+            const auto fields=radia::ContiguousNumpyInput<double>(payload[0]);
+            const auto values=radia::ContiguousNumpyInput<std::complex<double>>(payload[1]);
             if (fields.ndim()!=1 || values.ndim()!=1 || fields.size()!=values.size() || fields.size()==0)
                 throw std::invalid_argument("ESIM provider returned inconsistent table arrays");
             weak::PanelMaterial::Table table;
             table.first.assign(fields.data(),fields.data()+fields.size());
             table.second.reserve(values.size());
-            for (py::ssize_t i=0;i<values.size();++i) {
-                const auto z=*values.data(i);
+            for (std::ptrdiff_t i=0;i<values.size();++i) {
+                const auto z=*(values.data()+i);
                 table.second.push_back(make_cuDoubleComplex(z.real(),z.imag()));
             }
             return table;
@@ -177,9 +186,10 @@ py::dict solve_weak_genus_zero(const Array<double>& vertices,const Array<int64_t
     }
     result["incident_projection_relative_error"]=out.body.incident_gradient_projection_error;
     result["projected_power_W"]=out.projected_power_W;
-    py::array_t<double> heat(out.heat_W_per_m2.size()),field(out.field_amplitude.size());
-    std::copy(out.heat_W_per_m2.begin(),out.heat_W_per_m2.end(),heat.mutable_data());
-    std::copy(out.field_amplitude.begin(),out.field_amplitude.end(),field.mutable_data());
+    auto heat = radia::NumpyOutput<double>({static_cast<std::ptrdiff_t>(out.heat_W_per_m2.size())});
+    auto field = radia::NumpyOutput<double>({static_cast<std::ptrdiff_t>(out.field_amplitude.size())});
+    std::copy(out.heat_W_per_m2.begin(),out.heat_W_per_m2.end(),heat.data());
+    std::copy(out.field_amplitude.begin(),out.field_amplitude.end(),field.data());
     result["surface_heat_W_per_m2"]=heat;
     result["surface_field_amplitude_A_per_m"]=field;
     if (material) {
@@ -213,25 +223,25 @@ py::dict solve_weak_genus_zero(const Array<double>& vertices,const Array<int64_t
 }
 } // namespace
 
-PYBIND11_MODULE(_peec_bem_cuda,module) {
+NB_MODULE(_peec_bem_cuda,module) {
     py::class_<weak::Excitation>(module,"Excitation")
         .def(py::init<>())
-        .def_readwrite("windings",&weak::Excitation::windings)
-        .def_readwrite("perimeter_filaments",&weak::Excitation::perimeter_filaments)
-        .def_readwrite("max_proximity_iterations",&weak::Excitation::max_proximity_iterations)
-        .def_readwrite("port_current",&weak::Excitation::port_current)
-        .def_readwrite("frequency",&weak::Excitation::frequency)
-        .def_readwrite("conductivity",&weak::Excitation::conductivity)
-        .def_readwrite("perimeter",&weak::Excitation::perimeter)
-        .def_readwrite("internal_impedance",&weak::Excitation::internal_impedance)
-        .def_readwrite("dc_resistance",&weak::Excitation::dc_resistance)
-        .def_readwrite("proximity_tolerance",&weak::Excitation::proximity_tolerance)
-        .def_readwrite("relaxation",&weak::Excitation::relaxation)
-        .def_readwrite("workpiece_aca_tolerance",&weak::Excitation::workpiece_aca_tolerance)
-        .def_readwrite("workpiece_linear_tolerance",&weak::Excitation::workpiece_linear_tolerance);
+        .def_rw("windings",&weak::Excitation::windings)
+        .def_rw("perimeter_filaments",&weak::Excitation::perimeter_filaments)
+        .def_rw("max_proximity_iterations",&weak::Excitation::max_proximity_iterations)
+        .def_rw("port_current",&weak::Excitation::port_current)
+        .def_rw("frequency",&weak::Excitation::frequency)
+        .def_rw("conductivity",&weak::Excitation::conductivity)
+        .def_rw("perimeter",&weak::Excitation::perimeter)
+        .def_rw("internal_impedance",&weak::Excitation::internal_impedance)
+        .def_rw("dc_resistance",&weak::Excitation::dc_resistance)
+        .def_rw("proximity_tolerance",&weak::Excitation::proximity_tolerance)
+        .def_rw("relaxation",&weak::Excitation::relaxation)
+        .def_rw("workpiece_aca_tolerance",&weak::Excitation::workpiece_aca_tolerance)
+        .def_rw("workpiece_linear_tolerance",&weak::Excitation::workpiece_linear_tolerance);
     module.def("solve_weak",&solve_weak_genus_zero,
         py::arg("vertices"),py::arg("faces"),py::arg("field_segments"),py::arg("field_winding"),
         py::arg("branch_geometry"),py::arg("cross_section"),py::arg("parent"),py::arg("filament"),
-        py::arg("excitation"),py::arg("impedance"),py::arg("panel_impedance"),py::arg("loop_data")=py::none(),
-        py::arg("esim_data")=py::none());
+        py::arg("excitation"),py::arg("impedance"),py::arg("panel_impedance"),py::arg("loop_data").none()=py::none(),
+        py::arg("esim_data").none()=py::none());
 }
