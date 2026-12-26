@@ -437,15 +437,18 @@ def test_linear_solve_and_field_match_cpu(meshes, request, prepared, cuda, name,
     ("cut", 2, dict(image="-x"), _LONG_BH)], ids=("cut-2-images0", "cut-2-images1", "poles-2-images1", "cut-2-long_table"))
 @pytest.mark.gpu_device
 def test_nonlinear_solve_matches_cpu(meshes, request, prepared, cuda, name, order, images, table):
-    """Guards: the saturated device solve with image terms, and laws of more than 4096 table rows.
+    """Guards: the saturated device solve with image terms, laws of more than 4096 table rows, and the field and gradient of its state.
 
     Assumes: the CPU solve of the same mesh, law and images is the reference.
     """
     cpu, x_cpu = _cpu_solve(meshes[name], order, bh_table=table, nl_tol=REFERENCE_NL_TOL, **images)
+    from radia.vim._field_batch import _materialize_field_evaluator
     field_cpu = np.asarray(radia.Field(cpu, "h", _PROBES, algorithm="direct"), dtype=float)
+    gradient_cpu = np.asarray(_materialize_field_evaluator(cpu).field_gradient(_PROBES))/(4.0*np.pi)
     with prepared.PreparedHDivNonlinear.FromBHTable(meshes[name], table, backend="gpu", order=order, **_RECEIPT, **images) as device:
         solved = device.Solve((0.0, 0.0, 1e5), tolerance=1e-9, linear_tolerance=1e-10)
         field_gpu = device.Field(x_cpu, _PROBES, algorithm="direct")["field"]
+        gradient_gpu = device.FieldGradient(x_cpu, _PROBES)["gradient"]
     relative = np.linalg.norm(solved["x"] - x_cpu)/np.linalg.norm(x_cpu)
     request.node.user_properties += [("solve_relative", float(relative)), ("newton", int(solved["newton_iterations"]))]
     assert relative <= SOLVE_REL, f"{name} order={order} {images} relative={relative:.3e} limit={SOLVE_REL:.0e}"
@@ -453,6 +456,8 @@ def test_nonlinear_solve_matches_cpu(meshes, request, prepared, cuda, name, orde
     field_relative = np.linalg.norm(field_gpu - field_cpu) / np.linalg.norm(field_cpu)
     request.node.user_properties.append(("field_relative", float(field_relative)))
     assert field_relative <= FIELD_REL, (field_relative, FIELD_REL)
+    gradient_relative = np.linalg.norm(gradient_gpu - gradient_cpu)/np.linalg.norm(gradient_cpu)
+    assert gradient_relative <= MAPPED_REL, f"gradient relative={gradient_relative:.3e} limit={MAPPED_REL:.0e}"
 
 
 @pytest.mark.parametrize("masks,signs,angles,text", [
