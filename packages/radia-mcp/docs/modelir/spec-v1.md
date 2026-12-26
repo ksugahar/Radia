@@ -516,6 +516,8 @@ With `boundary:electrodeFilmModel = extruded_flat_facet`, use six-node
 triangles bounding a three-dimensional electric currents field.
 Supply a prescribed metal potential φ_m and a finite positive
 `boundary:electrodeFilmThickness` h in m. All four electrode laws apply.
+No other boundary condition of the same field may act on a face with a film,
+and a reader refuses such an overlap.
 
 Translate the face by h along the unit normal m of the plane through its
 three corner nodes. Let n be the unit normal of the face at the integration
@@ -1143,7 +1145,10 @@ specifies one.
 
 An excluded inactive region has no equations. A soft-material inactive region
 continues deforming with Young's modulus multiplied by the specified factor,
-strictly between zero and one. Omission leaves the inactive-region method
+strictly between zero and one. From ModelIR 1.2.0, it has no thermal strain
+while it is inactive. Temperature changes before the entry stage do not enter
+later either: from entry on, thermal strain counts from the stress-free
+temperature stated above. Omission leaves the inactive-region method
 unstated. Loads on inactive regions and the timing of force removal when a
 region leaves are also unstated.
 

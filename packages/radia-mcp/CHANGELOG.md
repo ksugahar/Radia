@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- State that soft inactive ModelIR regions have no thermal strain, and that no other condition acts on a face with an electrode film.
+
 - Specify the ModelIR 1.2 equal-node restraint reactions for unbalanced loads and allow the restraint with full inertia relief.
 
 - Define ModelIR 1.2 inertia density measures for transient Green–Lagrange elasticity.
