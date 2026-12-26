@@ -2,8 +2,6 @@
 #pragma once
 
 #include <python_comp.hpp>
-
-#include <python_comp.hpp>
 #include "ams/preconditioners/compact_ams.hpp"
 #include <sparsecholesky.hpp>
 #include <limits>

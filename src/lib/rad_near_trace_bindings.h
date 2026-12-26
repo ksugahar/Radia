@@ -82,23 +82,23 @@ inline bool Integrate(const Panel& target, const Panel& source, const double* ru
     return true;
 }
 
-inline py::array_t<double> Blocks(
-    py::array_t<double,py::array::c_style|py::array::forcecast> triangles,
-    py::array_t<int,py::array::c_style|py::array::forcecast> signs,
-    py::array_t<int64_t,py::array::c_style|py::array::forcecast> target,
-    py::array_t<int64_t,py::array::c_style|py::array::forcecast> source,
-    py::array_t<double,py::array::c_style|py::array::forcecast> low,
-    py::array_t<double,py::array::c_style|py::array::forcecast> high) {
+inline ngcore::NumpyArray<double> Blocks(
+    ngcore::NumpyArray<double> triangles,
+    ngcore::NumpyArray<int> signs,
+    ngcore::NumpyArray<int64_t> target,
+    ngcore::NumpyArray<int64_t> source,
+    ngcore::NumpyArray<double> low,
+    ngcore::NumpyArray<double> high) {
     if (triangles.ndim()!=3 || triangles.shape(1)!=3 || triangles.shape(2)!=3 ||
         signs.ndim()!=2 || signs.shape(0)!=triangles.shape(0) || signs.shape(1)!=3 ||
         target.ndim()!=1 || source.ndim()!=1 || target.size()!=source.size() ||
         low.ndim()!=2 || high.ndim()!=2 || low.shape(1)!=4 || high.shape(1)!=4)
         throw std::invalid_argument("invalid near-trace array dimensions");
     const auto n=target.size();
-    py::array_t<double> out({n,py::ssize_t{3},py::ssize_t{3}});
+    ngcore::NumpyArray<double> out({static_cast<Py_ssize_t>(n),Py_ssize_t{3},Py_ssize_t{3}});
     std::vector<Panel> panels;
     panels.reserve(triangles.shape(0));
-    for (py::ssize_t j=0; j<triangles.shape(0); ++j) panels.emplace_back(triangles.data()+9*j);
+    for (Py_ssize_t j=0; j<triangles.shape(0); ++j) panels.emplace_back(triangles.data()+9*j);
     const auto *t=target.data(), *s=source.data();
     const auto *orientation=signs.data();
     auto *values=out.mutable_data();

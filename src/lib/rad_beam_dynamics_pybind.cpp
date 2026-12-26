@@ -2,39 +2,43 @@
 
 #include "rad_beam_dynamics.h"
 
-#include <pybind11/numpy.h>
-#include <pybind11/stl.h>
+#include "rad_nanobind_array.h"
+
+#include <nanobind/stl/shared_ptr.h>
+#include <nanobind/stl/string.h>
+#include <nanobind/stl/unique_ptr.h>
+#include <nanobind/stl/vector.h>
 
 #include <memory>
 #include <stdexcept>
 #include <string>
 
-namespace py = pybind11;
+namespace py = nanobind;
 
 namespace {
 
 using radia::beam::Vec3;
 
 Vec3 ReadVec3(const py::object& value, const char* name) {
-    py::array_t<double, py::array::c_style | py::array::forcecast> array =
-        py::array_t<double, py::array::c_style |
-                            py::array::forcecast>::ensure(value);
-    if (!array)
+    radia::ConstNumpyArray<double> array;
+    try {
+        array = radia::ContiguousNumpyInput<double>(value);
+    } catch (const py::builtin_exception&) {
         throw std::invalid_argument(std::string(name) +
                                     " must be a real array");
-    const auto buffer = array.request();
-    if (buffer.ndim != 1 || buffer.shape[0] != 3)
+    }
+    if (array.ndim() != 1 || array.shape(0) != 3)
         throw std::invalid_argument(std::string(name) +
                                     " must have shape (3,)");
-    const double* data = static_cast<const double*>(buffer.ptr);
+    const double* data = array.data();
     return {data[0], data[1], data[2]};
 }
 
-py::array_t<double> Vec3Array(const Vec3& value) {
-    py::array_t<double> result(3);
-    result.mutable_data()[0] = value.x;
-    result.mutable_data()[1] = value.y;
-    result.mutable_data()[2] = value.z;
+radia::MutableNumpyArray<double> Vec3Array(const Vec3& value) {
+    auto result = radia::NumpyOutput<double>({3});
+    result.data()[0] = value.x;
+    result.data()[1] = value.y;
+    result.data()[2] = value.z;
     return result;
 }
 
@@ -77,7 +81,7 @@ void ExportBeamDynamics(py::module_& module) {
     using namespace radia::beam;
 
     py::class_<ParticleSpecies>(module, "BeamParticleSpecies")
-        .def(py::init([](double charge_c, double rest_mass_kg,
+        .def(py::new_([](double charge_c, double rest_mass_kg,
                          std::string name) {
                  ParticleSpecies value{charge_c, rest_mass_kg,
                                        std::move(name)};
@@ -90,24 +94,24 @@ void ExportBeamDynamics(py::module_& module) {
              py::arg("name") = "custom")
         .def_static("proton", &ParticleSpecies::Proton)
         .def_static("electron", &ParticleSpecies::Electron)
-        .def_readonly("charge_c", &ParticleSpecies::charge_c)
-        .def_readonly("rest_mass_kg", &ParticleSpecies::rest_mass_kg)
-        .def_readonly("name", &ParticleSpecies::name);
+        .def_ro("charge_c", &ParticleSpecies::charge_c)
+        .def_ro("rest_mass_kg", &ParticleSpecies::rest_mass_kg)
+        .def_ro("name", &ParticleSpecies::name);
 
     py::class_<ReferenceParticle>(module, "BeamReferenceParticle")
         .def_static("from_kinetic_energy_ev",
                     &ReferenceParticle::FromKineticEnergyEV,
                     py::arg("species"), py::arg("kinetic_energy_ev"))
-        .def_readonly("species", &ReferenceParticle::species)
-        .def_readonly("kinetic_energy_j",
+        .def_ro("species", &ReferenceParticle::species)
+        .def_ro("kinetic_energy_j",
                       &ReferenceParticle::kinetic_energy_j)
-        .def_readonly("momentum_kg_m_s",
+        .def_ro("momentum_kg_m_s",
                       &ReferenceParticle::momentum_kg_m_s)
-        .def_readonly("magnetic_rigidity_t_m",
+        .def_ro("magnetic_rigidity_t_m",
                       &ReferenceParticle::magnetic_rigidity_t_m);
 
     py::class_<CartesianState>(module, "BeamCartesianState")
-        .def(py::init([](py::object position_m,
+        .def(py::new_([](py::object position_m,
                          py::object kinetic_momentum_kg_m_s,
                          double time_s, double path_length_m) {
                  CartesianState value;
@@ -119,10 +123,10 @@ void ExportBeamDynamics(py::module_& module) {
                  value.path_length_m = path_length_m;
                  return value;
              }),
-             py::arg("position_m"),
-             py::arg("kinetic_momentum_kg_m_s"), py::arg("time_s") = 0.0,
+             py::arg("position_m").none(),
+             py::arg("kinetic_momentum_kg_m_s").none(), py::arg("time_s") = 0.0,
              py::arg("path_length_m") = 0.0)
-        .def_property(
+        .def_prop_rw(
             "position_m",
             [](const CartesianState& value) {
                 return Vec3Array(value.position_m);
@@ -130,7 +134,7 @@ void ExportBeamDynamics(py::module_& module) {
             [](CartesianState& value, py::object input) {
                 value.position_m = ReadVec3(input, "position_m");
             })
-        .def_property(
+        .def_prop_rw(
             "kinetic_momentum_kg_m_s",
             [](const CartesianState& value) {
                 return Vec3Array(value.kinetic_momentum_kg_m_s);
@@ -139,90 +143,89 @@ void ExportBeamDynamics(py::module_& module) {
                 value.kinetic_momentum_kg_m_s = ReadVec3(
                     input, "kinetic_momentum_kg_m_s");
             })
-        .def_readwrite("time_s", &CartesianState::time_s)
-        .def_readwrite("path_length_m", &CartesianState::path_length_m);
+        .def_rw("time_s", &CartesianState::time_s)
+        .def_rw("path_length_m", &CartesianState::path_length_m);
 
     py::class_<FieldSample>(module, "BeamFieldSample")
-        .def_property_readonly("electric_v_m", [](const FieldSample& value) {
+        .def_prop_ro("electric_v_m", [](const FieldSample& value) {
             return Vec3Array(value.electric_v_m);
         })
-        .def_property_readonly("magnetic_t", [](const FieldSample& value) {
+        .def_prop_ro("magnetic_t", [](const FieldSample& value) {
             return Vec3Array(value.magnetic_t);
         })
-        .def_property_readonly("domain_status", [](const FieldSample& value) {
+        .def_prop_ro("domain_status", [](const FieldSample& value) {
             return DomainStatusName(value.domain_status);
         });
 
-    py::class_<Field, std::shared_ptr<Field>>(module, "BeamField")
+    py::class_<Field>(module, "BeamField")
         .def("evaluate",
              [](const Field& field, py::object position_m, double time_s,
                 bool electric, bool magnetic) {
                  return field.Evaluate(ReadVec3(position_m, "position_m"),
                                        time_s, {electric, magnetic});
              },
-             py::arg("position_m"), py::arg("time_s") = 0.0,
+             py::arg("position_m").none(), py::arg("time_s") = 0.0,
              py::arg("electric") = true, py::arg("magnetic") = true)
-        .def_property_readonly("type_name", &Field::TypeName);
+        .def_prop_ro("type_name", &Field::TypeName);
 
-    py::class_<ZeroField, Field, std::shared_ptr<ZeroField>>(
+    py::class_<ZeroField, Field>(
         module, "BeamZeroField")
         .def(py::init<>());
 
-    py::class_<UniformField, Field, std::shared_ptr<UniformField>>(
+    py::class_<UniformField, Field>(
         module, "BeamUniformField")
-        .def(py::init([](py::object magnetic_t, py::object electric_v_m) {
+        .def(py::new_([](py::object magnetic_t, py::object electric_v_m) {
                  return std::make_shared<UniformField>(
                      ReadVec3(magnetic_t, "magnetic_t"),
                      ReadVec3(electric_v_m, "electric_v_m"));
              }),
-             py::arg("magnetic_t"),
-             py::arg("electric_v_m") = py::make_tuple(0.0, 0.0, 0.0))
-        .def_property_readonly("magnetic_t", [](const UniformField& value) {
+             py::arg("magnetic_t").none(),
+             py::arg("electric_v_m").none() = py::make_tuple(0.0, 0.0, 0.0))
+        .def_prop_ro("magnetic_t", [](const UniformField& value) {
             return Vec3Array(value.MagneticFieldT());
         })
-        .def_property_readonly("electric_v_m", [](const UniformField& value) {
+        .def_prop_ro("electric_v_m", [](const UniformField& value) {
             return Vec3Array(value.ElectricFieldVM());
         });
 
     py::class_<StateDerivative>(module, "BeamStateDerivative")
-        .def_property_readonly("dposition_m",
+        .def_prop_ro("dposition_m",
              [](const StateDerivative& value) {
                  return Vec3Array(value.dposition_m);
              })
-        .def_property_readonly("dkinetic_momentum_kg_m_s",
+        .def_prop_ro("dkinetic_momentum_kg_m_s",
              [](const StateDerivative& value) {
                  return Vec3Array(value.dkinetic_momentum_kg_m_s);
              })
-        .def_readonly("dtime_s", &StateDerivative::dtime_s)
-        .def_readonly("dpath_length_m", &StateDerivative::dpath_length_m)
-        .def_readonly("field", &StateDerivative::field);
+        .def_ro("dtime_s", &StateDerivative::dtime_s)
+        .def_ro("dpath_length_m", &StateDerivative::dpath_length_m)
+        .def_ro("field", &StateDerivative::field);
 
     py::class_<InvariantReport>(module, "BeamInvariantReport")
-        .def_readonly("momentum_kg_m_s",
+        .def_ro("momentum_kg_m_s",
                       &InvariantReport::momentum_kg_m_s)
-        .def_readonly("relativistic_gamma",
+        .def_ro("relativistic_gamma",
                       &InvariantReport::relativistic_gamma)
-        .def_readonly("kinetic_energy_j",
+        .def_ro("kinetic_energy_j",
                       &InvariantReport::kinetic_energy_j)
-        .def_readonly("speed_m_s", &InvariantReport::speed_m_s)
-        .def_property_readonly("domain_status",
+        .def_ro("speed_m_s", &InvariantReport::speed_m_s)
+        .def_prop_ro("domain_status",
              [](const InvariantReport& value) {
                  return DomainStatusName(value.domain_status);
              });
 
-    py::class_<Equation, std::shared_ptr<Equation>>(module, "BeamEquation")
+    py::class_<Equation>(module, "BeamEquation")
         .def("rhs", &Equation::RHS, py::arg("independent_value"),
              py::arg("state"))
         .def("invariants", &Equation::Invariants, py::arg("state"))
-        .def_property_readonly("independent",
+        .def_prop_ro("independent",
              [](const Equation& value) {
                  return IndependentVariableName(value.Variable());
              });
 
-    py::class_<LorentzEquation, Equation,
-               std::shared_ptr<LorentzEquation>>(
+    py::class_<LorentzEquation, Equation>(
         module, "BeamLorentzEquation")
-        .def(py::init([](ParticleSpecies species,
+        .def(py::new_([](ParticleSpecies species,
                          std::shared_ptr<Field> field,
                          const std::string& independent) {
                  return std::make_shared<LorentzEquation>(
@@ -231,71 +234,71 @@ void ExportBeamDynamics(py::module_& module) {
              }),
              py::arg("species"), py::arg("field"),
              py::arg("independent") = "time")
-        .def_property_readonly("species", &LorentzEquation::Species);
+        .def_prop_ro("species", &LorentzEquation::Species);
 
     py::class_<StepResult>(module, "BeamStepResult")
-        .def_readonly("independent_before",
+        .def_ro("independent_before",
                       &StepResult::independent_before)
-        .def_readonly("independent_after", &StepResult::independent_after)
-        .def_readonly("accepted_step", &StepResult::accepted_step)
-        .def_readonly("state_before", &StepResult::state_before)
-        .def_readonly("state_after", &StepResult::state_after)
-        .def_readonly("rhs_before", &StepResult::rhs_before)
-        .def_readonly("invariants_before", &StepResult::invariants_before)
-        .def_readonly("invariants_after", &StepResult::invariants_after);
+        .def_ro("independent_after", &StepResult::independent_after)
+        .def_ro("accepted_step", &StepResult::accepted_step)
+        .def_ro("state_before", &StepResult::state_before)
+        .def_ro("state_after", &StepResult::state_after)
+        .def_ro("rhs_before", &StepResult::rhs_before)
+        .def_ro("invariants_before", &StepResult::invariants_before)
+        .def_ro("invariants_after", &StepResult::invariants_after);
 
-    py::class_<Stepper, std::shared_ptr<Stepper>>(module, "BeamStepper")
+    py::class_<Stepper>(module, "BeamStepper")
         .def("step", &Stepper::Step, py::arg("equation"),
              py::arg("independent_value"), py::arg("state"),
              py::arg("step"))
-        .def_property_readonly("type_name", &Stepper::TypeName);
+        .def_prop_ro("type_name", &Stepper::TypeName);
 
-    py::class_<ClassicalRK4, Stepper, std::shared_ptr<ClassicalRK4>>(
+    py::class_<ClassicalRK4, Stepper>(
         module, "BeamClassicalRK4")
         .def(py::init<>());
-    py::class_<Boris2, Stepper, std::shared_ptr<Boris2>>(
+    py::class_<Boris2, Stepper>(
         module, "BeamBoris2")
         .def(py::init<>());
 
     py::class_<TrackPlan>(module, "BeamTrackPlan")
         .def(py::init<>())
-        .def_readwrite("start", &TrackPlan::start)
-        .def_readwrite("stop", &TrackPlan::stop)
-        .def_readwrite("maximum_step", &TrackPlan::maximum_step)
-        .def_readwrite("maximum_steps", &TrackPlan::maximum_steps);
+        .def_rw("start", &TrackPlan::start)
+        .def_rw("stop", &TrackPlan::stop)
+        .def_rw("maximum_step", &TrackPlan::maximum_step)
+        .def_rw("maximum_steps", &TrackPlan::maximum_steps);
 
     py::class_<StepRecord>(module, "BeamStepRecord")
-        .def_readonly("independent_value",
+        .def_ro("independent_value",
                       &StepRecord::independent_value)
-        .def_readonly("attempted_step", &StepRecord::attempted_step)
-        .def_readonly("accepted_step", &StepRecord::accepted_step)
-        .def_readonly("accepted", &StepRecord::accepted)
-        .def_readonly("state_before", &StepRecord::state_before)
-        .def_readonly("state_after", &StepRecord::state_after)
-        .def_readonly("rhs_before", &StepRecord::rhs_before)
-        .def_readonly("invariants_before", &StepRecord::invariants_before)
-        .def_readonly("invariants_after", &StepRecord::invariants_after);
+        .def_ro("attempted_step", &StepRecord::attempted_step)
+        .def_ro("accepted_step", &StepRecord::accepted_step)
+        .def_ro("accepted", &StepRecord::accepted)
+        .def_ro("state_before", &StepRecord::state_before)
+        .def_ro("state_after", &StepRecord::state_after)
+        .def_ro("rhs_before", &StepRecord::rhs_before)
+        .def_ro("invariants_before", &StepRecord::invariants_before)
+        .def_ro("invariants_after", &StepRecord::invariants_after);
 
     py::class_<TrajectorySummary>(module, "BeamTrajectorySummary")
-        .def_readonly("accepted_steps", &TrajectorySummary::accepted_steps)
-        .def_readonly("independent_start",
+        .def_ro("accepted_steps", &TrajectorySummary::accepted_steps)
+        .def_ro("independent_start",
                       &TrajectorySummary::independent_start)
-        .def_readonly("independent_stop",
+        .def_ro("independent_stop",
                       &TrajectorySummary::independent_stop)
-        .def_readonly("path_length_change_m",
+        .def_ro("path_length_change_m",
                       &TrajectorySummary::path_length_change_m)
-        .def_readonly("momentum_conservation_applicable",
+        .def_ro("momentum_conservation_applicable",
                       &TrajectorySummary::momentum_conservation_applicable)
-        .def_readonly("maximum_relative_momentum_error",
+        .def_ro("maximum_relative_momentum_error",
                       &TrajectorySummary::maximum_relative_momentum_error);
 
     py::class_<Trajectory>(module, "BeamTrajectory")
-        .def_property_readonly("samples", &Trajectory::Samples)
-        .def_property_readonly("steps", &Trajectory::Steps)
-        .def_property_readonly("summary", &Trajectory::Summary);
+        .def_prop_ro("samples", &Trajectory::Samples)
+        .def_prop_ro("steps", &Trajectory::Steps)
+        .def_prop_ro("summary", &Trajectory::Summary);
 
     py::class_<Tracker>(module, "BeamTracker")
-        .def(py::init([](std::shared_ptr<Equation> equation,
+        .def(py::new_([](std::shared_ptr<Equation> equation,
                          std::shared_ptr<Stepper> stepper) {
                  return std::make_unique<Tracker>(std::move(equation),
                                                   std::move(stepper));

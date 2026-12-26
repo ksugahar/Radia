@@ -27,24 +27,6 @@ execute_process(
 )
 message("Python site-packages: ${PYTHON_SITE_PACKAGES}")
 
-# Resolve pybind11 from the selected Python interpreter. A venv created with
-# --system-site-packages may import pybind11 from its base installation even
-# though sysconfig's purelib points at the venv itself.
-if(NOT pybind11_DIR)
-	execute_process(
-		COMMAND ${Python3_EXECUTABLE} -c "import pybind11; print(pybind11.get_cmake_dir())"
-		OUTPUT_VARIABLE pybind11_DIR
-		OUTPUT_STRIP_TRAILING_WHITESPACE
-		RESULT_VARIABLE _PYBIND11_DIR_RESULT
-	)
-	if(NOT _PYBIND11_DIR_RESULT EQUAL 0 OR NOT EXISTS "${pybind11_DIR}/pybind11Config.cmake")
-		message(FATAL_ERROR "pybind11 CMake package is unavailable to ${Python3_EXECUTABLE}")
-	endif()
-endif()
-
-message("Finding pybind11...")
-find_package(pybind11 REQUIRED)
-
 if(RADIA_BUILD_MATLAB_MEX)
     include("${PROJECT_SOURCE_DIR}/packages/radia-simulink/native/cpu_mex/wheel_configs.cmake")
 endif()
@@ -150,16 +132,7 @@ if(RADIA_BUILD_MATLAB_MEX AND RADIA_MATLAB_CUDA)
   endforeach()
 endif()
 
-# Compute the netgen include dir explicitly.  ngsolve 2606 ships a
-# bundled pybind11 (e.g. 3.1.0a0 alpha) under
-# `<site-packages>/netgen/include/pybind11/`; the system pybind11 from
-# PyPI is 3.0.2 stable — their internals layouts differ.  Building
-# `_radia_pybind.pyd` against system pybind11 then loading under
-# ngsolve 2606 produces `unknown base type "ngfem::CoefficientFunction"`
-# because the type registries are not shared across pybind11 versions.
-# We need to put the netgen include dir AHEAD of pybind11's system
-# include so `#include <pybind11/pybind11.h>` resolves to ngsolve's
-# bundled headers.
+# Resolve the released Netgen headers for the selected SDK.
 if(RADIA_BUILD_MATLAB_MEX)
     set(NGSOLVE_BUNDLED_INC "${PYTHON_SITE_PACKAGES}/netgen/include")
     set(NGSOLVE_COMPAT_INC "${NGSOLVE_BUNDLED_INC}/include")
@@ -171,17 +144,11 @@ else()
     )
     set(NGSOLVE_BUNDLED_INC "${_NETGEN_PKG_DIR}/include")
     set(NGSOLVE_COMPAT_INC "${NGSOLVE_BUNDLED_INC}/include")
-    # Linux wheel layout: the bundled headers (and pybind11) live in
-    # <site-packages>/include/netgen instead of <site-packages>/netgen/include.
-    if(NOT WIN32 AND NOT EXISTS "${NGSOLVE_BUNDLED_INC}/pybind11/pybind11.h"
-            AND EXISTS "${PYTHON_SITE_PACKAGES}/include/netgen/pybind11/pybind11.h")
+    # Linux wheels may install the SDK headers alongside the Python package.
+    if(NOT WIN32 AND NOT EXISTS "${NGSOLVE_BUNDLED_INC}/core/python_ngcore.hpp"
+            AND EXISTS "${PYTHON_SITE_PACKAGES}/include/netgen/core/python_ngcore.hpp")
         set(NGSOLVE_BUNDLED_INC "${PYTHON_SITE_PACKAGES}/include/netgen")
         set(NGSOLVE_COMPAT_INC "${NGSOLVE_BUNDLED_INC}/include")
-    endif()
-    if(EXISTS "${NGSOLVE_BUNDLED_INC}/pybind11/pybind11.h")
-        message(STATUS "ngsolve bundled pybind11: ${NGSOLVE_BUNDLED_INC}/pybind11")
-    else()
-        message(WARNING "ngsolve bundled pybind11 NOT FOUND at ${NGSOLVE_BUNDLED_INC}/pybind11 -- ABI mismatch with system pybind11 likely")
     endif()
 endif()
 
@@ -709,6 +676,10 @@ endif()
 
 # Parallelization: NGSolve TaskManager (via ngstd)
 target_link_libraries(peec_matrices PRIVATE ngstd)
+if(WIN32)
+    find_package(Python3 3.12 REQUIRED COMPONENTS Development.SABIModule)
+    target_link_libraries(peec_matrices PRIVATE Python3::SABIModule)
+endif()
 target_include_directories(peec_matrices BEFORE PRIVATE ${NGSOLVE_BUNDLED_INC} ${NGSOLVE_COMPAT_INC} ${Netgen_INCLUDE_DIRS} ${NGSolve_INCLUDE_DIRS})
 
 # Compiler-specific flags
@@ -764,9 +735,8 @@ endif()
 message(STATUS "peec_matrices module configured")
 
 # ========================================
-# Radia pybind11 Module (_radia_pybind.pyd)
+# Radia nanobind module (_radia_pybind.pyd)
 # ========================================
-# pybind11 bindings following NGSolve patterns
 # This is the sole Python binding (radpy_pyapi.cpp removed 2026-01)
 
 set(RADIA_PYBIND_SOURCES
@@ -792,7 +762,11 @@ set_target_properties(radia_core PROPERTIES
 	C_VISIBILITY_PRESET hidden
 	CXX_VISIBILITY_PRESET hidden
 )
-pybind11_add_module(_radia_pybind ${RADIA_PYBIND_SOURCES})
+add_library(_radia_pybind MODULE ${RADIA_PYBIND_SOURCES})
+if(WIN32)
+    find_package(Python3 3.12 REQUIRED COMPONENTS Development.SABIModule)
+    target_link_libraries(_radia_pybind PRIVATE Python3::SABIModule)
+endif()
 if(RADIA_BUILD_MATLAB_MEX AND NOT NGSOLVE_USE_PYTHON)
     set(RADIA_MATLAB_PYBIND_HEADERS "" CACHE PATH "Isolated pybind11 headers matching the oracle wheel")
     if(NOT EXISTS "${RADIA_MATLAB_PYBIND_HEADERS}/pybind11/pybind11.h"
@@ -857,16 +831,7 @@ endif()
 
 # NGSolve integration: TaskManager (ngstd) + CoefficientFunction (ngfem, ngcomp)
 target_link_libraries(radia_core PUBLIC ngstd ngfem ngcomp ngbla)
-# Use BEFORE so the bundled pybind11 (in netgen/include/pybind11/) is
-# found ahead of the system pybind11.  ngsolve 2606 ships pybind11
-# 3.1.0a0 (not on PyPI; only 3.0.x is) and pybind11's `internals` type
-# registry has a different layout between 3.0.x and 3.1.0a0 — building
-# `_radia_pybind` against system pybind11 3.0.2 then loading under
-# ngsolve 2606 fails with `generic_type: type "RadiaField" referenced
-# unknown base type "ngfem::CoefficientFunction"`.  Putting the netgen
-# include dir BEFORE the system pybind11 path makes
-# `#include <pybind11/pybind11.h>` resolve to ngsolve's bundled
-# 3.1.0a0 headers, which matches ngsolve's compiled-in pybind11.
+# Prefer headers from the selected NGSolve SDK.
 target_include_directories(_radia_pybind BEFORE PRIVATE
     ${NGSOLVE_BUNDLED_INC}
     ${NGSOLVE_COMPAT_INC}
@@ -924,7 +889,7 @@ add_custom_command(TARGET _radia_pybind POST_BUILD
 	COMMENT "Copying _radia_pybind${RADIA_PYMOD_SUFFIX} to src/radia"
 )
 
-message(STATUS "_radia_pybind module configured (pybind11 bindings)")
+message(STATUS "_radia_pybind module configured (nanobind bindings)")
 
 # ========================================
 # ams module (NGSolve preconditioners + Krylov solvers)
@@ -949,8 +914,6 @@ target_include_directories(ams PRIVATE
 	${RADIA_AMS_DIR}/include
 )
 
-# pybind11 ABI fix (same rationale as _radia_pybind line ~575): force
-# ngsolve's bundled pybind11 headers ahead of system pybind11.
 if(WIN32)
     find_package(Python3 3.12 REQUIRED COMPONENTS Development.SABIModule)
     target_link_libraries(ams PRIVATE Python3::SABIModule)

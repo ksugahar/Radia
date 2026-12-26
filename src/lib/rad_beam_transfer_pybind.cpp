@@ -3,8 +3,11 @@
 #include "rad_beam_ngsolve.h"
 #include "rad_beam_transfer.h"
 
-#include <pybind11/numpy.h>
-#include <pybind11/stl.h>
+#include "rad_nanobind_array.h"
+
+#include <python_comp.hpp>
+#include <nanobind/stl/string.h>
+#include <nanobind/stl/vector.h>
 
 #include <algorithm>
 #include <cstdint>
@@ -13,12 +16,11 @@
 #include <string>
 #include <vector>
 
-namespace py = pybind11;
+namespace py = nanobind;
 
 namespace {
 
-using F64Array = py::array_t<double, py::array::c_style |
-                                     py::array::forcecast>;
+using F64Array = radia::ConstNumpyArray<double>;
 
 radia::beam::GridFunctionMagneticInput GridFunctionMagneticInput(
         const std::string& value) {
@@ -39,14 +41,14 @@ const char* GridFunctionMagneticInputName(
         : "magnetic_flux_density";
 }
 
-void RequireShape(const py::buffer_info& buffer,
-                  const std::vector<py::ssize_t>& expected,
+void RequireShape(const F64Array& buffer,
+                  const std::vector<Py_ssize_t>& expected,
                   const char* name) {
-    if (buffer.ndim != static_cast<py::ssize_t>(expected.size()))
+    if (buffer.ndim() != static_cast<Py_ssize_t>(expected.size()))
         throw std::invalid_argument(std::string(name) +
                                     " has the wrong number of dimensions");
-    for (py::ssize_t axis = 0; axis < buffer.ndim; ++axis) {
-        if (buffer.shape[axis] != expected[static_cast<std::size_t>(axis)])
+    for (Py_ssize_t axis = 0; axis < buffer.ndim(); ++axis) {
+        if (buffer.shape(axis) != expected[static_cast<std::size_t>(axis)])
             throw std::invalid_argument(std::string(name) +
                                         " has the wrong shape");
     }
@@ -62,11 +64,11 @@ std::vector<radia::beam::DynamicsSegment6> ReadSegments(
         const F64Array& lengths, const F64Array& a,
         const py::object& f2_object, const py::object& f3_object,
         const py::object& names_object) {
-    const auto lengths_buffer = lengths.request();
-    if (lengths_buffer.ndim != 1 || lengths_buffer.shape[0] <= 0)
+    const auto lengths_buffer = lengths;
+    if (lengths_buffer.ndim() != 1 || lengths_buffer.shape(0) <= 0)
         throw std::invalid_argument("lengths must have shape (n_segment,)");
-    const py::ssize_t count = lengths_buffer.shape[0];
-    const auto a_buffer = a.request();
+    const Py_ssize_t count = lengths_buffer.shape(0);
+    const auto a_buffer = a;
     RequireShape(a_buffer, {count, 6, 6}, "A");
 
     F64Array f2;
@@ -74,36 +76,32 @@ std::vector<radia::beam::DynamicsSegment6> ReadSegments(
     const double* f2_data = nullptr;
     const double* f3_data = nullptr;
     if (!f2_object.is_none()) {
-        f2 = F64Array::ensure(f2_object);
-        if (!f2)
-            throw std::invalid_argument("F2 must be a real C-contiguous array");
-        const auto buffer = f2.request();
+        f2 = radia::ContiguousNumpyInput<double>(f2_object);
+        const auto buffer = f2;
         RequireShape(buffer, {count, 6, 6, 6}, "F2");
-        f2_data = static_cast<const double*>(buffer.ptr);
+        f2_data = buffer.data();
     }
     if (!f3_object.is_none()) {
-        f3 = F64Array::ensure(f3_object);
-        if (!f3)
-            throw std::invalid_argument("F3 must be a real C-contiguous array");
-        const auto buffer = f3.request();
+        f3 = radia::ContiguousNumpyInput<double>(f3_object);
+        const auto buffer = f3;
         RequireShape(buffer, {count, 6, 6, 6, 6}, "F3");
-        f3_data = static_cast<const double*>(buffer.ptr);
+        f3_data = buffer.data();
     }
 
     std::vector<std::string> names(static_cast<std::size_t>(count));
     if (!names_object.is_none()) {
-        names = names_object.cast<std::vector<std::string>>();
+        names = py::cast<std::vector<std::string>>(names_object);
         if (names.size() != static_cast<std::size_t>(count))
             throw std::invalid_argument(
                 "names must contain one string per segment");
     }
 
     const double* length_data =
-        static_cast<const double*>(lengths_buffer.ptr);
-    const double* a_data = static_cast<const double*>(a_buffer.ptr);
+        lengths_buffer.data();
+    const double* a_data = a_buffer.data();
     std::vector<radia::beam::DynamicsSegment6> segments(
         static_cast<std::size_t>(count));
-    for (py::ssize_t index = 0; index < count; ++index) {
+    for (Py_ssize_t index = 0; index < count; ++index) {
         auto& segment = segments[static_cast<std::size_t>(index)];
         segment.length_m = length_data[index];
         segment.name = names[static_cast<std::size_t>(index)];
@@ -117,26 +115,30 @@ std::vector<radia::beam::DynamicsSegment6> ReadSegments(
 }
 
 template <typename Value>
-py::array_t<double> ValueArray(const Value& value,
-                               const std::vector<py::ssize_t>& shape) {
-    py::array_t<double> output(shape);
+ngcore::NumpyArray<double> ValueArray(const Value& value,
+                               const std::vector<Py_ssize_t>& shape) {
+    ngcore::NumpyArray<double> output(shape);
+    if (output.size() != value.values.size())
+        throw std::logic_error("beam output shape does not match value size");
     std::memcpy(output.mutable_data(), value.values.data(),
                 value.values.size() * sizeof(double));
     return output;
 }
 
 template <typename Value, typename Selector>
-py::array_t<double> StackValues(std::size_t count,
-                                const std::vector<py::ssize_t>& item_shape,
+ngcore::NumpyArray<double> StackValues(std::size_t count,
+                                const std::vector<Py_ssize_t>& item_shape,
                                 Selector selector) {
-    std::vector<py::ssize_t> shape;
+    std::vector<Py_ssize_t> shape;
     shape.reserve(item_shape.size() + 1);
-    shape.push_back(static_cast<py::ssize_t>(count));
+    shape.push_back(static_cast<Py_ssize_t>(count));
     shape.insert(shape.end(), item_shape.begin(), item_shape.end());
-    py::array_t<double> output(shape);
+    ngcore::NumpyArray<double> output(shape);
     double* destination = output.mutable_data();
     for (std::size_t index = 0; index < count; ++index) {
         const Value& value = selector(index);
+        if (output.size() / count != value.values.size())
+            throw std::logic_error("beam output shape does not match stacked value size");
         std::memcpy(destination + index * value.values.size(),
                     value.values.data(), value.values.size() * sizeof(double));
     }
@@ -156,7 +158,7 @@ py::dict ReportDictionary(const radia::beam::VariationalReport6& report) {
     output["T"] = ValueArray(report.endpoint_map.t, {6, 6, 6});
     output["U"] = ValueArray(report.endpoint_map.u, {6, 6, 6, 6});
 
-    py::array_t<double> station_s(report.stations.size());
+    ngcore::NumpyArray<double> station_s(report.stations.size());
     for (std::size_t index = 0; index < report.stations.size(); ++index)
         station_s.mutable_data()[index] = report.stations[index].path_length_m;
     output["station_s_m"] = std::move(station_s);
@@ -182,15 +184,15 @@ py::dict ReportDictionary(const radia::beam::VariationalReport6& report) {
         });
 
     py::list region_names;
-    py::array_t<double> region_bounds(
-        {static_cast<py::ssize_t>(report.regions.size()),
-         static_cast<py::ssize_t>(2)});
-    auto bounds = region_bounds.mutable_unchecked<2>();
+    ngcore::NumpyArray<double> region_bounds(
+        {static_cast<Py_ssize_t>(report.regions.size()),
+         static_cast<Py_ssize_t>(2)});
+    auto& bounds = region_bounds.mutable_unchecked<2>();
     for (std::size_t index = 0; index < report.regions.size(); ++index) {
         region_names.append(report.regions[index].name);
-        bounds(static_cast<py::ssize_t>(index), 0) =
+        bounds(static_cast<Py_ssize_t>(index), 0) =
             report.regions[index].s_begin_m;
-        bounds(static_cast<py::ssize_t>(index), 1) =
+        bounds(static_cast<Py_ssize_t>(index), 1) =
             report.regions[index].s_end_m;
     }
     output["region_names"] = std::move(region_names);
@@ -212,15 +214,15 @@ py::dict ReportDictionary(const radia::beam::VariationalReport6& report) {
                 return report.regions[index].u_local_cascade_at_end;
             });
 
-    py::array_t<std::int64_t> pair_indices(
-        {static_cast<py::ssize_t>(report.region_pairs.size()),
-         static_cast<py::ssize_t>(2)});
-    auto pairs = pair_indices.mutable_unchecked<2>();
+    ngcore::NumpyArray<std::int64_t> pair_indices(
+        {static_cast<Py_ssize_t>(report.region_pairs.size()),
+         static_cast<Py_ssize_t>(2)});
+    auto& pairs = pair_indices.mutable_unchecked<2>();
     for (std::size_t index = 0; index < report.region_pairs.size(); ++index) {
-        pairs(static_cast<py::ssize_t>(index), 0) =
+        pairs(static_cast<Py_ssize_t>(index), 0) =
             static_cast<std::int64_t>(
                 report.region_pairs[index].upstream_region);
-        pairs(static_cast<py::ssize_t>(index), 1) =
+        pairs(static_cast<Py_ssize_t>(index), 1) =
             static_cast<std::int64_t>(
                 report.region_pairs[index].downstream_region);
     }
@@ -249,14 +251,14 @@ py::dict ReportDictionary(const radia::beam::VariationalReport6& report) {
 }
 
 std::vector<radia::beam::Vector3> Vector3Rows(
-        const F64Array& values, py::ssize_t count, const char* name) {
-    const auto buffer = values.request();
+        const F64Array& values, Py_ssize_t count, const char* name) {
+    const auto buffer = values;
     RequireShape(buffer, {count, 3}, name);
-    const double* data = static_cast<const double*>(buffer.ptr);
+    const double* data = buffer.data();
     std::vector<radia::beam::Vector3> output(
         static_cast<std::size_t>(count));
-    for (py::ssize_t row = 0; row < count; ++row)
-        for (py::ssize_t component = 0; component < 3; ++component)
+    for (Py_ssize_t row = 0; row < count; ++row)
+        for (Py_ssize_t component = 0; component < 3; ++component)
             output[static_cast<std::size_t>(row)][
                 static_cast<std::size_t>(component)] =
                 data[row * 3 + component];
@@ -298,51 +300,51 @@ py::dict GridFunctionReportDictionary(
     output["frame_holonomy_correction_rad"] =
         report.frame_holonomy_correction_rad;
 
-    const py::ssize_t count = static_cast<py::ssize_t>(
+    const Py_ssize_t count = static_cast<Py_ssize_t>(
         report.linearizations.size());
-    py::array_t<double> positions(
-        std::vector<py::ssize_t>{count, 3});
-    py::array_t<double> horizontal(
-        std::vector<py::ssize_t>{count, 3});
-    py::array_t<double> vertical(
-        std::vector<py::ssize_t>{count, 3});
-    py::array_t<double> tangent(
-        std::vector<py::ssize_t>{count, 3});
-    py::array_t<double> center_field(
-        std::vector<py::ssize_t>{count, 3});
-    py::array_t<double> fitted_center_field(
-        std::vector<py::ssize_t>{count, 3});
-    py::array_t<double> gradients(
-        std::vector<py::ssize_t>{count, 3, 2});
-    py::array_t<double> raw_positions(
-        std::vector<py::ssize_t>{count, 9, 3});
-    py::array_t<double> raw_fields(
-        std::vector<py::ssize_t>{count, 9, 3});
-    py::array_t<double> curvature(count);
-    py::array_t<double> normal_gradient(count);
-    py::array_t<double> skew_gradient(count);
-    py::array_t<double> divergence(count);
-    py::array_t<double> curl_mismatch(count);
-    py::array_t<double> center_bias(count);
-    py::array_t<double> rms_residual(count);
-    py::array_t<double> maximum_residual(count);
-    py::array_t<std::int64_t> fit_rank(count);
-    py::array_t<double> fit_condition(count);
-    const py::ssize_t multipole_columns = static_cast<py::ssize_t>(
+    ngcore::NumpyArray<double> positions(
+        std::vector<Py_ssize_t>{count, 3});
+    ngcore::NumpyArray<double> horizontal(
+        std::vector<Py_ssize_t>{count, 3});
+    ngcore::NumpyArray<double> vertical(
+        std::vector<Py_ssize_t>{count, 3});
+    ngcore::NumpyArray<double> tangent(
+        std::vector<Py_ssize_t>{count, 3});
+    ngcore::NumpyArray<double> center_field(
+        std::vector<Py_ssize_t>{count, 3});
+    ngcore::NumpyArray<double> fitted_center_field(
+        std::vector<Py_ssize_t>{count, 3});
+    ngcore::NumpyArray<double> gradients(
+        std::vector<Py_ssize_t>{count, 3, 2});
+    ngcore::NumpyArray<double> raw_positions(
+        std::vector<Py_ssize_t>{count, 9, 3});
+    ngcore::NumpyArray<double> raw_fields(
+        std::vector<Py_ssize_t>{count, 9, 3});
+    ngcore::NumpyArray<double> curvature(count);
+    ngcore::NumpyArray<double> normal_gradient(count);
+    ngcore::NumpyArray<double> skew_gradient(count);
+    ngcore::NumpyArray<double> divergence(count);
+    ngcore::NumpyArray<double> curl_mismatch(count);
+    ngcore::NumpyArray<double> center_bias(count);
+    ngcore::NumpyArray<double> rms_residual(count);
+    ngcore::NumpyArray<double> maximum_residual(count);
+    ngcore::NumpyArray<std::int64_t> fit_rank(count);
+    ngcore::NumpyArray<double> fit_condition(count);
+    const Py_ssize_t multipole_columns = static_cast<Py_ssize_t>(
         report.multipole_order + 1);
-    py::array_t<double> normal_multipoles(
-        std::vector<py::ssize_t>{count, multipole_columns});
-    py::array_t<double> skew_multipoles(
-        std::vector<py::ssize_t>{count, multipole_columns});
-    py::array_t<double> multipole_rms_residual(count);
-    py::array_t<double> multipole_maximum_residual(count);
-    py::array_t<std::int64_t> multipole_fit_rank(count);
-    py::array_t<double> multipole_fit_condition(count);
+    ngcore::NumpyArray<double> normal_multipoles(
+        std::vector<Py_ssize_t>{count, multipole_columns});
+    ngcore::NumpyArray<double> skew_multipoles(
+        std::vector<Py_ssize_t>{count, multipole_columns});
+    ngcore::NumpyArray<double> multipole_rms_residual(count);
+    ngcore::NumpyArray<double> multipole_maximum_residual(count);
+    ngcore::NumpyArray<std::int64_t> multipole_fit_rank(count);
+    ngcore::NumpyArray<double> multipole_fit_condition(count);
 
-    for (py::ssize_t index = 0; index < count; ++index) {
+    for (Py_ssize_t index = 0; index < count; ++index) {
         const auto& value = report.linearizations[
             static_cast<std::size_t>(index)];
-        for (py::ssize_t component = 0; component < 3; ++component) {
+        for (Py_ssize_t component = 0; component < 3; ++component) {
             positions.mutable_data()[index * 3 + component] =
                 value.reference_position_m[component];
             horizontal.mutable_data()[index * 3 + component] =
@@ -355,14 +357,14 @@ py::dict GridFunctionReportDictionary(
                 value.center_field_local_t[component];
             fitted_center_field.mutable_data()[index * 3 + component] =
                 value.fitted_center_field_local_t[component];
-            for (py::ssize_t derivative = 0; derivative < 2; ++derivative)
+            for (Py_ssize_t derivative = 0; derivative < 2; ++derivative)
                 gradients.mutable_data()[
                     (index * 3 + component) * 2 + derivative] =
                     value.field_gradient_local_t_per_m[
                         component * 2 + derivative];
         }
-        for (py::ssize_t sample = 0; sample < 9; ++sample)
-            for (py::ssize_t component = 0; component < 3; ++component) {
+        for (Py_ssize_t sample = 0; sample < 9; ++sample)
+            for (Py_ssize_t component = 0; component < 3; ++component) {
                 raw_positions.mutable_data()[
                     (index * 9 + sample) * 3 + component] =
                     value.sample_positions_m[sample * 3 + component];
@@ -386,7 +388,7 @@ py::dict GridFunctionReportDictionary(
             value.fit_rank);
         fit_condition.mutable_data()[index] =
             value.scaled_design_condition;
-        for (py::ssize_t order = 0; order < multipole_columns; ++order) {
+        for (Py_ssize_t order = 0; order < multipole_columns; ++order) {
             normal_multipoles.mutable_data()[
                 index * multipole_columns + order] =
                 value.multipoles.normal_t_per_m_power[
@@ -465,12 +467,12 @@ py::dict GridFunctionReportDictionary(
 
 void ExportBeamTransfer(py::module_& module) {
     py::class_<radia::beam::NGSolveGridFunctionField,
-               radia::beam::Field,
-               std::shared_ptr<radia::beam::NGSolveGridFunctionField>>(
+               radia::beam::Field>(
         module, "BeamNGSolveGridFunctionField")
-        .def(py::init([](
+        .def(py::new_([](
                 std::shared_ptr<ngcomp::GridFunction> field,
                 const std::string& field_representation) {
+            if (!field) throw py::type_error("grid_function must be a GridFunction");
             return std::make_shared<
                 radia::beam::NGSolveGridFunctionField>(
                     std::move(field),
@@ -480,23 +482,24 @@ void ExportBeamTransfer(py::module_& module) {
 
     module.def(
         "_beam_canonical_hamiltonian_jet",
-        [](F64Array coefficients, double magnetic_rigidity_t_m,
+        [](py::object coefficients_input, double magnetic_rigidity_t_m,
            double curvature_sign,
            double reference_beta, py::object reference_curvature) {
-            const auto buffer = coefficients.request();
-            if (buffer.ndim != 1 ||
-                (buffer.shape[0] != 7 && buffer.shape[0] != 9))
+            const auto coefficients = radia::ContiguousNumpyInput<double>(coefficients_input);
+            const auto buffer = coefficients;
+            if (buffer.ndim() != 1 ||
+                (buffer.shape(0) != 7 && buffer.shape(0) != 9))
                 throw std::invalid_argument(
                     "coefficients must have shape (7,) or (9,)");
-            const double* values = static_cast<const double*>(buffer.ptr);
+            const double* values = buffer.data();
             radia::beam::TransverseMagneticMultipoleExpansion expansion;
-            expansion.order = buffer.shape[0] == 9 ? 4 : 3;
+            expansion.order = buffer.shape(0) == 9 ? 4 : 3;
             expansion.normal_t_per_m_power = {
                 values[0], values[1], values[3], values[5],
-                buffer.shape[0] == 9 ? values[7] : 0.0};
+                buffer.shape(0) == 9 ? values[7] : 0.0};
             expansion.skew_t_per_m_power = {
                 0.0, values[2], values[4], values[6],
-                buffer.shape[0] == 9 ? values[8] : 0.0};
+                buffer.shape(0) == 9 ? values[8] : 0.0};
             std::optional<double> reference_curvature_per_m;
             if (!reference_curvature.is_none())
                 reference_curvature_per_m =
@@ -538,7 +541,7 @@ void ExportBeamTransfer(py::module_& module) {
         py::arg("coefficients"), py::arg("magnetic_rigidity_t_m"),
         py::arg("curvature_sign") = 1.0,
         py::arg("reference_beta") = 1.0,
-        py::arg("reference_curvature_per_m") = py::none(),
+        py::arg("reference_curvature_per_m").none() = py::none(),
         R"pbdoc(
 Build the native fifth-degree canonical body-multipole Hamiltonian jet.
 
@@ -551,10 +554,12 @@ field curvature q*B0/(B rho); omitting it retains the legacy equality.
 
     module.def(
         "_beam_variational_map",
-        [](F64Array lengths, F64Array a, py::object f2, py::object f3,
+        [](py::object lengths_input, py::object a_input, py::object f2, py::object f3,
            py::object names, unsigned maximum_order, double maximum_step_m,
            std::size_t maximum_steps, std::size_t maximum_region_pairs,
            double input_symmetry_tolerance) {
+            const auto lengths = radia::ContiguousNumpyInput<double>(lengths_input);
+            const auto a = radia::ContiguousNumpyInput<double>(a_input);
             auto segments = ReadSegments(lengths, a, f2, f3, names);
             radia::beam::VariationalOptions options;
             options.maximum_order = maximum_order;
@@ -571,9 +576,9 @@ field curvature q*B0/(B rho); omitting it retains the legacy equality.
             return ReportDictionary(report);
         },
         py::arg("lengths_m"), py::arg("A_per_m"),
-        py::arg("F2_per_m") = py::none(),
-        py::arg("F3_per_m") = py::none(),
-        py::arg("names") = py::none(), py::arg("maximum_order") = 3,
+        py::arg("F2_per_m").none() = py::none(),
+        py::arg("F3_per_m").none() = py::none(),
+        py::arg("names").none() = py::none(), py::arg("maximum_order") = 3,
         py::arg("maximum_step_m") = 1.0e-3,
         py::arg("maximum_steps") = 1000000,
         py::arg("maximum_region_pairs") = 100000,
@@ -590,40 +595,43 @@ u_out = R*u + 1/2*T[u,u] + 1/6*U[u,u,u].
 
     module.def(
         "_beam_grid_function_linear_map",
-        [](py::object field_object, F64Array lengths,
-           F64Array reference_positions, F64Array reference_tangents,
-           double magnetic_rigidity_t_m, F64Array initial_horizontal,
+        [](py::object field_object, py::object lengths_input,
+           py::object reference_positions_input, py::object reference_tangents_input,
+           double magnetic_rigidity_t_m, py::object initial_horizontal_input,
            double sample_radius_m, py::object names_object,
            double curvature_sign, bool periodic_frame,
            double maximum_step_m, std::size_t maximum_steps,
            const std::string& field_representation) {
-            const auto lengths_buffer = lengths.request();
-            if (lengths_buffer.ndim != 1 || lengths_buffer.shape[0] <= 0)
+            const auto lengths = radia::ContiguousNumpyInput<double>(lengths_input);
+            const auto reference_positions = radia::ContiguousNumpyInput<double>(reference_positions_input);
+            const auto reference_tangents = radia::ContiguousNumpyInput<double>(reference_tangents_input);
+            const auto initial_horizontal = radia::ContiguousNumpyInput<double>(initial_horizontal_input);
+            const auto lengths_buffer = lengths;
+            if (lengths_buffer.ndim() != 1 || lengths_buffer.shape(0) <= 0)
                 throw std::invalid_argument(
                     "lengths_m must have shape (n_segment,)");
-            const py::ssize_t count = lengths_buffer.shape[0];
-            const double* length_data = static_cast<const double*>(
-                lengths_buffer.ptr);
+            const Py_ssize_t count = lengths_buffer.shape(0);
+            const double* length_data = lengths_buffer.data();
             std::vector<double> segment_lengths(
                 length_data, length_data + count);
             auto positions = Vector3Rows(
                 reference_positions, count, "reference_positions_m");
             auto tangents = Vector3Rows(
                 reference_tangents, count, "reference_tangents");
-            const auto horizontal_buffer = initial_horizontal.request();
+            const auto horizontal_buffer = initial_horizontal;
             RequireShape(horizontal_buffer, {3}, "initial_horizontal");
-            const double* horizontal_data = static_cast<const double*>(
-                horizontal_buffer.ptr);
+            const double* horizontal_data = horizontal_buffer.data();
 
             std::vector<std::string> names;
             if (!names_object.is_none()) {
-                names = names_object.cast<std::vector<std::string>>();
+                names = py::cast<std::vector<std::string>>(names_object);
                 if (names.size() != static_cast<std::size_t>(count))
                     throw std::invalid_argument(
                         "names must contain one string per segment");
             }
-            auto field = field_object.cast<
-                std::shared_ptr<ngcomp::GridFunction>>();
+            std::shared_ptr<ngcomp::GridFunction> field;
+            if (!py::try_cast(field_object, field, false) || !field)
+                throw py::type_error("field must be a GridFunction");
             radia::beam::GridFunctionLinearizationOptions options;
             options.magnetic_rigidity_t_m = magnetic_rigidity_t_m;
             options.sample_radius_m = sample_radius_m;
@@ -651,7 +659,7 @@ u_out = R*u + 1/2*T[u,u] + 1/6*U[u,u,u].
         py::arg("magnetic_rigidity_t_m"),
         py::arg("initial_horizontal"),
         py::arg("sample_radius_m") = 1.0e-3,
-        py::arg("names") = py::none(),
+        py::arg("names").none() = py::none(),
         py::arg("curvature_sign") = 1.0,
         py::arg("periodic_frame") = false,
         py::arg("maximum_step_m") = 1.0e-3,
@@ -668,41 +676,44 @@ six-dimensional R map without constructing a regular-grid field map.
 
     module.def(
         "_beam_grid_function_multipole_map",
-        [](py::object field_object, F64Array lengths,
-           F64Array reference_positions, F64Array reference_tangents,
-           double magnetic_rigidity_t_m, F64Array initial_horizontal,
+        [](py::object field_object, py::object lengths_input,
+           py::object reference_positions_input, py::object reference_tangents_input,
+           double magnetic_rigidity_t_m, py::object initial_horizontal_input,
            double sample_radius_m, py::object names_object,
            double curvature_sign,
            unsigned multipole_order, unsigned maximum_map_order,
            bool periodic_frame, double maximum_step_m,
            std::size_t maximum_steps,
            const std::string& field_representation) {
-            const auto lengths_buffer = lengths.request();
-            if (lengths_buffer.ndim != 1 || lengths_buffer.shape[0] <= 0)
+            const auto lengths = radia::ContiguousNumpyInput<double>(lengths_input);
+            const auto reference_positions = radia::ContiguousNumpyInput<double>(reference_positions_input);
+            const auto reference_tangents = radia::ContiguousNumpyInput<double>(reference_tangents_input);
+            const auto initial_horizontal = radia::ContiguousNumpyInput<double>(initial_horizontal_input);
+            const auto lengths_buffer = lengths;
+            if (lengths_buffer.ndim() != 1 || lengths_buffer.shape(0) <= 0)
                 throw std::invalid_argument(
                     "lengths_m must have shape (n_segment,)");
-            const py::ssize_t count = lengths_buffer.shape[0];
-            const double* length_data = static_cast<const double*>(
-                lengths_buffer.ptr);
+            const Py_ssize_t count = lengths_buffer.shape(0);
+            const double* length_data = lengths_buffer.data();
             std::vector<double> segment_lengths(
                 length_data, length_data + count);
             auto positions = Vector3Rows(
                 reference_positions, count, "reference_positions_m");
             auto tangents = Vector3Rows(
                 reference_tangents, count, "reference_tangents");
-            const auto horizontal_buffer = initial_horizontal.request();
+            const auto horizontal_buffer = initial_horizontal;
             RequireShape(horizontal_buffer, {3}, "initial_horizontal");
-            const double* horizontal_data = static_cast<const double*>(
-                horizontal_buffer.ptr);
+            const double* horizontal_data = horizontal_buffer.data();
             std::vector<std::string> names;
             if (!names_object.is_none()) {
-                names = names_object.cast<std::vector<std::string>>();
+                names = py::cast<std::vector<std::string>>(names_object);
                 if (names.size() != static_cast<std::size_t>(count))
                     throw std::invalid_argument(
                         "names must contain one string per segment");
             }
-            auto field = field_object.cast<
-                std::shared_ptr<ngcomp::GridFunction>>();
+            std::shared_ptr<ngcomp::GridFunction> field;
+            if (!py::try_cast(field_object, field, false) || !field)
+                throw py::type_error("field must be a GridFunction");
             radia::beam::GridFunctionLinearizationOptions options;
             options.magnetic_rigidity_t_m = magnetic_rigidity_t_m;
             options.sample_radius_m = sample_radius_m;
@@ -732,7 +743,7 @@ six-dimensional R map without constructing a regular-grid field map.
         py::arg("magnetic_rigidity_t_m"),
         py::arg("initial_horizontal"),
         py::arg("sample_radius_m") = 1.0e-3,
-        py::arg("names") = py::none(),
+        py::arg("names").none() = py::none(),
         py::arg("curvature_sign") = 1.0,
         py::arg("multipole_order") = 3,
         py::arg("maximum_map_order") = 3,

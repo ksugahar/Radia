@@ -1,8 +1,8 @@
 /**
  * @file radia_pybind.cpp
- * @brief Radia Python bindings using pybind11 (NGSolve-style)
+ * @brief Radia Python bindings using nanobind (NGSolve-style)
  *
- * This file provides pybind11 bindings for all Radia C API functions.
+ * This file provides nanobind bindings for all Radia C API functions.
  * It is the sole Python binding implementation (legacy radpy_pyapi.cpp removed 2026-01).
  *
  * The module is named _radia_pybind and is imported by src/radia/__init__.py.
@@ -14,6 +14,18 @@
 // NGSolve headers MUST be included FIRST, before Radia headers.
 // Radia's radentry.h defines EXP as __declspec(dllexport) which conflicts
 // with the EXP enum value in NGSolve's evalfunc.hpp.
+#include <python_comp.hpp>
+#include <nanobind/stl/array.h>
+#include <nanobind/stl/complex.h>
+#include <nanobind/stl/function.h>
+#include <nanobind/stl/optional.h>
+#include <nanobind/stl/pair.h>
+#include <nanobind/stl/string.h>
+#include <nanobind/stl/tuple.h>
+#include <nanobind/stl/unique_ptr.h>
+#include <nanobind/stl/vector.h>
+#include "rad_nanobind_array.h"
+
 #include "../core/envelope_stop.hpp"
 #include <fem.hpp>
 #include <comp.hpp>
@@ -28,11 +40,6 @@
 #undef EXP
 #endif
 
-#include <pybind11/pybind11.h>
-#include <pybind11/numpy.h>
-#include <pybind11/stl.h>
-#include <pybind11/functional.h>
-#include <pybind11/complex.h>
 #include "rad_hdiv_lattice_fft.h"
 
 #include <algorithm>
@@ -62,7 +69,7 @@
 #include "rad_hacapk_peec_tet.h"  // HACApK tetrahedral volume PEEC inductance
 
 // HACApK PCA cluster strategy setter/getter (C symbols).
-// Forward-declared at file scope so the lambdas in PYBIND11_MODULE can call them.
+// Forward-declared at file scope so the lambdas in NB_MODULE can call them.
 extern "C" {
     void cHACApK_set_cluster_strategy(int strategy);
     int  cHACApK_get_cluster_strategy(void);
@@ -86,7 +93,7 @@ extern "C" {
 #include "rad_orbit_tracker.h"        // Native 3D reference-orbit tracker
 #include "rad_hacapk_hdiv.h"     // HACApK H-matrix for the HDiv-type VIM demag operator
 #include "rad_ngsolve_field_coefficients.h" // Shared evaluator CoefficientFunctions
-#include "rad_ngsolve_operators.h" // Shared native matrices for pybind11 and MATLAB MEX
+#include "rad_ngsolve_operators.h" // Shared native matrices for nanobind and MATLAB MEX
 #include "rad_ngsolve_radia_field.h" // Shared Radia-backed CoefficientFunction
 #include "rad_planar_charges.h"  // Shared 2D planar exterior field + Maxwell torque
 #include "rad_planar_energy.h"
@@ -100,10 +107,26 @@ extern radTApplication rad;
 void RadiaReleasePythonElement(int key) noexcept;
 extern "C" int RadObjCntCanAdd(int key, const int* members, int count);
 
-namespace py = pybind11;
+namespace py = nanobind;
+
+struct ArrayBuffer {
+    void* ptr;
+    Py_ssize_t size;
+    int ndim;
+    std::vector<Py_ssize_t> shape;
+};
+
+template <typename Array>
+ArrayBuffer DescribeArray(const Array& array) {
+    ArrayBuffer view{const_cast<void*>(static_cast<const void*>(array.data())),
+                     static_cast<Py_ssize_t>(array.size()), static_cast<int>(array.ndim()), {}};
+    for (int axis = 0; axis < view.ndim; ++axis)
+        view.shape.push_back(static_cast<Py_ssize_t>(array.shape(axis)));
+    return view;
+}
 
 #include "rad_near_trace_bindings.h"
-using namespace pybind11::literals;
+using namespace nanobind::literals;
 
 // ============================================================================
 // Helper Functions
@@ -172,42 +195,42 @@ private:
 
 int SourceKey(py::handle object) {
     if (py::isinstance<Object>(object)) {
-        return object.cast<const Object&>().Key();
+        return py::cast<const Object&>(object).Key();
     }
-    return object.cast<int>();
+    return py::cast<int>(object);
 }
 
 int MaterialKey(py::handle material) {
     return py::isinstance<Material>(material)
-        ? material.cast<const Material&>().Key()
-        : material.cast<int>();
+        ? py::cast<const Material&>(material).Key()
+        : py::cast<int>(material);
 }
 
 /**
  * @brief Convert Python list/array to std::vector<double>
  */
 std::vector<double> to_vector(const py::object& obj) {
-    if (py::isinstance<py::array>(obj)) {
-        auto arr = obj.cast<py::array_t<double>>();
-        auto buf = arr.request();
+    if (py::isinstance(obj, py::module_::import_("numpy").attr("ndarray"))) {
+        auto arr = py::cast<ngcore::NumpyArray<double>>(obj);
+        auto buf = DescribeArray(arr);
         double* ptr = static_cast<double*>(buf.ptr);
         return std::vector<double>(ptr, ptr + buf.size);
     } else if (py::isinstance<py::list>(obj)) {
-        return obj.cast<std::vector<double>>();
+        return py::cast<std::vector<double>>(obj);
     } else if (py::isinstance<py::tuple>(obj)) {
-        py::tuple tup = obj.cast<py::tuple>();
+        py::tuple tup = py::cast<py::tuple>(obj);
         std::vector<double> result;
         result.reserve(tup.size());
         for (size_t i = 0; i < tup.size(); i++) {
-            result.push_back(tup[i].cast<double>());
+            result.push_back(py::cast<double>(tup[i]));
         }
         return result;
     }
     throw std::runtime_error("Expected list, tuple, or numpy array");
 }
 
-using F64Array = py::array_t<double, py::array::c_style | py::array::forcecast>;
-using I32Array = py::array_t<int, py::array::c_style | py::array::forcecast>;
+using F64Array = ngcore::NumpyArray<double>;
+using I32Array = ngcore::NumpyArray<int>;
 
 template <typename T>
 struct Array1DView {
@@ -217,9 +240,9 @@ struct Array1DView {
 
 template <typename T>
 Array1DView<T> array_1d_view(
-        py::array_t<T, py::array::c_style | py::array::forcecast> arr,
+        ngcore::NumpyArray<T> arr,
         const char* name) {
-    auto buf = arr.request();
+    auto buf = DescribeArray(arr);
     if (buf.ndim != 1)
         throw std::runtime_error(std::string(name) + " must be a 1D contiguous array");
     return {static_cast<const T*>(buf.ptr), static_cast<std::size_t>(buf.size)};
@@ -227,9 +250,9 @@ Array1DView<T> array_1d_view(
 
 template <typename T>
 std::vector<T> to_1d_vector(
-        py::array_t<T, py::array::c_style | py::array::forcecast> arr,
+        ngcore::NumpyArray<T> arr,
         const char* name) {
-    auto buf = arr.request();
+    auto buf = DescribeArray(arr);
     if (buf.ndim != 1)
         throw std::runtime_error(std::string(name) + " must be a 1D contiguous array");
     const T* ptr = static_cast<const T*>(buf.ptr);
@@ -237,8 +260,8 @@ std::vector<T> to_1d_vector(
 }
 
 template <typename T>
-py::array_t<T> to_numpy_1d(const std::vector<T>& values) {
-    py::array_t<T> out(values.size());
+ngcore::NumpyArray<T> to_numpy_1d(const std::vector<T>& values) {
+    ngcore::NumpyArray<T> out(values.size());
     if (!values.empty())
         std::memcpy(out.mutable_data(), values.data(), values.size() * sizeof(T));
     return out;
@@ -257,7 +280,7 @@ struct ComplexMatrix2D {
 };
 
 Matrix2D to_matrix_2d(F64Array arr, const char* name) {
-    auto buf = arr.request();
+    auto buf = DescribeArray(arr);
     if (buf.ndim != 2)
         throw std::runtime_error(std::string(name) + " must be a 2D contiguous array");
     Matrix2D out;
@@ -269,9 +292,9 @@ Matrix2D to_matrix_2d(F64Array arr, const char* name) {
 }
 
 ComplexMatrix2D to_complex_matrix_2d(
-        py::array_t<std::complex<double>, py::array::c_style | py::array::forcecast> arr,
+        ngcore::NumpyArray<std::complex<double>> arr,
         const char* name) {
-    auto buf = arr.request();
+    auto buf = DescribeArray(arr);
     if (buf.ndim != 2)
         throw std::runtime_error(std::string(name) + " must be a 2D contiguous array");
     ComplexMatrix2D out;
@@ -282,16 +305,16 @@ ComplexMatrix2D to_complex_matrix_2d(
     return out;
 }
 
-py::array_t<double> to_numpy_2d(const std::vector<double>& values, int rows, int cols) {
-    py::array_t<double> out({rows, cols});
+ngcore::NumpyArray<double> to_numpy_2d(const std::vector<double>& values, int rows, int cols) {
+    ngcore::NumpyArray<double> out({rows, cols});
     if (!values.empty())
         std::memcpy(out.mutable_data(), values.data(), values.size() * sizeof(double));
     return out;
 }
 
-py::array_t<std::complex<double>> to_numpy_complex_2d(
+ngcore::NumpyArray<std::complex<double>> to_numpy_complex_2d(
         const std::vector<std::complex<double>>& values, int rows, int cols) {
-    py::array_t<std::complex<double>> out({rows, cols});
+    ngcore::NumpyArray<std::complex<double>> out({rows, cols});
     if (!values.empty())
         std::memcpy(out.mutable_data(), values.data(), values.size() * sizeof(std::complex<double>));
     return out;
@@ -320,7 +343,7 @@ std::shared_ptr<RadHACApKChargeGram> build_charge_gram_released(
 
 py::dict solve_timings_dict(const RadHACApKChargeGram& s) {
     py::dict timings;
-    for (const auto& kv : s.LastSolveTimings()) timings[py::str(kv.first)] = kv.second;
+    for (const auto& kv : s.LastSolveTimings()) timings[py::str(kv.first.data(), kv.first.size())] = kv.second;
     return timings;
 }
 
@@ -375,7 +398,7 @@ std::pair<std::vector<double>, int> to_vertex_array(const py::list& vertices) {
     flat.reserve(nv * 3);
 
     for (const auto& v : vertices) {
-        auto coord = to_vector(v.cast<py::object>());
+        auto coord = to_vector(py::cast<py::object>(v));
         if (coord.size() != 3) {
             throw std::runtime_error("Each vertex must have 3 coordinates");
         }
@@ -472,7 +495,7 @@ static double normalize3(double* v) {
  * @param magnetization Magnetization vector [Mx, My, Mz] in A/m
  * @return Object handle
  */
-int CreateHexahedron(py::list vertices, py::array_t<double> magnetization) {
+int CreateHexahedron(py::list vertices, ngcore::NumpyArray<double> magnetization) {
     if (py::len(vertices) != 8) {
         throw py::value_error("Hexahedron requires exactly 8 vertices");
     }
@@ -551,7 +574,7 @@ int CreateHexahedron(py::list vertices, py::array_t<double> magnetization) {
  * @param magnetization Magnetization vector [Mx, My, Mz] in A/m
  * @return Object handle
  */
-int CreateTetrahedron(py::list vertices, py::array_t<double> magnetization) {
+int CreateTetrahedron(py::list vertices, ngcore::NumpyArray<double> magnetization) {
     if (py::len(vertices) != 4) {
         throw std::runtime_error("Tetrahedron requires exactly 4 vertices");
     }
@@ -608,7 +631,7 @@ int CreateTetrahedron(py::list vertices, py::array_t<double> magnetization) {
  * @param current_density Current density vector [Jx, Jy, Jz] in A/m^2
  * @return Object handle
  */
-int CreateTetrahedronCurrent(py::list vertices, py::array_t<double> current_density) {
+int CreateTetrahedronCurrent(py::list vertices, ngcore::NumpyArray<double> current_density) {
     if (py::len(vertices) != 4) {
         throw std::runtime_error("Tetrahedron current source requires exactly 4 vertices");
     }
@@ -667,7 +690,7 @@ int CreateTetrahedronCurrent(py::list vertices, py::array_t<double> current_dens
  * @param magnetization Magnetization vector [Mx, My, Mz] in A/m
  * @return Object handle
  */
-int CreatePrism(py::list vertices, py::array_t<double> magnetization) {
+int CreatePrism(py::list vertices, ngcore::NumpyArray<double> magnetization) {
     if (py::len(vertices) != 6) {
         throw std::runtime_error("Wedge requires exactly 6 vertices");
     }
@@ -749,7 +772,7 @@ int CreatePrism(py::list vertices, py::array_t<double> magnetization) {
  * @param magnetization Magnetization vector [Mx, My, Mz] in A/m
  * @return Object handle
  */
-int CreatePyramid(py::list vertices, py::array_t<double> magnetization) {
+int CreatePyramid(py::list vertices, ngcore::NumpyArray<double> magnetization) {
     if (py::len(vertices) != 5) {
         throw std::runtime_error("Pyramid requires exactly 5 vertices");
     }
@@ -804,23 +827,23 @@ public:
     const py::tuple& Members() const noexcept { return members_; }
 
     void Add(py::object member) {
-        int key = member.cast<const Object&>().Key();
+        int key = py::cast<const Object&>(member).Key();
         for (auto existing : members_) {
-            if (existing.cast<const Object&>().Key() == key) return;
+            if (py::cast<const Object&>(existing).Key() == key) return;
         }
         if (!RadObjCntCanAdd(Key(), &key, 1)) {
             throw py::value_error("Cannot add this member to the compound");
         }
-        py::tuple next(members_.size() + 1);
-        for (py::ssize_t i = 0; i < members_.size(); ++i) next[i] = members_[i];
-        next[members_.size()] = member;
+        py::list next;
+        for (auto existing : members_) next.append(existing);
+        next.append(member);
         check_error(RadObjAddToCnt(Key(), &key, 1));
-        members_ = std::move(next);
+        members_ = py::tuple(next);
     }
 
     py::object AdoptCopy(OwnedElement&& element) const override {
         const int count = RadObjCntBorrowMembers(element.Key(), nullptr, 0);
-        if (count < 0 || static_cast<py::ssize_t>(count) != members_.size()) {
+        if (count < 0 || static_cast<Py_ssize_t>(count) != members_.size()) {
             throw std::runtime_error("Copied compound has an unexpected member count");
         }
         std::vector<int> aliases(count);
@@ -835,16 +858,17 @@ public:
         // then arrange them in the original Python insertion order.
         std::vector<int> original_order(count);
         if (count > 0) check_error(RadObjCntStuf(original_order.data(), Key()));
-        std::unordered_map<int, py::ssize_t> positions;
-        for (py::ssize_t i = 0; i < members_.size(); ++i) {
-            positions.emplace(members_[i].cast<const Object&>().Key(), i);
+        std::unordered_map<int, Py_ssize_t> positions;
+        for (Py_ssize_t i = 0; i < members_.size(); ++i) {
+            positions.emplace(py::cast<const Object&>(members_[i]).Key(), i);
         }
-        py::tuple members(count);
+        py::list members;
+        for (int i = 0; i < count; ++i) members.append(py::none());
         for (int i = 0; i < count; ++i) {
-            const py::ssize_t index = positions.at(original_order[i]);
-            members[index] = members_[index].cast<const Object&>().AdoptCopy(std::move(owners[i]));
+            const Py_ssize_t index = positions.at(original_order[i]);
+            members[index] = py::cast<const Object&>(members_[index]).AdoptCopy(std::move(owners[i]));
         }
-        Compound copy(std::move(element), std::move(members));
+        Compound copy(std::move(element), py::tuple(members));
         CopyMaterialTo(copy);
         return py::cast(std::move(copy));
     }
@@ -860,7 +884,7 @@ private:
         py::list unique;
         std::unordered_set<int> keys;
         for (auto member : members) {
-            if (keys.insert(member.cast<const Object&>().Key()).second) unique.append(member);
+            if (keys.insert(py::cast<const Object&>(member).Key()).second) unique.append(member);
         }
         return py::tuple(unique);
     }
@@ -871,7 +895,7 @@ private:
         }
         std::vector<int> keys;
         keys.reserve(members.size());
-        for (auto member : members) keys.push_back(member.cast<const Object&>().Key());
+        for (auto member : members) keys.push_back(py::cast<const Object&>(member).Key());
         int key = 0;
         check_error(RadObjCnt(&key, keys.data(), static_cast<int>(keys.size())));
         return key;
@@ -882,31 +906,31 @@ private:
 
 class Hexahedron : public Object {
 public:
-    Hexahedron(py::list vertices, py::array_t<double> magnetization)
+    Hexahedron(py::list vertices, ngcore::NumpyArray<double> magnetization)
         : Object(CreateHexahedron(std::move(vertices), std::move(magnetization))) {}
 };
 
 class Tetrahedron : public Object {
 public:
-    Tetrahedron(py::list vertices, py::array_t<double> magnetization)
+    Tetrahedron(py::list vertices, ngcore::NumpyArray<double> magnetization)
         : Object(CreateTetrahedron(std::move(vertices), std::move(magnetization))) {}
 };
 
 class Prism : public Object {
 public:
-    Prism(py::list vertices, py::array_t<double> magnetization)
+    Prism(py::list vertices, ngcore::NumpyArray<double> magnetization)
         : Object(CreatePrism(std::move(vertices), std::move(magnetization))) {}
 };
 
 class Pyramid : public Object {
 public:
-    Pyramid(py::list vertices, py::array_t<double> magnetization)
+    Pyramid(py::list vertices, ngcore::NumpyArray<double> magnetization)
         : Object(CreatePyramid(std::move(vertices), std::move(magnetization))) {}
 };
 
 class TetrahedronCurrent : public Object {
 public:
-    TetrahedronCurrent(py::list vertices, py::array_t<double> current_density)
+    TetrahedronCurrent(py::list vertices, ngcore::NumpyArray<double> current_density)
         : Object(CreateTetrahedronCurrent(std::move(vertices), std::move(current_density))) {}
 };
 
@@ -929,7 +953,7 @@ int CreateCompound(py::list objects) {
  * @param callback Python function that takes [x,y,z] and returns [Bx,By,Bz] in Tesla
  * @return Object handle
  */
-int CreateBackgroundField(py::function callback) {
+int CreateBackgroundField(py::callable callback) {
     int handle = 0;
     int err = RadObjBckgCF(&handle, callback.ptr());
     check_error(err);
@@ -939,7 +963,7 @@ int CreateBackgroundField(py::function callback) {
 
 class BackgroundField : public Object {
 public:
-    explicit BackgroundField(py::function callback)
+    explicit BackgroundField(py::callable callback)
         : Object(CreateBackgroundField(std::move(callback))) {}
 
     BackgroundField Copy() const {
@@ -986,7 +1010,7 @@ static std::size_t FieldWidth(const std::string& selector) {
 }
 
 py::object Field(int obj, std::string field_type,
-                 py::array_t<double, py::array::c_style | py::array::forcecast> points) {
+                 ngcore::NumpyArray<double> points) {
     const bool single = points.ndim() == 1;
     if ((single && points.shape(0) != 3) ||
         (!single && (points.ndim() != 2 || points.shape(1) != 3)))
@@ -995,12 +1019,12 @@ py::object Field(int obj, std::string field_type,
         throw py::value_error("Field selector must not contain null bytes");
     if (field_type == "phi") field_type = "p";
 
-    const py::ssize_t count = single ? 1 : points.shape(0);
+    const Py_ssize_t count = single ? 1 : points.shape(0);
     const auto width = FieldWidth(field_type);
     if (width > static_cast<std::size_t>(INT_MAX) ||
-        count > INT_MAX / static_cast<py::ssize_t>(width))
+        count > INT_MAX / static_cast<Py_ssize_t>(width))
         throw py::value_error("Field result exceeds the supported size");
-    const auto columns = static_cast<py::ssize_t>(width);
+    const auto columns = static_cast<Py_ssize_t>(width);
     if (single && columns == 1) {
         double result = 0;
         int written = 0;
@@ -1009,9 +1033,9 @@ py::object Field(int obj, std::string field_type,
         return py::float_(result);
     }
 
-    py::array_t<double> result(single ? std::vector<py::ssize_t>{columns}
-        : columns == 1 ? std::vector<py::ssize_t>{count}
-        : std::vector<py::ssize_t>{count, columns});
+    ngcore::NumpyArray<double> result(single ? std::vector<Py_ssize_t>{columns}
+        : columns == 1 ? std::vector<Py_ssize_t>{count}
+        : std::vector<Py_ssize_t>{count, columns});
     if (count == 0) return result;
 
     // Keep the GIL around the legacy shared serialization buffer. Point
@@ -1033,7 +1057,7 @@ py::object Field(int obj, std::string field_type,
 
 void Object::SetMaterial(py::object material) {
     int applied = 0;
-    check_error(RadMatApl(&applied, Key(), material.cast<const Material&>().Key()));
+    check_error(RadMatApl(&applied, Key(), py::cast<const Material&>(material).Key()));
     material_ = std::move(material);
 }
 
@@ -1051,7 +1075,7 @@ int LinearMaterial(py::object mu_r, py::object easy_axis = py::none()) {
 
     if (py::isinstance<py::float_>(mu_r) || py::isinstance<py::int_>(mu_r)) {
         // Isotropic material: convert mu_r to chi (susceptibility)
-        double mu_r_val = mu_r.cast<double>();
+        double mu_r_val = py::cast<double>(mu_r);
         if (mu_r_val < 1.0) {
             throw std::runtime_error("mu_r must be >= 1.0 (relative permeability)");
         }
@@ -1097,7 +1121,7 @@ int NonlinearMaterialFromTable(py::list bh_data) {
     flat_data.reserve(np * 2);
 
     for (const auto& pair : bh_data) {
-        auto p = to_vector(pair.cast<py::object>());
+        auto p = to_vector(py::cast<py::object>(pair));
         if (p.size() != 2) {
             throw std::runtime_error("Each B-H pair must have 2 elements [H, B]");
         }
@@ -1240,7 +1264,7 @@ int InteractionMatrixDof(int intrc_handle) {
     return dof;
 }
 
-py::array_t<double> ReadDenseInteractionMatrix(int intrc_handle) {
+ngcore::NumpyArray<double> ReadDenseInteractionMatrix(int intrc_handle) {
     int dof = InteractionMatrixDof(intrc_handle);
     // Allocate and get matrix
     std::vector<double> matrix_data(static_cast<size_t>(dof) * dof);
@@ -1248,7 +1272,7 @@ py::array_t<double> ReadDenseInteractionMatrix(int intrc_handle) {
     check_error(err);
 
     // Create numpy array from row-major FlatInteract data
-    py::array_t<double> result({dof, dof});
+    ngcore::NumpyArray<double> result({dof, dof});
     auto r = result.mutable_unchecked<2>();
 
     // FlatInteract is stored ROW-MAJOR: A[i][j] at index [i * dof + j]
@@ -1267,14 +1291,14 @@ py::array_t<double> ReadDenseInteractionMatrix(int intrc_handle) {
  * @param intrc_handle Interaction handle from CreateInteractionMatrix
  * @return numpy array (dof x 11): [elem_local, area, cx,cy,cz, nx,ny,nz(outward), ecx,ecy,ecz] per DOF
  */
-py::array_t<double> ReadInteractionFaceGeometry(int intrc_handle) {
+ngcore::NumpyArray<double> ReadInteractionFaceGeometry(int intrc_handle) {
     int dof = 0;
     int err = RadGetFaceGeom(nullptr, &dof, intrc_handle);
     check_error(err);
     if (dof <= 0) {
         throw std::runtime_error("No interaction matrix built");
     }
-    py::array_t<double> result({dof, 11});
+    ngcore::NumpyArray<double> result({dof, 11});
     std::vector<double> data((size_t)dof * 11);
     err = RadGetFaceGeom(data.data(), &dof, intrc_handle);
     check_error(err);
@@ -1293,8 +1317,8 @@ public:
           source_(std::move(source)) {}
 
     int Dof() const { return InteractionMatrixDof(Key()); }
-    py::array_t<double> ToDense() const { return ReadDenseInteractionMatrix(Key()); }
-    py::array_t<double> FaceGeometry() const { return ReadInteractionFaceGeometry(Key()); }
+    ngcore::NumpyArray<double> ToDense() const { return ReadDenseInteractionMatrix(Key()); }
+    ngcore::NumpyArray<double> FaceGeometry() const { return ReadInteractionFaceGeometry(Key()); }
 
 private:
     py::object source_;
@@ -1340,10 +1364,10 @@ namespace radia_objects_ext {
 /**
  * @brief Create extruded polygon block
  */
-Object AnalyticExtrusion(double xc, double lx, py::list polygon, const std::string& axis, py::array_t<double> magnetization) {
+Object AnalyticExtrusion(double xc, double lx, py::list polygon, const std::string& axis, ngcore::NumpyArray<double> magnetization) {
     std::vector<double> flat_verts;
     for (const auto& pt : polygon) {
-        auto coord = to_vector(pt.cast<py::object>());
+        auto coord = to_vector(py::cast<py::object>(pt));
         if (coord.size() != 2) {
             throw std::runtime_error("Each polygon point must have 2 coordinates");
         }
@@ -1365,8 +1389,8 @@ Object AnalyticExtrusion(double xc, double lx, py::list polygon, const std::stri
 /**
  * @brief Create cylindrical magnet
  */
-Object AnalyticCylinder(py::array_t<double> center, double r, double h, int nseg,
-              const std::string& axis, py::array_t<double> magnetization) {
+Object AnalyticCylinder(ngcore::NumpyArray<double> center, double r, double h, int nseg,
+              const std::string& axis, ngcore::NumpyArray<double> magnetization) {
     auto c = center.unchecked<1>();
     auto m = magnetization.unchecked<1>();
     double P[3] = {c(0), c(1), c(2)};
@@ -1382,7 +1406,7 @@ Object AnalyticCylinder(py::array_t<double> center, double r, double h, int nseg
 /**
  * @brief Create rectangular current block
  */
-int CreateBoxCurrent(py::array_t<double> center, py::array_t<double> dimensions, py::array_t<double> current_density) {
+int CreateBoxCurrent(ngcore::NumpyArray<double> center, ngcore::NumpyArray<double> dimensions, ngcore::NumpyArray<double> current_density) {
     auto c = center.unchecked<1>();
     auto d = dimensions.unchecked<1>();
     auto j = current_density.unchecked<1>();
@@ -1399,7 +1423,7 @@ int CreateBoxCurrent(py::array_t<double> center, py::array_t<double> dimensions,
 /**
  * @brief Create arc current coil
  */
-int CreateArcCurrent(py::array_t<double> center, py::array_t<double> radii, py::array_t<double> phi,
+int CreateArcCurrent(ngcore::NumpyArray<double> center, ngcore::NumpyArray<double> radii, ngcore::NumpyArray<double> phi,
               double h, int nseg, const std::string& man_auto, const std::string& axis, double j, bool perturb) {
     auto c = center.unchecked<1>();
     auto r = radii.unchecked<1>();
@@ -1421,22 +1445,22 @@ int CreateArcCurrent(py::array_t<double> center, py::array_t<double> radii, py::
  */
 class BoxCurrent : public Object {
 public:
-    BoxCurrent(py::array_t<double> center, py::array_t<double> size,
-               py::array_t<double> current_density)
+    BoxCurrent(ngcore::NumpyArray<double> center, ngcore::NumpyArray<double> size,
+               ngcore::NumpyArray<double> current_density)
         : Object(CreateBoxCurrent(std::move(center), std::move(size),
                                   std::move(current_density))) {}
 };
 
 class ArcCurrent : public Object {
 public:
-    ArcCurrent(py::array_t<double> center, py::array_t<double> radii,
-               py::array_t<double> phi, double height, int nseg,
+    ArcCurrent(ngcore::NumpyArray<double> center, ngcore::NumpyArray<double> radii,
+               ngcore::NumpyArray<double> phi, double height, int nseg,
                const std::string& segmentation, const std::string& axis, double current_density, bool perturb)
         : Object(CreateArcCurrent(std::move(center), std::move(radii), std::move(phi),
                                   height, nseg, segmentation, axis, current_density, perturb)) {}
 };
 
-int CreateRacetrackCoil(py::array_t<double> center, py::array_t<double> radii, py::array_t<double> lengths,
+int CreateRacetrackCoil(ngcore::NumpyArray<double> center, ngcore::NumpyArray<double> radii, ngcore::NumpyArray<double> lengths,
                double h, int nseg, const std::string& man_auto, const std::string& axis, double j, bool perturb) {
     auto c = center.unchecked<1>();
     auto r = radii.unchecked<1>();
@@ -1455,8 +1479,8 @@ int CreateRacetrackCoil(py::array_t<double> center, py::array_t<double> radii, p
 
 class RacetrackCoil : public Object {
 public:
-    RacetrackCoil(py::array_t<double> center, py::array_t<double> radii,
-                  py::array_t<double> lengths, double height, int nseg,
+    RacetrackCoil(ngcore::NumpyArray<double> center, ngcore::NumpyArray<double> radii,
+                  ngcore::NumpyArray<double> lengths, double height, int nseg,
                   const std::string& segmentation, const std::string& axis, double current_density, bool perturb)
         : Object(CreateRacetrackCoil(std::move(center), std::move(radii), std::move(lengths),
                                      height, nseg, segmentation, axis, current_density, perturb)) {}
@@ -1543,7 +1567,7 @@ py::object ObjectMagnetization(int obj) {
 /**
  * @brief Set object magnetization
  */
-void SetObjectMagnetization(int obj, py::array_t<double> magnetization) {
+void SetObjectMagnetization(int obj, ngcore::NumpyArray<double> magnetization) {
     auto m = magnetization.unchecked<1>();
     double M[3] = {m(0), m(1), m(2)};
     int err = RadObjSetM(obj, M);
@@ -1560,7 +1584,7 @@ void SetObjectMagnetization(int obj, py::array_t<double> magnetization) {
 
 namespace radia_transform {
 
-int CreateTranslation(py::array_t<double> vector) {
+int CreateTranslation(ngcore::NumpyArray<double> vector) {
     auto v = vector.unchecked<1>();
     double V[3] = {v(0), v(1), v(2)};
 
@@ -1570,7 +1594,7 @@ int CreateTranslation(py::array_t<double> vector) {
     return handle;
 }
 
-int CreateRotation(py::array_t<double> point, py::array_t<double> vector, double phi) {
+int CreateRotation(ngcore::NumpyArray<double> point, ngcore::NumpyArray<double> vector, double phi) {
     auto p = point.unchecked<1>();
     auto v = vector.unchecked<1>();
     double P[3] = {p(0), p(1), p(2)};
@@ -1615,41 +1639,41 @@ public:
     explicit Transformation(int key) noexcept : OwnedElement(key) {}
 
     Transformation Multiply(const Transformation& right) const {
-        py::array_t<double> zero(3);
+        ngcore::NumpyArray<double> zero(3);
         auto values = zero.mutable_unchecked<1>();
-        for (py::ssize_t i = 0; i < 3; ++i) values(i) = 0.0;
+        for (Py_ssize_t i = 0; i < 3; ++i) values(i) = 0.0;
         Transformation result = Translation(std::move(zero));
         ComposeTransformationRight(result.Key(), Key());
         ComposeTransformationRight(result.Key(), right.Key());
         return result;
     }
 
-    static Transformation Translation(py::array_t<double> vector) {
+    static Transformation Translation(ngcore::NumpyArray<double> vector) {
         ValidateVector(vector, "translation");
         return Transformation(CreateTranslation(std::move(vector)));
     }
 
-    static Transformation Rotation(py::array_t<double> point,
-                                   py::array_t<double> axis, double angle) {
+    static Transformation Rotation(ngcore::NumpyArray<double> point,
+                                   ngcore::NumpyArray<double> axis, double angle) {
         ValidateVector(point, "point");
         ValidateVector(axis, "axis");
         return Transformation(CreateRotation(std::move(point), std::move(axis), angle));
     }
 
-    static Transformation Mirror(const py::array_t<double>& point) {
+    static Transformation Mirror(const ngcore::NumpyArray<double>& point) {
         ValidateVector(point, "point");
         Transformation inversion(CreateInversion());
-        py::array_t<double> shift(3);
+        ngcore::NumpyArray<double> shift(3);
         auto values = shift.mutable_unchecked<1>();
         auto position = point.unchecked<1>();
-        for (py::ssize_t i = 0; i < 3; ++i) values(i) = 2.0 * position(i);
+        for (Py_ssize_t i = 0; i < 3; ++i) values(i) = 2.0 * position(i);
         Transformation displacement = Translation(std::move(shift));
         ComposeTransformationLeft(inversion.Key(), displacement.Key());
         return inversion;
     }
 
 private:
-    static void ValidateVector(const py::array_t<double>& vector, const char* name) {
+    static void ValidateVector(const ngcore::NumpyArray<double>& vector, const char* name) {
         if (vector.ndim() != 1 || vector.size() != 3) {
             throw py::value_error(std::string(name) + " requires three coordinates");
         }
@@ -1665,7 +1689,7 @@ private:
 
 namespace radia_material_ext {
 
-int PermanentMagnet(double Br, double Hc, py::array_t<double> easy_axis) {
+int PermanentMagnet(double Br, double Hc, ngcore::NumpyArray<double> easy_axis) {
     auto ea = easy_axis.unchecked<1>();
     double EA[3] = {ea(0), ea(1), ea(2)};
 
@@ -1682,19 +1706,19 @@ int NonlinearMaterialFromFormula(py::list params) {
 
     int n = static_cast<int>(params.size());
     if (n >= 1) {
-        auto p1 = params[0].cast<py::list>();
-        KsiMs1[0] = p1[0].cast<double>();
-        KsiMs1[1] = p1[1].cast<double>();
+        auto p1 = py::cast<py::list>(params[0]);
+        KsiMs1[0] = py::cast<double>(p1[0]);
+        KsiMs1[1] = py::cast<double>(p1[1]);
     }
     if (n >= 2) {
-        auto p2 = params[1].cast<py::list>();
-        KsiMs2[0] = p2[0].cast<double>();
-        KsiMs2[1] = p2[1].cast<double>();
+        auto p2 = py::cast<py::list>(params[1]);
+        KsiMs2[0] = py::cast<double>(p2[0]);
+        KsiMs2[1] = py::cast<double>(p2[1]);
     }
     if (n >= 3) {
-        auto p3 = params[2].cast<py::list>();
-        KsiMs3[0] = p3[0].cast<double>();
-        KsiMs3[1] = p3[1].cast<double>();
+        auto p3 = py::cast<py::list>(params[2]);
+        KsiMs3[0] = py::cast<double>(p3[0]);
+        KsiMs3[1] = py::cast<double>(p3[1]);
     }
 
     int handle = 0;
@@ -1706,14 +1730,14 @@ int NonlinearMaterialFromFormula(py::list params) {
 int AnisotropicMaterial(py::list data_par, py::list data_per) {
     std::vector<double> flat_par, flat_per;
     for (const auto& pair : data_par) {
-        auto p = pair.cast<py::list>();
-        flat_par.push_back(p[0].cast<double>());
-        flat_par.push_back(p[1].cast<double>());
+        auto p = py::cast<py::list>(pair);
+        flat_par.push_back(py::cast<double>(p[0]));
+        flat_par.push_back(py::cast<double>(p[1]));
     }
     for (const auto& pair : data_per) {
-        auto p = pair.cast<py::list>();
-        flat_per.push_back(p[0].cast<double>());
-        flat_per.push_back(p[1].cast<double>());
+        auto p = py::cast<py::list>(pair);
+        flat_per.push_back(py::cast<double>(p[0]));
+        flat_per.push_back(py::cast<double>(p[1]));
     }
 
     int handle = 0;
@@ -1723,12 +1747,12 @@ int AnisotropicMaterial(py::list data_par, py::list data_per) {
     return handle;
 }
 
-int LaminatedMaterialFromTable(py::list mh_data, double packing_factor, py::array_t<double> normal) {
+int LaminatedMaterialFromTable(py::list mh_data, double packing_factor, ngcore::NumpyArray<double> normal) {
     std::vector<double> flat_data;
     for (const auto& pair : mh_data) {
-        auto p = pair.cast<py::list>();
-        flat_data.push_back(p[0].cast<double>());
-        flat_data.push_back(p[1].cast<double>());
+        auto p = py::cast<py::list>(pair);
+        flat_data.push_back(py::cast<double>(p[0]));
+        flat_data.push_back(py::cast<double>(p[1]));
     }
     int np = static_cast<int>(mh_data.size());
 
@@ -1741,7 +1765,7 @@ int LaminatedMaterialFromTable(py::list mh_data, double packing_factor, py::arra
     return handle;
 }
 
-py::array_t<double> EvaluateMaterialMagnetization(int obj, const std::string& component, py::array_t<double> h_field) {
+ngcore::NumpyArray<double> EvaluateMaterialMagnetization(int obj, const std::string& component, ngcore::NumpyArray<double> h_field) {
     auto h = h_field.unchecked<1>();
     double H[3] = {h(0), h(1), h(2)};
 
@@ -1749,7 +1773,7 @@ py::array_t<double> EvaluateMaterialMagnetization(int obj, const std::string& co
     int count = 0;
     std::string selector = component;
     check_error(RadMatMvsH(nullptr, &count, obj, selector.data(), H));
-    py::array_t<double> result(count);
+    ngcore::NumpyArray<double> result(count);
     if (count > 0)
         check_error(RadUtiDataGet(reinterpret_cast<char*>(result.mutable_data()), "mad", 0));
     return result;
@@ -1764,7 +1788,7 @@ py::array_t<double> EvaluateMaterialMagnetization(int obj, const std::string& co
  * @param eps Regularization parameter for smoothed norm (default 1e-8)
  * @return Material handle
  */
-int EnergyHysteresisMaterial(int K, py::array_t<double> chi,
+int EnergyHysteresisMaterial(int K, ngcore::NumpyArray<double> chi,
                          py::list f_k_tables, double eps) {
     auto a_chi = chi.unchecked<1>();
 
@@ -1786,12 +1810,12 @@ int EnergyHysteresisMaterial(int K, py::array_t<double> chi,
     std::vector<double> r_flat, f_flat;
 
     for (int k = 0; k < K; k++) {
-        py::tuple tab = f_k_tables[k].cast<py::tuple>();
+        py::tuple tab = py::cast<py::tuple>(f_k_tables[k]);
         if (tab.size() != 2) {
             throw std::runtime_error("Each f_k_tables entry must be a (r, f) tuple");
         }
-        py::array_t<double> r_arr = tab[0].cast<py::array_t<double>>();
-        py::array_t<double> f_arr = tab[1].cast<py::array_t<double>>();
+        ngcore::NumpyArray<double> r_arr = py::cast<ngcore::NumpyArray<double>>(tab[0]);
+        ngcore::NumpyArray<double> f_arr = py::cast<ngcore::NumpyArray<double>>(tab[1]);
         auto r = r_arr.unchecked<1>();
         auto f = f_arr.unchecked<1>();
 
@@ -1827,7 +1851,7 @@ int EnergyHysteresisMaterial(int K, py::array_t<double> chi,
  * @param f_k_tables List of K tuples (r_array, f_array), shape function tables
  * @return Material handle
  */
-int CreatePlayHysteresisMaterial(int K, py::array_t<double> eta,
+int CreatePlayHysteresisMaterial(int K, ngcore::NumpyArray<double> eta,
                        py::list f_k_tables) {
     auto a_eta = eta.unchecked<1>();
 
@@ -1849,12 +1873,12 @@ int CreatePlayHysteresisMaterial(int K, py::array_t<double> eta,
     std::vector<double> r_flat, f_flat;
 
     for (int k = 0; k < K; k++) {
-        py::tuple tab = f_k_tables[k].cast<py::tuple>();
+        py::tuple tab = py::cast<py::tuple>(f_k_tables[k]);
         if (tab.size() != 2) {
             throw std::runtime_error("Each f_k_tables entry must be a (r, f) tuple");
         }
-        py::array_t<double> r_arr = tab[0].cast<py::array_t<double>>();
-        py::array_t<double> f_arr = tab[1].cast<py::array_t<double>>();
+        ngcore::NumpyArray<double> r_arr = py::cast<ngcore::NumpyArray<double>>(tab[0]);
+        ngcore::NumpyArray<double> f_arr = py::cast<ngcore::NumpyArray<double>>(tab[1]);
         auto r = r_arr.unchecked<1>();
         auto f = f_arr.unchecked<1>();
 
@@ -1884,16 +1908,16 @@ int CreatePlayHysteresisMaterial(int K, py::array_t<double> eta,
  * Returns the state as a flat numpy array. Use with RestoreHysteresisState()
  * to save/restore state during Picard iteration for FEM hysteresis solves.
  */
-py::array_t<double> SaveHysteresisState(int mat) {
+ngcore::NumpyArray<double> SaveHysteresisState(int mat) {
     // First query the size
     int len = 0;
     int err = RadMatHysSaveState(mat, nullptr, &len);
     if (err < 0) throw std::runtime_error("SaveHysteresisState: invalid material handle");
 
     // Allocate and fill
-    py::array_t<double> state(len);
+    ngcore::NumpyArray<double> state(len);
     auto s = state.mutable_unchecked<1>();
-    err = RadMatHysSaveState(mat, s.mutable_data(0), &len);
+    err = RadMatHysSaveState(mat, s.mutable_data(), &len);
     if (err < 0) throw std::runtime_error("SaveHysteresisState: save failed");
     return state;
 }
@@ -1901,9 +1925,9 @@ py::array_t<double> SaveHysteresisState(int mat) {
 /**
  * @brief Restore the internal state of an energy hysteresis material.
  */
-void RestoreHysteresisState(int mat, py::array_t<double> state) {
+void RestoreHysteresisState(int mat, ngcore::NumpyArray<double> state) {
     auto s = state.unchecked<1>();
-    int err = RadMatHysRestoreState(mat, s.data(0), (int)s.shape(0));
+    int err = RadMatHysRestoreState(mat, s.data(), (int)s.shape(0));
     if (err < 0) throw std::runtime_error("RestoreHysteresisState: restore failed");
 }
 
@@ -1933,14 +1957,14 @@ double HysteresisReversibleReluctivity(int mat) {
  * Compute irreversible field H_irr = H(B) - nu_rev * B.
  * For Hantila solver: constant matrix uses nu_rev, residual uses H_irr.
  */
-py::array_t<double> HysteresisIrreversibleResponse(int mat, py::array_t<double> B) {
+ngcore::NumpyArray<double> HysteresisIrreversibleResponse(int mat, ngcore::NumpyArray<double> B) {
     auto b = B.unchecked<1>();
     if (b.shape(0) != 3) throw std::runtime_error("B must have 3 components");
     double pB[3] = {b(0), b(1), b(2)};
     double pHirr[3] = {0, 0, 0};
     int err = RadMatHysIrreversible(mat, pB, pHirr);
     if (err < 0) throw std::runtime_error("HysteresisIrreversibleResponse: not a Play hysteresis material");
-    auto result = py::array_t<double>(3);
+    auto result = ngcore::NumpyArray<double>(3);
     auto r = result.mutable_unchecked<1>();
     r(0) = pHirr[0]; r(1) = pHirr[1]; r(2) = pHirr[2];
     return result;
@@ -1957,26 +1981,26 @@ py::array_t<double> HysteresisIrreversibleResponse(int mat, py::array_t<double> 
  * must not run concurrently -- the win is removing the n x 2 Python<->C++
  * crossings of the per-row Python loop, which dominates large-n_el stepping.
  */
-py::array_t<double> EvaluateHysteresisBatch(
+ngcore::NumpyArray<double> EvaluateHysteresisBatch(
         int mat,
-        py::array_t<double, py::array::c_style | py::array::forcecast> B,
-        py::array_t<double, py::array::c_style | py::array::forcecast> states) {
+        ngcore::NumpyArray<double> B,
+        ngcore::NumpyArray<double> states) {
     auto b = B.unchecked<2>();
     auto s = states.unchecked<2>();
     if (b.shape(1) != 3) throw std::runtime_error("EvaluateHysteresisBatch: B must be (n, 3)");
     if (s.shape(0) != b.shape(0))
         throw std::runtime_error("EvaluateHysteresisBatch: states rows must match B rows");
-    const py::ssize_t n = b.shape(0);
+    const Py_ssize_t n = b.shape(0);
     const int slen = (int)s.shape(1);
     double nu_rev = 0;
     if (RadMatHysGetNuRev(mat, &nu_rev) < 0)
         throw std::runtime_error("EvaluateHysteresisBatch: not a Play hysteresis material");
-    py::array_t<double> H({n, (py::ssize_t)3});
+    ngcore::NumpyArray<double> H({n, (Py_ssize_t)3});
     auto h = H.mutable_unchecked<2>();
     {
         py::gil_scoped_release release;
-        for (py::ssize_t i = 0; i < n; ++i) {
-            if (RadMatHysRestoreState(mat, s.data(i, 0), slen) < 0)
+        for (Py_ssize_t i = 0; i < n; ++i) {
+            if (RadMatHysRestoreState(mat, (s.data() + i * s.shape(1)), slen) < 0)
                 throw std::runtime_error("EvaluateHysteresisBatch: state restore failed (row length mismatch?)");
             double pB[3] = {b(i, 0), b(i, 1), b(i, 2)};
             double pHirr[3] = {0, 0, 0};
@@ -1995,28 +2019,28 @@ py::array_t<double> EvaluateHysteresisBatch(
  *        restore states[i], play to B[i] (committed -> scratch), commit
  *        (scratch -> committed), and return the new committed state row.
  */
-py::array_t<double> CommitHysteresisBatch(
+ngcore::NumpyArray<double> CommitHysteresisBatch(
         int mat,
-        py::array_t<double, py::array::c_style | py::array::forcecast> B,
-        py::array_t<double, py::array::c_style | py::array::forcecast> states) {
+        ngcore::NumpyArray<double> B,
+        ngcore::NumpyArray<double> states) {
     auto b = B.unchecked<2>();
     auto s = states.unchecked<2>();
     if (b.shape(1) != 3) throw std::runtime_error("CommitHysteresisBatch: B must be (n, 3)");
     if (s.shape(0) != b.shape(0))
         throw std::runtime_error("CommitHysteresisBatch: states rows must match B rows");
-    const py::ssize_t n = b.shape(0);
+    const Py_ssize_t n = b.shape(0);
     const int slen = (int)s.shape(1);
     int lenq = 0;
     if (RadMatHysSaveState(mat, nullptr, &lenq) < 0)
         throw std::runtime_error("CommitHysteresisBatch: invalid material handle");
     if (lenq != slen)
         throw std::runtime_error("CommitHysteresisBatch: states row length does not match the material state size");
-    py::array_t<double> out({n, (py::ssize_t)slen});
+    ngcore::NumpyArray<double> out({n, (Py_ssize_t)slen});
     auto o = out.mutable_unchecked<2>();
     {
         py::gil_scoped_release release;
-        for (py::ssize_t i = 0; i < n; ++i) {
-            if (RadMatHysRestoreState(mat, s.data(i, 0), slen) < 0)
+        for (Py_ssize_t i = 0; i < n; ++i) {
+            if (RadMatHysRestoreState(mat, (s.data() + i * s.shape(1)), slen) < 0)
                 throw std::runtime_error("CommitHysteresisBatch: state restore failed");
             double pB[3] = {b(i, 0), b(i, 1), b(i, 2)};
             double pHirr[3] = {0, 0, 0};
@@ -2025,7 +2049,7 @@ py::array_t<double> CommitHysteresisBatch(
             if (RadMatHysCommitState(mat) < 0)
                 throw std::runtime_error("CommitHysteresisBatch: commit failed");
             int len = slen;
-            if (RadMatHysSaveState(mat, o.mutable_data(i, 0), &len) < 0)
+            if (RadMatHysSaveState(mat, (o.mutable_data() + i * o.shape(1)), &len) < 0)
                 throw std::runtime_error("CommitHysteresisBatch: state save failed");
         }
     }
@@ -2034,31 +2058,31 @@ py::array_t<double> CommitHysteresisBatch(
 
 class PlayHysteresisMaterial : public Material {
 public:
-    PlayHysteresisMaterial(int K, py::array_t<double> eta, const py::list& tables)
+    PlayHysteresisMaterial(int K, ngcore::NumpyArray<double> eta, const py::list& tables)
         : Material(CreatePlayHysteresisMaterial(K, std::move(eta), tables)),
           nu_rev_(HysteresisReversibleReluctivity(Key())), virgin_(SaveHysteresisState(Key())) {
         r_max_ = std::numeric_limits<double>::infinity();
         for (const auto& item : tables) {
-            auto coordinates = item.cast<py::tuple>()[0].cast<py::array_t<double>>();
+            auto coordinates = py::cast<ngcore::NumpyArray<double>>(py::cast<py::tuple>(item)[0]);
             auto range = coordinates.unchecked<1>();
             double extent = range(0);
-            for (py::ssize_t i = 1; i < range.shape(0); ++i) extent = std::max(extent, range(i));
+            for (Py_ssize_t i = 1; i < range.shape(0); ++i) extent = std::max(extent, range(i));
             r_max_ = std::min(r_max_, extent);
         }
     }
 
     double NuBound() const noexcept { return nu_rev_; }
     double BMax() const noexcept { return r_max_; }
-    py::array_t<double> Virgin() const {
+    ngcore::NumpyArray<double> Virgin() const {
         auto input = virgin_.unchecked<1>();
-        py::array_t<double> output(input.shape(0));
-        std::copy_n(input.data(0), input.shape(0), output.mutable_data());
+        ngcore::NumpyArray<double> output(input.shape(0));
+        std::copy_n(input.data(), input.shape(0), output.mutable_data());
         return output;
     }
 
 private:
     double nu_rev_;
-    py::array_t<double> virgin_;
+    ngcore::NumpyArray<double> virgin_;
     double r_max_;
 };
 
@@ -2215,38 +2239,38 @@ void SolverConfig(py::kwargs kwargs) {
     }
 
     if (kwargs.contains("relax_param")) {
-        SetRelaxParam(kwargs["relax_param"].cast<double>());
+        SetRelaxParam(py::cast<double>(kwargs["relax_param"]));
     }
 
     if (kwargs.contains("newton_method")) {
-        SetNewtonMethod(kwargs["newton_method"].cast<bool>());
+        SetNewtonMethod(py::cast<bool>(kwargs["newton_method"]));
     }
 
     if (kwargs.contains("newton_damping") || kwargs.contains("newton_damping_max_iter") || kwargs.contains("newton_damping_min_omega")) {
-        bool enabled = kwargs.contains("newton_damping") ? kwargs["newton_damping"].cast<bool>() : true;
-        int max_iter = kwargs.contains("newton_damping_max_iter") ? kwargs["newton_damping_max_iter"].cast<int>() : 5;
-        double min_omega = kwargs.contains("newton_damping_min_omega") ? kwargs["newton_damping_min_omega"].cast<double>() : 0.01;
+        bool enabled = kwargs.contains("newton_damping") ? py::cast<bool>(kwargs["newton_damping"]) : true;
+        int max_iter = kwargs.contains("newton_damping_max_iter") ? py::cast<int>(kwargs["newton_damping_max_iter"]) : 5;
+        double min_omega = kwargs.contains("newton_damping_min_omega") ? py::cast<double>(kwargs["newton_damping_min_omega"]) : 0.01;
         SetNewtonDamping(enabled, max_iter, min_omega);
     }
 
     if (kwargs.contains("b_input_newton")) {
-        SetBInputNewton(kwargs["b_input_newton"].cast<bool>());
+        SetBInputNewton(py::cast<bool>(kwargs["b_input_newton"]));
     }
 
     if (kwargs.contains("b_input_hantila")) {
-        SetBInputHantila(kwargs["b_input_hantila"].cast<bool>());
+        SetBInputHantila(py::cast<bool>(kwargs["b_input_hantila"]));
     }
 
     if (kwargs.contains("hantila_alpha")) {
-        SetHantilaAlpha(kwargs["hantila_alpha"].cast<double>());
+        SetHantilaAlpha(py::cast<double>(kwargs["hantila_alpha"]));
     }
 
     if (kwargs.contains("hantila_relax")) {
-        SetHantilaRelax(kwargs["hantila_relax"].cast<double>());
+        SetHantilaRelax(py::cast<double>(kwargs["hantila_relax"]));
     }
 
     if (kwargs.contains("keep_magnetization")) {
-        SetKeepMagnetization(kwargs["keep_magnetization"].cast<bool>());
+        SetKeepMagnetization(py::cast<bool>(kwargs["keep_magnetization"]));
     }
 }
 
@@ -2307,11 +2331,11 @@ namespace radia_field_ext {
 
 class ForceSurface : public OwnedElement {
 public:
-    ForceSurface(const py::array_t<double>& center, const py::array_t<double>& size)
+    ForceSurface(const ngcore::NumpyArray<double>& center, const ngcore::NumpyArray<double>& size)
         : OwnedElement(Create(center, size)) {}
 
 private:
-    static int Create(const py::array_t<double>& center, const py::array_t<double>& size) {
+    static int Create(const ngcore::NumpyArray<double>& center, const ngcore::NumpyArray<double>& size) {
         auto c = center.unchecked<1>();
         auto d = size.unchecked<1>();
         if (c.shape(0) != 3 || d.shape(0) != 2) {
@@ -2325,14 +2349,14 @@ private:
     }
 };
 
-py::array_t<double> Force(py::handle obj, const ForceSurface& surface) {
+ngcore::NumpyArray<double> Force(py::handle obj, const ForceSurface& surface) {
     double f[6] = {0};
     int nf = 6;
 
     int err = RadFldFrc(f, &nf, SourceKey(obj), surface.Key());
     check_error(err);
 
-    py::array_t<double> result(nf);
+    ngcore::NumpyArray<double> result(nf);
     auto r = result.mutable_unchecked<1>();
     for (int i = 0; i < nf; i++) {
         r(i) = f[i];
@@ -2369,12 +2393,12 @@ void SetLengthRandomization(bool on) {
 // ============================================================================
 namespace radia_planar_charges {
 
-using PlanarArray = py::array_t<double, py::array::c_style | py::array::forcecast>;
+using PlanarArray = ngcore::NumpyArray<double>;
 
-py::array_t<double> PlanarCurrentQuadrature(
+ngcore::NumpyArray<double> PlanarCurrentQuadrature(
     PlanarArray targets, PlanarArray points, PlanarArray weights, PlanarArray shapes,
     PlanarArray vertices, PlanarArray inverse,
-    py::array_t<int, py::array::c_style | py::array::forcecast> degrees,
+    ngcore::NumpyArray<int> degrees,
     PlanarArray transform, PlanarArray duffy, double diameter, double jacobian)
 {
     if (targets.ndim() != 2 || targets.shape(1) != 2 || points.ndim() != 2 ||
@@ -2385,7 +2409,7 @@ py::array_t<double> PlanarCurrentQuadrature(
         transform.size() != shapes.shape(1) * shapes.shape(1) ||
         duffy.ndim() != 2 || duffy.shape(1) != 3 || !(diameter > 0. && jacobian > 0.))
         throw py::value_error("Invalid planar current quadrature arrays");
-    py::array_t<double> out({targets.shape(0), py::ssize_t(3), shapes.shape(1)});
+    ngcore::NumpyArray<double> out({Py_ssize_t(targets.shape(0)), Py_ssize_t(3), Py_ssize_t(shapes.shape(1))});
     double* result = out.mutable_data();
     std::fill_n(result, out.size(), 0.);
     {
@@ -2408,9 +2432,9 @@ py::tuple PlanarInverseMaterial(PlanarArray values, PlanarArray knots, PlanarArr
         polynomial.size() != 4 * intervals ||
         integral.size() != 5 * intervals || !(cap > 0.))
         throw py::value_error("Invalid planar inverse material arrays");
-    py::array_t<double> force({count, py::ssize_t(2)});
-    py::array_t<double> tangent({count, py::ssize_t(2), py::ssize_t(2)});
-    py::array_t<double> density(count);
+    ngcore::NumpyArray<double> force({Py_ssize_t(count), Py_ssize_t(2)});
+    ngcore::NumpyArray<double> tangent({Py_ssize_t(count), Py_ssize_t(2), Py_ssize_t(2)});
+    ngcore::NumpyArray<double> density(count);
     {
         const double* field = values.data();
         double* gradient = force.mutable_data();
@@ -2418,7 +2442,7 @@ py::tuple PlanarInverseMaterial(PlanarArray values, PlanarArray knots, PlanarArr
         double* energy = density.mutable_data();
         const double* magnetic = magnetization_knots.size() ? magnetization_knots.data() : nullptr;
         py::gil_scoped_release release;
-        for (py::ssize_t i = 0; i < count; ++i)
+        for (Py_ssize_t i = 0; i < count; ++i)
             radia_planar_energy::InverseMaterial(
                 knots.data(), magnetic, static_cast<int>(intervals), polynomial.data(), integral.data(),
                 cap, field[2*i], field[2*i+1], gradient + 2*i, tensor + 4*i, energy[i]);
@@ -2434,8 +2458,8 @@ py::tuple HDivCone(PlanarArray values, PlanarArray caps, PlanarArray slack, doub
         throw py::value_error("Invalid HDiv cone site arrays");
 
     const auto count = values.shape(0);
-    py::array_t<double> factors(count), logSlack(count);
-    py::array_t<double> tensors({count, py::ssize_t(3), py::ssize_t(3)});
+    ngcore::NumpyArray<double> factors(count), logSlack(count);
+    ngcore::NumpyArray<double> tensors({Py_ssize_t(count), Py_ssize_t(3), Py_ssize_t(3)});
     const double* points = values.data();
     const double* capacity = caps.data();
     const double* carried = slack.data();
@@ -2444,7 +2468,7 @@ py::tuple HDivCone(PlanarArray values, PlanarArray caps, PlanarArray slack, doub
     double* logValue = logSlack.mutable_data();
     {
         py::gil_scoped_release release;
-        for (py::ssize_t i = 0; i < count; ++i) {
+        for (Py_ssize_t i = 0; i < count; ++i) {
             factor[i] = radia_planar_energy::HDivConePoint(
                 points + 3*i, capacity[i], carried[i], barrier, tensor + 9*i, logValue[i]);
         }
@@ -2457,9 +2481,9 @@ py::object PlanarCone(PlanarArray values, PlanarArray caps, double barrier)
     const auto count = values.shape(0);
     if (values.ndim() != 2 || values.shape(1) != 2 || caps.ndim() != 1 || caps.size() != count)
         throw py::value_error("Invalid planar cone site arrays");
-    py::array_t<double> force({count, py::ssize_t(2)});
-    py::array_t<double> tangent({count, py::ssize_t(2), py::ssize_t(2)});
-    py::array_t<double> density(count);
+    ngcore::NumpyArray<double> force({Py_ssize_t(count), Py_ssize_t(2)});
+    ngcore::NumpyArray<double> tangent({Py_ssize_t(count), Py_ssize_t(2), Py_ssize_t(2)});
+    ngcore::NumpyArray<double> density(count);
     bool feasible = true;
     {
         const double* field = values.data();
@@ -2468,7 +2492,7 @@ py::object PlanarCone(PlanarArray values, PlanarArray caps, double barrier)
         double* tensor = tangent.mutable_data();
         double* energy = density.mutable_data();
         py::gil_scoped_release release;
-        for (py::ssize_t i = 0; i < count; ++i) {
+        for (Py_ssize_t i = 0; i < count; ++i) {
             const double x = field[2*i], y = field[2*i+1];
             const double slack = radia_planar_energy::ConeSlack(x, y, cap[i]);
             if (!(slack > 0.)) {
@@ -2483,18 +2507,18 @@ py::object PlanarCone(PlanarArray values, PlanarArray caps, double barrier)
     return py::make_tuple(force, tangent, density);
 }
 // H at observation points from a 2D point-charge cloud.  Xq (nq,2), Q (nq,), P (nP,2) -> H (nP,2)
-py::array_t<double> PlanarChargeField(
-        py::array_t<double, py::array::c_style | py::array::forcecast> Xq,
-        py::array_t<double, py::array::c_style | py::array::forcecast> Q,
-        py::array_t<double, py::array::c_style | py::array::forcecast> P) {
-    auto xb = Xq.request(); auto qb = Q.request(); auto pb = P.request();
+ngcore::NumpyArray<double> PlanarChargeField(
+        ngcore::NumpyArray<double> Xq,
+        ngcore::NumpyArray<double> Q,
+        ngcore::NumpyArray<double> P) {
+    auto xb = DescribeArray(Xq); auto qb = DescribeArray(Q); auto pb = DescribeArray(P);
     if (xb.ndim != 2 || xb.shape[1] != 2) throw std::runtime_error("PlanarChargeField: Xq must be (nq,2)");
     if (qb.ndim != 1 || qb.shape[0] != xb.shape[0]) throw std::runtime_error("PlanarChargeField: Q must be (nq,)");
     if (pb.ndim != 2 || pb.shape[1] != 2) throw std::runtime_error("PlanarChargeField: P must be (nP,2)");
     int nq = static_cast<int>(xb.shape[0]);
     int nP = static_cast<int>(pb.shape[0]);
-    py::array_t<double> H({nP, 2});
-    double* hp = static_cast<double*>(H.request().ptr);
+    ngcore::NumpyArray<double> H({nP, 2});
+    double* hp = static_cast<double*>(DescribeArray(H).ptr);
     { py::gil_scoped_release rel;
       rad_planar_charges::Field(nq, static_cast<double*>(xb.ptr), static_cast<double*>(qb.ptr),
                                 nP, static_cast<double*>(pb.ptr), hp); }
@@ -2502,18 +2526,18 @@ py::array_t<double> PlanarChargeField(
 }
 
 // Out-of-plane vector potential A_z from a 2D point-charge cloud.  Xq (nq,2), Q (nq,), P (nP,2) -> Az (nP,)
-py::array_t<double> PlanarChargeAz(
-        py::array_t<double, py::array::c_style | py::array::forcecast> Xq,
-        py::array_t<double, py::array::c_style | py::array::forcecast> Q,
-        py::array_t<double, py::array::c_style | py::array::forcecast> P) {
-    auto xb = Xq.request(); auto qb = Q.request(); auto pb = P.request();
+ngcore::NumpyArray<double> PlanarChargeAz(
+        ngcore::NumpyArray<double> Xq,
+        ngcore::NumpyArray<double> Q,
+        ngcore::NumpyArray<double> P) {
+    auto xb = DescribeArray(Xq); auto qb = DescribeArray(Q); auto pb = DescribeArray(P);
     if (xb.ndim != 2 || xb.shape[1] != 2) throw std::runtime_error("PlanarChargeAz: Xq must be (nq,2)");
     if (qb.ndim != 1 || qb.shape[0] != xb.shape[0]) throw std::runtime_error("PlanarChargeAz: Q must be (nq,)");
     if (pb.ndim != 2 || pb.shape[1] != 2) throw std::runtime_error("PlanarChargeAz: P must be (nP,2)");
     int nq = static_cast<int>(xb.shape[0]);
     int nP = static_cast<int>(pb.shape[0]);
-    py::array_t<double> Az(nP);
-    double* ap = static_cast<double*>(Az.request().ptr);
+    ngcore::NumpyArray<double> Az(nP);
+    double* ap = static_cast<double*>(DescribeArray(Az).ptr);
     { py::gil_scoped_release rel;
       rad_planar_charges::FieldAz(nq, static_cast<double*>(xb.ptr), static_cast<double*>(qb.ptr),
                                   nP, static_cast<double*>(pb.ptr), ap); }
@@ -2522,10 +2546,10 @@ py::array_t<double> PlanarChargeAz(
 
 // Maxwell-stress torque per unit length on a circle in air (body cloud + uniform applied Hext).
 double PlanarMaxwellTorqueCircle(
-        py::array_t<double, py::array::c_style | py::array::forcecast> Xq,
-        py::array_t<double, py::array::c_style | py::array::forcecast> Q,
+        ngcore::NumpyArray<double> Xq,
+        ngcore::NumpyArray<double> Q,
         double Rc, double cx, double cy, int n, double hextx, double hexty) {
-    auto xb = Xq.request(); auto qb = Q.request();
+    auto xb = DescribeArray(Xq); auto qb = DescribeArray(Q);
     if (xb.ndim != 2 || xb.shape[1] != 2) throw std::runtime_error("PlanarMaxwellTorqueCircle: Xq must be (nq,2)");
     if (qb.ndim != 1 || qb.shape[0] != xb.shape[0]) throw std::runtime_error("PlanarMaxwellTorqueCircle: Q must be (nq,)");
     int nq = static_cast<int>(xb.shape[0]);
@@ -2537,16 +2561,16 @@ double PlanarMaxwellTorqueCircle(
 }
 
 // Maxwell-stress FORCE per unit length on a circle in air (body cloud + uniform applied Hext) -> (Fx,Fy).
-py::array_t<double> PlanarMaxwellForceCircle(
-        py::array_t<double, py::array::c_style | py::array::forcecast> Xq,
-        py::array_t<double, py::array::c_style | py::array::forcecast> Q,
+ngcore::NumpyArray<double> PlanarMaxwellForceCircle(
+        ngcore::NumpyArray<double> Xq,
+        ngcore::NumpyArray<double> Q,
         double Rc, double cx, double cy, int n, double hextx, double hexty) {
-    auto xb = Xq.request(); auto qb = Q.request();
+    auto xb = DescribeArray(Xq); auto qb = DescribeArray(Q);
     if (xb.ndim != 2 || xb.shape[1] != 2) throw std::runtime_error("PlanarMaxwellForceCircle: Xq must be (nq,2)");
     if (qb.ndim != 1 || qb.shape[0] != xb.shape[0]) throw std::runtime_error("PlanarMaxwellForceCircle: Q must be (nq,)");
     int nq = static_cast<int>(xb.shape[0]);
-    py::array_t<double> F(2);
-    double* fp = static_cast<double*>(F.request().ptr);
+    ngcore::NumpyArray<double> F(2);
+    double* fp = static_cast<double*>(DescribeArray(F).ptr);
     { py::gil_scoped_release rel;
       rad_planar_charges::MaxwellForceCircle(nq, static_cast<double*>(xb.ptr), static_cast<double*>(qb.ptr),
                                              Rc, cx, cy, n, hextx, hexty, fp); }
@@ -2564,13 +2588,15 @@ bool RadiaRegistryReadExcludesWriterForTests(int key);
 
 void BindHDivReducedMaterial(py::module_& module);
 
-PYBIND11_MODULE(_radia_pybind, m) {
+NB_MODULE(_radia_pybind, m) {
+    py::module_::import_("ngsolve");
+    ngcore::NanobindModuleInit();
     m.def("_static_trace_near_blocks", &radia_near_trace::Blocks);
     BindHDivReducedMaterial(m);
     m.def("_cubit_mesh_identity", [](const std::shared_ptr<netgen::Mesh>& mesh) {
         const auto address = reinterpret_cast<std::size_t>(mesh.get());
         auto alive = [owner = std::weak_ptr<netgen::Mesh>(mesh)] { return !owner.expired(); };
-        return pybind11::make_tuple(address, pybind11::cpp_function(alive));
+        return nanobind::make_tuple(address, nanobind::cpp_function(alive));
     });
 
     m.def("_test_registry_size", &RadiaRegistrySizeForTests);
@@ -2581,7 +2607,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
     });
 
     m.def("_blas_provider_identity", []() {
-        pybind11::dict result;
+        nanobind::dict result;
         result["provider"] = RADIA_BLAS_NAME;
         result["integer_abi"] = "lp64";
         result["thread_policy"] = RADIA_BLAS_THREAD_POLICY;
@@ -2594,9 +2620,9 @@ PYBIND11_MODULE(_radia_pybind, m) {
         return std::static_pointer_cast<ngcomp::PeriodicFESpace>(result);
     }, "Build H1 periodic face DOFs from complete corner correspondence.");
     m.doc() = R"pbdoc(
-        Radia - 3D Magnetostatics Library (pybind11 bindings)
+        Radia - 3D Magnetostatics Library (nanobind bindings)
 
-        This module provides Python bindings for Radia using pybind11.
+        This module provides Python bindings for Radia using nanobind.
         It follows NGSolve design patterns for clean, efficient bindings.
 
         Example:
@@ -2611,8 +2637,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
 
     // Register NGSolve's pybind base types before exporting native BaseMatrix
     // and CoefficientFunction subclasses from this extension.
-    py::module_::import("ngsolve.la");
-    py::module_::import("ngsolve.comp");
+    py::module_::import_("ngsolve.la");
+    py::module_::import_("ngsolve.comp");
 
     ExportBeamDynamics(m);
     ExportBeamTransfer(m);
@@ -2691,10 +2717,10 @@ PYBIND11_MODULE(_radia_pybind, m) {
        )pbdoc");
 
     m.def("_HybridVIMSchurComplement", [](
-            py::array_t<std::complex<double>, py::array::c_style | py::array::forcecast> keep_keep_a,
-            py::array_t<std::complex<double>, py::array::c_style | py::array::forcecast> keep_eliminate_a,
-            py::array_t<std::complex<double>, py::array::c_style | py::array::forcecast> eliminate_keep_a,
-            py::array_t<std::complex<double>, py::array::c_style | py::array::forcecast> eliminate_eliminate_a) {
+            ngcore::NumpyArray<std::complex<double>> keep_keep_a,
+            ngcore::NumpyArray<std::complex<double>> keep_eliminate_a,
+            ngcore::NumpyArray<std::complex<double>> eliminate_keep_a,
+            ngcore::NumpyArray<std::complex<double>> eliminate_eliminate_a) {
         auto kk = to_complex_matrix_2d(keep_keep_a, "keep_keep");
         auto ke = to_complex_matrix_2d(keep_eliminate_a, "keep_eliminate");
         auto ek = to_complex_matrix_2d(eliminate_keep_a, "eliminate_keep");
@@ -2718,8 +2744,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
        )pbdoc");
 
     m.def("_HybridVIMSolve", [](
-            py::array_t<std::complex<double>, py::array::c_style | py::array::forcecast> matrix_a,
-            py::array_t<std::complex<double>, py::array::c_style | py::array::forcecast> rhs_a) {
+            ngcore::NumpyArray<std::complex<double>> matrix_a,
+            ngcore::NumpyArray<std::complex<double>> rhs_a) {
         auto matrix = to_complex_matrix_2d(matrix_a, "matrix");
         auto rhs = to_complex_matrix_2d(rhs_a, "rhs");
         std::vector<std::complex<double>> solution;
@@ -2759,21 +2785,21 @@ PYBIND11_MODULE(_radia_pybind, m) {
        R"pbdoc(Inverse of _SIBCSchurTerminationImpedance.)pbdoc");
 
     m.def("_envelope_stop_batch", [](
-        py::array_t<double, py::array::c_style> b,
-        py::array_t<double, py::array::c_style> states,
-        py::array_t<double, py::array::c_style> radii,
-        py::array_t<double, py::array::c_style> weights,
-        py::array_t<double, py::array::c_style> beta, double bs,
-        std::array<py::array_t<double, py::array::c_style>, 6> tables,
-        py::array_t<double, py::array::c_style> grid,
-        py::array_t<double, py::array::c_style> primitive,
+        radia::ConstNumpyArray<double> b,
+        radia::ConstNumpyArray<double> states,
+        radia::ConstNumpyArray<double> radii,
+        radia::ConstNumpyArray<double> weights,
+        radia::ConstNumpyArray<double> beta, double bs,
+        std::array<radia::ConstNumpyArray<double>, 6> tables,
+        radia::ConstNumpyArray<double> grid,
+        radia::ConstNumpyArray<double> primitive,
         int operation, double r_tol, double q_tol) {
         if (b.ndim() != 2 || b.shape(1) <= 0 || radii.ndim() != 1
             || beta.ndim() != 1 || grid.ndim() != 1 || grid.size() < 2
             || operation < 0 || operation > 3)
             throw py::value_error("invalid EnvelopeStop batch arguments");
         const int dim = int(b.shape(1)), branches = int(radii.size());
-        const py::ssize_t rows = b.shape(0), state_size = (branches + 1) * dim;
+        const Py_ssize_t rows = b.shape(0), state_size = (branches + 1) * dim;
         if (states.ndim() != 2 || states.shape(0) != rows || states.shape(1) != state_size
             || primitive.size() != grid.size() * beta.size())
             throw py::value_error("invalid EnvelopeStop state or primitive shape");
@@ -2791,11 +2817,11 @@ PYBIND11_MODULE(_radia_pybind, m) {
         if (spline.width != beta.size() || integral.width != beta.size()
             || weights.size() != radii.size() * beta.size() * envelope.width)
             throw py::value_error("invalid EnvelopeStop coefficient shape");
-        std::vector<py::ssize_t> shape{rows};
+        std::vector<Py_ssize_t> shape{rows};
         if (operation == 0 || operation == 2) shape.push_back(dim);
         if (operation == 2) shape.push_back(dim);
         if (operation == 3) shape.push_back(state_size);
-        py::array_t<double> output(shape);
+        ngcore::NumpyArray<double> output(shape);
         const auto stride = operation == 0 ? dim : operation == 2 ? dim * dim
                                                     : operation == 3 ? state_size : 1;
         auto* result = output.mutable_data();
@@ -2803,7 +2829,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
         const auto* history = states.data();
         {
             py::gil_scoped_release release;
-            for (py::ssize_t row = 0; row < rows; ++row) {
+            for (Py_ssize_t row = 0; row < rows; ++row) {
                 const auto* flux = inputs + row * dim;
                 const auto* committed = history + row * state_size;
                 if (!std::all_of(flux, flux + dim, [](double x) { return std::isfinite(x); })
@@ -2822,9 +2848,9 @@ PYBIND11_MODULE(_radia_pybind, m) {
     });
 
     using EnergyStopMaterial = rad_hdiv::EnergyStopMaterial;
-    py::class_<EnergyStopMaterial, std::shared_ptr<EnergyStopMaterial>>(
+    py::class_<EnergyStopMaterial>(
         m, "_EnergyStopMaterial")
-        .def(py::init([](F64Array eta_a, F64Array table_r_a,
+        .def(py::new_([](F64Array eta_a, F64Array table_r_a,
                          F64Array table_g_a, I32Array table_offsets_a,
                          F64Array gamma_a, double alpha, double b_max) {
             auto eta = to_1d_vector<double>(eta_a, "eta");
@@ -2845,22 +2871,22 @@ PYBIND11_MODULE(_radia_pybind, m) {
             py::arg("alpha") = 5.0, py::arg("b_max") = 0.0,
             "C++ isotropic vector B-input energy Stop material.")
         .def("InitialState", [](const EnergyStopMaterial& material) {
-            py::array_t<double> output(material.StateSize());
+            ngcore::NumpyArray<double> output(material.StateSize());
             material.State0(output.mutable_data());
             return output;
         })
         .def("forward_batch", [](const EnergyStopMaterial& material,
                 F64Array B_a, F64Array states_a) {
-            auto B = B_a.request();
-            auto states = states_a.request();
+            auto B = DescribeArray(B_a);
+            auto states = DescribeArray(states_a);
             if (B.ndim != 2 || B.shape[1] != 3)
                 throw std::runtime_error("_EnergyStopMaterial.forward_batch: B must have shape (n,3)");
             if (states.ndim != 2 || states.shape[0] != B.shape[0] ||
-                states.shape[1] != static_cast<py::ssize_t>(material.StateSize()))
+                states.shape[1] != static_cast<Py_ssize_t>(material.StateSize()))
                 throw std::runtime_error("_EnergyStopMaterial.forward_batch: states must have shape (n,state_size)");
             if (B.shape[0] > std::numeric_limits<int>::max())
                 throw std::runtime_error("_EnergyStopMaterial.forward_batch: too many rows");
-            py::array_t<double> output({B.shape[0], py::ssize_t(3)});
+            ngcore::NumpyArray<double> output({B.shape[0], Py_ssize_t(3)});
             {
                 py::gil_scoped_release release;
                 material.ForwardBatch(static_cast<const double*>(B.ptr),
@@ -2871,16 +2897,16 @@ PYBIND11_MODULE(_radia_pybind, m) {
         }, py::arg("B"), py::arg("states"))
         .def("commit_batch", [](const EnergyStopMaterial& material,
                 F64Array B_a, F64Array states_a) {
-            auto B = B_a.request();
-            auto states = states_a.request();
+            auto B = DescribeArray(B_a);
+            auto states = DescribeArray(states_a);
             if (B.ndim != 2 || B.shape[1] != 3)
                 throw std::runtime_error("_EnergyStopMaterial.commit_batch: B must have shape (n,3)");
             if (states.ndim != 2 || states.shape[0] != B.shape[0] ||
-                states.shape[1] != static_cast<py::ssize_t>(material.StateSize()))
+                states.shape[1] != static_cast<Py_ssize_t>(material.StateSize()))
                 throw std::runtime_error("_EnergyStopMaterial.commit_batch: states must have shape (n,state_size)");
             if (B.shape[0] > std::numeric_limits<int>::max())
                 throw std::runtime_error("_EnergyStopMaterial.commit_batch: too many rows");
-            py::array_t<double> output({B.shape[0], states.shape[1]});
+            ngcore::NumpyArray<double> output({B.shape[0], states.shape[1]});
             {
                 py::gil_scoped_release release;
                 material.CommitBatch(static_cast<const double*>(B.ptr),
@@ -2891,16 +2917,16 @@ PYBIND11_MODULE(_radia_pybind, m) {
         }, py::arg("B"), py::arg("states"))
         .def("stored_energy_batch", [](const EnergyStopMaterial& material,
                 F64Array B_a, F64Array states_a) {
-            auto B = B_a.request();
-            auto states = states_a.request();
+            auto B = DescribeArray(B_a);
+            auto states = DescribeArray(states_a);
             if (B.ndim != 2 || B.shape[1] != 3)
                 throw std::runtime_error("_EnergyStopMaterial.stored_energy_batch: B must have shape (n,3)");
             if (states.ndim != 2 || states.shape[0] != B.shape[0] ||
-                states.shape[1] != static_cast<py::ssize_t>(material.StateSize()))
+                states.shape[1] != static_cast<Py_ssize_t>(material.StateSize()))
                 throw std::runtime_error("_EnergyStopMaterial.stored_energy_batch: states must have shape (n,state_size)");
             if (B.shape[0] > std::numeric_limits<int>::max())
                 throw std::runtime_error("_EnergyStopMaterial.stored_energy_batch: too many rows");
-            py::array_t<double> output(B.shape[0]);
+            ngcore::NumpyArray<double> output(B.shape[0]);
             {
                 py::gil_scoped_release release;
                 material.StoredEnergyBatch(static_cast<const double*>(B.ptr),
@@ -2909,54 +2935,53 @@ PYBIND11_MODULE(_radia_pybind, m) {
             }
             return output;
         }, py::arg("B"), py::arg("states"))
-        .def_property_readonly("branch_count", &EnergyStopMaterial::BranchCount)
-        .def_property_readonly("state_size", &EnergyStopMaterial::StateSize)
-        .def_property_readonly("alpha", &EnergyStopMaterial::Alpha)
-        .def_property_readonly("b_max", &EnergyStopMaterial::BMax)
-        .def_property_readonly("nu_bound", &EnergyStopMaterial::NuBound)
-        .def_property_readonly("eta", [](const EnergyStopMaterial& material) {
+        .def_prop_ro("branch_count", &EnergyStopMaterial::BranchCount)
+        .def_prop_ro("state_size", &EnergyStopMaterial::StateSize)
+        .def_prop_ro("alpha", &EnergyStopMaterial::Alpha)
+        .def_prop_ro("b_max", &EnergyStopMaterial::BMax)
+        .def_prop_ro("nu_bound", &EnergyStopMaterial::NuBound)
+        .def_prop_ro("eta", [](const EnergyStopMaterial& material) {
             return to_numpy_1d(material.Eta());
         })
-        .def_property_readonly("gamma", [](const EnergyStopMaterial& material) {
+        .def_prop_ro("gamma", [](const EnergyStopMaterial& material) {
             return to_numpy_1d(material.Gamma());
         });
 
     m.def("_ApplyDragtFinnMapBatch", [](
-            py::array_t<double, py::array::c_style | py::array::forcecast> R,
-            py::array_t<double, py::array::c_style | py::array::forcecast> f3,
-            py::array_t<double, py::array::c_style | py::array::forcecast> f4,
-            py::array_t<double, py::array::c_style | py::array::forcecast> poisson,
-            py::array_t<double, py::array::c_style | py::array::forcecast> states,
+            ngcore::NumpyArray<double> R,
+            ngcore::NumpyArray<double> f3,
+            ngcore::NumpyArray<double> f4,
+            ngcore::NumpyArray<double> poisson,
+            ngcore::NumpyArray<double> states,
             py::object f5,
             int substeps, double newton_tolerance, int maximum_newton_iterations) {
-        auto expect = [](const py::buffer_info& info, int rank, const char* name) {
+        auto expect = [](const ArrayBuffer& info, int rank, const char* name) {
             if (info.ndim != rank)
                 throw std::runtime_error(std::string("_ApplyDragtFinnMapBatch: ")
                     + name + " has the wrong rank");
-            for (py::ssize_t axis = 0; axis < info.ndim; ++axis)
+            for (Py_ssize_t axis = 0; axis < info.ndim; ++axis)
                 if (info.shape[axis] != 6)
                     throw std::runtime_error(std::string("_ApplyDragtFinnMapBatch: ")
                         + name + " axes must all have extent 6");
         };
-        auto R_info = R.request();          expect(R_info, 2, "R");
-        auto f3_info = f3.request();        expect(f3_info, 3, "f3");
-        auto f4_info = f4.request();        expect(f4_info, 4, "f4");
-        auto poisson_info = poisson.request();  expect(poisson_info, 2, "poisson");
+        auto R_info = DescribeArray(R);          expect(R_info, 2, "R");
+        auto f3_info = DescribeArray(f3);        expect(f3_info, 3, "f3");
+        auto f4_info = DescribeArray(f4);        expect(f4_info, 4, "f4");
+        auto poisson_info = DescribeArray(poisson);  expect(poisson_info, 2, "poisson");
         const double* f5_data = nullptr;
-        py::array_t<double, py::array::c_style | py::array::forcecast> f5_array;
+        ngcore::NumpyArray<double> f5_array;
         if (!f5.is_none()) {
-            f5_array = py::cast<py::array_t<double,
-                py::array::c_style | py::array::forcecast>>(f5);
-            auto f5_info = f5_array.request();  expect(f5_info, 5, "f5");
+            f5_array = py::cast<ngcore::NumpyArray<double>>(f5);
+            auto f5_info = DescribeArray(f5_array);  expect(f5_info, 5, "f5");
             f5_data = static_cast<const double*>(f5_info.ptr);
         }
-        auto states_info = states.request();
+        auto states_info = DescribeArray(states);
         if (states_info.ndim != 2 || states_info.shape[1] != 6)
             throw std::runtime_error(
                 "_ApplyDragtFinnMapBatch: states must have shape (n,6)");
         const std::size_t count = static_cast<std::size_t>(states_info.shape[0]);
-        py::array_t<double> output({static_cast<py::ssize_t>(count), py::ssize_t(6)});
-        auto output_info = output.request();
+        ngcore::NumpyArray<double> output({static_cast<Py_ssize_t>(count), Py_ssize_t(6)});
+        auto output_info = DescribeArray(output);
         {
             py::gil_scoped_release release;
             rad_lie::ApplyDragtFinnMapBatch(
@@ -2979,17 +3004,17 @@ PYBIND11_MODULE(_radia_pybind, m) {
        "mirrors apply_dragt_finn_map to roundoff.");
 
     m.def("_LieMapTensorsSPolynomial", [](
-            py::array_t<double, py::array::c_style | py::array::forcecast> Ay,
-            py::array_t<double, py::array::c_style | py::array::forcecast> As,
-            py::array_t<double, py::array::c_style | py::array::forcecast> lengths,
-            py::array_t<double, py::array::c_style | py::array::forcecast> curvature,
-            py::array_t<double, py::array::c_style | py::array::forcecast> poisson,
+            ngcore::NumpyArray<double> Ay,
+            ngcore::NumpyArray<double> As,
+            ngcore::NumpyArray<double> lengths,
+            ngcore::NumpyArray<double> curvature,
+            ngcore::NumpyArray<double> poisson,
             double magnetic_rigidity, double curvature_sign,
             double reference_beta, bool longitudinal_covariant,
             double maximum_step_m, long long maximum_steps,
             double reference_orbit_tolerance) {
-        auto Ay_info = Ay.request();
-        auto As_info = As.request();
+        auto Ay_info = DescribeArray(Ay);
+        auto As_info = DescribeArray(As);
         if (Ay_info.ndim != 4 || As_info.ndim != 4)
             throw std::runtime_error(
                 "_LieMapTensorsSPolynomial: Ay/As must have shape (n,k+1,d+1,d+1)");
@@ -3001,37 +3026,37 @@ PYBIND11_MODULE(_radia_pybind, m) {
             throw std::runtime_error(
                 "_LieMapTensorsSPolynomial: transverse blocks must be square");
         const std::size_t n_segments = static_cast<std::size_t>(Ay_info.shape[0]);
-        auto lengths_info = lengths.request();
+        auto lengths_info = DescribeArray(lengths);
         if (lengths_info.ndim != 1
                 || static_cast<std::size_t>(lengths_info.shape[0]) != n_segments)
             throw std::runtime_error(
                 "_LieMapTensorsSPolynomial: lengths must have shape (n,)");
-        auto curvature_info = curvature.request();
+        auto curvature_info = DescribeArray(curvature);
         if (curvature_info.ndim != 2
                 || static_cast<std::size_t>(curvature_info.shape[0]) != n_segments)
             throw std::runtime_error(
                 "_LieMapTensorsSPolynomial: curvature must have shape (n,k_c+1)");
-        auto poisson_info = poisson.request();
+        auto poisson_info = DescribeArray(poisson);
         if (poisson_info.ndim != 2 || poisson_info.shape[0] != 6
                 || poisson_info.shape[1] != 6)
             throw std::runtime_error(
                 "_LieMapTensorsSPolynomial: poisson must have shape (6,6)");
-        py::array_t<double> R_out({py::ssize_t(6), py::ssize_t(6)});
-        py::array_t<double> T_out({py::ssize_t(6), py::ssize_t(6), py::ssize_t(6)});
-        py::array_t<double> U_out(
-            {py::ssize_t(6), py::ssize_t(6), py::ssize_t(6), py::ssize_t(6)});
-        py::array_t<double> V_out(
-            {py::ssize_t(6), py::ssize_t(6), py::ssize_t(6), py::ssize_t(6),
-             py::ssize_t(6)});
-        py::array_t<double> linear_out(
-            {static_cast<py::ssize_t>(n_segments), py::ssize_t(6)});
+        ngcore::NumpyArray<double> R_out({Py_ssize_t(6), Py_ssize_t(6)});
+        ngcore::NumpyArray<double> T_out({Py_ssize_t(6), Py_ssize_t(6), Py_ssize_t(6)});
+        ngcore::NumpyArray<double> U_out(
+            {Py_ssize_t(6), Py_ssize_t(6), Py_ssize_t(6), Py_ssize_t(6)});
+        ngcore::NumpyArray<double> V_out(
+            {Py_ssize_t(6), Py_ssize_t(6), Py_ssize_t(6), Py_ssize_t(6),
+             Py_ssize_t(6)});
+        ngcore::NumpyArray<double> linear_out(
+            {static_cast<Py_ssize_t>(n_segments), Py_ssize_t(6)});
         double worst_linear = 0.0;
         // Buffer handles must be taken while the GIL is still held.
-        double* R_ptr = static_cast<double*>(R_out.request().ptr);
-        double* T_ptr = static_cast<double*>(T_out.request().ptr);
-        double* U_ptr = static_cast<double*>(U_out.request().ptr);
-        double* V_ptr = static_cast<double*>(V_out.request().ptr);
-        double* linear_ptr = static_cast<double*>(linear_out.request().ptr);
+        double* R_ptr = static_cast<double*>(DescribeArray(R_out).ptr);
+        double* T_ptr = static_cast<double*>(DescribeArray(T_out).ptr);
+        double* U_ptr = static_cast<double*>(DescribeArray(U_out).ptr);
+        double* V_ptr = static_cast<double*>(DescribeArray(V_out).ptr);
+        double* linear_ptr = static_cast<double*>(DescribeArray(linear_out).ptr);
         {
             py::gil_scoped_release release;
             rad_lie::LieMapTensorsFromSpolyArrays(
@@ -3063,48 +3088,48 @@ PYBIND11_MODULE(_radia_pybind, m) {
        "returns (R, T, U, V, per-segment worst-stage H1, max |H1|).");
 
     m.def("_DragtFinnFactorize", [](
-            py::array_t<double, py::array::c_style | py::array::forcecast> R,
-            py::array_t<double, py::array::c_style | py::array::forcecast> T,
-            py::array_t<double, py::array::c_style | py::array::forcecast> U,
-            py::array_t<double, py::array::c_style | py::array::forcecast> V,
-            py::array_t<double, py::array::c_style | py::array::forcecast> poisson) {
-        auto expect_rank = [](const py::buffer_info& info, int rank,
+            ngcore::NumpyArray<double> R,
+            ngcore::NumpyArray<double> T,
+            ngcore::NumpyArray<double> U,
+            ngcore::NumpyArray<double> V,
+            ngcore::NumpyArray<double> poisson) {
+        auto expect_rank = [](const ArrayBuffer& info, int rank,
                               const char* name) {
             if (info.ndim != rank)
                 throw std::runtime_error(
                     std::string("_DragtFinnFactorize: ") + name
                     + " has the wrong rank");
-            for (py::ssize_t axis = 0; axis < info.ndim; ++axis)
+            for (Py_ssize_t axis = 0; axis < info.ndim; ++axis)
                 if (info.shape[axis] != 6)
                     throw std::runtime_error(
                         std::string("_DragtFinnFactorize: ") + name
                         + " axes must all have extent 6");
         };
-        auto R_info = R.request();        expect_rank(R_info, 2, "R");
-        auto T_info = T.request();        expect_rank(T_info, 3, "T");
-        auto U_info = U.request();        expect_rank(U_info, 4, "U");
-        auto V_info = V.request();        expect_rank(V_info, 5, "V");
-        auto poisson_info = poisson.request();
+        auto R_info = DescribeArray(R);        expect_rank(R_info, 2, "R");
+        auto T_info = DescribeArray(T);        expect_rank(T_info, 3, "T");
+        auto U_info = DescribeArray(U);        expect_rank(U_info, 4, "U");
+        auto V_info = DescribeArray(V);        expect_rank(V_info, 5, "V");
+        auto poisson_info = DescribeArray(poisson);
         expect_rank(poisson_info, 2, "poisson");
-        py::array_t<double> f3({py::ssize_t(6), py::ssize_t(6), py::ssize_t(6)});
-        py::array_t<double> f4(
-            {py::ssize_t(6), py::ssize_t(6), py::ssize_t(6), py::ssize_t(6)});
-        py::array_t<double> f5(
-            {py::ssize_t(6), py::ssize_t(6), py::ssize_t(6), py::ssize_t(6),
-             py::ssize_t(6)});
-        py::array_t<double> T_recon(
-            {py::ssize_t(6), py::ssize_t(6), py::ssize_t(6)});
-        py::array_t<double> U_recon(
-            {py::ssize_t(6), py::ssize_t(6), py::ssize_t(6), py::ssize_t(6)});
-        py::array_t<double> V_recon(
-            {py::ssize_t(6), py::ssize_t(6), py::ssize_t(6), py::ssize_t(6),
-             py::ssize_t(6)});
-        double* f3_ptr = static_cast<double*>(f3.request().ptr);
-        double* f4_ptr = static_cast<double*>(f4.request().ptr);
-        double* f5_ptr = static_cast<double*>(f5.request().ptr);
-        double* T_ptr = static_cast<double*>(T_recon.request().ptr);
-        double* U_ptr = static_cast<double*>(U_recon.request().ptr);
-        double* V_ptr = static_cast<double*>(V_recon.request().ptr);
+        ngcore::NumpyArray<double> f3({Py_ssize_t(6), Py_ssize_t(6), Py_ssize_t(6)});
+        ngcore::NumpyArray<double> f4(
+            {Py_ssize_t(6), Py_ssize_t(6), Py_ssize_t(6), Py_ssize_t(6)});
+        ngcore::NumpyArray<double> f5(
+            {Py_ssize_t(6), Py_ssize_t(6), Py_ssize_t(6), Py_ssize_t(6),
+             Py_ssize_t(6)});
+        ngcore::NumpyArray<double> T_recon(
+            {Py_ssize_t(6), Py_ssize_t(6), Py_ssize_t(6)});
+        ngcore::NumpyArray<double> U_recon(
+            {Py_ssize_t(6), Py_ssize_t(6), Py_ssize_t(6), Py_ssize_t(6)});
+        ngcore::NumpyArray<double> V_recon(
+            {Py_ssize_t(6), Py_ssize_t(6), Py_ssize_t(6), Py_ssize_t(6),
+             Py_ssize_t(6)});
+        double* f3_ptr = static_cast<double*>(DescribeArray(f3).ptr);
+        double* f4_ptr = static_cast<double*>(DescribeArray(f4).ptr);
+        double* f5_ptr = static_cast<double*>(DescribeArray(f5).ptr);
+        double* T_ptr = static_cast<double*>(DescribeArray(T_recon).ptr);
+        double* U_ptr = static_cast<double*>(DescribeArray(U_recon).ptr);
+        double* V_ptr = static_cast<double*>(DescribeArray(V_recon).ptr);
         rad_lie::DragtFinnDiagnostics diagnostics;
         {
             py::gil_scoped_release release;
@@ -3150,9 +3175,9 @@ PYBIND11_MODULE(_radia_pybind, m) {
             py::object radia_object,
             bool mirror_z,
             double magnetic_rigidity,
-            py::array_t<double, py::array::c_style | py::array::forcecast>
+            ngcore::NumpyArray<double>
                 entrance_point,
-            py::array_t<double, py::array::c_style | py::array::forcecast>
+            ngcore::NumpyArray<double>
                 entrance_direction,
             double exit_x_m,
             double step_m,
@@ -3163,8 +3188,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
         if (!iron_evaluator.is_none())
             iron = py::cast<std::shared_ptr<rad_hdiv::HDivFieldEvaluator>>(
                 iron_evaluator);
-        auto point_info = entrance_point.request();
-        auto direction_info = entrance_direction.request();
+        auto point_info = DescribeArray(entrance_point);
+        auto direction_info = DescribeArray(entrance_direction);
         if (point_info.ndim != 1 || point_info.shape[0] != 3
                 || direction_info.ndim != 1 || direction_info.shape[0] != 3)
             throw std::runtime_error(
@@ -3173,18 +3198,18 @@ PYBIND11_MODULE(_radia_pybind, m) {
         if (station_count < 2)
             throw std::runtime_error(
                 "_TrackReferenceOrbit: station_count must be >= 2");
-        py::array_t<double> positions(
-            {static_cast<py::ssize_t>(station_count), py::ssize_t(3)});
-        py::array_t<double> tangents(
-            {static_cast<py::ssize_t>(station_count), py::ssize_t(3)});
-        py::array_t<double> stations(
-            {static_cast<py::ssize_t>(station_count)});
-        py::array_t<double> curvature(
-            {static_cast<py::ssize_t>(station_count - 1)});
-        double* positions_ptr = static_cast<double*>(positions.request().ptr);
-        double* tangents_ptr = static_cast<double*>(tangents.request().ptr);
-        double* stations_ptr = static_cast<double*>(stations.request().ptr);
-        double* curvature_ptr = static_cast<double*>(curvature.request().ptr);
+        ngcore::NumpyArray<double> positions(
+            {static_cast<Py_ssize_t>(station_count), Py_ssize_t(3)});
+        ngcore::NumpyArray<double> tangents(
+            {static_cast<Py_ssize_t>(station_count), Py_ssize_t(3)});
+        ngcore::NumpyArray<double> stations(
+            {static_cast<Py_ssize_t>(station_count)});
+        ngcore::NumpyArray<double> curvature(
+            {static_cast<Py_ssize_t>(station_count - 1)});
+        double* positions_ptr = static_cast<double*>(DescribeArray(positions).ptr);
+        double* tangents_ptr = static_cast<double*>(DescribeArray(tangents).ptr);
+        double* stations_ptr = static_cast<double*>(DescribeArray(stations).ptr);
+        double* curvature_ptr = static_cast<double*>(DescribeArray(curvature).ptr);
         const double* point_ptr = static_cast<const double*>(point_info.ptr);
         const double* direction_ptr =
             static_cast<const double*>(direction_info.ptr);
@@ -3223,14 +3248,14 @@ PYBIND11_MODULE(_radia_pybind, m) {
             double iron_scale,
             py::object radia_object,
             bool mirror_z,
-            py::array_t<double, py::array::c_style | py::array::forcecast>
+            ngcore::NumpyArray<double>
                 constant_field_t,
             double magnetic_rigidity,
-            py::array_t<double, py::array::c_style | py::array::forcecast>
+            ngcore::NumpyArray<double>
                 entrance_point,
-            py::array_t<double, py::array::c_style | py::array::forcecast>
+            ngcore::NumpyArray<double>
                 entrance_direction,
-            py::array_t<double, py::array::c_style | py::array::forcecast>
+            ngcore::NumpyArray<double>
                 exit_plane_normal,
             double exit_plane_offset_m,
             double step_m,
@@ -3242,10 +3267,10 @@ PYBIND11_MODULE(_radia_pybind, m) {
         if (!iron_evaluator.is_none())
             iron = py::cast<std::shared_ptr<rad_hdiv::HDivFieldEvaluator>>(
                 iron_evaluator);
-        auto field_info = constant_field_t.request();
-        auto point_info = entrance_point.request();
-        auto direction_info = entrance_direction.request();
-        auto normal_info = exit_plane_normal.request();
+        auto field_info = DescribeArray(constant_field_t);
+        auto point_info = DescribeArray(entrance_point);
+        auto direction_info = DescribeArray(entrance_direction);
+        auto normal_info = DescribeArray(exit_plane_normal);
         if (field_info.ndim != 1 || field_info.shape[0] != 3
                 || point_info.ndim != 1 || point_info.shape[0] != 3
                 || direction_info.ndim != 1 || direction_info.shape[0] != 3
@@ -3257,18 +3282,18 @@ PYBIND11_MODULE(_radia_pybind, m) {
             throw std::runtime_error(
                 "_TrackReferenceOrbitToPlane: station_count must "
                 "be >= 2");
-        py::array_t<double> positions(
-            {static_cast<py::ssize_t>(station_count), py::ssize_t(3)});
-        py::array_t<double> tangents(
-            {static_cast<py::ssize_t>(station_count), py::ssize_t(3)});
-        py::array_t<double> stations(
-            {static_cast<py::ssize_t>(station_count)});
-        py::array_t<double> curvature(
-            {static_cast<py::ssize_t>(station_count - 1)});
-        double* positions_ptr = static_cast<double*>(positions.request().ptr);
-        double* tangents_ptr = static_cast<double*>(tangents.request().ptr);
-        double* stations_ptr = static_cast<double*>(stations.request().ptr);
-        double* curvature_ptr = static_cast<double*>(curvature.request().ptr);
+        ngcore::NumpyArray<double> positions(
+            {static_cast<Py_ssize_t>(station_count), Py_ssize_t(3)});
+        ngcore::NumpyArray<double> tangents(
+            {static_cast<Py_ssize_t>(station_count), Py_ssize_t(3)});
+        ngcore::NumpyArray<double> stations(
+            {static_cast<Py_ssize_t>(station_count)});
+        ngcore::NumpyArray<double> curvature(
+            {static_cast<Py_ssize_t>(station_count - 1)});
+        double* positions_ptr = static_cast<double*>(DescribeArray(positions).ptr);
+        double* tangents_ptr = static_cast<double*>(DescribeArray(tangents).ptr);
+        double* stations_ptr = static_cast<double*>(DescribeArray(stations).ptr);
+        double* curvature_ptr = static_cast<double*>(DescribeArray(curvature).ptr);
         const double* field_ptr = static_cast<const double*>(field_info.ptr);
         const double* point_ptr = static_cast<const double*>(point_info.ptr);
         const double* direction_ptr =
@@ -3313,16 +3338,16 @@ PYBIND11_MODULE(_radia_pybind, m) {
        "curvature, length, and measured planarity diagnostics.");
 
     using FieldEvaluator = rad_hdiv::HDivFieldEvaluator;
-    py::class_<FieldEvaluator, std::shared_ptr<FieldEvaluator>>(m, "_HDivFieldEvaluator")
+    py::class_<FieldEvaluator>(m, "_HDivFieldEvaluator")
         .def_static("from_tet", [](
-                py::array_t<double, py::array::c_style | py::array::forcecast> volume,
-                py::array_t<double, py::array::c_style | py::array::forcecast> surface,
-                py::array_t<int, py::array::c_style | py::array::forcecast> image_masks,
-                py::array_t<double, py::array::c_style | py::array::forcecast> image_signs,
+                ngcore::NumpyArray<double> volume,
+                ngcore::NumpyArray<double> surface,
+                ngcore::NumpyArray<int> image_masks,
+                ngcore::NumpyArray<double> image_signs,
                 int leaf_size, double theta, std::size_t tree_min_sources,
                 std::size_t auto_min_work, double tree_relative_tolerance,
                 int probe_count) {
-            auto v = volume.request(), s = surface.request();
+            auto v = DescribeArray(volume), s = DescribeArray(surface);
             if (v.ndim != 2 || v.shape[1] != 16)
                 throw std::runtime_error("_HDivFieldEvaluator.from_tet: volume must have shape (n,16)");
             if (s.ndim != 2 || s.shape[1] != 22)
@@ -3346,21 +3371,21 @@ PYBIND11_MODULE(_radia_pybind, m) {
             }
             return evaluator;
         }, py::arg("volume"), py::arg("surface"),
-           py::arg("image_masks") = py::array_t<int>(0),
-           py::arg("image_signs") = py::array_t<double>(0),
+           py::arg("image_masks") = ngcore::NumpyArray<int>(0),
+           py::arg("image_signs") = ngcore::NumpyArray<double>(0),
            py::arg("leaf_size") = 32, py::arg("theta") = 0.05,
            py::arg("tree_min_sources") = 256, py::arg("auto_min_work") = 500000000,
            py::arg("tree_relative_tolerance") = 1.0e-5, py::arg("probe_count") = 16,
            "Materialize an immutable BDM1 tet/triangle source evaluator. Source arrays are copied once.")
         .def_static("from_cloud", [](
-                py::array_t<double, py::array::c_style | py::array::forcecast> xyz,
-                py::array_t<double, py::array::c_style | py::array::forcecast> strength,
-                py::array_t<int, py::array::c_style | py::array::forcecast> image_masks,
-                py::array_t<double, py::array::c_style | py::array::forcecast> image_signs,
+                ngcore::NumpyArray<double> xyz,
+                ngcore::NumpyArray<double> strength,
+                ngcore::NumpyArray<int> image_masks,
+                ngcore::NumpyArray<double> image_signs,
                 int leaf_size, double theta, std::size_t tree_min_sources,
                 std::size_t auto_min_work, double tree_relative_tolerance,
                 int probe_count) {
-            auto x = xyz.request(), q = strength.request();
+            auto x = DescribeArray(xyz), q = DescribeArray(strength);
             if (x.ndim != 2 || x.shape[1] != 3)
                 throw std::runtime_error("_HDivFieldEvaluator.from_cloud: xyz must have shape (n,3)");
             if (q.ndim != 1 || q.shape[0] != x.shape[0])
@@ -3384,21 +3409,21 @@ PYBIND11_MODULE(_radia_pybind, m) {
             }
             return evaluator;
         }, py::arg("xyz"), py::arg("strength"),
-           py::arg("image_masks") = py::array_t<int>(0),
-           py::arg("image_signs") = py::array_t<double>(0),
+           py::arg("image_masks") = ngcore::NumpyArray<int>(0),
+           py::arg("image_signs") = ngcore::NumpyArray<double>(0),
            py::arg("leaf_size") = 32, py::arg("theta") = 0.05,
            py::arg("tree_min_sources") = 256, py::arg("auto_min_work") = 500000000,
            py::arg("tree_relative_tolerance") = 1.0e-5, py::arg("probe_count") = 16,
            "Materialize an immutable BDM1 quadrature-cloud evaluator. Source arrays are copied once.")
         .def("field", [](const FieldEvaluator& evaluator,
-                py::array_t<double, py::array::c_style | py::array::forcecast> observations,
+                ngcore::NumpyArray<double> observations,
                 const std::string& algorithm) {
-            auto input = observations.request();
+            auto input = DescribeArray(observations);
             if (input.ndim != 2 || input.shape[1] != 3)
                 throw std::runtime_error("_HDivFieldEvaluator.field: observations must have shape (n,3)");
             const std::size_t count = static_cast<std::size_t>(input.shape[0]);
-            py::array_t<double> output({static_cast<py::ssize_t>(count), py::ssize_t(3)});
-            auto output_buffer = output.request();
+            ngcore::NumpyArray<double> output({static_cast<Py_ssize_t>(count), Py_ssize_t(3)});
+            auto output_buffer = DescribeArray(output);
             const double* in = static_cast<const double*>(input.ptr);
             double* out = static_cast<double*>(output_buffer.ptr);
             const auto selected = FieldEvaluator::ParseAlgorithm(algorithm);
@@ -3410,15 +3435,15 @@ PYBIND11_MODULE(_radia_pybind, m) {
         }, py::arg("observations"), py::arg("algorithm") = "auto",
            "Evaluate all physical and IMA sources in one TaskManager-parallel call; returns NO 1/(4pi).")
         .def("field_gradient", [](const FieldEvaluator& evaluator,
-                py::array_t<double, py::array::c_style | py::array::forcecast> observations) {
-            auto input = observations.request();
+                ngcore::NumpyArray<double> observations) {
+            auto input = DescribeArray(observations);
             if (input.ndim != 2 || input.shape[1] != 3)
                 throw std::runtime_error(
                     "_HDivFieldEvaluator.field_gradient: observations must have shape (n,3)");
             const std::size_t count = static_cast<std::size_t>(input.shape[0]);
-            py::array_t<double> output({
-                static_cast<py::ssize_t>(count), py::ssize_t(3),
-                py::ssize_t(3)});
+            ngcore::NumpyArray<double> output({
+                static_cast<Py_ssize_t>(count), Py_ssize_t(3),
+                Py_ssize_t(3)});
             {
                 py::gil_scoped_release release;
                 evaluator.EvaluateGradient(
@@ -3429,7 +3454,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
         }, py::arg("observations"),
            "Exact flat-TET/TRI spatial Jacobian dH_i/dx_j; returns NO 1/(4pi).")
         .def("field_pair_counts", [](const FieldEvaluator& evaluator,
-                py::array_t<double, py::array::c_style | py::array::forcecast> observations,
+                ngcore::NumpyArray<double> observations,
                 const std::string& algorithm) {
             if (observations.ndim()!=2 || observations.shape(1)!=3)
                 throw std::invalid_argument("Field probes must have shape (n,3)");
@@ -3443,7 +3468,11 @@ PYBIND11_MODULE(_radia_pybind, m) {
                 py::gil_scoped_release release;
                 far=evaluator.FarFieldPairCount(observations.data(),count);
             }
-            return py::dict("field_rule"_a=algorithm,"far_pairs"_a=far,"exact_pairs"_a=total-far);
+            py::dict statistics;
+            statistics["field_rule"] = py::cast(algorithm);
+            statistics["far_pairs"] = py::cast(far);
+            statistics["exact_pairs"] = py::cast(total - far);
+            return statistics;
         }, py::arg("observations"), py::arg("algorithm")="multipole")
         .def("candidate_algorithm_for", [](const FieldEvaluator& evaluator, std::size_t n_observations) {
             return std::string(FieldEvaluator::AlgorithmName(evaluator.AlgorithmFor(n_observations)));
@@ -3470,16 +3499,16 @@ PYBIND11_MODULE(_radia_pybind, m) {
         });
 
     using PlanarFieldEvaluator = rad_planar_charges::PlanarFieldEvaluator;
-    py::class_<PlanarFieldEvaluator, std::shared_ptr<PlanarFieldEvaluator>>(
+    py::class_<PlanarFieldEvaluator>(
         m, "_PlanarHDivFieldEvaluator")
         .def("field", [](const PlanarFieldEvaluator& evaluator,
-                py::array_t<double, py::array::c_style | py::array::forcecast> points) {
-            auto input = points.request();
+                ngcore::NumpyArray<double> points) {
+            auto input = DescribeArray(points);
             if (input.ndim != 2 || input.shape[1] != 2)
                 throw std::runtime_error("_PlanarHDivFieldEvaluator.field: points must have shape (n,2)");
             const std::size_t count = static_cast<std::size_t>(input.shape[0]);
-            py::array_t<double> output({static_cast<py::ssize_t>(count), py::ssize_t(2)});
-            auto output_buffer = output.request();
+            ngcore::NumpyArray<double> output({static_cast<Py_ssize_t>(count), Py_ssize_t(2)});
+            auto output_buffer = DescribeArray(output);
             {
                 py::gil_scoped_release release;
                 evaluator.EvaluateField(static_cast<const double*>(input.ptr), count,
@@ -3488,13 +3517,13 @@ PYBIND11_MODULE(_radia_pybind, m) {
             return output;
         }, py::arg("points"))
         .def("az", [](const PlanarFieldEvaluator& evaluator,
-                py::array_t<double, py::array::c_style | py::array::forcecast> points) {
-            auto input = points.request();
+                ngcore::NumpyArray<double> points) {
+            auto input = DescribeArray(points);
             if (input.ndim != 2 || input.shape[1] != 2)
                 throw std::runtime_error("_PlanarHDivFieldEvaluator.az: points must have shape (n,2)");
             const std::size_t count = static_cast<std::size_t>(input.shape[0]);
-            py::array_t<double> output(static_cast<py::ssize_t>(count));
-            auto output_buffer = output.request();
+            ngcore::NumpyArray<double> output(static_cast<Py_ssize_t>(count));
+            auto output_buffer = DescribeArray(output);
             {
                 py::gil_scoped_release release;
                 evaluator.EvaluateAz(static_cast<const double*>(input.ptr), count,
@@ -3511,33 +3540,30 @@ PYBIND11_MODULE(_radia_pybind, m) {
         });
 
     py::class_<radia::ngsolve_bridge::HDivFieldCoefficient,
-               std::shared_ptr<radia::ngsolve_bridge::HDivFieldCoefficient>,
                ngfem::CoefficientFunction>(m, "_HDivFieldCoefficient")
         .def(py::init<std::shared_ptr<FieldEvaluator>, const std::string&,
                       const std::vector<double>&>(),
              py::arg("evaluator"), py::arg("algorithm") = "direct",
              py::arg("reflection_normal") = std::vector<double>{},
              "Native NGSolve H-field CoefficientFunction backed by an immutable HDiv charge source.")
-        .def_property_readonly("algorithm", [](
+        .def_prop_ro("algorithm", [](
                 const radia::ngsolve_bridge::HDivFieldCoefficient& field) {
             return std::string(field.AlgorithmName());
         })
-        .def_property_readonly(
+        .def_prop_ro(
             "reflection_symmetrized",
             &radia::ngsolve_bridge::HDivFieldCoefficient::ReflectionSymmetrized)
-        .def_property_readonly(
+        .def_prop_ro(
             "reflection_normal",
             &radia::ngsolve_bridge::HDivFieldCoefficient::ReflectionNormal);
 
     py::class_<radia::ngsolve_bridge::HDivVectorPotentialCoefficient,
-               std::shared_ptr<
-                   radia::ngsolve_bridge::HDivVectorPotentialCoefficient>,
                ngfem::CoefficientFunction>(
                    m, "_HDivVectorPotentialCoefficient")
-        .def(py::init([](F64Array source_points,
+        .def(py::new_([](F64Array source_points,
                          F64Array integrated_magnetization) {
-                 auto points = source_points.request();
-                 auto moments = integrated_magnetization.request();
+                 auto points = DescribeArray(source_points);
+                 auto moments = DescribeArray(integrated_magnetization);
                  if (points.ndim != 2 || points.shape[1] != 3
                      || moments.ndim != 2 || moments.shape[1] != 3
                      || points.shape[0] != moments.shape[0])
@@ -3559,16 +3585,14 @@ PYBIND11_MODULE(_radia_pybind, m) {
              py::arg("integrated_magnetization"),
              "Native exterior vector-potential CoefficientFunction from "
              "NGSolve-mapped HDiv magnetization quadrature.")
-        .def_property_readonly(
+        .def_prop_ro(
             "source_count",
             &radia::ngsolve_bridge::HDivVectorPotentialCoefficient::SourceCount);
 
     py::class_<radia::ngsolve_bridge::HDivExactVectorPotentialCoefficient,
-               std::shared_ptr<
-                   radia::ngsolve_bridge::HDivExactVectorPotentialCoefficient>,
                ngfem::CoefficientFunction>(
                    m, "_HDivExactVectorPotentialCoefficient")
-        .def(py::init([](F64Array tetrahedron_vertices,
+        .def(py::new_([](F64Array tetrahedron_vertices,
                          F64Array tetrahedron_current,
                          F64Array triangle_vertices,
                          F64Array triangle_current,
@@ -3591,27 +3615,26 @@ PYBIND11_MODULE(_radia_pybind, m) {
              py::arg("triangle_current_gradient"),
              "Native exact vector-potential CoefficientFunction from analytic "
              "equivalent-current tetrahedron/triangle Newtonian potentials.")
-        .def_property_readonly(
+        .def_prop_ro(
             "tetrahedron_count",
             &radia::ngsolve_bridge::HDivExactVectorPotentialCoefficient::
                 TetrahedronCount)
-        .def_property_readonly(
+        .def_prop_ro(
             "triangle_count",
             &radia::ngsolve_bridge::HDivExactVectorPotentialCoefficient::
                 TriangleCount);
 
     py::class_<radia::ngsolve_bridge::PlanarHDivFieldCoefficient,
-               std::shared_ptr<radia::ngsolve_bridge::PlanarHDivFieldCoefficient>,
                ngfem::CoefficientFunction>(m, "_PlanarHDivFieldCoefficient")
         .def(py::init<std::shared_ptr<PlanarFieldEvaluator>, double, double, double, double>(),
              py::arg("evaluator"), py::arg("source_angle") = 0.0,
              py::arg("target_angle") = 0.0, py::arg("center_x") = 0.0,
              py::arg("center_y") = 0.0,
              "Native planar H-field CoefficientFunction with rigid source/target rotation.")
-        .def_property_readonly(
+        .def_prop_ro(
             "source_angle",
             &radia::ngsolve_bridge::PlanarHDivFieldCoefficient::SourceAngle)
-        .def_property_readonly(
+        .def_prop_ro(
             "target_angle",
             &radia::ngsolve_bridge::PlanarHDivFieldCoefficient::TargetAngle);
 
@@ -3655,7 +3678,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
               if (kind < 0) throw std::invalid_argument(
                   "cell_type must be 'tet', 'hex', or 'wedge'");
               const int nn = kind == 0 ? 4 : (kind == 1 ? 8 : 6);
-              auto nb = nodes_a.request(), vb = velocities_a.request();
+              auto nb = DescribeArray(nodes_a), vb = DescribeArray(velocities_a);
               if (nb.ndim != 2 || nb.shape[0] != nn || nb.shape[1] != 3)
                   throw std::invalid_argument("nodes must have shape (element_nodes,3)");
               if (vb.ndim != 3 || vb.shape[1] != nn || vb.shape[2] != 3)
@@ -3670,7 +3693,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
                     kind, nodes, velocities, static_cast<int>(vb.shape[0])); }
               py::dict out;
               out["value"] = result[0];
-              py::array_t<double> derivative(result.size()-1);
+              ngcore::NumpyArray<double> derivative(result.size()-1);
               if (result.size()>1) std::memcpy(derivative.mutable_data(), result.data()+1,
                                                (result.size()-1)*sizeof(double));
               out["derivative"] = std::move(derivative);
@@ -3684,37 +3707,30 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // centroids/measures + the caller-computed diagonal self-energies.  The
     // demag operator N = B^T G B is applied as B^T (matvec(B m)) with B the sparse charge map.
     py::class_<radia::ngsolve_bridge::HDivDemagMatrix,
-               std::shared_ptr<radia::ngsolve_bridge::HDivDemagMatrix>,
                ngla::BaseMatrix>(
         m, "_HDivDemagMatrix");
 
     py::class_<radia::ngsolve_bridge::ComplexDiagonalInverseMatrix,
-               std::shared_ptr<radia::ngsolve_bridge::ComplexDiagonalInverseMatrix>,
                ngla::BaseMatrix>(
         m, "_ComplexDiagonalInverseMatrix");
     py::class_<radia::ngsolve_bridge::ProjectedBaseMatrix,
-               std::shared_ptr<radia::ngsolve_bridge::ProjectedBaseMatrix>,
                ngla::BaseMatrix>(
         m, "_ProjectedBaseMatrix")
-        .def(py::init([](
+        .def(py::new_([](
                 std::shared_ptr<ngla::BaseMatrix> parent,
-                py::array_t<std::complex<double>,
-                            py::array::c_style | py::array::forcecast> projection_a) {
+                ngcore::NumpyArray<std::complex<double>> projection_a) {
             auto projection = to_complex_matrix_2d(projection_a, "projection");
             return std::make_shared<radia::ngsolve_bridge::ProjectedBaseMatrix>(
                 std::move(parent), std::move(projection.values),
                 projection.rows, projection.cols);
         }), py::arg("parent"), py::arg("projection"));
     py::class_<radia::ngsolve_bridge::ReducedBlockMatrix,
-               std::shared_ptr<radia::ngsolve_bridge::ReducedBlockMatrix>,
                ngla::BaseMatrix>(
         m, "_ReducedBlockMatrix")
-        .def(py::init([](
-                py::array_t<std::complex<double>,
-                            py::array::c_style | py::array::forcecast> dense_a,
+        .def(py::new_([](
+                ngcore::NumpyArray<std::complex<double>> dense_a,
                 py::list matrices_a, I32Array starts_a, I32Array stops_a,
-                py::array_t<std::complex<double>,
-                            py::array::c_style | py::array::forcecast> scales_a) {
+                ngcore::NumpyArray<std::complex<double>> scales_a) {
             auto dense = to_complex_matrix_2d(dense_a, "dense");
             if (dense.rows != dense.cols)
                 throw std::invalid_argument("dense must be square");
@@ -3729,7 +3745,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
             terms.reserve(starts.size());
             for (size_t i = 0; i < starts.size(); ++i) {
                 terms.push_back({
-                    matrices_a[i].cast<std::shared_ptr<ngla::BaseMatrix>>(),
+                    py::cast<std::shared_ptr<ngla::BaseMatrix>>(matrices_a[i]),
                     starts[i], stops[i], scales[i]});
             }
             return std::make_shared<radia::ngsolve_bridge::ReducedBlockMatrix>(
@@ -3740,22 +3756,22 @@ PYBIND11_MODULE(_radia_pybind, m) {
              &radia::ngsolve_bridge::ReducedBlockMatrix::DiagonalPreconditioner,
              py::arg("relative_floor") = 1.0e-14,
              "Return a native complex Jacobi/block-diagonal preconditioner.")
-        .def_property_readonly(
+        .def_prop_ro(
             "term_count", &radia::ngsolve_bridge::ReducedBlockMatrix::TermCount);
 
     py::class_<RadHACApKChargeGramDerivative>(m, "HACApKChargeGramDerivative")
-        .def_property_readonly("ndof", &RadHACApKChargeGramDerivative::GetNDOF)
+        .def_prop_ro("ndof", &RadHACApKChargeGramDerivative::GetNDOF)
         .def("GetEntry", &RadHACApKChargeGramDerivative::GetInteractionMatrixElement,
              py::arg("i"), py::arg("j"))
         .def("ApplySymmetric", [](RadHACApKChargeGramDerivative& s,F64Array a){auto x=to_1d_vector<double>(a,"x");std::vector<double>y((size_t)s.GetNDOF());{py::gil_scoped_release release;s.MatVecSym(x,y);}return to_numpy_1d(y);},py::arg("x"))
-        .def_property_readonly("stats", [](const RadHACApKChargeGramDerivative& s){const auto&v=s.GetStats();py::dict d;d["n_lowrank"]=v.n_lowrank;d["n_dense"]=v.n_dense;d["max_rank"]=v.max_rank;d["n_leaves"]=v.n_leaves;d["n_dof"]=v.n_dof;d["compression"]=v.compression;d["build_time"]=v.build_time;d["memory_mb"]=v.memory_mb;return d;});
+        .def_prop_ro("stats", [](const RadHACApKChargeGramDerivative& s){const auto&v=s.GetStats();py::dict d;d["n_lowrank"]=v.n_lowrank;d["n_dense"]=v.n_dense;d["max_rank"]=v.max_rank;d["n_leaves"]=v.n_leaves;d["n_dof"]=v.n_dof;d["compression"]=v.compression;d["build_time"]=v.build_time;d["memory_mb"]=v.memory_mb;return d;});
 
 #ifdef RADIA_BLAS_MKL
     using LatticeFft = radia_hdiv::LatticeFft;
-    py::class_<LatticeFft, std::shared_ptr<LatticeFft>>(m, "_LatticeChargeGram")
-        .def(py::init([](std::array<std::size_t, 3> logical, std::size_t charges,
+    py::class_<LatticeFft>(m, "_LatticeChargeGram")
+        .def(py::new_([](std::array<std::size_t, 3> logical, std::size_t charges,
                          const std::vector<std::array<std::size_t, 5>>& indices,
-                         F64Array values, std::size_t byteLimit, py::function generator) {
+                         F64Array values, std::size_t byteLimit, py::callable generator) {
             const auto coefficients = to_1d_vector<double>(values, "scatter coefficients");
             if (indices.size() != coefficients.size())
                 throw std::invalid_argument("Scatter index and coefficient counts differ");
@@ -3768,7 +3784,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
             return std::make_shared<LatticeFft>(logical, charges, weights, byteLimit,
                 [&](std::size_t a, std::size_t b, const auto& shape, auto& kernel) {
                     auto values = to_1d_vector<double>(
-                        generator(a, b, shape).template cast<F64Array>(), "lattice generator");
+                        py::cast<F64Array>(generator(a, b, shape)), "lattice generator");
                     if (values.size() != kernel.size())
                         throw std::invalid_argument("Lattice generator size differs from padded grid");
                     std::copy(values.begin(), values.end(), kernel.begin());
@@ -3781,13 +3797,13 @@ PYBIND11_MODULE(_radia_pybind, m) {
                 py::gil_scoped_release release;
                 self.Apply(charge, result.data(), result.size());
             }
-            py::array_t<double> output(result.size());
+            ngcore::NumpyArray<double> output(result.size());
             std::copy(result.begin(), result.end(), output.mutable_data());
             return output;
         })
         .def("_profile_matvec_sym", [](LatticeFft& self, F64Array input) {
             const auto charge = to_1d_vector<double>(input, "charge");
-            py::array_t<double> output(charge.size());
+            ngcore::NumpyArray<double> output(charge.size());
             LatticeFft::ApplyTiming timing;
             auto* const result = output.mutable_data();
             {
@@ -3803,7 +3819,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
             return py::make_tuple(output, phases);
         });
 #endif
-    py::class_<RadHACApKChargeGram, std::shared_ptr<RadHACApKChargeGram>>(m, "_ChargeGramHMatrix")
+    py::class_<RadHACApKChargeGram>(m, "_ChargeGramHMatrix")
 #ifdef RADIA_BLAS_MKL
         .def("_configure_lattice_fft", &RadHACApKChargeGram::ConfigureLatticeFft)
 #endif
@@ -3836,7 +3852,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
              py::arg("eta") = 2.0, py::arg("max_rank") = 200,
              "Build the H-matrix of a gram constructed with build=False.  Used when the image rotations "
              "must be attached between construction and fill, or when RT2 needs a higher ACA rank cap.")
-        .def(py::init([](F64Array centroids_a, F64Array measures_a,
+        .def(py::new_([](F64Array centroids_a, F64Array measures_a,
                          F64Array self_energy_a, double eps, int leaf, double eta) {
                  auto centroids = to_1d_vector<double>(centroids_a, "centroids");
                  auto measures = to_1d_vector<double>(measures_a, "measures");
@@ -3885,7 +3901,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
              py::arg("eta") = 2.0, py::arg("build") = true,
              "Build a regularized sampled planar -log(r/L)/(2*pi) HACApK Gram.  "
              "The exact planar volume diagonal is supplied by reduced correction.")
-        .def(py::init([](F64Array cell_verts_a, F64Array face_verts_a,
+        .def(py::new_([](F64Array cell_verts_a, F64Array face_verts_a,
                          int n_el, double eps, int leaf, double eta, double near_factor,
                          I32Array image_masks_a, F64Array image_signs_a, bool build,
                          int far_quad) {
@@ -3915,7 +3931,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
              "double-quadrature of 1/r (degree-2 4-pt tet / 3-pt tri, O((size/r)^4)) that reproduces the "
              "all-analytic Gram at ~monopole cost -- the precision-preserving build speedup (use near_factor~2 "
              "+ far_quad=4). build=False skips BuildHMatrix -> a geometry-only ENTRY ORACLE (.entry() only).")
-        .def(py::init([](F64Array cell_tris_a, I32Array cell_troff_a,
+        .def(py::new_([](F64Array cell_tris_a, I32Array cell_troff_a,
                          F64Array cell_cent_a, F64Array cell_meas_a,
                          F64Array face_tris_a, I32Array face_troff_a,
                          F64Array face_cent_a, F64Array face_meas_a,
@@ -3955,7 +3971,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
              "centroid-fan / Dunavant outer quadrature (matches the independent analytic polytope reference). "
              "near_factor (default 1e30 = all-analytic); pass ~2 for the NEAR/FAR build speedup. far_quad>0 "
              "uses the precision-preserving low-order double-quad far (degree-2 on the sub-tets/sub-tris).")
-        .def(py::init([](F64Array cell_curved_nodes_a, I32Array cell_subtet_off_a,
+        .def(py::new_([](F64Array cell_curved_nodes_a, I32Array cell_subtet_off_a,
                          F64Array cell_cent_a, F64Array cell_meas_a,
                          F64Array face_curved_nodes_a, I32Array face_subtri_off_a,
                          F64Array face_cent_a, F64Array face_meas_a,
@@ -3999,7 +4015,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
              "cell_curved_nodes [n_cell_subtet*30] + cell_subtet_off [n_cell+1]; face_curved_nodes "
              "[n_bf_subtri*18] + face_subtri_off [n_bf+1]; ref_tet_pts/w + ref_tri_pts/w the outer quads; "
              "curve_gl/gw the inner Duffy rule. Both reuse the golden curved-tet/tri kernels.")
-        .def(py::init([](F64Array cell_verts_a, F64Array face_verts_a, int n_el,
+        .def(py::new_([](F64Array cell_verts_a, F64Array face_verts_a, int n_el,
                          I32Array charge_host_a, I32Array charge_kind_a, I32Array charge_expo_a,
                          F64Array ref_tet_pts_a, F64Array ref_tet_w_a,
                          F64Array ref_tri_pts_a, F64Array ref_tri_w_a,
@@ -4094,7 +4110,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
              "rank-reveals the three retained-current blocks per sub-tet while preserving "
              "stable original component polynomials, "
              "then applies the final vector Gram as sum_c B_c^T G B_c without materializing it.")
-        .def(py::init([](F64Array cell_nodes_a, F64Array face_nodes_a,
+        .def(py::new_([](F64Array cell_nodes_a, F64Array face_nodes_a,
                          I32Array cell_vertices_a, I32Array face_vertices_a,
                          int n_el, int curve_order,
                          I32Array charge_host_a, I32Array charge_kind_a, I32Array charge_expo_a,
@@ -4158,7 +4174,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
              "Gauss-Legendre on [0,1]); ref_*_lo + ho_far_factor enable curved low-order far pairs. "
              "reference_density=True omits curved area/volume measures from both integrals for quantities "
              "such as K=J*|det(dX/dxi)| whose physical measure is already folded into the coefficients.")
-        .def(py::init([](F64Array hex_cell_nodes_a, F64Array quad_face_nodes_a,
+        .def(py::new_([](F64Array hex_cell_nodes_a, F64Array quad_face_nodes_a,
                          int n_el, int n_bf,
                          I32Array charge_host_a, I32Array charge_kind_a, I32Array charge_expo_a,
                          F64Array sym_tet_pts_a, F64Array sym_tet_w_a,
@@ -4260,7 +4276,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
              "near/self inner fires only within far_inner_factor*size of a source sub (per outer point).  "
              "The H-matrix build is SYMMETRIC-FILL: strictly-lower leaves are skipped (all applies route "
              "through ApplySymmetric; plain matvec/matvec_transpose are routed to it).")
-        .def(py::init([](F64Array wedge_cell_nodes_a, F64Array face_nodes_a,
+        .def(py::new_([](F64Array wedge_cell_nodes_a, F64Array face_nodes_a,
                          I32Array face_type_a, int n_el, int n_bf,
                          I32Array charge_host_a, I32Array charge_kind_a, I32Array charge_expo_a,
                          F64Array sym_tet_pts_a, F64Array sym_tet_w_a,
@@ -4323,7 +4339,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
              "both-domains-graded Duffy scheme on the 3-sub-tet / mixed 1-2 sub-tri decomposition "
              "(numpy de-risk eig(M^-1 N) in [0,1]: 0.989 @ n=2, 0.997 @ n=3; demag_z ~ 1/3).  Shares the "
              "hex block memo / symmetric-fill build; the golden hex path is byte-for-byte untouched.")
-        .def(py::init([](int dim2, int geometry_order, F64Array cell_map_a, I32Array cell_type_a,
+        .def(py::new_([](int dim2, int geometry_order, F64Array cell_map_a, I32Array cell_type_a,
                          F64Array edge_map_a, int n_el, int n_be,
                          I32Array charge_host_a, I32Array charge_kind_a,
                          I32Array charge_expo_a,
@@ -4488,7 +4504,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
                  return result;
              }, py::arg("maximum_memory_mb") = 1024,
              "Materialize a bounded exact normalized Gram for medium-mesh validation.")
-        .def_property_readonly("uses_exact_dense_normalized_gram",
+        .def_prop_ro("uses_exact_dense_normalized_gram",
              &RadHACApKChargeGram::UsesExactDenseNormalizedGram)
         .def("_effective_aca_tolerance", &RadHACApKChargeGram::EffectiveAcaTolerance, py::arg("requested"))
         .def("_aca_geometry", [](RadHACApKChargeGram& s, int leaf_size, double eta) {
@@ -4530,7 +4546,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
              "roundoff-amplification regression tests.")
         .def("hex_volume_self_block_directional_derivative",
              [](RadHACApKChargeGram& s, int host, F64Array velocity_a) {
-                 auto b=velocity_a.request();
+                 auto b=DescribeArray(velocity_a);
                  if(b.ndim!=2 || b.shape[0]!=27 || b.shape[1]!=3)
                      throw std::invalid_argument("node_velocity must have shape (27,3)");
                  const double* p=static_cast<const double*>(b.ptr);
@@ -4543,7 +4559,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
              "Analytic derivative of a production HEX polynomial volume-charge self block.")
         .def("hex_face_self_block_directional_derivative",
              [](RadHACApKChargeGram& s, int host, F64Array velocity_a) {
-                 auto b=velocity_a.request();
+                 auto b=DescribeArray(velocity_a);
                  if(b.ndim!=2 || b.shape[0]!=9 || b.shape[1]!=3)
                      throw std::invalid_argument("node_velocity must have shape (9,3)");
                  const double* p=static_cast<const double*>(b.ptr);
@@ -4553,57 +4569,57 @@ PYBIND11_MODULE(_radia_pybind, m) {
              }, py::arg("host"), py::arg("node_velocity"),
              "Analytic derivative of a production HEX polynomial quad-face self block.")
         .def("hex_charge_gram_directional_derivative",
-             [](RadHACApKChargeGram& s,F64Array ca,F64Array fa){auto c=ca.request(),f=fa.request();if(c.ndim!=3||c.shape[1]!=27||c.shape[2]!=3)throw std::invalid_argument("cell_node_velocity must have shape (ncell,27,3)");if(f.ndim!=3||f.shape[1]!=9||f.shape[2]!=3)throw std::invalid_argument("face_node_velocity must have shape (nface,9,3)");const double* cp=static_cast<const double*>(c.ptr),*fp=static_cast<const double*>(f.ptr);std::vector<double>cv(cp,cp+c.size),fv(fp,fp+f.size),d;{py::gil_scoped_release release;d=s.HexChargeGramDirectionalDerivative(cv,fv);}const int n=(int)std::sqrt((double)d.size());return to_numpy_2d(d,n,n);},
+             [](RadHACApKChargeGram& s,F64Array ca,F64Array fa){auto c=DescribeArray(ca),f=DescribeArray(fa);if(c.ndim!=3||c.shape[1]!=27||c.shape[2]!=3)throw std::invalid_argument("cell_node_velocity must have shape (ncell,27,3)");if(f.ndim!=3||f.shape[1]!=9||f.shape[2]!=3)throw std::invalid_argument("face_node_velocity must have shape (nface,9,3)");const double* cp=static_cast<const double*>(c.ptr),*fp=static_cast<const double*>(f.ptr);std::vector<double>cv(cp,cp+c.size),fv(fp,fp+f.size),d;{py::gil_scoped_release release;d=s.HexChargeGramDirectionalDerivative(cv,fv);}const int n=(int)std::sqrt((double)d.size());return to_numpy_2d(d,n,n);},
              py::arg("cell_node_velocity"),py::arg("face_node_velocity"),
              "Analytic dense row-major derivative of the complete production HEX ChargeGram.")
         .def("directional_derivative_operator",
              [](RadHACApKChargeGram& s,const std::string& family,F64Array ca,F64Array fa,double eps,int leaf,double eta){
                  ChargeDerivativeFamily f;
                  if(family=="hex")f=ChargeDerivativeFamily::Hex;else if(family=="tet")f=ChargeDerivativeFamily::Tet;else if(family=="wedge")f=ChargeDerivativeFamily::Wedge;else throw std::invalid_argument("family must be 'hex', 'tet', or 'wedge'");
-                 auto c=ca.request(),q=fa.request();if(c.ndim!=3||c.shape[2]!=3||q.ndim!=3||q.shape[2]!=3)throw std::invalid_argument("velocity arrays must have shape (nhost,nnode,3)");
+                 auto c=DescribeArray(ca),q=DescribeArray(fa);if(c.ndim!=3||c.shape[2]!=3||q.ndim!=3||q.shape[2]!=3)throw std::invalid_argument("velocity arrays must have shape (nhost,nnode,3)");
                  const double* cp=static_cast<const double*>(c.ptr),*qp=static_cast<const double*>(q.ptr);std::vector<double>cv(cp,cp+c.size),fv(qp,qp+q.size);RadHACApKParams p;p.aca_eps=eps;p.leaf_size=leaf;p.eta=eta;py::gil_scoped_release release;return s.BuildDirectionalDerivativeOperator(f,std::move(cv),std::move(fv),p);
              },py::arg("family"),py::arg("cell_velocity"),py::arg("face_velocity"),py::arg("eps")=1e-8,py::arg("leaf")=32,py::arg("eta")=2.0,py::keep_alive<0,1>(),
              "Build an analytic HACApK directional-derivative operator without materialising dense dG.")
         .def("directional_derivative_contractions",
              [](RadHACApKChargeGram& s,const std::string& family,F64Array ca,F64Array fa,F64Array left_a,F64Array right_a){
                  ChargeDerivativeFamily f;if(family=="hex")f=ChargeDerivativeFamily::Hex;else if(family=="tet")f=ChargeDerivativeFamily::Tet;else if(family=="wedge")f=ChargeDerivativeFamily::Wedge;else throw std::invalid_argument("family must be 'hex', 'tet', or 'wedge'");
-                 auto c=ca.request(),q=fa.request();if(c.ndim!=4||c.shape[3]!=3||q.ndim!=4||q.shape[3]!=3||c.shape[0]!=q.shape[0])throw std::invalid_argument("batched velocity arrays must have shape (nmode,nhost,nnode,3)");
+                 auto c=DescribeArray(ca),q=DescribeArray(fa);if(c.ndim!=4||c.shape[3]!=3||q.ndim!=4||q.shape[3]!=3||c.shape[0]!=q.shape[0])throw std::invalid_argument("batched velocity arrays must have shape (nmode,nhost,nnode,3)");
                  const double*cp=static_cast<const double*>(c.ptr),*qp=static_cast<const double*>(q.ptr);std::vector<double>cv(cp,cp+c.size),fv(qp,qp+q.size);auto left=to_1d_vector<double>(left_a,"left"),right=to_1d_vector<double>(right_a,"right");std::vector<double>out;{py::gil_scoped_release release;out=s.DirectionalDerivativeContractions(f,(int)c.shape[0],cv,fv,left,right);}return to_numpy_1d(out);
              },py::arg("family"),py::arg("cell_velocity"),py::arg("face_velocity"),py::arg("left"),py::arg("right"),
              "Analytic support-pruned batched left.T*dG[k]*right contractions without dense dG or derivative H-matrices.")
         .def("directional_derivative_contractions_many",
              [](RadHACApKChargeGram& s,const std::string& family,F64Array ca,F64Array fa,F64Array left_a,F64Array right_a){
                  ChargeDerivativeFamily f;if(family=="hex")f=ChargeDerivativeFamily::Hex;else if(family=="tet")f=ChargeDerivativeFamily::Tet;else if(family=="wedge")f=ChargeDerivativeFamily::Wedge;else throw std::invalid_argument("family must be 'hex', 'tet', or 'wedge'");
-                 auto c=ca.request(),q=fa.request(),l=left_a.request();if(c.ndim!=4||c.shape[3]!=3||q.ndim!=4||q.shape[3]!=3||c.shape[0]!=q.shape[0])throw std::invalid_argument("batched velocity arrays must have shape (nmode,nhost,nnode,3)");if(l.ndim!=2)throw std::invalid_argument("left must have shape (nleft,ndof)");
+                 auto c=DescribeArray(ca),q=DescribeArray(fa),l=DescribeArray(left_a);if(c.ndim!=4||c.shape[3]!=3||q.ndim!=4||q.shape[3]!=3||c.shape[0]!=q.shape[0])throw std::invalid_argument("batched velocity arrays must have shape (nmode,nhost,nnode,3)");if(l.ndim!=2)throw std::invalid_argument("left must have shape (nleft,ndof)");
                  const double*cp=static_cast<const double*>(c.ptr),*qp=static_cast<const double*>(q.ptr),*lp=static_cast<const double*>(l.ptr);std::vector<double>cv(cp,cp+c.size),fv(qp,qp+q.size),left(lp,lp+l.size);auto right=to_1d_vector<double>(right_a,"right");std::vector<double>out;{py::gil_scoped_release release;out=s.DirectionalDerivativeContractionsMany(f,(int)c.shape[0],(int)l.shape[0],cv,fv,left,right);}return to_numpy_2d(out,(int)l.shape[0],(int)c.shape[0]);
              },py::arg("family"),py::arg("cell_velocity"),py::arg("face_velocity"),py::arg("left"),py::arg("right"),
              "Analytic row-major [left,direction] contractions sharing derivative leaf ACA across all left vectors.")
         .def("tet_volume_self_block_directional_derivative",
-             [](RadHACApKChargeGram& s,int host,F64Array a){auto b=a.request();if(b.ndim!=2||b.shape[0]!=4||b.shape[1]!=3)throw std::invalid_argument("vertex_velocity must have shape (4,3)");const double*p=static_cast<const double*>(b.ptr);std::vector<double>v(p,p+12),d;{py::gil_scoped_release release;d=s.TetVolumeSelfBlockDirectionalDerivative(host,v);}const int n=(int)std::sqrt((double)d.size());return to_numpy_2d(d,n,n);},
+             [](RadHACApKChargeGram& s,int host,F64Array a){auto b=DescribeArray(a);if(b.ndim!=2||b.shape[0]!=4||b.shape[1]!=3)throw std::invalid_argument("vertex_velocity must have shape (4,3)");const double*p=static_cast<const double*>(b.ptr);std::vector<double>v(p,p+12),d;{py::gil_scoped_release release;d=s.TetVolumeSelfBlockDirectionalDerivative(host,v);}const int n=(int)std::sqrt((double)d.size());return to_numpy_2d(d,n,n);},
              py::arg("host"),py::arg("vertex_velocity"),
              "Analytic derivative of a production affine TET polynomial volume-charge self block.")
         .def("tet_face_self_block_directional_derivative",
-             [](RadHACApKChargeGram& s,int host,F64Array a){auto b=a.request();if(b.ndim!=2||b.shape[0]!=3||b.shape[1]!=3)throw std::invalid_argument("vertex_velocity must have shape (3,3)");const double*p=static_cast<const double*>(b.ptr);std::vector<double>v(p,p+9),d;{py::gil_scoped_release release;d=s.TetFaceSelfBlockDirectionalDerivative(host,v);}const int n=(int)std::sqrt((double)d.size());return to_numpy_2d(d,n,n);},
+             [](RadHACApKChargeGram& s,int host,F64Array a){auto b=DescribeArray(a);if(b.ndim!=2||b.shape[0]!=3||b.shape[1]!=3)throw std::invalid_argument("vertex_velocity must have shape (3,3)");const double*p=static_cast<const double*>(b.ptr);std::vector<double>v(p,p+9),d;{py::gil_scoped_release release;d=s.TetFaceSelfBlockDirectionalDerivative(host,v);}const int n=(int)std::sqrt((double)d.size());return to_numpy_2d(d,n,n);},
              py::arg("host"),py::arg("vertex_velocity"),
              "Analytic derivative of a production affine TET polynomial triangular-face self block.")
         .def("tet_charge_gram_directional_derivative",
-             [](RadHACApKChargeGram& s,F64Array ca,F64Array fa){auto c=ca.request(),f=fa.request();if(c.ndim!=3||c.shape[1]!=4||c.shape[2]!=3)throw std::invalid_argument("cell_vertex_velocity must have shape (ncell,4,3)");if(f.ndim!=3||f.shape[1]!=3||f.shape[2]!=3)throw std::invalid_argument("face_vertex_velocity must have shape (nface,3,3)");const double*cp=static_cast<const double*>(c.ptr),*fp=static_cast<const double*>(f.ptr);std::vector<double>cv(cp,cp+c.size),fv(fp,fp+f.size),d;{py::gil_scoped_release release;d=s.TetChargeGramDirectionalDerivative(cv,fv);}const int n=(int)std::sqrt((double)d.size());return to_numpy_2d(d,n,n);},
+             [](RadHACApKChargeGram& s,F64Array ca,F64Array fa){auto c=DescribeArray(ca),f=DescribeArray(fa);if(c.ndim!=3||c.shape[1]!=4||c.shape[2]!=3)throw std::invalid_argument("cell_vertex_velocity must have shape (ncell,4,3)");if(f.ndim!=3||f.shape[1]!=3||f.shape[2]!=3)throw std::invalid_argument("face_vertex_velocity must have shape (nface,3,3)");const double*cp=static_cast<const double*>(c.ptr),*fp=static_cast<const double*>(f.ptr);std::vector<double>cv(cp,cp+c.size),fv(fp,fp+f.size),d;{py::gil_scoped_release release;d=s.TetChargeGramDirectionalDerivative(cv,fv);}const int n=(int)std::sqrt((double)d.size());return to_numpy_2d(d,n,n);},
              py::arg("cell_vertex_velocity"),py::arg("face_vertex_velocity"),
              "Analytic dense row-major derivative of the complete flat affine TET ChargeGram.")
         .def("tet_charge_map_row_directional_rates",
-             [](RadHACApKChargeGram& s,F64Array ca,F64Array fa){auto c=ca.request(),f=fa.request();if(c.ndim!=3||c.shape[1]!=4||c.shape[2]!=3)throw std::invalid_argument("cell_vertex_velocity must have shape (ncell,4,3)");if(f.ndim!=3||f.shape[1]!=3||f.shape[2]!=3)throw std::invalid_argument("face_vertex_velocity must have shape (nface,3,3)");const double*cp=static_cast<const double*>(c.ptr),*fp=static_cast<const double*>(f.ptr);std::vector<double>cv(cp,cp+c.size),fv(fp,fp+f.size),d;{py::gil_scoped_release release;d=s.TetChargeMapRowDirectionalRates(cv,fv);}return to_numpy_1d(d);},
+             [](RadHACApKChargeGram& s,F64Array ca,F64Array fa){auto c=DescribeArray(ca),f=DescribeArray(fa);if(c.ndim!=3||c.shape[1]!=4||c.shape[2]!=3)throw std::invalid_argument("cell_vertex_velocity must have shape (ncell,4,3)");if(f.ndim!=3||f.shape[1]!=3||f.shape[2]!=3)throw std::invalid_argument("face_vertex_velocity must have shape (nface,3,3)");const double*cp=static_cast<const double*>(c.ptr),*fp=static_cast<const double*>(f.ptr);std::vector<double>cv(cp,cp+c.size),fv(fp,fp+f.size),d;{py::gil_scoped_release release;d=s.TetChargeMapRowDirectionalRates(cv,fv);}return to_numpy_1d(d);},
              py::arg("cell_vertex_velocity"),py::arg("face_vertex_velocity"),
              "Per-charge-row analytic rate such that dB = rates[:,None] * B for flat TET Piola charges.")
         .def("wedge_volume_self_block_directional_derivative",
-             [](RadHACApKChargeGram& s,int host,F64Array a){auto b=a.request();if(b.ndim!=2||b.shape[0]!=18||b.shape[1]!=3)throw std::invalid_argument("node_velocity must have shape (18,3)");const double*p=static_cast<const double*>(b.ptr);std::vector<double>v(p,p+54),d;{py::gil_scoped_release release;d=s.WedgeVolumeSelfBlockDirectionalDerivative(host,v);}const int n=(int)std::sqrt((double)d.size());return to_numpy_2d(d,n,n);},
+             [](RadHACApKChargeGram& s,int host,F64Array a){auto b=DescribeArray(a);if(b.ndim!=2||b.shape[0]!=18||b.shape[1]!=3)throw std::invalid_argument("node_velocity must have shape (18,3)");const double*p=static_cast<const double*>(b.ptr);std::vector<double>v(p,p+54),d;{py::gil_scoped_release release;d=s.WedgeVolumeSelfBlockDirectionalDerivative(host,v);}const int n=(int)std::sqrt((double)d.size());return to_numpy_2d(d,n,n);},
              py::arg("host"),py::arg("node_velocity"),
              "Analytic derivative of a production WEDGE polynomial volume-charge self block.")
         .def("wedge_face_self_block_directional_derivative",
-             [](RadHACApKChargeGram& s,int host,F64Array a){auto b=a.request();if(b.ndim!=2||(b.shape[0]!=6&&b.shape[0]!=9)||b.shape[1]!=3)throw std::invalid_argument("node_velocity must have shape (6,3) or (9,3)");const double*p=static_cast<const double*>(b.ptr);std::vector<double>v(p,p+3*b.shape[0]),d;{py::gil_scoped_release release;d=s.WedgeFaceSelfBlockDirectionalDerivative(host,v);}const int n=(int)std::sqrt((double)d.size());return to_numpy_2d(d,n,n);},
+             [](RadHACApKChargeGram& s,int host,F64Array a){auto b=DescribeArray(a);if(b.ndim!=2||(b.shape[0]!=6&&b.shape[0]!=9)||b.shape[1]!=3)throw std::invalid_argument("node_velocity must have shape (6,3) or (9,3)");const double*p=static_cast<const double*>(b.ptr);std::vector<double>v(p,p+3*b.shape[0]),d;{py::gil_scoped_release release;d=s.WedgeFaceSelfBlockDirectionalDerivative(host,v);}const int n=(int)std::sqrt((double)d.size());return to_numpy_2d(d,n,n);},
              py::arg("host"),py::arg("node_velocity"),
              "Analytic derivative of a production WEDGE triangular/quad face self block.")
         .def("wedge_charge_gram_directional_derivative",
-             [](RadHACApKChargeGram&s,F64Array ca,F64Array fa){auto c=ca.request(),f=fa.request();if(c.ndim!=3||c.shape[1]!=18||c.shape[2]!=3)throw std::invalid_argument("cell_node_velocity must have shape (ncell,18,3)");if(f.ndim!=3||f.shape[1]!=9||f.shape[2]!=3)throw std::invalid_argument("face_node_velocity must have shape (nface,9,3), with triangular faces padded to nine nodes");const double*cp=static_cast<const double*>(c.ptr),*fp=static_cast<const double*>(f.ptr);std::vector<double>cv(cp,cp+c.size),fv(fp,fp+f.size),d;{py::gil_scoped_release release;d=s.WedgeChargeGramDirectionalDerivative(cv,fv);}const int n=(int)std::sqrt((double)d.size());return to_numpy_2d(d,n,n);},
+             [](RadHACApKChargeGram&s,F64Array ca,F64Array fa){auto c=DescribeArray(ca),f=DescribeArray(fa);if(c.ndim!=3||c.shape[1]!=18||c.shape[2]!=3)throw std::invalid_argument("cell_node_velocity must have shape (ncell,18,3)");if(f.ndim!=3||f.shape[1]!=9||f.shape[2]!=3)throw std::invalid_argument("face_node_velocity must have shape (nface,9,3), with triangular faces padded to nine nodes");const double*cp=static_cast<const double*>(c.ptr),*fp=static_cast<const double*>(f.ptr);std::vector<double>cv(cp,cp+c.size),fv(fp,fp+f.size),d;{py::gil_scoped_release release;d=s.WedgeChargeGramDirectionalDerivative(cv,fv);}const int n=(int)std::sqrt((double)d.size());return to_numpy_2d(d,n,n);},
              py::arg("cell_node_velocity"),py::arg("face_node_velocity"),
              "Analytic dense row-major derivative of the complete production WEDGE ChargeGram.")
         .def("hex_state_check", [](RadHACApKChargeGram& s) {
@@ -4721,11 +4737,11 @@ PYBIND11_MODULE(_radia_pybind, m) {
                  return s.RestoreGeometryMassMatrix();
              },
              "Restore the material mass to the immutable geometry mass; return whether it changed.")
-        .def_property_readonly("operator_configured", [](const RadHACApKChargeGram& s) {
+        .def_prop_ro("operator_configured", [](const RadHACApKChargeGram& s) {
                  return s.HasConfiguredChargeMap() && s.HasConfiguredMassMatrix() &&
                         s.HasConfiguredGeometryMassMatrix();
              })
-        .def_property_readonly("constraint_count", &RadHACApKChargeGram::ConfiguredConstraintCount)
+        .def_prop_ro("constraint_count", &RadHACApKChargeGram::ConfiguredConstraintCount)
         .def("set_configured_constraints",
              [](RadHACApKChargeGram& s, I32Array dofs_a, bool preserve_existing) {
                  const auto dofs = array_1d_view<int>(dofs_a, "dofs");
@@ -4757,7 +4773,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
              [](const RadHACApKChargeGram& s, F64Array x, py::object memory_budget) {
                  if(py::isinstance<py::bool_>(memory_budget))throw py::value_error("Compensated demag budget must not be bool");
                  const auto maximum_memory_mb=py::cast<std::size_t>(memory_budget);
-                 const auto input=x.request();
+                 const auto input=DescribeArray(x);
                  if (input.ndim!=1 || input.shape[0]!=s.ConfiguredNFace())
                      throw std::invalid_argument("Compensated demag input size mismatch");
                  if (!maximum_memory_mb || maximum_memory_mb>512)
@@ -4772,11 +4788,11 @@ PYBIND11_MODULE(_radia_pybind, m) {
              "Explicit bounded independent CPU compensated-factor oracle, not an automatic solver fallback.")
         .def("apply_configured_demag",
              [](RadHACApKChargeGram& s, F64Array x_a, bool symmetric) {
-                 auto input = x_a.request();
+                 auto input = DescribeArray(x_a);
                  if (input.ndim != 1 || input.shape[0] != s.ConfiguredNFace())
                      throw std::runtime_error("x must be a 1D array of configured operator size");
-                 py::array_t<double> output(input.shape[0]);
-                 auto result = output.request();
+                 ngcore::NumpyArray<double> output(input.shape[0]);
+                 auto result = DescribeArray(output);
                  {
                      py::gil_scoped_release release;
                      s.ApplyConfiguredDemag(static_cast<const double*>(input.ptr),
@@ -4790,18 +4806,18 @@ PYBIND11_MODULE(_radia_pybind, m) {
              [](RadHACApKChargeGram& s, F64Array x) {
                  if (x.ndim() != 2 || x.shape(0) != s.ConfiguredNFace())
                      throw std::invalid_argument("Expected a (state DOF, column) array");
-                 py::array_t<double> result({x.shape(0), x.shape(1)});
+                 ngcore::NumpyArray<double> result({Py_ssize_t(x.shape(0)), Py_ssize_t(x.shape(1))});
                  const auto* input = x.data();
                  auto* output = result.mutable_data();
                  const auto dofs = x.shape(0), columns = x.shape(1);
                  std::vector<double> source(dofs), target(dofs);
                  {
                      py::gil_scoped_release release;
-                     for (py::ssize_t column = 0; column < columns; ++column) {
-                         for (py::ssize_t row = 0; row < dofs; ++row)
+                     for (Py_ssize_t column = 0; column < columns; ++column) {
+                         for (Py_ssize_t row = 0; row < dofs; ++row)
                              source[row] = input[row * columns + column];
                          s.ApplyConfiguredDemag(source.data(), target.data(), true);
-                         for (py::ssize_t row = 0; row < dofs; ++row)
+                         for (Py_ssize_t row = 0; row < dofs; ++row)
                              output[row * columns + column] = target[row];
                      }
                  }
@@ -4809,11 +4825,11 @@ PYBIND11_MODULE(_radia_pybind, m) {
              }, py::arg("x"), "Apply B^T G B to a block of state columns.")
         .def("apply_configured_geometry_mass",
              [](RadHACApKChargeGram& s, F64Array x_a) {
-                 auto input = x_a.request();
+                 auto input = DescribeArray(x_a);
                  if (input.ndim != 1 || input.shape[0] != s.ConfiguredNFace())
                      throw std::runtime_error("x must be a 1D array of configured operator size");
-                 py::array_t<double> output(input.shape[0]);
-                 auto result = output.request();
+                 ngcore::NumpyArray<double> output(input.shape[0]);
+                 auto result = DescribeArray(output);
                  {
                      py::gil_scoped_release release;
                      s.ApplyConfiguredGeometryMass(static_cast<const double*>(input.ptr),
@@ -4841,7 +4857,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
         .def("apply_configured_linear_material_operator_many",
              [](RadHACApKChargeGram& s, double inv_chi, F64Array x_a,
                 bool respect_constraints) {
-                 const auto input = x_a.request();
+                 const auto input = DescribeArray(x_a);
                  if (input.ndim != 2 || input.shape[0] < 1 ||
                      input.shape[1] != s.ConfiguredNFace())
                      throw std::invalid_argument(
@@ -4909,8 +4925,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
                      candidate_a, "candidate_dofs");
                  auto rhs = to_1d_vector<double>(rhs_a, "rhs");
                  auto state = to_1d_vector<double>(state_a, "state");
-                 const auto response_view = response_a.request();
-                 const auto adjoint_view = adjoints_a.request();
+                 const auto response_view = DescribeArray(response_a);
+                 const auto adjoint_view = DescribeArray(adjoints_a);
                  if (response_view.ndim != 2 || response_view.shape[0] < 1 ||
                      response_view.shape[1] != s.ConfiguredNFace() ||
                      adjoint_view.ndim != 2 ||
@@ -4971,8 +4987,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
                      directions_a, "directions");
                  auto rhs = to_1d_vector<double>(rhs_a, "rhs");
                  auto state = to_1d_vector<double>(state_a, "state");
-                 const auto response_view = response_a.request();
-                 const auto adjoint_view = adjoints_a.request();
+                 const auto response_view = DescribeArray(response_a);
+                 const auto adjoint_view = DescribeArray(adjoints_a);
                  if (response_view.ndim != 2 || response_view.shape[0] < 1 ||
                      response_view.shape[1] != s.ConfiguredNFace() ||
                      adjoint_view.ndim != 2 ||
@@ -5111,7 +5127,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
                 int cluster_deflation_size, int recycle_size,
                 bool mass_riesz,
                 py::object x0_obj) {
-                 const auto rhs_view = rhs_a.request();
+                 const auto rhs_view = DescribeArray(rhs_a);
                  if (rhs_view.ndim != 2 || rhs_view.shape[0] < 1 ||
                      rhs_view.shape[1] != s.ConfiguredNFace())
                      throw std::invalid_argument(
@@ -5120,7 +5136,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
                  std::vector<double> x0;
                  if (!x0_obj.is_none()) {
                      x0_array.emplace(py::cast<F64Array>(x0_obj));
-                     const auto x0_view = x0_array->request();
+                     const auto x0_view = DescribeArray(*x0_array);
                      if (x0_view.ndim != 2 ||
                          x0_view.shape[0] != rhs_view.shape[0] ||
                          x0_view.shape[1] != rhs_view.shape[1])
@@ -5175,8 +5191,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
         .def("configured_field_functional_rows",
              [](const RadHACApKChargeGram& s, F64Array observations_a,
                 F64Array weights_a) {
-                 const auto observations = observations_a.request();
-                 const auto weights = weights_a.request();
+                 const auto observations = DescribeArray(observations_a);
+                 const auto weights = DescribeArray(weights_a);
                  if (observations.ndim != 2 || observations.shape[0] < 1 ||
                      observations.shape[1] != 3)
                      throw std::invalid_argument(
@@ -5211,10 +5227,10 @@ PYBIND11_MODULE(_radia_pybind, m) {
              [](const RadHACApKChargeGram& s, F64Array observations_a,
                 F64Array weights_a, F64Array cell_velocity_a,
                 F64Array face_velocity_a) {
-                 const auto observations=observations_a.request();
-                 const auto weights=weights_a.request();
-                 const auto cells=cell_velocity_a.request();
-                 const auto faces=face_velocity_a.request();
+                 const auto observations=DescribeArray(observations_a);
+                 const auto weights=DescribeArray(weights_a);
+                 const auto cells=DescribeArray(cell_velocity_a);
+                 const auto faces=DescribeArray(face_velocity_a);
                  if(observations.ndim!=2||observations.shape[0]<1||observations.shape[1]!=3)
                      throw std::invalid_argument(
                          "observations must have shape (n_observations,3)");
@@ -5246,8 +5262,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
                          std::vector<double>(cell_data,cell_data+cells.size),
                          std::vector<double>(face_data,face_data+faces.size));
                  }
-                 py::array_t<double> output({cells.shape[0],weights.shape[0],
-                                             static_cast<py::ssize_t>(s.ConfiguredNFace())});
+                 ngcore::NumpyArray<double> output({cells.shape[0],weights.shape[0],
+                                             static_cast<Py_ssize_t>(s.ConfiguredNFace())});
                  std::memcpy(output.mutable_data(),derivative.data(),
                              derivative.size()*sizeof(double));
                  return output;
@@ -5260,11 +5276,11 @@ PYBIND11_MODULE(_radia_pybind, m) {
                 F64Array magnetization_a,
                 F64Array magnetization_jacobian_a,
                 F64Array cell_velocity_a, F64Array face_velocity_a) {
-                 const auto observations = observations_a.request();
-                 const auto magnetization = magnetization_a.request();
-                 const auto jacobian = magnetization_jacobian_a.request();
-                 const auto cells = cell_velocity_a.request();
-                 const auto faces = face_velocity_a.request();
+                 const auto observations = DescribeArray(observations_a);
+                 const auto magnetization = DescribeArray(magnetization_a);
+                 const auto jacobian = DescribeArray(magnetization_jacobian_a);
+                 const auto cells = DescribeArray(cell_velocity_a);
+                 const auto faces = DescribeArray(face_velocity_a);
                  if (observations.ndim != 2 || observations.shape[0] < 1
                      || observations.shape[1] != 3)
                      throw std::invalid_argument(
@@ -5303,9 +5319,9 @@ PYBIND11_MODULE(_radia_pybind, m) {
                          std::vector<double>(cell_data, cell_data+cells.size),
                          std::vector<double>(face_data, face_data+faces.size));
                  }
-                 py::array_t<double> output({
+                 ngcore::NumpyArray<double> output({
                      jacobian.shape[0], observations.shape[0],
-                     py::ssize_t(3)});
+                     Py_ssize_t(3)});
                  std::memcpy(output.mutable_data(), derivative.data(),
                              derivative.size()*sizeof(double));
                  return output;
@@ -5375,8 +5391,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
 
 
 
-    using MaterialArray = py::array_t<double>;
-    using MaterialBatch = py::array_t<double, py::array::c_style | py::array::forcecast>;
+    using MaterialArray = ngcore::NumpyArray<double>;
+    using MaterialBatch = ngcore::NumpyArray<double>;
     py::class_<Material>(m, "Material")
         .def("Magnetization", [](const Material& material, MaterialArray H, const std::string& component) {
             return radia_material_ext::EvaluateMaterialMagnetization(material.Key(), component, std::move(H));
@@ -5413,18 +5429,18 @@ PYBIND11_MODULE(_radia_pybind, m) {
 
     py::class_<Object>(m, "Object", "Base class for native Radia objects.")
         .def("Copy", &Object::Copy)
-        .def_property("mat", &Object::GetMaterial, &Object::SetMaterial)
-        .def_property_readonly("center", [](const Object& object) -> py::object {
+        .def_prop_rw("mat", &Object::GetMaterial, &Object::SetMaterial)
+        .def_prop_ro("center", [](const Object& object) -> py::object {
             auto value = radia_objects_ext::ObjectMagnetization(object.Key());
             if (!py::isinstance<py::dict>(value)) {
                 throw py::value_error("center requires a single geometry element");
             }
-            return value.cast<py::dict>()["center"];
+            return py::cast<py::dict>(value)["center"];
         })
-        .def_property("magnetization", [](const Object& object) -> py::object {
+        .def_prop_rw("magnetization", [](const Object& object) -> py::object {
             auto value = radia_objects_ext::ObjectMagnetization(object.Key());
             if (py::isinstance<py::dict>(value)) {
-                auto vector = value.cast<py::dict>()["magnetization"];
+                auto vector = py::cast<py::dict>(value)["magnetization"];
                 if (dynamic_cast<const radia_objects::Compound*>(&object) == nullptr) {
                     return vector;
                 }
@@ -5433,20 +5449,20 @@ PYBIND11_MODULE(_radia_pybind, m) {
                 return vectors;
             }
             py::list vectors;
-            for (auto row : value.cast<py::list>()) vectors.append(row.cast<py::tuple>()[1]);
+            for (auto row : py::cast<py::list>(value)) vectors.append(py::cast<py::tuple>(row)[1]);
             return vectors;
-        }, [](const Object& object, py::array_t<double> value) {
+        }, [](const Object& object, ngcore::NumpyArray<double> value) {
             if (value.ndim() != 1 || value.size() != 3) {
                 throw py::value_error("magnetization requires three components");
             }
             radia_objects_ext::SetObjectMagnetization(object.Key(), std::move(value));
         })
-        .def_property_readonly("volume", [](const Object& object) {
+        .def_prop_ro("volume", [](const Object& object) {
             double volume = 0.0;
             check_error(RadObjGeoVol(&volume, object.Key()));
             return volume;
         })
-        .def_property_readonly("ndof", [](const Object& object) {
+        .def_prop_ro("ndof", [](const Object& object) {
             int ndof = 0;
             check_error(RadObjDegFre(&ndof, object.Key()));
             return ndof;
@@ -5454,16 +5470,16 @@ PYBIND11_MODULE(_radia_pybind, m) {
         .def("Transform", [](const Object& object, const NativeTransformation& transform) {
             radia_transform::TransformObject(object.Key(), transform.Key());
         }, py::arg("transform"))
-        .def("Move", [](const Object& object, py::array_t<double> vector) {
+        .def("Move", [](const Object& object, ngcore::NumpyArray<double> vector) {
             auto transform = NativeTransformation::Translation(std::move(vector));
             radia_transform::TransformObject(object.Key(), transform.Key());
         }, py::arg("vector"))
-        .def("Rotate", [](const Object& object, py::array_t<double> point,
-                          py::array_t<double> axis, double angle) {
+        .def("Rotate", [](const Object& object, ngcore::NumpyArray<double> point,
+                          ngcore::NumpyArray<double> axis, double angle) {
             auto transform = NativeTransformation::Rotation(std::move(point), std::move(axis), angle);
             radia_transform::TransformObject(object.Key(), transform.Key());
         }, py::arg("point"), py::arg("axis"), py::arg("angle"))
-        .def("Mirror", [](const Object& object, const py::array_t<double>& point) {
+        .def("Mirror", [](const Object& object, const ngcore::NumpyArray<double>& point) {
             auto transform = NativeTransformation::Mirror(point);
             radia_transform::TransformObject(object.Key(), transform.Key());
         }, py::arg("point"))
@@ -5475,14 +5491,14 @@ PYBIND11_MODULE(_radia_pybind, m) {
         .def(py::init<const py::iterable&>(), py::arg("members"))
         .def_static("FromMesh", [](py::object mesh, py::object material, py::object magnetization,
                                   py::object material_filter) {
-            return py::module_::import("radia.netgen_mesh_import").attr("_compound_from_mesh")(
+            return py::module_::import_("radia.netgen_mesh_import").attr("_compound_from_mesh")(
                 std::move(mesh), std::move(material), std::move(magnetization), std::move(material_filter));
         }, py::arg("mesh"), py::kw_only(), py::arg("material") = py::none(),
            py::arg("magnetization") = py::make_tuple(0., 0., 0.),
            py::arg("material_filter") = py::none(),
            "Build owning elements in Netgen order. Magnetization may be a vector or a callable of the element index.")
         .def("Add", &radia_objects::Compound::Add, py::arg("member"))
-        .def_property_readonly("members", &radia_objects::Compound::Members)
+        .def_prop_ro("members", &radia_objects::Compound::Members)
         .def("__len__", [](const radia_objects::Compound& compound) {
             return compound.Members().size();
         })
@@ -5492,30 +5508,30 @@ PYBIND11_MODULE(_radia_pybind, m) {
 
     py::class_<radia_objects::Hexahedron, Object>(
         m, "Hexahedron", "Eight-vertex hexahedron with magnetization in A/m.")
-        .def(py::init<py::list, py::array_t<double>>(),
+        .def(py::init<py::list, ngcore::NumpyArray<double>>(),
              py::arg("vertices"), py::arg("magnetization") = py::make_tuple(0., 0., 0.));
 
     py::class_<radia_objects::Tetrahedron, Object>(m, "Tetrahedron", "Four-vertex tetrahedron with magnetization in A/m.")
-        .def(py::init<py::list, py::array_t<double>>(),
+        .def(py::init<py::list, ngcore::NumpyArray<double>>(),
              py::arg("vertices"), py::arg("magnetization") = py::make_tuple(0., 0., 0.));
 
     py::class_<radia_objects::TetrahedronCurrent, Object>(
         m, "TetrahedronCurrent", "Tetrahedron with a constant current density in A/m^2.")
-        .def(py::init<py::list, py::array_t<double>>(),
+        .def(py::init<py::list, ngcore::NumpyArray<double>>(),
              py::arg("vertices"), py::arg("current_density"));
 
     py::class_<radia_objects::Prism, Object>(m, "Prism", "Six-vertex triangular prism with magnetization in A/m.")
-        .def(py::init<py::list, py::array_t<double>>(),
+        .def(py::init<py::list, ngcore::NumpyArray<double>>(),
              py::arg("vertices"), py::arg("magnetization") = py::make_tuple(0., 0., 0.));
 
     py::class_<radia_objects::Pyramid, Object>(
         m, "Pyramid", "Five-vertex pyramid with fixed magnetization in A/m.")
-        .def(py::init<py::list, py::array_t<double>>(),
+        .def(py::init<py::list, ngcore::NumpyArray<double>>(),
              py::arg("vertices"), py::arg("magnetization"));
 
     py::class_<radia_objects::BackgroundField, Object>(
         m, "BackgroundField", "Applied field from a callable returning B in tesla.")
-        .def(py::init<py::function>(), py::arg("callback"))
+        .def(py::init<py::callable>(), py::arg("callback"))
         .def("Copy", &radia_objects::BackgroundField::Copy);
 
     // ========================================================================
@@ -5536,11 +5552,11 @@ PYBIND11_MODULE(_radia_pybind, m) {
 
     using rad_classic_field::FieldSourceSnapshot;
     py::class_<FieldSourceSnapshot>(m, "FieldSourceSnapshot")
-        .def_property_readonly("SchemaVersion", [](const FieldSourceSnapshot&) {
+        .def_prop_ro("SchemaVersion", [](const FieldSourceSnapshot&) {
             return FieldSourceSnapshot::SchemaVersion;
         })
-        .def_property_readonly("Buffers", [](const FieldSourceSnapshot& snapshot) {
-            const auto frombuffer = py::module_::import("numpy").attr("frombuffer");
+        .def_prop_ro("Buffers", [](const FieldSourceSnapshot& snapshot) {
+            const auto frombuffer = py::module_::import_("numpy").attr("frombuffer");
             py::dict result;
             snapshot.Buffers([&](const char* name, const auto& rows) {
                 using Row = typename std::decay_t<decltype(rows)>::value_type;
@@ -5548,13 +5564,13 @@ PYBIND11_MODULE(_radia_pybind, m) {
                 constexpr auto width = std::tuple_size_v<Row>;
                 const auto bytes = py::bytes(rows.empty() ? "" : reinterpret_cast<const char*>(rows.data()),
                                              rows.size()*sizeof(Row));
-                result[py::str(name)] = frombuffer(bytes, py::dtype::of<Value>())
+                result[py::str(name)] = frombuffer(bytes, ngcore::NumpyDtype<Value>())
                     .attr("reshape")(py::make_tuple(rows.size(),width));
             });
             return result;
         })
         .def("Evaluate", [](const FieldSourceSnapshot& snapshot, std::string selector,
-                            py::array_t<double, py::array::c_style | py::array::forcecast> points) {
+                            ngcore::NumpyArray<double> points) {
             if(selector.empty()) throw py::value_error("Select B or H");
             bool b = false, h = false;
             std::vector<int> components;
@@ -5577,19 +5593,19 @@ PYBIND11_MODULE(_radia_pybind, m) {
             const bool single = points.ndim()==1 && points.shape(0)==3;
             if(!single && (points.ndim()!=2 || points.shape(1)!=3))
                 throw py::value_error("Points must have shape (3,) or (N, 3)");
-            const py::ssize_t count = single ? 1 : points.shape(0);
-            const auto width = py::ssize_t(components.size());
+            const Py_ssize_t count = single ? 1 : points.shape(0);
+            const auto width = Py_ssize_t(components.size());
             if(single && width==1)
                 return py::object(py::float_(snapshot.Evaluate(points.data(),b,h)[components[0]]));
-            std::vector<py::ssize_t> shape;
+            std::vector<Py_ssize_t> shape;
             if(single) shape.push_back(width);
             else {
                 shape.push_back(count);
                 if(width!=1) shape.push_back(width);
             }
-            py::array_t<double> output(shape);
+            ngcore::NumpyArray<double> output(shape);
             auto* target = output.mutable_data();
-            for(py::ssize_t i=0;i<count;++i) {
+            for(Py_ssize_t i=0;i<count;++i) {
                 const auto field = snapshot.Evaluate(points.data()+3*i,b,h);
                 for(int component : components) *target++ = field[component];
             }
@@ -5601,7 +5617,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
     }, py::arg("obj"), "Capture an immutable classic B/H source snapshot.");
 
     m.def("Field", [](py::handle obj, std::string field_type,
-                       py::array_t<double, py::array::c_style | py::array::forcecast> points) {
+                       ngcore::NumpyArray<double> points) {
         return radia_field::Field(SourceKey(obj), std::move(field_type), std::move(points));
     },
           py::arg("obj"), py::arg("field_type"), py::arg("points"),
@@ -5667,9 +5683,9 @@ PYBIND11_MODULE(_radia_pybind, m) {
             throw py::value_error("Provide exactly one of table or formula");
         }
         if (!table.is_none()) {
-            return Material(radia_material::NonlinearMaterialFromTable(table.cast<py::list>()));
+            return Material(radia_material::NonlinearMaterialFromTable(py::cast<py::list>(table)));
         }
-        return Material(radia_material_ext::NonlinearMaterialFromFormula(formula.cast<py::list>()));
+        return Material(radia_material_ext::NonlinearMaterialFromFormula(py::cast<py::list>(formula)));
     }, py::kw_only(), py::arg("table") = py::none(), py::arg("formula") = py::none(),
     R"pbdoc(
         Create an isotropic nonlinear material from [H, B] samples in A/m and T
@@ -5760,7 +5776,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
     py::class_<radia_solver::InteractionMatrix>(m, "InteractionMatrix")
         .def(py::init<py::object, const std::string&>(),
              py::arg("obj"), py::arg("image") = "")
-        .def_property_readonly("ndof", &radia_solver::InteractionMatrix::Dof)
+        .def_prop_ro("ndof", &radia_solver::InteractionMatrix::Dof)
         .def("ToDense", &radia_solver::InteractionMatrix::ToDense)
         .def("FaceGeometry", &radia_solver::InteractionMatrix::FaceGeometry);
     m.def("_test_interaction_matrix_to_dense", &radia_solver::ReadDenseInteractionMatrix);
@@ -5810,7 +5826,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
           py::arg("center"), py::arg("r"), py::arg("h"), py::arg("nseg"),
           py::arg("axis"), py::arg("magnetization"));
 
-    using Array = py::array_t<double>;
+    using Array = ngcore::NumpyArray<double>;
     py::class_<radia_objects_ext::BoxCurrent, Object>(
         m, "BoxCurrent", "Rectangular current source with current density in A/m^2.")
         .def(py::init<Array, Array, Array>(),
@@ -5924,7 +5940,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
     auto native_play = py::class_<NativePlay, Material>(m, "PlayHysteresisMaterial")
         .def(py::init<int, MaterialArray, const py::list&>(),
              py::arg("K"), py::arg("eta"), py::arg("f_k_tables"))
-        .def_property_readonly("nu_rev", &NativePlay::NuBound)
+        .def_prop_ro("nu_rev", &NativePlay::NuBound)
         .def("ReluctivityBound", &NativePlay::NuBound)
         .def("InitialState", &NativePlay::Virgin)
         .def("MaximumFluxDensity", &NativePlay::BMax)
@@ -6020,7 +6036,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
 
     py::class_<radia_field_ext::ForceSurface>(m, "ForceSurface",
         "Rectangular integration surface in the xy plane with normal +z.")
-        .def(py::init<const py::array_t<double>&, const py::array_t<double>&>(),
+        .def(py::init<const ngcore::NumpyArray<double>&, const ngcore::NumpyArray<double>&>(),
              py::arg("center"), py::arg("size"));
 
     m.def("Force", &radia_field_ext::Force,
@@ -6058,8 +6074,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
 
     m.def("IntegrateField", [](py::handle obj, std::string field,
                                const py::list& p1, const py::list& p2) -> py::object {
-        auto v1 = to_vector(p1.cast<py::object>());
-        auto v2 = to_vector(p2.cast<py::object>());
+        auto v1 = to_vector(py::cast<py::object>(p1));
+        auto v2 = to_vector(py::cast<py::object>(p2));
         if (v1.size() != 3 || v2.size() != 3) {
             throw std::runtime_error("Points must have 3 coordinates");
         }
@@ -6181,7 +6197,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // ========================================================================
 
     m.def("LaminatedMaterial", [](
-        double packing_factor, const py::array_t<double>& normal,
+        double packing_factor, const ngcore::NumpyArray<double>& normal,
         const py::object& table, const py::object& formula) {
         if (table.is_none() == formula.is_none()) {
             throw py::value_error("Provide exactly one of table or formula");
@@ -6192,15 +6208,15 @@ PYBIND11_MODULE(_radia_pybind, m) {
         }
         if (!table.is_none()) {
             return Material(radia_material_ext::LaminatedMaterialFromTable(
-                table.cast<py::list>(), packing_factor, normal));
+                py::cast<py::list>(table), packing_factor, normal));
         }
-        auto pairs = formula.cast<py::list>();
+        auto pairs = py::cast<py::list>(formula);
         if (pairs.size() != 3) {
             throw py::value_error("Formula requires three coefficient pairs");
         }
         std::array<std::vector<double>, 3> coefficients;
         for (std::size_t i = 0; i < coefficients.size(); ++i) {
-            coefficients[i] = to_vector(pairs[i].cast<py::object>());
+            coefficients[i] = to_vector(py::cast<py::object>(pairs[i]));
             coefficients[i].resize(2, 0.0);
         }
         double direction[3] = {axis(0), axis(1), axis(2)};
@@ -6229,9 +6245,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
 
     using SharedRadiaField = radia::ngsolve_bridge::RadiaFieldCoefficient;
     py::class_<SharedRadiaField,
-               std::shared_ptr<SharedRadiaField>,
                ngfem::CoefficientFunction>(m, "FieldCoefficient")
-        .def(py::init([](py::handle object, const std::string& field_type,
+        .def(py::new_([](py::handle object, const std::string& field_type,
                          std::optional<std::vector<double>> origin,
                          std::optional<std::vector<double>> u_axis,
                          std::optional<std::vector<double>> v_axis,
@@ -6273,15 +6288,15 @@ PYBIND11_MODULE(_radia_pybind, m) {
                      # VoxelCoefficient for trajectory:
                      B_voxel = B_cf.AsVoxelCoefficientFunction(mesh, resolution=61)
              )pbdoc")
-        .def_property_readonly("radia_obj", &SharedRadiaField::Object)
-        .def_property_readonly("field_type", &SharedRadiaField::FieldType)
-        .def_property_readonly("use_transform", &SharedRadiaField::UsesTransform)
-        .def_property_readonly("precision", &SharedRadiaField::Precision)
+        .def_prop_ro("radia_obj", &SharedRadiaField::Object)
+        .def_prop_ro("field_type", &SharedRadiaField::FieldType)
+        .def_prop_ro("use_transform", &SharedRadiaField::UsesTransform)
+        .def_prop_ro("precision", &SharedRadiaField::Precision)
         .def("PrepareCache", [](SharedRadiaField& field, py::list points) {
                  std::vector<double> coordinates;
                  coordinates.reserve(points.size() * 3);
                  for (const auto& item : points) {
-                     const auto point = item.cast<std::vector<double>>();
+                     const auto point = py::cast<std::vector<double>>(item);
                      if (point.size() != 3)
                          throw std::invalid_argument(
                              "cache points must contain coordinate triples");
@@ -6298,7 +6313,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
              "Keep every evaluated point in the cache so repeated evaluations at the "
              "same coordinates reuse the value (identical to direct evaluation). "
              "Entries accumulate until ClearCache(). Not applied to field_type 'phi'.")
-        .def_property_readonly("memoize", &SharedRadiaField::Memoizes)
+        .def_prop_ro("memoize", &SharedRadiaField::Memoizes)
         .def("GetCacheStats", [](const SharedRadiaField& field) {
                  const auto stats = field.CacheStats();
                  py::dict result;
@@ -6312,15 +6327,14 @@ PYBIND11_MODULE(_radia_pybind, m) {
              "Get cache statistics: enabled, size, hits, misses, hit_rate")
         .def("AsVoxelCoefficientFunction", [](const SharedRadiaField& field,
                                 py::object mesh, int resolution) {
-                 py::tuple bbox = mesh.attr("ngmesh").attr("bounding_box")
-                     .cast<py::tuple>();
+                 py::tuple bbox = py::cast<py::tuple>(mesh.attr("ngmesh").attr("bounding_box"));
                  std::array<double, 3> lower{}, upper{};
                  double maximum_extent = 0.0;
                  for (int component = 0; component < 3; ++component) {
                      lower[component] =
-                         bbox[0][py::int_(component)].cast<double>();
+                         py::cast<double>(bbox[0][py::int_(component)]);
                      upper[component] =
-                         bbox[1][py::int_(component)].cast<double>();
+                         py::cast<double>(bbox[1][py::int_(component)]);
                      maximum_extent = std::max(
                          maximum_extent, upper[component] - lower[component]);
                  }
@@ -6364,9 +6378,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
     using KelvinRadiaVectorPotential =
         radia::ngsolve_bridge::KelvinRadiaVectorPotentialCoefficient;
     py::class_<KelvinRadiaVectorPotential,
-               std::shared_ptr<KelvinRadiaVectorPotential>,
                ngfem::CoefficientFunction>(m, "KelvinRadiaVectorPotential")
-        .def(py::init([retain_kelvin_source](
+        .def(py::new_([retain_kelvin_source](
                          py::handle object, std::array<double, 3> kelvin_center,
                          double radius, std::array<double, 3> physical_center) {
                  return std::make_shared<KelvinRadiaVectorPotential>(
@@ -6398,9 +6411,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
     using KelvinRadiaFluxDensity =
         radia::ngsolve_bridge::KelvinRadiaFluxDensityCoefficient;
     py::class_<KelvinRadiaFluxDensity,
-               std::shared_ptr<KelvinRadiaFluxDensity>,
                ngfem::CoefficientFunction>(m, "KelvinRadiaFluxDensity")
-        .def(py::init([retain_kelvin_source](
+        .def(py::new_([retain_kelvin_source](
                          py::handle object, std::array<double, 3> kelvin_center,
                          double radius, std::array<double, 3> physical_center) {
                  return std::make_shared<KelvinRadiaFluxDensity>(
@@ -6424,9 +6436,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
     using KelvinRadiaFieldStrength =
         radia::ngsolve_bridge::KelvinRadiaFieldStrengthCoefficient;
     py::class_<KelvinRadiaFieldStrength,
-               std::shared_ptr<KelvinRadiaFieldStrength>,
                ngfem::CoefficientFunction>(m, "KelvinRadiaFieldStrength")
-        .def(py::init([retain_kelvin_source](
+        .def(py::new_([retain_kelvin_source](
                          py::handle object, std::array<double, 3> kelvin_center,
                          double radius, std::array<double, 3> physical_center) {
                  return std::make_shared<KelvinRadiaFieldStrength>(
@@ -6451,9 +6462,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
     using KelvinRadiaScalarPotential =
         radia::ngsolve_bridge::KelvinRadiaScalarPotentialCoefficient;
     py::class_<KelvinRadiaScalarPotential,
-               std::shared_ptr<KelvinRadiaScalarPotential>,
                ngfem::CoefficientFunction>(m, "KelvinRadiaScalarPotential")
-        .def(py::init([retain_kelvin_source](
+        .def(py::new_([retain_kelvin_source](
                          py::handle object, std::array<double, 3> kelvin_center,
                          double radius, std::array<double, 3> physical_center) {
                  return std::make_shared<KelvinRadiaScalarPotential>(
@@ -6484,7 +6494,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
 
         // Convert nodes to numpy array (N, 3)
         size_t nn = result.nodes.size();
-        py::array_t<double> nodes_arr({(py::ssize_t)nn, (py::ssize_t)3});
+        ngcore::NumpyArray<double> nodes_arr({(Py_ssize_t)nn, (Py_ssize_t)3});
         auto na = nodes_arr.mutable_unchecked<2>();
         for (size_t i = 0; i < nn; i++) {
             na(i, 0) = result.nodes[i][0];
@@ -6540,7 +6550,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
         "_evaluate_ngsolve_coefficient_at_point",
         [](const std::shared_ptr<ngfem::CoefficientFunction>& coefficient,
            const std::shared_ptr<ngcomp::MeshAccess>& mesh,
-           py::array_t<double, py::array::c_style | py::array::forcecast> point,
+           ngcore::NumpyArray<double> point,
            std::size_t heap_bytes) {
             if (!coefficient)
                 throw std::invalid_argument(
@@ -6580,9 +6590,9 @@ PYBIND11_MODULE(_radia_pybind, m) {
                 integration_point, transformation);
             const std::size_t dimension = static_cast<std::size_t>(
                 coefficient->Dimension());
-            py::array_t<double> output(
-                static_cast<py::ssize_t>(dimension));
-            auto output_buffer = output.request();
+            ngcore::NumpyArray<double> output(
+                static_cast<Py_ssize_t>(dimension));
+            auto output_buffer = DescribeArray(output);
             ngbla::FlatVector<double> value(
                 dimension, static_cast<double*>(output_buffer.ptr));
             coefficient->Evaluate(mapped_point, value);
@@ -6638,12 +6648,12 @@ PYBIND11_MODULE(_radia_pybind, m) {
 
     class PyHACApKPEECManager {
     public:
-        PyHACApKPEECManager(py::array_t<double, py::array::c_style | py::array::forcecast> centers,
-                            py::array_t<double, py::array::c_style | py::array::forcecast> directions,
-                            py::array_t<double, py::array::c_style | py::array::forcecast> lengths,
-                            py::array_t<double, py::array::c_style | py::array::forcecast> widths,
-                            py::array_t<double, py::array::c_style | py::array::forcecast> heights,
-                            py::array_t<double, py::array::c_style | py::array::forcecast> sigmas,
+        PyHACApKPEECManager(ngcore::NumpyArray<double> centers,
+                            ngcore::NumpyArray<double> directions,
+                            ngcore::NumpyArray<double> lengths,
+                            ngcore::NumpyArray<double> widths,
+                            ngcore::NumpyArray<double> heights,
+                            ngcore::NumpyArray<double> sigmas,
                             int volume_order=0)
         {
             if(volume_order) builder_.EnableVolumeKernel(volume_order);
@@ -6684,7 +6694,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
             return manager_->BuildHMatrix(p);
         }
 
-        py::array_t<double> MatVec(py::array_t<double, py::array::c_style | py::array::forcecast> x) {
+        ngcore::NumpyArray<double> MatVec(ngcore::NumpyArray<double> x) {
             const int n = manager_->GetNDOF();
             auto xb = x.unchecked<1>();
             if ((int)xb.shape(0) != n) {
@@ -6693,7 +6703,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
             std::vector<double> xv(n), yv(n);
             for (int i = 0; i < n; ++i) xv[i] = xb(i);
             manager_->MatVec(xv, yv);
-            py::array_t<double> y(n);
+            ngcore::NumpyArray<double> y(n);
             auto yb = y.mutable_unchecked<1>();
             for (int i = 0; i < n; ++i) yb(i) = yv[i];
             return y;
@@ -6740,12 +6750,12 @@ PYBIND11_MODULE(_radia_pybind, m) {
                 heights: (N,) filament heights [m]
                 sigmas: (N,) filament conductivities [S/m]
         )pbdoc")
-        .def(py::init<py::array_t<double, py::array::c_style | py::array::forcecast>,
-                       py::array_t<double, py::array::c_style | py::array::forcecast>,
-                       py::array_t<double, py::array::c_style | py::array::forcecast>,
-                       py::array_t<double, py::array::c_style | py::array::forcecast>,
-                       py::array_t<double, py::array::c_style | py::array::forcecast>,
-                       py::array_t<double, py::array::c_style | py::array::forcecast>, int>(),
+        .def(py::init<ngcore::NumpyArray<double>,
+                       ngcore::NumpyArray<double>,
+                       ngcore::NumpyArray<double>,
+                       ngcore::NumpyArray<double>,
+                       ngcore::NumpyArray<double>,
+                       ngcore::NumpyArray<double>, int>(),
              py::arg("centers"), py::arg("directions"), py::arg("lengths"),
              py::arg("widths"), py::arg("heights"), py::arg("sigmas"),
              py::arg("volume_order") = 0)
@@ -6774,8 +6784,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // ========================================================================
     class PyTetPEECHMatrix {
     public:
-        using ArrD = py::array_t<double, py::array::c_style | py::array::forcecast>;
-        using ArrI = py::array_t<int, py::array::c_style | py::array::forcecast>;
+        using ArrD = ngcore::NumpyArray<double>;
+        using ArrI = ngcore::NumpyArray<int>;
 
         PyTetPEECHMatrix(ArrD points, ArrI tets, ArrD face_coef, ArrI face_dof, std::size_t n_dof,
                          double near_factor, double moderate_factor, int near_order, double aca_eps,
@@ -6814,8 +6824,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
         }
 
         // y = L x for a complex (or real) vector of length n_dof.
-        py::array_t<std::complex<double>> MatVec(
-            py::array_t<std::complex<double>, py::array::c_style | py::array::forcecast> x) {
+        ngcore::NumpyArray<std::complex<double>> MatVec(
+            ngcore::NumpyArray<std::complex<double>> x) {
             const int n = manager_->GetNDOF();
             if (x.ndim() != 1 || x.shape(0) != n)
                 throw std::invalid_argument("x must have length n_dof");
@@ -6829,7 +6839,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
                 py::gil_scoped_release release;
                 manager_->Apply(xs, 2, ys);
             }
-            py::array_t<std::complex<double>> y(n);
+            ngcore::NumpyArray<std::complex<double>> y(n);
             std::complex<double>* yp = y.mutable_data();
             for (int i = 0; i < n; ++i)
                 yp[i] = std::complex<double>(ys[i], ys[n + i]);
@@ -6838,9 +6848,9 @@ PYBIND11_MODULE(_radia_pybind, m) {
 
         double Entry(int i, int j) const { return manager_->Kernel().Entry(i, j); }
 
-        py::array_t<double> Diagonal() const {
+        ngcore::NumpyArray<double> Diagonal() const {
             const int n = manager_->GetNDOF();
-            py::array_t<double> d(n);
+            ngcore::NumpyArray<double> d(n);
             double* dp = d.mutable_data();
             for (int i = 0; i < n; ++i)
                 dp[i] = manager_->Kernel().Entry(i, i);
@@ -6886,7 +6896,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
         .def("Apply", &PyTetPEECHMatrix::MatVec, py::arg("x"), "Complex y = L x [H A].")
         .def("GetEntry", &PyTetPEECHMatrix::Entry, py::arg("i"), py::arg("j"), "Exact kernel entry L_ij [H].")
         .def("GetDiagonal", &PyTetPEECHMatrix::Diagonal, "Exact diagonal of L [H].")
-        .def_property_readonly("n_dof", &PyTetPEECHMatrix::NDOF)
+        .def_prop_ro("n_dof", &PyTetPEECHMatrix::NDOF)
         .def("GetStatistics", &PyTetPEECHMatrix::Stats, "H-matrix statistics (ranks, leaves, memory, build time).");
 
     // ========================================================================
@@ -6902,8 +6912,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
 
     class PyHACApKBEMManager {
     public:
-        PyHACApKBEMManager(py::array_t<double, py::array::c_style | py::array::forcecast> coords,
-                            py::array_t<double, py::array::c_style | py::array::forcecast> entries)
+        PyHACApKBEMManager(ngcore::NumpyArray<double> coords,
+                            ngcore::NumpyArray<double> entries)
             : coords_(coords)   // hold a Python ref so the buffer outlives manager_
             , entries_(entries)
         {
@@ -6929,9 +6939,9 @@ PYBIND11_MODULE(_radia_pybind, m) {
         // Static RT0 trace: degree-two panel rule on far pairs only.
         // Analytic near blocks and the half jump are added by the caller.
         static std::unique_ptr<PyHACApKBEMManager> FromStaticTraceFar(
-                py::array_t<double, py::array::c_style | py::array::forcecast> coords,
-                py::array_t<double, py::array::c_style | py::array::forcecast> panels,
-                py::array_t<int, py::array::c_style | py::array::forcecast> support) {
+                ngcore::NumpyArray<double> coords,
+                ngcore::NumpyArray<double> panels,
+                ngcore::NumpyArray<int> support) {
             struct Panel {
                 std::array<TVector3d, 3> vertex, point;
                 TVector3d center, normal_area;
@@ -7005,7 +7015,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
                 new PyHACApKBEMManager(std::move(coords),std::move(entries),StaticTraceFarTag{}));
         }
         static std::unique_ptr<PyHACApKBEMManager> FromRealGalerkin(
-                py::array_t<double, py::array::c_style | py::array::forcecast> coords,
+                ngcore::NumpyArray<double> coords,
                 py::capsule capsule) {
             return std::unique_ptr<PyHACApKBEMManager>(
                 new PyHACApKBEMManager(std::move(coords), std::move(capsule)));
@@ -7024,9 +7034,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
             return manager_->BuildHMatrix(p);
         }
 
-        py::array_t<double> MatVec(py::array_t<double,
-                                                py::array::c_style |
-                                                py::array::forcecast> x, bool transpose = false) {
+        ngcore::NumpyArray<double> MatVec(ngcore::NumpyArray<double> x, bool transpose = false) {
             if (!manager_->IsValid()) throw std::runtime_error("HACApK BEM matrix has not been built");
             const int n = manager_->GetNDOF();
             auto xb = x.unchecked<1>();
@@ -7038,7 +7046,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
             for (int i = 0; i < n; ++i) xv[i] = xb(i);
             if (transpose) manager_->MatVecTranspose(xv, yv);
             else manager_->MatVec(xv, yv);
-            py::array_t<double> y(n);
+            ngcore::NumpyArray<double> y(n);
             auto yb = y.mutable_unchecked<1>();
             for (int i = 0; i < n; ++i) yb(i) = yv[i];
             return y;
@@ -7047,7 +7055,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
         void ReleaseDenseEntries() {
             if (!manager_->IsValid()) throw std::runtime_error("Build HACApK BEM matrix before releasing entries");
             if (provider_ || galerkin_) throw std::runtime_error("On-demand geometry owns no dense entry table");
-            entries_ = py::array_t<double>();
+            entries_ = ngcore::NumpyArray<double>();
             entries_released_ = true;
         }
 
@@ -7084,7 +7092,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
 
     private:
         struct StaticTraceFarTag {};
-        PyHACApKBEMManager(py::array_t<double, py::array::c_style | py::array::forcecast> coords,
+        PyHACApKBEMManager(ngcore::NumpyArray<double> coords,
                            std::function<void(int,int,const int*,const int*,double*)> entries,
                            StaticTraceFarTag)
             : coords_(std::move(coords)) {
@@ -7097,7 +7105,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
             void* context;
         };
 
-        PyHACApKBEMManager(py::array_t<double, py::array::c_style | py::array::forcecast> coords,
+        PyHACApKBEMManager(ngcore::NumpyArray<double> coords,
                            py::capsule capsule)
             : coords_(std::move(coords)), galerkin_(std::move(capsule)) {
             auto c = coords_.unchecked<2>();
@@ -7106,7 +7114,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
                 throw std::invalid_argument("coordinates must have shape (N, 3)");
             const auto* backend = static_cast<const GalerkinBackend*>(
                 PyCapsule_GetPointer(galerkin_.ptr(), "backend"));
-            if (!backend) throw py::error_already_set();
+            if (!backend) throw py::python_error();
             if (!backend->apply || !backend->context)
                 throw std::invalid_argument("missing Galerkin submatrix callback");
             auto entry_block = [backend](int nr, int nc, const int* rows,
@@ -7136,8 +7144,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
                 coords_.data(), static_cast<int>(c.shape(0)), std::move(entry_block));
         }
 
-        py::array_t<double, py::array::c_style | py::array::forcecast> coords_;
-        py::array_t<double, py::array::c_style | py::array::forcecast> entries_;
+        ngcore::NumpyArray<double> coords_;
+        ngcore::NumpyArray<double> entries_;
         py::capsule galerkin_;
         std::unique_ptr<RadHACApKBEMManager> manager_;
         std::shared_ptr<radia::bem::P1EntryProvider> provider_;
@@ -7161,8 +7169,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
                         for P1 Galerkin)
                 entries: (N, N) dense matrix, row-major.
         )pbdoc")
-        .def(py::init<py::array_t<double, py::array::c_style | py::array::forcecast>,
-                       py::array_t<double, py::array::c_style | py::array::forcecast>>(),
+        .def(py::init<ngcore::NumpyArray<double>,
+                       ngcore::NumpyArray<double>>(),
              py::arg("coords"), py::arg("entries"))
         .def_static("_from_static_trace_far", &PyHACApKBEMManager::FromStaticTraceFar,
                     py::arg("coords"), py::arg("panels"), py::arg("support"))
@@ -7190,7 +7198,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
              "Return dict with n_dof, n_leaves, n_lowrank, n_dense, "
              "max_rank, compression, build_time [s], memory_mb, dense_memory_mb.");
 
-    py::class_<radia::bem::P1EntryProvider,std::shared_ptr<radia::bem::P1EntryProvider>>(m,"_P1EntryProvider")
+    py::class_<radia::bem::P1EntryProvider>(m,"_P1EntryProvider")
         .def("Entry",[](const radia::bem::P1EntryProvider& p,int i,int j) {
             auto e=p.Entry(i,j);
             return py::make_tuple(e.sl,e.dl,e.abs_sl,e.abs_dl,e.contributions);
@@ -7202,9 +7210,9 @@ PYBIND11_MODULE(_radia_pybind, m) {
             d["cache_bytes"]=s.cache_bytes; d["geometry_bytes"]=s.geometry_bytes;
             return d;
         });
-    m.def("_CreateP1HACApKGeometry",[](py::array_t<double,py::array::c_style|py::array::forcecast> coords,
-        py::array_t<int64_t,py::array::c_style|py::array::forcecast> triangles,
-        py::array_t<double,py::array::c_style|py::array::forcecast> nodes,
+    m.def("_CreateP1HACApKGeometry",[](ngcore::NumpyArray<double> coords,
+        ngcore::NumpyArray<int64_t> triangles,
+        ngcore::NumpyArray<double> nodes,
         int regular_degree,int singular_order,size_t cache_bytes) {
         if(coords.ndim()!=2 || coords.shape(1)!=3 || coords.shape(0)>std::numeric_limits<int>::max() ||
            triangles.ndim()!=2 || triangles.shape(1)!=3 || triangles.shape(0)>std::numeric_limits<int>::max() ||
@@ -7224,9 +7232,9 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // Fast C++ Galerkin SL/DL assembler -- Phase 1.9
     // ========================================================================
     m.def("_AssembleSLDL_Galerkin",
-        [](py::array_t<double, py::array::c_style | py::array::forcecast> verts,
-           py::array_t<int64_t, py::array::c_style | py::array::forcecast> tris,
-           py::array_t<double, py::array::c_style | py::array::forcecast> p2_nodes,
+        [](ngcore::NumpyArray<double> verts,
+           ngcore::NumpyArray<int64_t> tris,
+           ngcore::NumpyArray<double> p2_nodes,
            int regular_quad_degree,
            int singular_n_q,
            int n_threads)
@@ -7241,8 +7249,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
             if (pb.shape(0) != n_t || pb.shape(1) != 6 || pb.shape(2) != 3)
                 throw std::invalid_argument("p2_nodes must be (N_t, 6, 3)");
 
-            py::array_t<double> SL({n_v, n_v});
-            py::array_t<double> DL({n_v, n_v});
+            ngcore::NumpyArray<double> SL({n_v, n_v});
+            ngcore::NumpyArray<double> DL({n_v, n_v});
             // Direct pointers into numpy buffers
             const double* verts_ptr = static_cast<const double*>(verts.data());
             const int64_t* tris_ptr = static_cast<const int64_t*>(tris.data());
@@ -7301,10 +7309,10 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // 6 basis functions per triangle: 3 vertex + 3 edge mid-point hats.
     // ========================================================================
     m.def("_AssembleSLDL_Galerkin_P2",
-        [](py::array_t<double, py::array::c_style | py::array::forcecast> verts,
-           py::array_t<int64_t, py::array::c_style | py::array::forcecast> tris,
-           py::array_t<double, py::array::c_style | py::array::forcecast> p2_nodes,
-           py::array_t<int64_t, py::array::c_style | py::array::forcecast> dofs_per_tri,
+        [](ngcore::NumpyArray<double> verts,
+           ngcore::NumpyArray<int64_t> tris,
+           ngcore::NumpyArray<double> p2_nodes,
+           ngcore::NumpyArray<int64_t> dofs_per_tri,
            int n_dof,
            int regular_quad_degree,
            int singular_n_q,
@@ -7325,8 +7333,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
             if (n_dof <= 0)
                 throw std::invalid_argument("n_dof must be positive");
 
-            py::array_t<double> SL({n_dof, n_dof});
-            py::array_t<double> DL({n_dof, n_dof});
+            ngcore::NumpyArray<double> SL({n_dof, n_dof});
+            ngcore::NumpyArray<double> DL({n_dof, n_dof});
             const double* verts_ptr = static_cast<const double*>(verts.data());
             const int64_t* tris_ptr = static_cast<const int64_t*>(tris.data());
             const double* p2_ptr = static_cast<const double*>(p2_nodes.data());
@@ -7383,10 +7391,10 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // Replaces the pure-numpy compute_phi_inc_from_filaments inner kernel.
     // ========================================================================
     m.def("_HFromSegmentsComplex",
-        [](py::array_t<double, py::array::c_style | py::array::forcecast> segs,
-           py::array_t<double, py::array::c_style | py::array::forcecast> obs,
-           py::array_t<double, py::array::c_style | py::array::forcecast> I_re,
-           py::array_t<double, py::array::c_style | py::array::forcecast> I_im,
+        [](ngcore::NumpyArray<double> segs,
+           ngcore::NumpyArray<double> obs,
+           ngcore::NumpyArray<double> I_re,
+           ngcore::NumpyArray<double> I_im,
            int n_threads)
         {
             auto sb = segs.unchecked<3>();
@@ -7402,8 +7410,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
             if ((int)rb.shape(0) != n_seg || (int)ib.shape(0) != n_seg)
                 throw std::invalid_argument("I_re/I_im must have length N_seg");
 
-            py::array_t<double> H_re({n_obs, 3});
-            py::array_t<double> H_im({n_obs, 3});
+            ngcore::NumpyArray<double> H_re({n_obs, 3});
+            ngcore::NumpyArray<double> H_im({n_obs, 3});
 
             const double* segs_ptr = static_cast<const double*>(segs.data());
             const double* obs_ptr  = static_cast<const double*>(obs.data());
@@ -7448,10 +7456,10 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // and by Telegen-reciprocity DeltaL = (1/I^2) * int_S J_s . A_inc dS.
     // ========================================================================
     m.def("_AFromSegmentsComplex",
-        [](py::array_t<double, py::array::c_style | py::array::forcecast> segs,
-           py::array_t<double, py::array::c_style | py::array::forcecast> obs,
-           py::array_t<double, py::array::c_style | py::array::forcecast> I_re,
-           py::array_t<double, py::array::c_style | py::array::forcecast> I_im,
+        [](ngcore::NumpyArray<double> segs,
+           ngcore::NumpyArray<double> obs,
+           ngcore::NumpyArray<double> I_re,
+           ngcore::NumpyArray<double> I_im,
            int n_threads)
         {
             auto sb = segs.unchecked<3>();
@@ -7467,8 +7475,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
             if ((int)rb.shape(0) != n_seg || (int)ib.shape(0) != n_seg)
                 throw std::invalid_argument("I_re/I_im must have length N_seg");
 
-            py::array_t<double> A_re({n_obs, 3});
-            py::array_t<double> A_im({n_obs, 3});
+            ngcore::NumpyArray<double> A_re({n_obs, 3});
+            ngcore::NumpyArray<double> A_im({n_obs, 3});
 
             const double* segs_ptr = static_cast<const double*>(segs.data());
             const double* obs_ptr  = static_cast<const double*>(obs.data());
@@ -7519,10 +7527,10 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // workpiece's induced B and A from the SIBC stream function.
     // ========================================================================
     m.def("_AFromTrianglesComplex",
-        [](py::array_t<double, py::array::c_style | py::array::forcecast> verts,
-           py::array_t<double, py::array::c_style | py::array::forcecast> J_re,
-           py::array_t<double, py::array::c_style | py::array::forcecast> J_im,
-           py::array_t<double, py::array::c_style | py::array::forcecast> obs,
+        [](ngcore::NumpyArray<double> verts,
+           ngcore::NumpyArray<double> J_re,
+           ngcore::NumpyArray<double> J_im,
+           ngcore::NumpyArray<double> obs,
            int n_threads)
         {
             auto vb = verts.unchecked<3>();
@@ -7539,8 +7547,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
             if (ob.shape(1) != 3)
                 throw std::invalid_argument("obs must be (N_obs, 3)");
 
-            py::array_t<double> A_re({n_obs, 3});
-            py::array_t<double> A_im({n_obs, 3});
+            ngcore::NumpyArray<double> A_re({n_obs, 3});
+            ngcore::NumpyArray<double> A_im({n_obs, 3});
 
             const double* v_ptr = static_cast<const double*>(verts.data());
             const double* jr_ptr = static_cast<const double*>(J_re.data());
@@ -7578,10 +7586,10 @@ PYBIND11_MODULE(_radia_pybind, m) {
         )pbdoc");
 
     m.def("_BFromTrianglesComplex",
-        [](py::array_t<double, py::array::c_style | py::array::forcecast> verts,
-           py::array_t<double, py::array::c_style | py::array::forcecast> J_re,
-           py::array_t<double, py::array::c_style | py::array::forcecast> J_im,
-           py::array_t<double, py::array::c_style | py::array::forcecast> obs,
+        [](ngcore::NumpyArray<double> verts,
+           ngcore::NumpyArray<double> J_re,
+           ngcore::NumpyArray<double> J_im,
+           ngcore::NumpyArray<double> obs,
            int n_threads)
         {
             auto vb = verts.unchecked<3>();
@@ -7598,8 +7606,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
             if (ob.shape(1) != 3)
                 throw std::invalid_argument("obs must be (N_obs, 3)");
 
-            py::array_t<double> B_re({n_obs, 3});
-            py::array_t<double> B_im({n_obs, 3});
+            ngcore::NumpyArray<double> B_re({n_obs, 3});
+            ngcore::NumpyArray<double> B_im({n_obs, 3});
 
             const double* v_ptr = static_cast<const double*>(verts.data());
             const double* jr_ptr = static_cast<const double*>(J_re.data());
@@ -7643,11 +7651,11 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // src/radia/equivalence_source.py:evaluate_static_H().
     // ========================================================================
     m.def("_EquivalenceSourceStaticH",
-        [](py::array_t<double, py::array::c_style | py::array::forcecast> centroids,
-           py::array_t<double, py::array::c_style | py::array::forcecast> normals,
-           py::array_t<double, py::array::c_style | py::array::forcecast> areas,
-           py::array_t<double, py::array::c_style | py::array::forcecast> H_surf,
-           py::array_t<double, py::array::c_style | py::array::forcecast> obs,
+        [](ngcore::NumpyArray<double> centroids,
+           ngcore::NumpyArray<double> normals,
+           ngcore::NumpyArray<double> areas,
+           ngcore::NumpyArray<double> H_surf,
+           ngcore::NumpyArray<double> obs,
            int n_threads)
         {
             auto cb = centroids.unchecked<2>();
@@ -7666,7 +7674,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
             if (ob.shape(1) != 3)
                 throw std::invalid_argument("obs must be (N_obs, 3)");
 
-            py::array_t<double> H_out({n_obs, 3});
+            ngcore::NumpyArray<double> H_out({n_obs, 3});
 
             const double* c_ptr = static_cast<const double*>(centroids.data());
             const double* n_ptr = static_cast<const double*>(normals.data());
@@ -7722,14 +7730,14 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // missing (1/k^2) grad-grad psi term).
     // ========================================================================
     m.def("_EquivalenceSourceHarmonic",
-        [](py::array_t<double, py::array::c_style | py::array::forcecast> centroids,
-           py::array_t<double, py::array::c_style | py::array::forcecast> normals,
-           py::array_t<double, py::array::c_style | py::array::forcecast> areas,
-           py::array_t<double, py::array::c_style | py::array::forcecast> E_re,
-           py::array_t<double, py::array::c_style | py::array::forcecast> E_im,
-           py::array_t<double, py::array::c_style | py::array::forcecast> H_re,
-           py::array_t<double, py::array::c_style | py::array::forcecast> H_im,
-           py::array_t<double, py::array::c_style | py::array::forcecast> obs,
+        [](ngcore::NumpyArray<double> centroids,
+           ngcore::NumpyArray<double> normals,
+           ngcore::NumpyArray<double> areas,
+           ngcore::NumpyArray<double> E_re,
+           ngcore::NumpyArray<double> E_im,
+           ngcore::NumpyArray<double> H_re,
+           ngcore::NumpyArray<double> H_im,
+           ngcore::NumpyArray<double> obs,
            double omega,
            int n_threads)
         {
@@ -7756,10 +7764,10 @@ PYBIND11_MODULE(_radia_pybind, m) {
             if (omega <= 0.0)
                 throw std::invalid_argument("omega must be > 0 for harmonic; use _EquivalenceSourceStaticH for omega = 0");
 
-            py::array_t<double> Eo_re({n_obs, 3});
-            py::array_t<double> Eo_im({n_obs, 3});
-            py::array_t<double> Ho_re({n_obs, 3});
-            py::array_t<double> Ho_im({n_obs, 3});
+            ngcore::NumpyArray<double> Eo_re({n_obs, 3});
+            ngcore::NumpyArray<double> Eo_im({n_obs, 3});
+            ngcore::NumpyArray<double> Ho_re({n_obs, 3});
+            ngcore::NumpyArray<double> Ho_im({n_obs, 3});
 
             {
                 py::gil_scoped_release rel;
@@ -7816,16 +7824,16 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // Closed-form cuboid average B (Wakao Part 6 §7) -- Phase beta v4.22.0
     // ========================================================================
     m.def("_average_B_in_box",
-        [](py::array_t<double, py::array::c_style | py::array::forcecast> M,
-           py::array_t<double, py::array::c_style | py::array::forcecast> src_min,
-           py::array_t<double, py::array::c_style | py::array::forcecast> src_max,
-           py::array_t<double, py::array::c_style | py::array::forcecast> tgt_min,
-           py::array_t<double, py::array::c_style | py::array::forcecast> tgt_max)
+        [](ngcore::NumpyArray<double> M,
+           ngcore::NumpyArray<double> src_min,
+           ngcore::NumpyArray<double> src_max,
+           ngcore::NumpyArray<double> tgt_min,
+           ngcore::NumpyArray<double> tgt_max)
         {
             if (M.size() != 3 || src_min.size() != 3 || src_max.size() != 3
                 || tgt_min.size() != 3 || tgt_max.size() != 3)
                 throw std::invalid_argument("M, src_min, src_max, tgt_min, tgt_max must each have length 3");
-            py::array_t<double> B(3);
+            ngcore::NumpyArray<double> B(3);
             radia::average_field::AverageBInBox(
                 static_cast<const double*>(M.data()),
                 static_cast<const double*>(src_min.data()),
@@ -7863,15 +7871,15 @@ PYBIND11_MODULE(_radia_pybind, m) {
         )pbdoc");
 
     m.def("_average_demag_tensor",
-        [](py::array_t<double, py::array::c_style | py::array::forcecast> src_min,
-           py::array_t<double, py::array::c_style | py::array::forcecast> src_max,
-           py::array_t<double, py::array::c_style | py::array::forcecast> tgt_min,
-           py::array_t<double, py::array::c_style | py::array::forcecast> tgt_max)
+        [](ngcore::NumpyArray<double> src_min,
+           ngcore::NumpyArray<double> src_max,
+           ngcore::NumpyArray<double> tgt_min,
+           ngcore::NumpyArray<double> tgt_max)
         {
             if (src_min.size() != 3 || src_max.size() != 3
                 || tgt_min.size() != 3 || tgt_max.size() != 3)
                 throw std::invalid_argument("src_min, src_max, tgt_min, tgt_max must each have length 3");
-            py::array_t<double> A({3, 3});
+            ngcore::NumpyArray<double> A({3, 3});
             radia::average_field::AverageDemagTensor(
                 static_cast<const double*>(src_min.data()),
                 static_cast<const double*>(src_max.data()),
@@ -7895,9 +7903,9 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // fixed-magnetization field kernels, ...).  ACA+ is HACApK's cHACApK_acaplus.
     // ========================================================================
     m.def("_stream_metric_tsvd",
-        [](py::array_t<double, py::array::f_style | py::array::forcecast> C,
-           py::array_t<double, py::array::f_style | py::array::forcecast> D,
-           const py::function& solve_metric)
+        [](py::ndarray<py::numpy, const double, py::f_contig, py::device::cpu> C,
+           py::ndarray<py::numpy, const double, py::f_contig, py::device::cpu> D,
+           const py::callable& solve_metric)
         {
             if (C.ndim() != 2 || D.ndim() != 2 || C.shape(1) != D.shape(1))
                 throw std::invalid_argument("C and D must be matrices with the same column count");
@@ -7905,17 +7913,17 @@ PYBIND11_MODULE(_radia_pybind, m) {
                 static_cast<int>(C.shape(0)), static_cast<int>(D.shape(0)),
                 static_cast<int>(C.shape(1)), C.data(), D.data(),
                 [&](double* rhs, int rows, int cols) {
-                    py::array_t<double> input({cols, rows});
+                    ngcore::NumpyArray<double> input({cols, rows});
                     std::copy_n(rhs, input.size(), input.mutable_data());
-                    auto solved = py::array_t<double, py::array::c_style | py::array::forcecast>(
+                    auto solved = ngcore::NumpyArray<double>(
                         solve_metric(input));
                     if (solved.ndim() != 2 || solved.shape(0) != cols || solved.shape(1) != rows)
                         throw std::invalid_argument("invalid metric solve result shape");
                     std::copy_n(solved.data(), solved.size(), rhs);
                 });
-            py::array_t<double> U({r.M, r.modes});
-            py::array_t<double> sigma(r.modes);
-            py::array_t<double> V({r.N, r.modes});
+            ngcore::NumpyArray<double> U({r.M, r.modes});
+            ngcore::NumpyArray<double> sigma(r.modes);
+            ngcore::NumpyArray<double> V({r.N, r.modes});
             std::copy(r.U.begin(), r.U.end(), U.mutable_data());
             std::copy(r.S.begin(), r.S.end(), sigma.mutable_data());
             std::copy(r.V.begin(), r.V.end(), V.mutable_data());
@@ -7934,9 +7942,9 @@ PYBIND11_MODULE(_radia_pybind, m) {
                 radia::stream_function::ACATSVD(
                     M, N, entry, modes, kmax, aca_eps);
 
-            py::array_t<double> U({r.M, r.modes});
-            py::array_t<double> S(r.modes);
-            py::array_t<double> V({r.N, r.modes});
+            ngcore::NumpyArray<double> U({r.M, r.modes});
+            ngcore::NumpyArray<double> S(r.modes);
+            ngcore::NumpyArray<double> V({r.N, r.modes});
             double* pU = static_cast<double*>(U.mutable_data());
             double* pS = static_cast<double*>(S.mutable_data());
             double* pV = static_cast<double*>(V.mutable_data());

@@ -8,7 +8,7 @@
 // mu0 r (ln(8 r) - 2 - ln|x - y|) and integrate its logarithm in closed form.
 //
 // Plain C++ on the radia::host scheduling boundary (rad_host_parallel.h), so
-// the same kernel serves the pybind11 module and a MATLAB MEX gateway.
+// the same kernel serves the Python module and a MATLAB MEX gateway.
 #pragma once
 
 #include <complex>
