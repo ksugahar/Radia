@@ -558,7 +558,8 @@ QuadBlockHex/QuadBlockWedge remain production routes for general cells. Box clos
 Thin flat BDM2 HEX elements: if one flat element of the mesh is more elongated than 5, every near pair of flat elements takes
 the closed-form source potential with a numerical outer rule, on the CPU and on the device. One rule for all of them kept
 the equation definite on the plates tested. On 2x2x1 plates of aspect 10, 25 and 100 (relative permeability 1000, magnetized across the plate) the
-magnetization was within 0.2 % of the divided integrals.
+magnetization was within 0.2 % of the divided integrals. One layer of a few flat elements is the worst case, with an integration error
+of about 1e-3 in the magnetization; more elements in the plane reduce it: 1e-5 on 2500 elements of aspect 25.
 
 Narrow gaps between BDM2 HEX elements: a pair of flat elements that needs more than 8 parts takes the same closed form. For two
 unit cubes (one element each, relative permeability 1000, meshes shifted by 0.247) the magnetization is low by 0.1 % at a gap

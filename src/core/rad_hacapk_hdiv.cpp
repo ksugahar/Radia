@@ -6363,8 +6363,8 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHexNearTensor(int kindT, int h
         HexGetCloud(m_build_id, HexCloudKey(cellT ? 0 : 1, true, true, hT, 7, 3),
             [&](HexQuadCloud& c) { HexGradedTensorCloud(ndT, cellT, m_glNear, m_gwNear, c); });
     const int nqo = (int)oc->wgeo.size();
-    // affine sources keep the exact analytic inner (PhiInnerHexAffine*SubVec); distorted sources take the
-    // whole-host radial cones
+    // affine sources take the closed form of the whole host, one evaluation instead of one per sub-simplex;
+    // distorted sources take the whole-host radial cones
     const bool source_affine = cellS
         ? (HEX_USE_AFFINE_EXACT_CELL_INNER && hS >= 0 && hS < (int)m_hexAffineCell.size() && m_hexAffineCell[hS])
         : (hS >= 0 && hS < (int)m_quadAffineFace.size() && m_quadAffineFace[hS]);
@@ -6374,37 +6374,32 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHexNearTensor(int kindT, int h
         const double* xiT = &oc->xi[3*q];
         for (int ls = 0; ls < nS; ++ls) inn[ls] = 0.0;
         double peval[3]; reflpt(pq, peval);
-        if (self_pair) {
-            if (source_affine) {
-                // exact analytic inner on the affine sub-simplices
-                for (int sB = 0; sB < nsubS; ++sB) PhiInnerHexRadialVec(kindS, hS, sB, pq, xiT, srcG, inn.data(), true);
-            } else {
-                // whole-host cone/fan rule with the apex at the outer point itself: the 1/r singularity sits
-                // at the apex of all six cones (a per-sub-tet apex is displaced for the five subs that do
-                // not contain the point), and the fans resolve the face peaks of the thin cones
-                PhiInnerHexConeFanVec(kindS, hS, pq, xiT, srcG, inn.data());
-            }
+        if (source_affine && (self_pair || m_nearInnerExact)) {
+            const double* at = self_pair ? pq : peval;
+            if (cellS) PhiInnerHexAffineCellVec(hS, at, srcG, inn.data());
+            else       PhiInnerHexAffineFaceVec(hS, at, srcG, inn.data());
+        } else if (self_pair) {
+            // whole-host cone/fan rule with the apex at the outer point itself: the 1/r singularity sits
+            // at the apex of all six cones (a per-sub-tet apex is displaced for the five subs that do
+            // not contain the point), and the fans resolve the face peaks of the thin cones
+            PhiInnerHexConeFanVec(kindS, hS, pq, xiT, srcG, inn.data());
         } else if (m_nearInnerExact) {
-            if (source_affine) {
-                for (int sB = 0; sB < nsubS; ++sB) PhiInnerHexSubVec(kindS, hS, sB, peval, srcG, inn.data());
-            } else {
-                // apex = the physical closest point of the source host; the near-singular peaks of the touching
-                // pair are resolved by the sinh substitutions of the cone/fan rule
-                double anchor[3] = {0.5, 0.5, 0.5};
-                bool ok;
-                if (cellS) ok = HexQ2ClosestReference(ndS, peval, anchor);
-                else {
-                    double uv[2] = {0.5, 0.5};
-                    ok = QuadQ2ClosestReference(ndS, peval, uv);
-                    anchor[0] = uv[0]; anchor[1] = uv[1]; anchor[2] = 0.0;
-                }
-                if (!ok)
-                    throw std::runtime_error(
-                        std::string("hex charge Gram: near-pair closest-point search failed for ")
-                        + (cellS ? "cell host " : "face host ") + std::to_string(hS)
-                        + " (target " + (cellT ? "cell " : "face ") + std::to_string(hT) + ")");
-                PhiInnerHexConeFanVec(kindS, hS, peval, anchor, srcG, inn.data());
+            // apex = the physical closest point of the source host; the near-singular peaks of the touching
+            // pair are resolved by the sinh substitutions of the cone/fan rule
+            double anchor[3] = {0.5, 0.5, 0.5};
+            bool ok;
+            if (cellS) ok = HexQ2ClosestReference(ndS, peval, anchor);
+            else {
+                double uv[2] = {0.5, 0.5};
+                ok = QuadQ2ClosestReference(ndS, peval, uv);
+                anchor[0] = uv[0]; anchor[1] = uv[1]; anchor[2] = 0.0;
             }
+            if (!ok)
+                throw std::runtime_error(
+                    std::string("hex charge Gram: near-pair closest-point search failed for ")
+                    + (cellS ? "cell host " : "face host ") + std::to_string(hS)
+                    + " (target " + (cellT ? "cell " : "face ") + std::to_string(hT) + ")");
+            PhiInnerHexConeFanVec(kindS, hS, peval, anchor, srcG, inn.data());
         } else {
             for (int sB = 0; sB < nsubS; ++sB) PhiInnerHexSubVec(kindS, hS, sB, peval, srcG, inn.data());
         }

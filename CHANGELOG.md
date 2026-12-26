@@ -7,6 +7,7 @@
 - Targets nearer to a charged face than about 1e-12 of the size of the element, or about 2e-15 of their distance from the origin, raise. The limit was about 1e-9.
 - Add `FieldGradient` to the prepared GPU solves, for HEX and mixed meshes in FP64.
 - Order 1 HEX meshes take `Precision="fp32"` on the GPU. Flat elements, gaps beyond a length ratio of 5 and contacts over a part of a face raise: use FP64 or order 2 there.
+- Build the matrix of order 1 HEX meshes with flat elements about 1.5 to 2.5 times faster on the CPU, with the same rule and the same values to rounding.
 - Fix the gradient of flat TET meshes on such faces: it raises instead of returning a value.
 
 ## 5.8.1
