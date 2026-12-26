@@ -1,0 +1,316 @@
+class TaskExecutor final : public radia::hddm::Executor {
+public:
+    size_t workers() const noexcept override { return ngcore::TaskManager::GetNumThreads(); }
+    void for_each(size_t count, const Task& task) const override
+    {
+        ngcore::ParallelFor(count, [&](size_t i) {
+            task(i, ngcore::TaskManager::GetThreadId());
+        });
+    }
+};
+
+template<class T>
+radia::hddm::View<T> ViewOf(const std::vector<T>& data)
+{
+    return {data.data(), data.size()};
+}
+
+class HDDM {
+    using Result = radia::hddm::Result;
+    radia::hddm::Options options;
+    std::vector<int> dofs, vertices, materials;
+    std::vector<size_t> dof_offsets{0}, vertex_offsets{0};
+    std::vector<Complex> matrices;
+    std::vector<std::array<int, 2>> endpoints;
+    std::vector<std::array<double, 3>> points;
+    std::vector<unsigned char> free;
+    size_t material_count;
+    std::vector<unsigned char> check_vertex;
+    TaskExecutor executor;
+    radia::hddm::SerialCommunicator communicator;
+    std::unique_ptr<radia::hddm::PreparedSolver> prepared;
+    Result result;
+    std::weak_ptr<const NGS_Object> original_form;
+    size_t assembly_stamp = 0;
+    static constexpr double SourceDivergenceLimit = 1e-3;
+    double source_divergence = 0;
+    using Clock = std::chrono::steady_clock;
+    double matrix_seconds = 0;
+    std::map<std::string, int> element_types;
+    int order = 0;
+    bool has_latest_result = false;
+    size_t threads = 1;
+    std::string status = "prepared", reason;
+
+    static auto JsonNumber(double value) {
+        return std::isfinite(value) ? nanobind::object(nanobind::float_(value))
+                                    : nanobind::object(nanobind::none());
+    }
+
+public:
+    static constexpr const char* Version = "6.0.0-experimental.1";
+
+    HDDM(const BilinearForm& form, double tolerance, int edges) try
+    {
+        const auto start = Clock::now();
+        threads = executor.workers();
+        if (!std::isfinite(tolerance) || tolerance <= 0 || edges < 1)
+            throw std::invalid_argument("Use a positive finite Tolerance and positive EdgesPerSubdomain");
+        options.tolerance = tolerance;
+        options.edges_per_subdomain = edges;
+        auto space = form.GetFESpace();
+        auto mesh = space->GetMeshAccess();
+        const auto* hcurl = dynamic_cast<const HCurlHighOrderFESpace*>(space.get());
+        if (!hcurl || !space->IsComplex())
+            throw std::invalid_argument("Expected complex HCurl, got " + space->GetClassName());
+        if (space->GetOrder() > 3)
+            throw std::invalid_argument("Expected HCurl order <= 3, got " + std::to_string(space->GetOrder()));
+        order = space->GetOrder();
+        auto flags = space->GetFreeDofs();
+        free.resize(space->GetNDof());
+        for (size_t d = 0; d < free.size(); ++d)
+            free[d] = !flags || flags->Test(d);
+        if (std::none_of(free.begin(), free.end(), [](auto flag) { return flag; }))
+            throw std::invalid_argument("Expected at least one free DOF, got 0");
+
+        endpoints.resize(free.size(), {-1, -1});
+        Array<DofId> numbers;
+        for (size_t edge = 0; edge < mesh->GetNEdges(); ++edge) {
+            hcurl->GetEdgeDofNrs(int(edge), numbers);
+            if (numbers.Size() == 0 || numbers[0] < 0 || size_t(numbers[0]) >= free.size())
+                throw std::invalid_argument("Expected one regular DOF per mesh edge");
+            const auto ends = mesh->GetEdgePNums(edge);
+            for (size_t j = 1; j < numbers.Size(); ++j) {
+                const auto d = numbers[j];
+                if (d < 0 || size_t(d) >= free.size())
+                    throw std::invalid_argument("Expected a regular edge DOF");
+                endpoints[d] = {ends[0], ends[0]};
+            }
+            endpoints[numbers[0]] = {std::min(ends[0], ends[1]), std::max(ends[0], ends[1])};
+        }
+        for (size_t vertex = 0; vertex < mesh->GetNP(); ++vertex) {
+            const auto p = mesh->GetPoint<3>(vertex);
+            points.push_back({p[0], p[1], p[2]});
+        }
+        std::vector<std::string_view> names;
+        for (const auto& name : mesh->GetMaterials(VOL))
+            names.push_back(name);
+        std::sort(names.begin(), names.end());
+        material_count = names.size();
+        for (const auto& element : mesh->Elements(VOL)) {
+            ++element_types[ngfem::ElementTopology::GetElementName(mesh->GetElType(element))];
+            space->GetDofNrs(element, numbers);
+            for (const int d : numbers) {
+                if (d < 0 || size_t(d) >= free.size())
+                    throw std::invalid_argument("Expected regular uncompressed element DOFs");
+                dofs.push_back(d);
+                if (endpoints[d][0] < 0) {
+                    const int vertex = mesh->GetElVertices(element)[0];
+                    endpoints[d] = {vertex, vertex};
+                }
+            }
+            for (int vertex : mesh->GetElVertices(element))
+                vertices.push_back(vertex);
+            dof_offsets.push_back(dofs.size());
+            vertex_offsets.push_back(vertices.size());
+            const auto name = mesh->GetMaterial(element);
+            materials.push_back(int(std::lower_bound(names.begin(), names.end(), name) - names.begin()));
+        }
+        for (size_t d = 0; d < endpoints.size(); ++d) {
+            if (endpoints[d][0] < 0) {
+                if (free[d]) throw std::invalid_argument("Expected every free DOF to belong to a volume element");
+                endpoints[d] = {0, 0};
+            }
+        }
+        matrices = ElementMatrices(form, 0, int(mesh->GetNE()));
+        check_vertex.assign(points.size(), 1);
+        std::vector<unsigned char> seen(points.size(), 0);
+        size_t offset = 0;
+        for (size_t e = 0; e < materials.size(); ++e) {
+            const size_t width = dof_offsets[e + 1] - dof_offsets[e];
+            double scale = 0;
+            bool imaginary = false;
+            for (size_t k = 0; k < width * width; ++k) {
+                const auto a = matrices[offset + k];
+                if (!std::isfinite(a.real()) || !std::isfinite(a.imag()))
+                    throw std::invalid_argument("Expected finite element matrix at element " + std::to_string(e));
+                scale = std::max(scale, std::abs(a));
+            }
+            for (size_t i = 0; i < width; ++i) {
+                for (size_t j = 0; j < width; ++j) {
+                    const auto a = matrices[offset + i * width + j];
+                    const auto b = matrices[offset + j * width + i];
+                    if (std::abs(a - b) > 1e-10 * scale)
+                        throw std::invalid_argument("Expected a symmetric matrix at element " + std::to_string(e));
+                    imaginary |= a.imag() != 0;
+                }
+            }
+            const auto& gradients = hcurl->GetGradientDomains();
+            for (size_t k = vertex_offsets[e]; k < vertex_offsets[e + 1]; ++k) {
+                seen[vertices[k]] = 1;
+                if (imaginary) check_vertex[vertices[k]] = 0;
+            }
+            if (space->GetOrder() >= 1 && !hcurl->GetNoGrads() && !imaginary && (gradients.Size() == 0 ||
+                gradients.Test(mesh->GetElIndex(ElementId(VOL, int(e))))))
+                throw std::invalid_argument("Expected gradientdomains to disable higher-order gradients in nonconducting element " + std::to_string(e));
+            offset += width * width;
+        }
+        for (size_t v = 0; v < points.size(); ++v)
+            check_vertex[v] &= seen[v];
+        for (size_t d = 0; d < endpoints.size(); ++d) {
+            const auto [a, b] = endpoints[d];
+            if (a != b && !free[d]) check_vertex[a] = check_vertex[b] = 0;
+        }
+        original_form = form.shared_from_this();
+        assembly_stamp = form.GetTimeStamp();
+        matrix_seconds = std::chrono::duration<double>(Clock::now() - start).count();
+    } catch (const std::exception& error) {
+        throw std::invalid_argument(std::string(error.what()) +
+            ". Use a complex HCurl volume form of order 0 to 3 with unconstrained DOFs, "
+            "standard element DOF numbering, finite symmetric matrices and no static condensation. "
+            "For order 1 and above disable gradientdomains in air.");
+    }
+
+    std::shared_ptr<BaseVector> Solve(const BaseVector& rhs) try
+    {
+        threads = executor.workers();
+        status = "refused";
+        reason.clear();
+        has_latest_result = false;
+        const auto live_object = original_form.lock();
+        const auto* form = dynamic_cast<const BilinearForm*>(live_object.get());
+        if (form && form->GetTimeStamp() != assembly_stamp)
+            throw std::invalid_argument("Form was assembled again. Construct HDDM again from the assembled form.");
+        if (!rhs.IsComplex() || rhs.Size() != free.size() || rhs.EntrySize() != 2)
+            throw std::invalid_argument("Expected a scalar complex RHS of length " + std::to_string(free.size()) +
+                                        ", got length " + std::to_string(rhs.Size()));
+        auto entries = rhs.FVComplex();
+        std::vector<Complex> values(free.size());
+        for (size_t d = 0; d < values.size(); ++d) {
+            if (!std::isfinite(entries(d).real()) || !std::isfinite(entries(d).imag()))
+                throw std::invalid_argument("Expected finite RHS entries");
+            if (free[d]) values[d] = entries(d);
+        }
+        std::vector<Complex> divergence(points.size());
+        std::vector<double> divergence_scale(points.size());
+        for (size_t d = 0; d < endpoints.size(); ++d) {
+            const auto [a, b] = endpoints[d];
+            if (a == b || !free[d]) continue;
+            divergence[a] -= values[d];
+            divergence[b] += values[d];
+            divergence_scale[a] += std::abs(values[d]);
+            divergence_scale[b] += std::abs(values[d]);
+        }
+        const double scale_floor = std::numeric_limits<double>::epsilon() *
+            *std::max_element(divergence_scale.begin(), divergence_scale.end());
+        double peak = 0;
+        size_t peak_vertex = 0;
+        for (size_t v = 0; v < points.size(); ++v) {
+            if (!check_vertex[v] || divergence_scale[v] <= scale_floor) continue;
+            const double ratio = std::abs(divergence[v]) / divergence_scale[v];
+            if (ratio > peak) {
+                peak = ratio;
+                peak_vertex = v;
+            }
+        }
+        if (peak > SourceDivergenceLimit) {
+            std::ostringstream message;
+            message.precision(17);
+            message << "RHS has a gradient component at nonconducting vertex " << peak_vertex
+                    << "; source divergence ratio " << peak << " exceeds limit "
+                    << SourceDivergenceLimit
+                    << ". Make the mesh follow the coil, or raise the integration order of the source.";
+            throw std::invalid_argument(message.str());
+        }
+        source_divergence = peak;
+        radia::hddm::ElementProblem problem{
+            ViewOf(dofs), ViewOf(vertices), ViewOf(dof_offsets), ViewOf(vertex_offsets),
+            ViewOf(matrices), ViewOf(endpoints), ViewOf(points), ViewOf(free),
+            {}, ViewOf(materials), material_count, 0.0
+        };
+        status = "not_converged";
+        if (!prepared)
+            prepared = std::make_unique<radia::hddm::PreparedSolver>(problem, options, executor, communicator);
+        try {
+            result = prepared->Solve(ViewOf(values));
+        } catch (const std::exception& error) {
+            const std::string message = error.what();
+            if (message.find("pivot") != std::string::npos)
+                throw std::runtime_error(message +
+                    ". Possible causes include extremely thin elements, insufficient mass term in air, "
+                    "or inadequate boundary conditions.");
+            if (message.find("relaxed gauge face is materially indefinite") != std::string::npos)
+                throw std::runtime_error(message + (options.edges_per_subdomain > 1000
+                    ? ". Use a smaller EdgesPerSubdomain (default 1000)."
+                    : ". Check the mesh for extremely thin elements."));
+            throw;
+        }
+        has_latest_result = true;
+        if (result.stop_reason != radia::hddm::StopReason::converged)
+            throw std::runtime_error("HDDM did not converge. True residual: " + std::to_string(result.true_residual));
+        std::shared_ptr<BaseVector> output = rhs.CreateVector();
+        auto data = output->FVComplex();
+        for (size_t d = 0; d < values.size(); ++d)
+            data(d) = result.solution[d];
+        if (form && form->GetNLevels()) {
+            auto product = rhs.CreateVector();
+            form->GetMatrix().Mult(*output, *product);
+            const auto assembled = (*product).FVComplex();
+            double residual_norm = 0, rhs_norm = 0;
+            for (size_t d = 0; d < values.size(); ++d) {
+                if (!free[d]) continue;
+                residual_norm = std::hypot(residual_norm, std::abs(values[d] - assembled(d)));
+                rhs_norm = std::hypot(rhs_norm, std::abs(values[d]));
+            }
+            if (!(residual_norm <= options.tolerance * rhs_norm))
+                throw std::runtime_error("Solution failed the residual check against assembled Form.mat. "
+                    "Assemble Form after changing its coefficients and construct HDDM again.");
+        }
+        status = "converged";
+        return output;
+    } catch (const std::exception& error) {
+        reason = error.what();
+        throw;
+    }
+
+public:
+    nanobind::dict Report() const {
+        namespace nb = nanobind;
+        nb::dict report, seconds, types;
+        report["status"] = status.c_str();
+        report["reason"] = reason.c_str();
+        report["true_residual"] = has_latest_result ? JsonNumber(result.true_residual) : nb::object(nb::none());
+        report["tolerance"] = options.tolerance;
+        report["iterations"] = has_latest_result ? result.iterations : 0;
+        seconds["matrix"] = matrix_seconds;
+        seconds["partition"] = result.partition_seconds;
+        seconds["setup"] = result.setup_seconds;
+        seconds["solve"] = has_latest_result ? result.solve_seconds : 0;
+        report["seconds"] = seconds;
+#ifdef _WIN32
+        PROCESS_MEMORY_COUNTERS memory{};
+        if (GetProcessMemoryInfo(GetCurrentProcess(), &memory, sizeof(memory)))
+            report["peak_process_memory_bytes"] = memory.PeakWorkingSetSize;
+        else
+#endif
+            report["peak_process_memory_bytes"] = nb::none();
+        report["factor_memory_bytes"] = result.factor_bytes;
+        report["elements"] = materials.size();
+        for (const auto& [type, count] : element_types) types[type.c_str()] = count;
+        report["element_types"] = types;
+        report["order"] = order;
+        report["unknowns"] = free.size();
+        report["free_unknowns"] = std::count(free.begin(), free.end(), 1);
+        report["subdomains_per_level"] = nb::cast(result.subdomains_per_level);
+        report["threads"] = threads;
+        report["source_divergence"] = source_divergence;
+        report["source_divergence_limit"] = SourceDivergenceLimit;
+        report["module_version"] = Version;
+        report["ngsolve_version"] = nb::module_::import_("ngsolve").attr("__version__");
+        return report;
+    }
+
+    double SourceDivergence() const { return source_divergence; }
+    int Iterations() const { return result.iterations; }
+    double TrueResidual() const { return result.true_residual; }
+};
