@@ -1893,7 +1893,7 @@ B = cuboid.GetFluxDensity([25, 0, 0])
 ---
 
 **Last Updated**: 2026-02-16
-**License**: LGPL-2.1 (modifications), BSD-style (original RADIA from ESRF)
+**License**: see the `LICENSE` file and `THIRD_PARTY_NOTICES.md`
 
 ## Retired extruded constructors
 

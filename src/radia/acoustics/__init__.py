@@ -27,7 +27,7 @@ Submodules (need NGSolve / ngsolve.bem, import explicitly):
                                 kappa); cq.ConvolutionQuadratureSoftSphereScattering,
                                 cq.ComputeSoftSphereScatteringAtComplexWaveNumber.
 
-The analytical references remain outside Radia's C++/pybind11/MEX kernels so
+The analytical references remain outside Radia's C++/nanobind/MEX kernels so
 they provide an implementation-independent check of the numerical solvers.
 """
 

@@ -1307,7 +1307,7 @@ def cmd_evidence_motor(args):
         for rel in drifted:
             fail("pin drift: " + rel)
         return 4 if drifted else 0
-    fail("CPU MEX evidence regeneration is retired. CPU uses Python/pybind11; "
+    fail("CPU MEX evidence regeneration is retired. CPU uses Python/nanobind; "
          "GPU capabilities require independent mexcuda validation.")
     return 2
 
