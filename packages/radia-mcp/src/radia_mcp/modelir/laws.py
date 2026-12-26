@@ -429,6 +429,11 @@ def validate_structural(stage):
 
     version = _stage_version(stage, optional=True)
     prims = list(stage.Traverse())
+    for prim in prims:
+        if _value(prim, "elastic:stiffnessTemperatureValues") is not None:
+            for name in ("elastic:stiffnessTensor", "elastic:youngModulus", "elastic:poissonRatio"):
+                if _value(prim, name) is not None:
+                    _fail(prim, name, "incompatible with elastic:stiffnessTemperatureValues")
     temperature_stiffness = {
         path for table in prims if _value(table, "table:independentQuantity") == "temperature"
         for path in _targets(table, "table:dependentProperty")

@@ -402,6 +402,9 @@ uniaxial strain tangent 0 ≤ E_t < E. Author the stress–strain measure and
 both isotropic elastic constants. Tensor and temperature-dependent stiffness
 are incompatible with this law.
 
+Authoring `elastic:stiffnessTemperatureValues` excludes authoring
+`elastic:stiffnessTensor`, `elastic:youngModulus` or `elastic:poissonRatio` on the same material in every ModelIR version.
+
 In a stationary elastic study, inertia relief adds three translational and
 three rotational acceleration components whose body forces balance the applied
 resultant force and moment. Supply density on every structural region and leave

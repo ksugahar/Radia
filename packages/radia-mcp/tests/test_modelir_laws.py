@@ -357,3 +357,24 @@ def test_electrode_kinetics_rejects_edge_support(stage):
     assert support.GetAttribute("support:dimension").Set(1)
     with pytest.raises(ValueError, match="Electrode boundary:supports.*faces"):
         validate_laws(stage)
+
+
+@pytest.mark.parametrize("constant,value", [
+    (None, None),
+    ("elastic:stiffnessTensor", [1.0] * 36),
+    ("elastic:youngModulus", 100e9),
+    ("elastic:poissonRatio", 0.3),
+])
+@pytest.mark.parametrize("version", ["1.0.0", "1.1.0", "1.2.0"])
+def test_temperature_stiffness_is_exclusive(stage, constant, value, version):
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set(version)
+    material = stage.DefinePrim("/Model/TemperatureMaterial", "Scope")
+    assert material.AddAppliedSchema("ElasticMaterialAPI")
+    assert material.GetAttribute("elastic:stiffnessTemperatures").Set([300.0])
+    assert material.GetAttribute("elastic:stiffnessTemperatureValues").Set([1.0] * 36)
+    if constant is None:
+        validate_laws(stage)
+    else:
+        assert material.GetAttribute(constant).Set(value)
+        with pytest.raises(ValueError, match=f"{constant}.*elastic:stiffnessTemperatureValues"):
+            validate_laws(stage)
