@@ -2378,6 +2378,47 @@ With second-order edge functions this is exact for linear phi and differs
 from exact integration for quadratic phi. If the word is absent, the reader
 states its quadrature rule.
 
+### Second-order magnetic edge space
+
+From ModelIR 1.2.0, `field:edgeSpace = second_order_serendipity` selects a
+three-dimensional magnetic vector-potential space. Write
+w_ab = L_a grad L_b - L_b grad L_a.
+
+A tetrahedron has 20 functions. With barycentric coordinates L_1 through L_4,
+take w_ab and grad(L_a L_b) for each edge a < b. For each face a < b < c,
+take L_c w_ab and L_a w_bc. Removing the six edge gradients gives the
+14 functions in [Discrete coil load projection](#discrete-coil-load-projection).
+Both sets span the same 11-dimensional curl space.
+
+A prism has 28 functions. Use the triangle barycentric coordinates L_1
+through L_3 and the axial functions h_0 = 1 - z and h_1 = z. The functions
+are given below for a < b and k = 0, 1.
+
+| Count | Functions |
+|---|---|
+| 6 | h_k w_ab |
+| 3 | L_a grad z (all three vertices) |
+| 6 | grad(L_a L_b h_k) |
+| 3 | grad(L_a h_0 h_1) (all three vertices) |
+| 4 | h_k L_3 w_12 and h_k L_1 w_23 |
+| 6 | h_0 h_1 w_ab and L_a L_b grad z |
+
+The prism space contains the gradients of the 15-node functions and has
+14 independent curls. Both cell shapes have two unknowns per edge and
+two per face, and share the same eight tangential functions on a triangle.
+Tangential components are continuous between cells.
+
+A reader may remove the gradient function of each edge strictly inside a
+non-conducting region. These functions are grad(L_a L_b) on tetrahedra
+and grad(L_a L_b h_k) and grad(L_a h_0 h_1) on prisms. For a discretely
+divergence-free load this leaves B unchanged. When A alone carries the
+eddy current, the reader keeps the gradients on every conductor edge,
+including its surface edges. The reader states its gauge.
+
+The space applies to straight-edged tetrahedra and prisms, including tapered
+prisms. A reader refuses other shapes and curved cells. When the word is
+absent, the reader states the space it uses.
+
 ### Discrete coil load projection
 
 From ModelIR 1.2.0, `coil:divergenceTreatment` requires
@@ -2994,6 +3035,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `field:stiffnessQuadrature` | token | — | Optional | — | `four_point`, `edge_midpoints` | Stiffness quadrature |
 | `field:inertia` | token | — | Optional | — | `neglected` | Inertia |
 | `field:massQuadrature` | token | — | Optional | — | `four_point`, `eleven_point`, `five_point`, `seven_point` | Mass quadrature |
+| `field:edgeSpace` | token | — | Optional | — | `second_order_serendipity` | Edge space |
 | `field:bodyForceQuadrature` | token | — | Optional | — | `four_point` | Body force quadrature |
 | `field:plateCoefficientEvaluation` | token | — | Optional | — | `nodal_maximum` | Plate coefficient evaluation |
 | `field:boundaryMatrixQuadrature` | token | — | Optional | — | `edge_midpoints` | Boundary matrix quadrature |

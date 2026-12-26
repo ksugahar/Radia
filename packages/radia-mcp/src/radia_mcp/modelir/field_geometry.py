@@ -37,6 +37,8 @@ def validate_field_geometry(stage):
                 _validate_source_time_evaluation(study)
                 _validate_thermal_time_options(study)
     for field in prims:
+        if version is None or version >= (1, 2, 0):
+            _validate_edge_space(field)
         if not field.HasAPI("FieldAPI"):
             continue
         thickness = field.GetAttribute("field:thickness")
@@ -53,6 +55,28 @@ def validate_field_geometry(stage):
             _validate_inertia(field, prims)
 
 
+_VECTOR_POTENTIAL = tuple(
+    form for physics in ("magnetostatics", "magnetodynamics")
+    for form in FORMULATIONS_BY_PHYSICS[physics] if form != "magnetic_scalar"
+)
+
+
+def _validate_edge_space(field):
+    name = "field:edgeSpace"
+    attribute = field.GetAttribute(name)
+    if not attribute or not attribute.HasAuthoredValueOpinion():
+        return
+    if not field.HasAPI("FieldAPI"):
+        _fail(field, name, "requires FieldAPI")
+    _token(field, name, ("second_order_serendipity",))
+    formulation = _value(field, "field:formulation")
+    if formulation not in (None, *_VECTOR_POTENTIAL):
+        _fail(field, name, "requires a magnetic vector-potential formulation")
+    space = _value(_model_space(field), "space:kind")
+    if space not in (None, "three_dimensional"):
+        _fail(field, name, f"got space {space!r}; expected three_dimensional")
+
+
 def _validate_magnetic_sheet(stage, binding):
     name = "geometry:sheetMagneticFields"
     relation = binding.GetRelationship(name)
@@ -67,16 +91,12 @@ def _validate_magnetic_sheet(stage, binding):
             not is_finite_real(value, positive=True) for value in values if value is not None
         ):
             _fail(binding, "geometry:sheetThickness", f"requires a positive finite value with {name}")
-    vector_potential = tuple(
-        form for physics in ("magnetostatics", "magnetodynamics")
-        for form in FORMULATIONS_BY_PHYSICS[physics] if form != "magnetic_scalar"
-    )
     for path in relation.GetTargets():
         field = stage.GetPrimAtPath(path.GetPrimPath())
         if not path.IsPrimPath() or not field or not field.HasAPI("FieldAPI"):
             _fail(binding, name, f"target {path} must exist and have FieldAPI")
         formulation = _value(field, "field:formulation")
-        if formulation not in (None, *vector_potential):
+        if formulation not in (None, *_VECTOR_POTENTIAL):
             _fail(binding, name, f"target {path} requires a magnetic vector-potential formulation")
         space = _value(_model_space(field), "space:kind")
         if space not in (None, "three_dimensional"):
