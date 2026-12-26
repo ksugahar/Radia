@@ -363,7 +363,7 @@ def test_policy_twins_define_the_same_compute_host_routing():
     assert policy == routing_policy(claude)
     normalized = " ".join(policy.split())
     # Roles, not hosts: probe commands, aliases and core ranges stay private.
-    assert ("Develop CPU on the build host (pybind11) and run Linux CPU checks on Flow2 Type I. The planned Python GPU host is Wisteria-A "
+    assert ("Develop CPU on the build host (nanobind) and run Linux CPU checks on Flow2 Type I. The planned Python GPU host is Wisteria-A "
             "(Linux x86_64, A100 sm_80, outside CI), pending access approval.") in normalized
     assert "While access is pending, workstation GPU work is limited to small CPU/GPU agreement checks and GPU-only tuning timings" in normalized
     assert "Build owns CI/formal artifacts" not in normalized
