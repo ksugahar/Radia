@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from importlib.machinery import EXTENSION_SUFFIXES
 import importlib.metadata
+import importlib.util
 from pathlib import Path
 
 import ngsolve as ng
@@ -93,7 +94,10 @@ def test_ngsolve_coupled_interfaces():
 
 def cuda_binding(name):
     """Skip only when this installation has no GPU parts or no CUDA runtime."""
-    gpu = pytest.importorskip("radia._gpu.gpu", exc_type=ModuleNotFoundError)
+    if importlib.util.find_spec("radia._gpu") is None:
+        pytest.skip("this radia build has no GPU parts")
+    from radia._gpu import gpu
+
     if not list(Path(gpu.__file__).parent.glob(f"{name}.*{EXTENSION_SUFFIXES[-1]}")):
         pytest.skip(f"this radia build does not contain {name}")
     try:
