@@ -1,15 +1,17 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 #pragma once
-#include <pybind11/pybind11.h>
-#include <pybind11/numpy.h>
+
+#include <python_comp.hpp>
+
+#include <python_comp.hpp>
 #include "ams/preconditioners/compact_ams.hpp"
 #include <sparsecholesky.hpp>
 #include <limits>
 
-namespace py = pybind11;
+namespace py = nanobind;
 namespace ngla {
-template<class T, class Range> py::array_t<T> AcceleratorArray(const Range& values) {
-    py::array_t<T> out(values.Size());
+template<class T, class Range> ngcore::NumpyArray<T> AcceleratorArray(const Range& values) {
+    ngcore::NumpyArray<T> out(values.Size());
     auto* dst = out.mutable_data();
     CompactParallelFor(values.Size(), [&](size_t i) { dst[i] = values[i]; });
     return out;
@@ -17,8 +19,8 @@ template<class T, class Range> py::array_t<T> AcceleratorArray(const Range& valu
 inline py::dict AcceleratorCSR(const SparseMatrix<double>& a) {
     if (a.NZE() > size_t(std::numeric_limits<int>::max()))
         throw std::overflow_error("AMS CUDA bridge requires int32 CSR capacity");
-    py::array_t<int> rows(a.Height()+1), cols(a.NZE());
-    py::array_t<double> vals(a.NZE());
+    ngcore::NumpyArray<int> rows(a.Height()+1), cols(a.NZE());
+    ngcore::NumpyArray<double> vals(a.NZE());
     auto* r=rows.mutable_data(); auto* c=cols.mutable_data();
     auto* v=vals.mutable_data();
     int k=0;
@@ -39,7 +41,7 @@ inline py::dict AcceleratorCoarse(const BaseMatrix* inv,
                                   const std::vector<double>& dense, int n) {
     py::dict out;
     if (!dense.empty()) {
-        py::array_t<double> data(dense.size());
+        ngcore::NumpyArray<double> data(dense.size());
         std::copy(dense.begin(),dense.end(),data.mutable_data());
         out["kind"]="dense_inverse"; out["values"]=data;
     } else if (inv) {
@@ -51,7 +53,7 @@ inline py::dict AcceleratorCoarse(const BaseMatrix* inv,
         auto indices=factor->GetRowIndex2(); auto lf=factor->GetLFact();
         if (lf.Size()>size_t(std::numeric_limits<int>::max()))
             throw std::overflow_error("AMS coarse factor exceeds int32 capacity");
-        py::array_t<int> rp(first.Size()), ci(lf.Size());
+        ngcore::NumpyArray<int> rp(first.Size()), ci(lf.Size());
         for (int i=0; i<first.Size(); ++i) rp.mutable_data()[i]=int(first[i]);
         for (int i=0; i<factor->GetNUsed(); ++i)
             for (size_t j=first[i]; j<first[i+1]; ++j)
@@ -70,7 +72,7 @@ inline py::list AcceleratorAMG(const AMGPreconditioner& amg) {
     amg.VisitAcceleratorLevels([&](size_t index, const auto& a, const auto* p,
         const auto* pt, const auto& l1, const auto* inverse, const auto& dense, int smooth) {
         py::dict l; l["A"]=AcceleratorCSR(a); l["num_smooth"]=smooth;
-        l["l1"]=py::array_t<double>(l1.size(),l1.data());
+        l["l1"]=ngcore::NumpyArray<double>(l1.size(),l1.data());
         if (p) l["P"]=AcceleratorCSR(*p);
         if (pt) l["Pt"]=AcceleratorCSR(*pt);
         if (index+1==size_t(amg.NumLevels()))
@@ -87,11 +89,11 @@ inline py::dict AcceleratorAMS(const AMSPreconditioner& ams) {
     py::dict out; out["schema"]="radia.ams-accelerator.v1";
     out["A"]=AcceleratorCSR(ams.GetAbc());
     const auto& norms=ams.GetL1Norms();
-    out["l1"]=py::array_t<double>(norms.size(),norms.data());
+    out["l1"]=ngcore::NumpyArray<double>(norms.size(),norms.data());
     out["cycle_type"]=ams.GetCycleType(); out["num_smooth"]=ams.GetNumSmooth();
     out["correction_weight"]=ams.GetCorrectionWeight(); out["beta_zero"]=ams.GetBetaZero();
     out["reuse_hierarchy"]=ams.GetReuseHierarchy();
-    py::array_t<int> free(ams.GetNdofHC());
+    ngcore::NumpyArray<int> free(ams.GetNdofHC());
     auto freedofs=ams.GetFreeDofs();
     auto* free_data=free.mutable_data();
     CompactParallelFor(ams.GetNdofHC(), [&](size_t i) {

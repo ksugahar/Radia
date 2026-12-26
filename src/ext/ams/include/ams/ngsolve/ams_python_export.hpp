@@ -3,14 +3,11 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 /// @file ams_python_export.hpp
-/// @brief Pybind11 bindings: type registration + factory functions with auto-dispatch
+/// @brief Nanobind bindings: type registration + factory functions with auto-dispatch
 
 #ifndef NGSOLVE_RADIA_AMS_PYTHON_EXPORT_HPP
 #define NGSOLVE_RADIA_AMS_PYTHON_EXPORT_HPP
 
-#include <pybind11/pybind11.h>
-#include <pybind11/stl.h>
-#include <pybind11/numpy.h>
 #include "ams_precond.hpp"
 #include "ams_solvers.hpp"
 #include <comp.hpp>
@@ -27,7 +24,13 @@
 #include "ams/ngsolve/ams_accelerator_snapshot.hpp"
 
 
-namespace py = pybind11;
+// AMG owns noncopyable level work vectors. The std::vector copy declaration
+// otherwise makes nanobind infer a copy constructor that cannot instantiate.
+template <>
+struct nanobind::detail::is_copy_constructible<ngla::AMGPreconditioner>
+    : std::false_type {};
+
+namespace py = nanobind;
 
 namespace ngla {
 
@@ -35,21 +38,21 @@ namespace ngla {
 // Internal: AMSSolverResult (non-templated, called once)
 // ============================================================================
 
-inline void ExportAMSSolverResult_impl(py::module& m) {
+inline void ExportAMSSolverResult_impl(py::module_& m) {
   py::class_<AMSSolverResult>(m, "AMSSolverResult",
     "Result of a Radia AMS iterative solve.")
-    .def_readonly("converged", &AMSSolverResult::converged,
+    .def_ro("converged", &AMSSolverResult::converged,
         "Whether the original-system relative residual met tol")
-    .def_readonly("iterations", &AMSSolverResult::iterations,
+    .def_ro("iterations", &AMSSolverResult::iterations,
         "Number of iterations performed")
-    .def_readonly("best_iteration", &AMSSolverResult::best_iteration,
+    .def_ro("best_iteration", &AMSSolverResult::best_iteration,
         "Iteration of the returned iterate (0 = initial guess)")
-    .def_readonly("final_residual", &AMSSolverResult::final_residual,
+    .def_ro("final_residual", &AMSSolverResult::final_residual,
         "Recorded relative residual of the returned iterate. A convergence "
         "check records the original-system residual.")
-    .def_readonly("true_residual", &AMSSolverResult::true_residual,
+    .def_ro("true_residual", &AMSSolverResult::true_residual,
         "||b - A x|| / ||b|| of the returned x on the original (free-DOF) system")
-    .def_readonly("residual_history", &AMSSolverResult::residual_history,
+    .def_ro("residual_history", &AMSSolverResult::residual_history,
         "[initial, iteration 1, ...] recorded relative residuals "
         "(if save_residual_history enabled)")
     .def("__repr__", [](const AMSSolverResult& r) {
@@ -67,52 +70,50 @@ inline void ExportAMSSolverResult_impl(py::module& m) {
 // ============================================================================
 
 template<typename SCAL>
-void ExportAMSTyped(py::module& m, const std::string& suffix) {
+void ExportAMSTyped(py::module_& m, const std::string& suffix) {
 
   // Radia AMS Solver type registration
   {
     std::string cls_name = "AMSSolver" + suffix;
-    py::class_<AMSSolver<SCAL>,
-               shared_ptr<AMSSolver<SCAL>>,
-               BaseMatrix>(m, cls_name.c_str())
+    py::class_<AMSSolver<SCAL>, BaseMatrix>(m, cls_name.c_str())
       .def("Solve", [](AMSSolver<SCAL>& self,
                        const BaseVector& rhs, BaseVector& sol) {
         return self.Solve(rhs, sol);
       }, py::arg("rhs"), py::arg("sol"))
-      .def_property("method",
+      .def_prop_rw("method",
           &AMSSolver<SCAL>::GetMethod,
           &AMSSolver<SCAL>::SetMethod)
-      .def_property("tol",
+      .def_prop_rw("tol",
           &AMSSolver<SCAL>::GetTolerance,
           &AMSSolver<SCAL>::SetTolerance)
-      .def_property("maxiter",
+      .def_prop_rw("maxiter",
           &AMSSolver<SCAL>::GetMaxIterations,
           &AMSSolver<SCAL>::SetMaxIterations)
-      .def_property("save_best_result",
+      .def_prop_rw("save_best_result",
           &AMSSolver<SCAL>::GetSaveBestResult,
           &AMSSolver<SCAL>::SetSaveBestResult)
-      .def_property("save_residual_history",
+      .def_prop_rw("save_residual_history",
           &AMSSolver<SCAL>::GetSaveResidualHistory,
           &AMSSolver<SCAL>::SetSaveResidualHistory)
-      .def_property("printrates",
+      .def_prop_rw("printrates",
           &AMSSolver<SCAL>::GetPrintRates,
           &AMSSolver<SCAL>::SetPrintRates)
-      .def_property("diagonal_scaling",
+      .def_prop_rw("diagonal_scaling",
           &AMSSolver<SCAL>::GetDiagonalScaling,
           &AMSSolver<SCAL>::SetDiagonalScaling)
-      .def_property("divergence_check",
+      .def_prop_rw("divergence_check",
           &AMSSolver<SCAL>::GetDivergenceCheck,
           &AMSSolver<SCAL>::SetDivergenceCheck)
-      .def_property("divergence_threshold",
+      .def_prop_rw("divergence_threshold",
           &AMSSolver<SCAL>::GetDivergenceThreshold,
           &AMSSolver<SCAL>::SetDivergenceThreshold)
-      .def_property("divergence_count",
+      .def_prop_rw("divergence_count",
           &AMSSolver<SCAL>::GetDivergenceCount,
           &AMSSolver<SCAL>::SetDivergenceCount)
-      .def_property("conjugate",
+      .def_prop_rw("conjugate",
           &AMSSolver<SCAL>::GetConjugate,
           &AMSSolver<SCAL>::SetConjugate)
-      .def_property_readonly("last_result",
+      .def_prop_ro("last_result",
           &AMSSolver<SCAL>::GetLastResult);
   }
 }
@@ -136,9 +137,10 @@ inline shared_ptr<BitArray> ExtractFreeDofs(py::object freedofs) {
 class NativePCG {
 public:
   NativePCG(shared_ptr<BaseMatrix> mat, shared_ptr<BaseMatrix> pre, shared_ptr<BitArray> freedofs)
-      : mat_(mat), pre_(pre), free_(freedofs), r_(mat->CreateColVector()), z_(mat->CreateColVector()),
+      : mat_(mat), pre_(pre), free_(freedofs), r_(mat ? mat->CreateColVector() : throw py::type_error("mat must be an NGSolve BaseMatrix")), z_(mat->CreateColVector()),
         p_(mat->CreateColVector()), q_(mat->CreateColVector())
   {
+    if (!pre_) throw py::type_error("pre must be an NGSolve BaseMatrix");
     n_ = mat_->Height();
     if (mat_->Width() != n_ || pre_->Height() != n_ || pre_->Width() != n_)
       throw py::value_error("NativePCG: square matrix and preconditioner of one size required");
@@ -226,6 +228,7 @@ inline py::dict ClosedCoilCurrentPhiImpl(shared_ptr<ngcomp::MeshAccess> ma,
   py::dict timing;
   auto tic = std::chrono::steady_clock::now();
   auto lap = [&](const char* name) { auto now = std::chrono::steady_clock::now(); timing[name] = std::chrono::duration<double>(now - tic).count(); tic = now; };
+  if (!ma) throw py::type_error("mesh must be an NGSolve Mesh");
   const size_t ne = ma->GetNE(ngfem::VOL);
   std::vector<char> wanted(*std::max_element(materials.begin(), materials.end()) + 1, 0);
   for (int m : materials) wanted[m] = 1;
@@ -436,9 +439,9 @@ inline py::dict ClosedCoilCurrentPhiImpl(shared_ptr<ngcomp::MeshAccess> ma,
     amg->Setup();
     NativePCG solver(laplace, amg, free);
     const auto result = solver.Solve(rhs, phi, 1e-12, 20000);
-    if (!result[2].cast<bool>())
+    if (!py::cast<bool>(result[2]))
       throw std::runtime_error("A-phi potential: CG + AMG did not converge (true residual "
-                               + std::to_string(result[1].cast<double>()) + ")");
+                               + std::to_string(py::cast<double>(result[1])) + ")");
   } else {
     laplace->SetInverseType(inverse);
     auto solver = laplace->InverseMatrix(free);
@@ -447,7 +450,7 @@ inline py::dict ClosedCoilCurrentPhiImpl(shared_ptr<ngcomp::MeshAccess> ma,
 
   lap("solve_s");
   // Field E = grad phi + h, energy, current density J = scale E.
-  py::array_t<double> density({py::ssize_t(n), py::ssize_t(3)});
+  ngcore::NumpyArray<double> density({Py_ssize_t(n), Py_ssize_t(3)});
   double* J = density.mutable_data();
   std::vector<Vec3> field(n);
   ParallelFor(n, [&](size_t c) {
@@ -497,11 +500,11 @@ inline py::dict ClosedCoilCurrentPhiImpl(shared_ptr<ngcomp::MeshAccess> ma,
     for (int d = 0; d < 3; d++) face_flux += 0.5 * (J[3 * a + d] + J[3 * b + d]) * area[d];
   }
   lap("current_checks_s");
-  py::array_t<int64_t> element_numbers{std::vector<py::ssize_t>{py::ssize_t(n)}};
+  ngcore::NumpyArray<int64_t> element_numbers{std::vector<Py_ssize_t>{Py_ssize_t(n)}};
   std::copy(cells.begin(), cells.end(), element_numbers.mutable_data());
-  py::array_t<int32_t> vertices{std::vector<py::ssize_t>{py::ssize_t(m)}};
+  ngcore::NumpyArray<int32_t> vertices{std::vector<Py_ssize_t>{Py_ssize_t(m)}};
   std::copy(global_of.begin(), global_of.end(), vertices.mutable_data());
-  py::array_t<double> potential{std::vector<py::ssize_t>{py::ssize_t(m)}};
+  ngcore::NumpyArray<double> potential{std::vector<Py_ssize_t>{Py_ssize_t(m)}};
   for (size_t i = 0; i < m; i++) potential.mutable_data()[i] = phi.FV()[i];
   py::dict out;
   out["elements"] = element_numbers;
@@ -528,11 +531,11 @@ inline py::dict ClosedCoilCurrentPhiImpl(shared_ptr<ngcomp::MeshAccess> ma,
 /// gathered per dof over its elements in ascending order (deterministic).
 class LowestOrderCurlResidual {
 public:
-  LowestOrderCurlResidual(py::array_t<int32_t, py::array::c_style | py::array::forcecast> dofs,
-                          py::array_t<double, py::array::c_style | py::array::forcecast> curl,
-                          py::array_t<double, py::array::c_style | py::array::forcecast> volume,
+  LowestOrderCurlResidual(ngcore::NumpyArray<int32_t> dofs,
+                          ngcore::NumpyArray<double> curl,
+                          ngcore::NumpyArray<double> volume,
                           size_t ndof,
-                          py::array_t<int64_t, py::array::c_style | py::array::forcecast> iron,
+                          ngcore::NumpyArray<int64_t> iron,
                           double nu0)
       : ndof_(ndof), nu0_(nu0)
   {
@@ -563,13 +566,13 @@ public:
     loads_.resize(3 * ne_);
   }
 
-  py::tuple Evaluate(py::array_t<double, py::array::c_style | py::array::forcecast> x,
+  py::tuple Evaluate(ngcore::NumpyArray<double> x,
                      py::object source_mean,
-                     py::array_t<double, py::array::c_style | py::array::forcecast> grid,
-                     py::array_t<double, py::array::c_style | py::array::forcecast> nu_table,
-                     py::array_t<double, py::array::c_style | py::array::forcecast> dhdb_table,
-                     py::array_t<double, py::array::c_style | py::array::forcecast> load,
-                     py::array_t<double, py::array::c_style> residual)
+                     ngcore::NumpyArray<double> grid,
+                     ngcore::NumpyArray<double> nu_table,
+                     ngcore::NumpyArray<double> dhdb_table,
+                     ngcore::NumpyArray<double> load,
+                     py::ndarray<py::numpy, double, py::c_contig, py::device::cpu> residual)
   {
     const size_t n = iron_.size();
     if (x.ndim() != 1 || size_t(x.shape(0)) != ndof_ || load.ndim() != 1 || size_t(load.shape(0)) != ndof_
@@ -580,9 +583,9 @@ public:
         || dhdb_table.ndim() != 1 || size_t(dhdb_table.shape(0)) != m)
       throw py::value_error("LowestOrderCurlResidual.Evaluate: grid, nu and dH/dB tables of one length >= 2");
     const double* sm = nullptr;
-    py::array_t<double, py::array::c_style | py::array::forcecast> sm_array;
+    ngcore::NumpyArray<double> sm_array;
     if (!source_mean.is_none()) {
-      sm_array = source_mean.cast<py::array_t<double, py::array::c_style | py::array::forcecast>>();
+      sm_array = py::cast<ngcore::NumpyArray<double>>(source_mean);
       if (sm_array.ndim() != 2 || size_t(sm_array.shape(0)) != n || sm_array.shape(1) != 3)
         throw py::value_error("LowestOrderCurlResidual.Evaluate: source_mean (n_iron, 3)");
       sm = sm_array.data();
@@ -592,11 +595,11 @@ public:
     const double* nt = nu_table.data();
     const double* dt = dhdb_table.data();
     const double* f = load.data();
-    double* r = residual.mutable_data();
-    py::array_t<double> b({py::ssize_t(n), py::ssize_t(3)});
-    py::array_t<double> magnitude{std::vector<py::ssize_t>{py::ssize_t(n)}};
-    py::array_t<double> nu{std::vector<py::ssize_t>{py::ssize_t(n)}};
-    py::array_t<double> q{std::vector<py::ssize_t>{py::ssize_t(n)}};
+    double* r = residual.data();
+    ngcore::NumpyArray<double> b({Py_ssize_t(n), Py_ssize_t(3)});
+    ngcore::NumpyArray<double> magnitude{std::vector<Py_ssize_t>{Py_ssize_t(n)}};
+    ngcore::NumpyArray<double> nu{std::vector<Py_ssize_t>{Py_ssize_t(n)}};
+    ngcore::NumpyArray<double> q{std::vector<Py_ssize_t>{Py_ssize_t(n)}};
     double* bv = b.mutable_data();
     double* mv = magnitude.mutable_data();
     double* nv = nu.mutable_data();
@@ -669,10 +672,10 @@ private:
 class LowestOrderCurlJacobian {
 public:
   LowestOrderCurlJacobian(shared_ptr<BaseMatrix> matrix,
-                          py::array_t<int32_t, py::array::c_style | py::array::forcecast> dofs,
-                          py::array_t<double, py::array::c_style | py::array::forcecast> curl,
-                          py::array_t<double, py::array::c_style | py::array::forcecast> volume,
-                          py::array_t<int32_t, py::array::c_style | py::array::forcecast> positions)
+                          ngcore::NumpyArray<int32_t> dofs,
+                          ngcore::NumpyArray<double> curl,
+                          ngcore::NumpyArray<double> volume,
+                          ngcore::NumpyArray<int32_t> positions)
   {
     matrix_ = dynamic_pointer_cast<SparseMatrix<double>>(matrix);
     if (!matrix_) throw py::type_error("LowestOrderCurlJacobian: needs a real SparseMatrix");
@@ -744,9 +747,9 @@ public:
     });
   }
 
-  void Refresh(py::array_t<double, py::array::c_style | py::array::forcecast> nu,
-               py::array_t<double, py::array::c_style | py::array::forcecast> q,
-               py::array_t<double, py::array::c_style | py::array::forcecast> b)
+  void Refresh(ngcore::NumpyArray<double> nu,
+               ngcore::NumpyArray<double> q,
+               ngcore::NumpyArray<double> b)
   {
     if (nu.ndim() != 1 || size_t(nu.shape(0)) != n_ || q.ndim() != 1 || size_t(q.shape(0)) != n_
         || b.ndim() != 2 || size_t(b.shape(0)) != n_ || b.shape(1) != 3)
@@ -800,7 +803,7 @@ private:
 // Internal: Factory functions with auto-dispatch via mat->IsComplex()
 // ============================================================================
 
-inline void ExportAMSFactories(py::module& m) {
+inline void ExportAMSFactories(py::module_& m) {
 
   // ---- AMSSolver factory ----
   m.def("AMSSolver", [](shared_ptr<BaseMatrix> mat,
@@ -822,6 +825,7 @@ inline void ExportAMSFactories(py::module& m) {
     };
 
     shared_ptr<BaseMatrix> result;
+    if (!mat) throw py::type_error("mat must be an NGSolve BaseMatrix");
     if (mat->IsComplex()) {
       auto sp = dynamic_pointer_cast<SparseMatrix<Complex>>(mat);
       if (!sp) throw py::type_error("AMSSolver: expected SparseMatrix");
@@ -843,7 +847,7 @@ inline void ExportAMSFactories(py::module& m) {
   },
   py::arg("mat"),
   py::arg("method"),
-  py::arg("freedofs") = py::none(),
+  py::arg("freedofs").none() = py::none(),
   py::arg("tol") = 1e-8,
   py::arg("maxiter") = 0,
   py::arg("save_best_result") = true,
@@ -898,10 +902,10 @@ divergence_check, divergence_threshold, divergence_count : bool, float, int
 // AMG/AMS factory (TaskManager-based)
 // ============================================================================
 
-inline void ExportAMSPreconditioners(py::module& m) {
+inline void ExportAMSPreconditioners(py::module_& m) {
 
   // Type registration for AMGPreconditioner (needed for correct virtual dispatch in Python)
-  py::class_<AMGPreconditioner, shared_ptr<AMGPreconditioner>, BaseMatrix>
+  py::class_<AMGPreconditioner, BaseMatrix>
       (m, "AMGPreconditionerImpl")
       .def("_accelerator_snapshot", [](const AMGPreconditioner& amg) {
           auto levels = AcceleratorAMG(amg);
@@ -910,36 +914,36 @@ inline void ExportAMSPreconditioners(py::module& m) {
           py::dict result;
           result["schema"] = "radia.amg-accelerator.v1";
           result["levels"] = levels;
-          result["A"] = levels[0].cast<py::dict>()["A"];
+          result["A"] = py::cast<py::dict>(levels[0])["A"];
           return result;
       }, "Owned algebraic snapshot for Radia's optional CUDA execution.");
 
   // Type registrations for AMSPreconditioner / ComplexAMSPreconditioner (enables Update() from Python)
-  py::class_<AMSPreconditioner, shared_ptr<AMSPreconditioner>, BaseMatrix>
+  py::class_<AMSPreconditioner, BaseMatrix>
       (m, "AMSPreconditionerImpl")
       .def("_accelerator_snapshot", &AcceleratorAMS,
            "Owned real FP64 hierarchy snapshot; does not execute CUDA.")
-      .def_property_readonly("beta_zero", &AMSPreconditioner::GetBetaZero)
-      .def_property_readonly("auto_line_smoothing", &AMSPreconditioner::GetAutoLineSmoothing)
-      .def_property_readonly("pmis_coarse_ids", [](const AMSPreconditioner& ams) {
+      .def_prop_ro("beta_zero", &AMSPreconditioner::GetBetaZero)
+      .def_prop_ro("auto_line_smoothing", &AMSPreconditioner::GetAutoLineSmoothing)
+      .def_prop_ro("pmis_coarse_ids", [](const AMSPreconditioner& ams) {
         py::list result;
         for (auto* amg : {ams.GetBPixAsAMG(), ams.GetBPiyAsAMG(), ams.GetBPizAsAMG()})
           if (amg) result.append(amg->CoarsePriorityIds());
         return result;
       })
-      .def_property_readonly("line_partitions", [](const AMSPreconditioner& ams) {
+      .def_prop_ro("line_partitions", [](const AMSPreconditioner& ams) {
         py::list result;
         for (auto* amg : {ams.GetBPixAsAMG(), ams.GetBPiyAsAMG(), ams.GetBPizAsAMG()})
           if (amg) result.append(amg->LinePartitions());
         return result;
       })
-      .def_property_readonly("line_setup_profile", [](const AMSPreconditioner& ams) {
+      .def_prop_ro("line_setup_profile", [](const AMSPreconditioner& ams) {
         py::list result;
         for (auto* amg : {ams.GetBPixAsAMG(), ams.GetBPiyAsAMG(), ams.GetBPizAsAMG()})
           if (amg) result.append(py::make_tuple(amg->LineBlocks(), amg->BandedLineBlocks(), amg->LineProfile()));
         return result;
       })
-      .def_property_readonly("auxiliary_hierarchy", [](const AMSPreconditioner& ams) {
+      .def_prop_ro("auxiliary_hierarchy", [](const AMSPreconditioner& ams) {
         py::dict result;
         const char* names[] = {"x", "y", "z"};
         int i = 0;
@@ -953,14 +957,14 @@ inline void ExportAMSPreconditioners(py::module& m) {
         }
         return result;
       })
-      .def_property_readonly("reuse_hierarchy", &AMSPreconditioner::GetReuseHierarchy)
-      .def_property_readonly("mixed_precision", &AMSPreconditioner::GetMixedPrecision)
-      .def_property_readonly("hierarchy_refreshes", &AMSPreconditioner::GetHierarchyRefreshes,
+      .def_prop_ro("reuse_hierarchy", &AMSPreconditioner::GetReuseHierarchy)
+      .def_prop_ro("mixed_precision", &AMSPreconditioner::GetMixedPrecision)
+      .def_prop_ro("hierarchy_refreshes", &AMSPreconditioner::GetHierarchyRefreshes,
           "Updates that refreshed the frozen AMG hierarchies instead of rebuilding them.")
-      .def_property_readonly("in_place_updates", &AMSPreconditioner::GetInPlaceUpdates,
+      .def_prop_ro("in_place_updates", &AMSPreconditioner::GetInPlaceUpdates,
           "Updates (reuse_hierarchy, unchanged sparsity) whose Galerkin products ran "
           "numerically on the previous patterns, without symbolic products or allocation.")
-      .def_property_readonly("setup_workers", &AMSPreconditioner::GetSetupWorkers,
+      .def_prop_ro("setup_workers", &AMSPreconditioner::GetSetupWorkers,
           "Observed workers in AMG strength-row construction (zero when no coarsening occurs).")
       .def("Update", py::overload_cast<>(&AMSPreconditioner::Update),
            "Rebuild preconditioner with current matrix values (geometry preserved).")
@@ -968,14 +972,14 @@ inline void ExportAMSPreconditioners(py::module& m) {
            py::arg("new_mat"),
            "Update with a new system matrix, then rebuild.");
 
-  py::class_<ComplexAMSPreconditioner, shared_ptr<ComplexAMSPreconditioner>, BaseMatrix>
+  py::class_<ComplexAMSPreconditioner, BaseMatrix>
       (m, "ComplexAMSPreconditionerImpl")
       .def("Update", py::overload_cast<>(&ComplexAMSPreconditioner::Update),
            "Rebuild preconditioner with current matrix values (geometry preserved).")
       .def("Update", py::overload_cast<shared_ptr<SparseMatrix<double>>>(&ComplexAMSPreconditioner::Update),
            py::arg("new_a_real"),
            "Update with a new real auxiliary matrix, then rebuild.")
-      .def_property_readonly("real", &ComplexAMSPreconditioner::RealShared,
+      .def_prop_ro("real", &ComplexAMSPreconditioner::RealShared,
            "The real AMS built on the auxiliary matrix (shared by Re and Im).");
 
   m.def("AMGPreconditioner",
@@ -999,7 +1003,7 @@ inline void ExportAMSPreconditioners(py::module& m) {
       return amg;
     },
     py::arg("mat"),
-    py::arg("freedofs") = py::none(),
+    py::arg("freedofs").none() = py::none(),
     py::arg("theta") = 0.25,
     py::arg("max_levels") = 25,
     py::arg("min_coarse") = 50,
@@ -1034,9 +1038,10 @@ print_level : int
 
   m.def("_fem_device_edge_vertices",
     [](shared_ptr<ngcomp::FESpace> fes) {
+      if (!fes) throw py::type_error("fes must be an NGSolve FESpace");
       auto mesh = fes->GetMeshAccess();
       const auto count = mesh->GetNEdges();
-      py::array_t<int32_t> vertices({py::ssize_t(count), py::ssize_t(2)});
+      ngcore::NumpyArray<int32_t> vertices({Py_ssize_t(count), Py_ssize_t(2)});
       auto* output = vertices.mutable_data();
       Array<ngcomp::DofId> dofs;
       for (size_t edge = 0; edge < count; ++edge) {
@@ -1053,11 +1058,12 @@ print_level : int
 
   m.def("_fem_device_element_regions",
     [](shared_ptr<ngcomp::FESpace> fes, ngfem::VorB vb) {
+      if (!fes) throw py::type_error("fes must be an NGSolve FESpace");
       auto mesh = fes->GetMeshAccess();
       const auto count = mesh->GetNE(vb);
-      py::array_t<int32_t> entries({py::ssize_t(count), py::ssize_t(3)});
+      ngcore::NumpyArray<int32_t> entries({Py_ssize_t(count), Py_ssize_t(3)});
       auto* output = entries.mutable_data();
-      py::ssize_t active = 0;
+      Py_ssize_t active = 0;
       for (size_t number = 0; number < count; ++number) {
         const ngfem::ElementId id(vb, number);
         if (!fes->DefinedOn(id)) continue;
@@ -1071,13 +1077,15 @@ print_level : int
 
   m.def("_fem_device_element_dofs",
     [](shared_ptr<ngcomp::FESpace> fes, ngfem::VorB vb,
-       py::array_t<int64_t, py::array::c_style> numbers) {
-      auto ids = numbers.unchecked<1>();
+       py::ndarray<py::numpy, int64_t, py::c_contig, py::device::cpu> numbers) {
+      if (!fes) throw py::type_error("fes must be an NGSolve FESpace");
+      if (numbers.ndim() != 1) throw py::value_error("FEM element numbers must be one-dimensional");
+      auto ids = numbers.view<py::ndim<1>>();
       if (!ids.shape(0))
         throw py::value_error("FEM device element group is empty");
       const auto count = fes->GetMeshAccess()->GetNE(vb);
       Array<ngcomp::DofId> dofs;
-      auto get_dofs = [&](py::ssize_t row) {
+      auto get_dofs = [&](Py_ssize_t row) {
         const auto number = ids(row);
         if (number < 0 || size_t(number) >= count)
           throw py::value_error("FEM device element number out of range");
@@ -1085,9 +1093,9 @@ print_level : int
       };
       get_dofs(0);
       const auto width = dofs.Size();
-      py::array_t<int32_t> packed({ids.shape(0), py::ssize_t(width)});
+      ngcore::NumpyArray<int32_t> packed({int64_t(ids.shape(0)), int64_t(width)});
       auto* output = packed.mutable_data();
-      for (py::ssize_t row = 0; row < ids.shape(0); ++row) {
+      for (Py_ssize_t row = 0; row < ids.shape(0); ++row) {
         get_dofs(row);
         if (dofs.Size() != width)
           throw py::value_error("FEM device element group must have uniform local DOF counts");
@@ -1103,6 +1111,7 @@ print_level : int
       // Discrete gradient H1(order 1) -> lowest-order HCurl straight from the
       // mesh edge table: row e holds -1 / +1 at the edge's first / second
       // vertex, exactly as FESpace.CreateGradient() for this space.
+      if (!fes) throw py::type_error("fes must be an NGSolve FESpace");
       auto ma = fes->GetMeshAccess();
       const size_t nedge = ma->GetNEdges();
       const size_t nv = ma->GetNV();
@@ -1138,14 +1147,15 @@ order.
       // straight tetrahedra: element dofs, the element-constant curl of the
       // space's own basis, the volume, the element-graph matrix and every
       // element's 36 value positions in it.
+      if (!fes) throw py::type_error("fes must be an NGSolve FESpace");
       auto ma = fes->GetMeshAccess();
       if (ma->GetDimension() != 3)
         throw py::value_error("LowestOrderCurlSystem: needs a three-dimensional mesh");
       const size_t ne = ma->GetNE(ngfem::VOL);
       const size_t ndof = fes->GetNDof();
-      py::array_t<int32_t> dofs({py::ssize_t(ne), py::ssize_t(6)});
-      py::array_t<double> curl({py::ssize_t(ne), py::ssize_t(3), py::ssize_t(6)});
-      py::array_t<double> volume{std::vector<py::ssize_t>{py::ssize_t(ne)}};
+      ngcore::NumpyArray<int32_t> dofs({Py_ssize_t(ne), Py_ssize_t(6)});
+      ngcore::NumpyArray<double> curl({Py_ssize_t(ne), Py_ssize_t(3), Py_ssize_t(6)});
+      ngcore::NumpyArray<double> volume{std::vector<Py_ssize_t>{Py_ssize_t(ne)}};
       int32_t* dof_out = dofs.mutable_data();
       double* curl_out = curl.mutable_data();
       double* volume_out = volume.mutable_data();
@@ -1201,7 +1211,7 @@ order.
       });
       auto matrix = make_shared<SparseMatrix<double>>(ndof, ndof, elements, elements, false);
       matrix->AsVector() = 0.0;
-      py::array_t<int32_t> positions({py::ssize_t(ne), py::ssize_t(36)});
+      ngcore::NumpyArray<int32_t> positions({Py_ssize_t(ne), Py_ssize_t(36)});
       int32_t* position_out = positions.mutable_data();
       if (matrix->NZE() > size_t(std::numeric_limits<int32_t>::max()))
         throw py::value_error("LowestOrderCurlSystem: matrix too large for int32 positions");
@@ -1222,7 +1232,7 @@ order.
         // elements of each dof in ascending element order: deterministic, and
         // entries (i, j) and (j, i) sum identical terms in the same order, so
         // the matrix is exactly symmetric.
-        auto c = coefficient.cast<py::array_t<double, py::array::c_style | py::array::forcecast>>();
+        auto c = py::cast<ngcore::NumpyArray<double>>(coefficient);
         if (c.ndim() != 1 || size_t(c.shape(0)) != ne)
           throw py::value_error("LowestOrderCurlSystem: coefficient needs one value per element");
         const double* cf = c.data();
@@ -1250,7 +1260,7 @@ order.
       result["positions"] = positions;
       return result;
     },
-    py::arg("fes"), py::arg("coefficient") = py::none(), py::arg("geometry_only") = false,
+    py::arg("fes"), py::arg("coefficient").none() = py::none(), py::arg("geometry_only") = false,
     R"raw_string(
 Element data of a lowest-order HCurl space on straight tetrahedra, in one pass.
 
@@ -1277,15 +1287,15 @@ gathered per row in ascending element order (deterministic, exactly symmetric).
 Parallel under an ngsolve TaskManager.
 )raw_string")
     .def(py::init<shared_ptr<BaseMatrix>,
-                  py::array_t<int32_t, py::array::c_style | py::array::forcecast>,
-                  py::array_t<double, py::array::c_style | py::array::forcecast>,
-                  py::array_t<double, py::array::c_style | py::array::forcecast>,
-                  py::array_t<int32_t, py::array::c_style | py::array::forcecast>>(),
+                  ngcore::NumpyArray<int32_t>,
+                  ngcore::NumpyArray<double>,
+                  ngcore::NumpyArray<double>,
+                  ngcore::NumpyArray<int32_t>>(),
          py::arg("matrix"), py::arg("dofs"), py::arg("curl"), py::arg("volume"), py::arg("positions"))
     .def("Refresh", &LowestOrderCurlJacobian::Refresh, py::arg("nu"), py::arg("q"), py::arg("b"),
          "Rewrite the touched rows for element reluctivity nu, rank-one q and flux b (n, 3).")
-    .def_property_readonly("elements", &LowestOrderCurlJacobian::NumElements)
-    .def_property_readonly("rows", &LowestOrderCurlJacobian::NumRows);
+    .def_prop_ro("elements", &LowestOrderCurlJacobian::NumElements)
+    .def_prop_ro("rows", &LowestOrderCurlJacobian::NumRows);
 
   py::class_<NativePCG>(m, "NativePCG", R"raw_string(
 Preconditioned CG stopped on the true relative residual over free dofs.
@@ -1297,7 +1307,7 @@ true residual is computed only to confirm convergence. Deterministic inner
 products. Parallel under an ngsolve TaskManager.
 )raw_string")
     .def(py::init<shared_ptr<BaseMatrix>, shared_ptr<BaseMatrix>, shared_ptr<BitArray>>(),
-         py::arg("mat"), py::arg("pre"), py::arg("freedofs"))
+         py::arg("mat"), py::arg("pre"), py::arg("freedofs").none())
     .def("Solve", &NativePCG::Solve, py::arg("b"), py::arg("x"), py::arg("tolerance"),
          py::arg("maxiter"));
 
@@ -1334,14 +1344,14 @@ grid; q = (dH/dB - nu)/|b|^2, 0 below 1e-9) and writes ``residual`` =
 sum_e vol_e C_e^T (nu_e c_e + [iron] (nu_e - nu0) Bs_e) - load, with nu0 off
 the iron, gathered per dof (deterministic). Parallel under a TaskManager.
 )raw_string")
-    .def(py::init<py::array_t<int32_t, py::array::c_style | py::array::forcecast>,
-                  py::array_t<double, py::array::c_style | py::array::forcecast>,
-                  py::array_t<double, py::array::c_style | py::array::forcecast>, size_t,
-                  py::array_t<int64_t, py::array::c_style | py::array::forcecast>, double>(),
+    .def(py::init<ngcore::NumpyArray<int32_t>,
+                  ngcore::NumpyArray<double>,
+                  ngcore::NumpyArray<double>, size_t,
+                  ngcore::NumpyArray<int64_t>, double>(),
          py::arg("dofs"), py::arg("curl"), py::arg("volume"), py::arg("ndof"), py::arg("iron"),
          py::arg("nu0"))
-    .def("Evaluate", &LowestOrderCurlResidual::Evaluate, py::arg("x"), py::arg("source_mean"),
-         py::arg("grid"), py::arg("nu"), py::arg("dhdb"), py::arg("load"), py::arg("residual"));
+    .def("Evaluate", &LowestOrderCurlResidual::Evaluate, py::arg("x"), py::arg("source_mean").none(),
+         py::arg("grid"), py::arg("nu"), py::arg("dhdb"), py::arg("load"), py::arg("residual").noconvert());
 
   m.def("_probe_tridiagonal_line", &AMGPreconditioner::ProbeTridiagonalLine);
 
@@ -1375,7 +1385,7 @@ the iron, gathered per dof (deterministic). Parallel under a TaskManager.
       auto to_vec = [](py::list lst) {
         std::vector<double> v(lst.size());
         for (size_t i = 0; i < lst.size(); i++)
-          v[i] = lst[i].cast<double>();
+          v[i] = py::cast<double>(lst[i]);
         return v;
       };
 
@@ -1389,7 +1399,7 @@ the iron, gathered per dof (deterministic). Parallel under a TaskManager.
     },
     py::arg("mat"),
     py::arg("grad_mat"),
-    py::arg("freedofs") = py::none(),
+    py::arg("freedofs").none() = py::none(),
     py::arg("coord_x") = py::list(),
     py::arg("coord_y") = py::list(),
     py::arg("coord_z") = py::list(),
@@ -1495,7 +1505,7 @@ mixed_precision : bool
       auto to_vec = [](py::list lst) {
         std::vector<double> v(lst.size());
         for (size_t i = 0; i < lst.size(); i++)
-          v[i] = lst[i].cast<double>();
+          v[i] = py::cast<double>(lst[i]);
         return v;
       };
 
@@ -1515,7 +1525,7 @@ mixed_precision : bool
     },
     py::arg("a_real_mat"),
     py::arg("grad_mat"),
-    py::arg("freedofs") = py::none(),
+    py::arg("freedofs").none() = py::none(),
     py::arg("coord_x") = py::list(),
     py::arg("coord_y") = py::list(),
     py::arg("coord_z") = py::list(),
@@ -1663,15 +1673,15 @@ wirebasket matrix S uses the real surrogate Re S + Im S.
 // COCR solver (NGSolve BaseMatrix interface, accepts external preconditioner)
 // ============================================================================
 
-inline void ExportCOCRSolver(py::module& m) {
+inline void ExportCOCRSolver(py::module_& m) {
   // Register C++ types so .iterations property works
-  py::class_<COCRSolverNGS<double>, shared_ptr<COCRSolverNGS<double>>, BaseMatrix>
+  py::class_<COCRSolverNGS<double>, BaseMatrix>
       (m, "COCRSolverD")
-      .def_property_readonly("iterations", &COCRSolverNGS<double>::GetIterations);
+      .def_prop_ro("iterations", &COCRSolverNGS<double>::GetIterations);
 
-  py::class_<COCRSolverNGS<Complex>, shared_ptr<COCRSolverNGS<Complex>>, BaseMatrix>
+  py::class_<COCRSolverNGS<Complex>, BaseMatrix>
       (m, "COCRSolverC")
-      .def_property_readonly("iterations", &COCRSolverNGS<Complex>::GetIterations);
+      .def_prop_ro("iterations", &COCRSolverNGS<Complex>::GetIterations);
 
   m.def("COCRSolver",
     [](shared_ptr<BaseMatrix> mat,
@@ -1682,7 +1692,8 @@ inline void ExportCOCRSolver(py::module& m) {
        bool printrates) -> shared_ptr<BaseMatrix>
     {
       auto sp_freedofs = ExtractFreeDofs(freedofs_obj);
-      if (mat->IsComplex()) {
+      if (!mat) throw py::type_error("mat must be an NGSolve BaseMatrix");
+    if (mat->IsComplex()) {
         return make_shared<COCRSolverNGS<Complex>>(
             mat, pre, sp_freedofs, maxiter, tol, printrates);
       } else {
@@ -1692,7 +1703,7 @@ inline void ExportCOCRSolver(py::module& m) {
     },
     py::arg("mat"),
     py::arg("pre"),
-    py::arg("freedofs") = py::none(),
+    py::arg("freedofs").none() = py::none(),
     py::arg("maxiter") = 500,
     py::arg("tol") = 1e-8,
     py::arg("printrates") = false,
@@ -1744,14 +1755,14 @@ Reference: Sogabe & Zhang (2007), J. Comput. Appl. Math., 199(2), 297-303.
 // GMRES solver (NGSolve BaseMatrix interface, accepts external preconditioner)
 // ============================================================================
 
-inline void ExportGMRESSolver(py::module& m) {
-  py::class_<GMRESSolverNGS<double>, shared_ptr<GMRESSolverNGS<double>>, BaseMatrix>
+inline void ExportGMRESSolver(py::module_& m) {
+  py::class_<GMRESSolverNGS<double>, BaseMatrix>
       (m, "GMRESSolverD")
-      .def_property_readonly("iterations", &GMRESSolverNGS<double>::GetIterations);
+      .def_prop_ro("iterations", &GMRESSolverNGS<double>::GetIterations);
 
-  py::class_<GMRESSolverNGS<Complex>, shared_ptr<GMRESSolverNGS<Complex>>, BaseMatrix>
+  py::class_<GMRESSolverNGS<Complex>, BaseMatrix>
       (m, "GMRESSolverC")
-      .def_property_readonly("iterations", &GMRESSolverNGS<Complex>::GetIterations);
+      .def_prop_ro("iterations", &GMRESSolverNGS<Complex>::GetIterations);
 
   m.def("GMRESSolver",
     [](shared_ptr<BaseMatrix> mat,
@@ -1763,7 +1774,8 @@ inline void ExportGMRESSolver(py::module& m) {
        bool printrates) -> shared_ptr<BaseMatrix>
     {
       auto freedofs = ExtractFreeDofs(freedofs_obj);
-      if (mat->IsComplex()) {
+      if (!mat) throw py::type_error("mat must be an NGSolve BaseMatrix");
+    if (mat->IsComplex()) {
         return make_shared<GMRESSolverNGS<Complex>>(
             mat, pre, freedofs, maxiter, tol, restart, printrates);
       } else {
@@ -1773,7 +1785,7 @@ inline void ExportGMRESSolver(py::module& m) {
     },
     py::arg("mat"),
     py::arg("pre"),
-    py::arg("freedofs") = py::none(),
+    py::arg("freedofs").none() = py::none(),
     py::arg("maxiter") = 500,
     py::arg("tol") = 1e-8,
     py::arg("restart") = 0,
@@ -1804,7 +1816,7 @@ printrates : bool
 }
 
 /// Register all Radia AMS Python bindings (type registration + factory functions)
-inline void ExportAMSBindings(py::module& m) {
+inline void ExportAMSBindings(py::module_& m) {
   ExportAMSSolverResult_impl(m);
   ExportAMSTyped<double>(m, "D");
   ExportAMSTyped<Complex>(m, "C");

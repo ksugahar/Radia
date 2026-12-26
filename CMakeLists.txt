@@ -951,7 +951,10 @@ target_include_directories(ams PRIVATE
 
 # pybind11 ABI fix (same rationale as _radia_pybind line ~575): force
 # ngsolve's bundled pybind11 headers ahead of system pybind11.
-target_include_directories(ams BEFORE PRIVATE ${NGSOLVE_BUNDLED_INC} ${NGSOLVE_COMPAT_INC})
+if(WIN32)
+    find_package(Python3 3.12 REQUIRED COMPONENTS Development.SABIModule)
+    target_link_libraries(ams PRIVATE Python3::SABIModule)
+endif()
 
 target_compile_definitions(ams PRIVATE
 	RADIA_AMS_USE_NGSOLVE_TASKMANAGER

@@ -4,7 +4,7 @@
 
 /**
  * @file python_module.cpp
- * @brief pybind11 module for Radia AMS NGSolve integration
+ * @brief nanobind module for Radia AMS NGSolve integration
  *
  * Built into the radia wheel as `radia/ams.pyd` via the
  * top-level Radia CMake target `add_ngsolve_python_module(ams ...)`.
@@ -14,16 +14,17 @@
  * on Windows; otherwise the .pyd will fail to load.)
  */
 
-#include <pybind11/pybind11.h>
-#include <pybind11/stl.h>
+#include <python_comp.hpp>
 #include "ams/ngsolve/ams_python_export.hpp"
 
-namespace py = pybind11;
+namespace py = nanobind;
 
-PYBIND11_MODULE(ams, m) {
-    // Import NGSolve modules so pybind11 knows about BaseMatrix, BilinearForm, etc.
-    py::module_::import("ngsolve.la");
-    py::module_::import("ngsolve.comp");
+NB_MODULE(ams, m) {
+    // Import NGSolve modules to register BaseMatrix, BilinearForm, etc.
+    py::module_::import_("ngsolve.la");
+    py::module_::import_("ngsolve.comp");
+
+    ngcore::NanobindModuleInit();
 
     m.doc() = "Radia AMS iterative solvers and preconditioners for NGSolve\n\n"
               "Provides real and complex HCurl AMS,\n"
