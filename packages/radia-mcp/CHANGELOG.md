@@ -9,6 +9,8 @@ crystallized as its own package.
 
 - Define ModelIR 1.2 mean-motion supports for elastic fields.
 
+- Refuse ModelIR materials that state both a temperature table of the stiffness and constant elastic data.
+
 - Define ModelIR 1.2 frictionless node-to-flat-facet mechanical contact.
 
 - State that soft inactive ModelIR regions have no thermal strain, and that no other condition acts on a face with an electrode film.
