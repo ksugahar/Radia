@@ -639,6 +639,10 @@ class "BoundaryConditionAPI"
     token boundary:tangentialConstraint (
         allowedTokens = ["free", "fixed"]
     )
+    token boundary:pairedSpringLaw (
+        allowedTokens = ["distributed_point_pairs"]
+        doc = "Longitudinal stiffness distributed over all pairs of points on the two support sets."
+    )
     double3 boundary:pairedSpringStiffness (
         customData = { string unit = "N/m" }
     )

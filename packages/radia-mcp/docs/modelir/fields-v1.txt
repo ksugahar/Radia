@@ -230,6 +230,7 @@ BoundaryConditionAPI.boundary:fanSlipFactor
 BoundaryConditionAPI.boundary:fanSpeedRPM
 BoundaryConditionAPI.boundary:normalDisplacement
 BoundaryConditionAPI.boundary:tangentialConstraint
+BoundaryConditionAPI.boundary:pairedSpringLaw
 BoundaryConditionAPI.boundary:pairedSpringStiffness
 BoundaryConditionAPI.boundary:pairedSpringDirection
 BoundaryConditionAPI.boundary:spatialValueTable

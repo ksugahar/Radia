@@ -27,6 +27,23 @@ def thermoelastic_heat_source(temperature, expansion, lame_lambda, shear_modulus
     return -temperature * expansion * (3 * lame_lambda + 2 * shear_modulus) * dilation_rate
 
 
+def _paired_spring(stage, boundary):
+    name = "boundary:pairedSpringLaw"
+    _token(boundary, name, ("distributed_point_pairs",))
+    if _value(boundary, "boundary:kind") != "paired_spring":
+        _fail(boundary, name, "requires boundary:kind paired_spring")
+    _require_fields(stage, boundary, "boundary:field", ("elastic",))
+    primary = _targets(boundary, "boundary:supports")
+    secondary = _targets(boundary, "boundary:pairedSupport")
+    if (not primary or not secondary or set(primary).intersection(secondary)
+            or any(not _prim(stage, path) for path in (*primary, *secondary))):
+        _fail(boundary, "boundary:pairedSupport", "requires nonempty disjoint existing support sets")
+    _token(boundary, "boundary:pairedSpringDirection", ("longitudinal",))
+    stiffness = _value(boundary, "boundary:pairedSpringStiffness")
+    if not _vector(stiffness) or stiffness[0] <= 0 or any(stiffness[1:]):
+        _fail(boundary, "boundary:pairedSpringStiffness", "requires (K, 0, 0) with finite K > 0")
+
+
 def _joint_load(stage, boundary):
     _require_fields(stage, boundary, "boundary:field", FORMULATIONS_BY_PHYSICS["elasticity"])
     primary = _targets(boundary, "boundary:supports")
@@ -158,6 +175,8 @@ def validate_solid_laws(stage):
         _structural_study_options(stage, study, fields, thermal_mass=version is None or version >= (1, 2, 0))
     for prim in prims:
         _initial_acceleration(stage, prim, studies)
+        if _value(prim, "boundary:pairedSpringLaw") is not None:
+            _paired_spring(stage, prim)
         if _value(prim, "boundary:kind") == "joint_load":
             _joint_load(stage, prim)
         else:

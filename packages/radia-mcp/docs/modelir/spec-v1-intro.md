@@ -1316,6 +1316,25 @@ inside porous regions. The number defines no wall heat law.
 `field:scalarQuantity`, `field:ambientScalarValue`
 and `field:turbulentSchmidtNumber` remain specific to passive scalars.
 
+## Distributed point-pair spring
+
+In ModelIR 1.2, set `boundary:pairedSpringLaw = distributed_point_pairs` on
+`paired_spring` for an elastic field. Let A be the union of `boundary:supports`
+and B the union of `boundary:pairedSupport`. Use undeformed areas |A| and |B|
+and area centroids c_A and c_B. The reader refuses overlapping supports or
+coincident centroids. The direction d = (c_B - c_A)/|c_B - c_A| stays fixed,
+including with geometric nonlinearity.
+
+Use `boundary:pairedSpringDirection = longitudinal` and
+`boundary:pairedSpringStiffness = (K, 0, 0)` with finite K > 0 in N/m. The
+stored energy is K/(2 |A| |B|) times the integral over A and B of
+[d · (u_B(y) - u_A(x))]², using undeformed points and area measures.
+There is no initial force. Both signs of elongation contribute, and K is
+independent of the centroid distance. For rigid translations t_A and t_B,
+the force on A along d is K d · (t_B - t_A), with opposite force on B.
+The reader refuses `global_xyz` with this law. Without the law token the
+reader refuses the spring or states its chosen law.
+
 ## Structural joint load and thermoelastic damping
 
 A `joint_load` uses `boundary:supports` for the primary supports and
