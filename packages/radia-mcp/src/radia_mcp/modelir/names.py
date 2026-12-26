@@ -6,6 +6,7 @@ from .registration import require_schema_registration
 _INTRODUCED_IN = {
     "boundary:remoteMeanQuadrature": (1, 2, 0),
     "study:inertiaDensityMeasure": (1, 2, 0),
+    "study:prescribedNodeInertia": (1, 2, 0),
     "study:hereditaryIntegration": (1, 2, 0),
     "study:bucklingLinearization": (1, 2, 0),
     "boundary:pairedSpringLaw": (1, 2, 0),

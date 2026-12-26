@@ -358,6 +358,7 @@ StudyAPI.study:stefanBoltzmannConstant
 StudyAPI.study:inertiaReliefAccelerations
 StudyAPI.study:hereditaryIntegration
 StudyAPI.study:inertiaDensityMeasure
+StudyAPI.study:prescribedNodeInertia
 StudyAPI.study:inertiaRelief
 StudyAPI.study:inertiaReliefBodies
 StudyAPI.study:defaultTemperature

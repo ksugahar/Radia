@@ -2868,6 +2868,20 @@ time integration scheme and `field:massQuadrature`. It is incompatible
 with `field:inertia = neglected`. Initial acceleration from equilibrium
 uses the same measure. Without the token, the reader states its choice.
 
+From ModelIR 1.2.0, a transient elastic study can set
+`study:prescribedNodeInertia` to `consistent` or `omitted`. With free
+displacement components \(f\) and prescribed components \(p\), both
+retain \(M_{ff}a_f\) in the free equations. The first also retains
+\(M_{fp}a_p\), while the second drops it. This choice applies at every
+solved time, including initial acceleration found from equilibrium.
+It is a discrete convention that depends on the mesh and mass integration.
+Both choices give the same solution with a diagonal mass matrix or zero
+prescribed acceleration. The reader states its choice for velocity terms
+such as mass-proportional damping and for reactions at prescribed
+components. The reader also states its choice when the attribute is absent.
+At least one elastic field must allow inertia when the field settings
+are known.
+
 Load definitions independently specify whether traction or
 pressure follows deformation. When stated, `field:stiffnessQuadrature`
 selects the points on the undeformed element for both S : δE and its

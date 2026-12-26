@@ -182,6 +182,41 @@ def test_inertia_density_record():
         validate_laws(round_trip(stage))
 
 
+PRESCRIBED_INERTIA = "study:prescribedNodeInertia"
+
+
+def test_prescribed_node_inertia_record():
+    stage, _, study, _ = solid_record()
+    study.GetAttribute("study:kind").Set("transient")
+    word = study.GetAttribute(PRESCRIBED_INERTIA)
+    for token in ("consistent", "omitted"):
+        word.Set(token)
+        validate_laws(round_trip(stage))
+    assert_version_gate(round_trip(stage), PRESCRIBED_INERTIA)
+    study.GetAttribute("study:kind").Clear()
+    validate_laws(round_trip(stage))
+
+
+@pytest.mark.parametrize(("attribute", "value", "message"), [
+    (PRESCRIBED_INERTIA, "other", PRESCRIBED_INERTIA),
+    ("study:kind", "stationary", "requires a transient study"),
+    ("study:kind", "frequency", "requires a transient study"),
+    ("study:kind", "eigenfrequency", "requires a transient study"),
+    ("field:inertia", "neglected", "requires inertia"),
+    ("field:formulation", "thermal", "requires an elastic field"),
+])
+def test_prescribed_node_inertia_refuses(attribute, value, message):
+    from radia_mcp.modelir.solid_laws import validate_solid_laws
+
+    stage, field, study, _ = solid_record()
+    study.GetAttribute("study:kind").Set("transient")
+    study.GetAttribute(PRESCRIBED_INERTIA).Set("consistent")
+    prim = field if attribute.startswith("field:") else study
+    prim.GetAttribute(attribute).Set(value)
+    with pytest.raises(ValueError, match=message):
+        validate_solid_laws(round_trip(stage))
+
+
 def test_uniform_volume_change():
     deformation = np.diag([1.2, 1.1, .8])
     volume_ratio = np.linalg.det(deformation)

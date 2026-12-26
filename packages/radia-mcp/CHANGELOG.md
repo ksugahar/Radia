@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Define how ModelIR 1.2 transient elastic studies record the mass contribution of prescribed node accelerations.
+
 - Define ModelIR 1.2 mean-motion supports for elastic fields.
 
 - Refuse ModelIR materials that state both a temperature table of the stiffness and constant elastic data.
