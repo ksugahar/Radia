@@ -2186,10 +2186,12 @@ From ModelIR 1.2.0, `coupling:sourceTimeEvaluation = step_end | step_mean`
 applies to instantaneous `joule_heating` from an electric-current field
 to a thermal field solved in the same transient study. Other studies may
 use either field. With `step_end`,
-evaluate the heat sigma |grad V|^2 once from the source field at t_n.
-At a switch use the left limit. With `step_mean`, integrate the heat
-exactly over the step and divide by the step length. Average the square
-of the potential gradient, rather than squaring its average. Treat kinks,
+evaluate the heat grad V · σ grad V once from the source field at t_n,
+including for tensor conductivity σ. At a switch use the left limit.
+With `step_mean`, at each instant take V from the stationary conduction
+solution with the driving values at that instant. Integrate the heat
+of that field over the step and divide by the step length. Do not
+interpolate the field between the step ends. Treat kinks,
 switches, periodic repetitions and extrapolation of driving time functions
 as for `study:sourceTimeEvaluation`. The coupled heat rule is independent
 of spatial integration by `coupling:heatQuadrature` and of time evaluation
