@@ -441,6 +441,24 @@
       "pytest_node": "tests/test_hdiv_gpu_images_tet_device.py::test_field_of_the_cpu_state_matches_cpu[half_ball-1-2-images6]",
       "criterion": "FIELD_REL",
       "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-fp32-hex-bdm1",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.Solve",
+      "cpu_oracle": "radia.Solve",
+      "pytest_node": "tests/test_hdiv_gpu_images_device.py::test_fp32_hex_matches_cpu_m_and_b[distorted-1--x-linear]",
+      "criterion": "linear M <= 1e-4, B <= 1e-5 relative",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-fp32-hex-nonlinear",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivNonlinear.Solve",
+      "cpu_oracle": "radia.Solve",
+      "pytest_node": "tests/test_hdiv_gpu_images_device.py::test_fp32_hex_matches_cpu_m_and_b[cut-2--x-nonlinear]",
+      "criterion": "nonlinear M <= 1e-3, B <= 1e-5 relative",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
     }
   ]
 }

@@ -74,20 +74,6 @@ def _thinner_shear(x, y, z):
     return (x, y, 0.005*z)
 
 
-def _box_mesh(boxes):
-    """Boxes as separate HEX cells: a contact between them shares lattice nodes but no whole entity."""
-    from netgen.meshing import Element2D, Element3D, FaceDescriptor, Mesh, MeshPoint, Pnt
-    mesh = Mesh(dim=3)
-    face = mesh.Add(FaceDescriptor(surfnr=1, domin=1, domout=0, bc=1))
-    for lo, hi in boxes:
-        corners = [mesh.Add(MeshPoint(Pnt(*[(hi if bit else lo)[axis] for axis, bit in enumerate(bits)])))
-                   for bits in ((0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (0, 0, 1), (1, 0, 1), (1, 1, 1), (0, 1, 1))]
-        mesh.Add(Element3D(1, corners))
-        for quad in ((3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)):
-            mesh.Add(Element2D(face, [corners[k] for k in quad]))
-    return mesh
-
-
 def _renumbered_mesh(options):
     """The structured mesh with a fixed random point numbering, as a general mesher would number it."""
     import numpy as np
@@ -131,6 +117,7 @@ def meshes(tmp_path_factory):
         paths[name] = root / (name + ".vol")
         MakeStructured3DMesh(hexes=True, nx=2, ny=2, nz=1, mapping=mapping).ngmesh.Save(str(paths[name]))
     paths["contact"] = root / "contact.vol"
+    from .test_hdiv_gpu_images_device import _box_mesh
     _box_mesh((((0., 0., 0.), (2., 2., 2.)), ((2., 0., 0.), (3., 1., 1.)))).Save(str(paths["contact"]))
     return paths
 

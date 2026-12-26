@@ -1,4 +1,4 @@
-// Compressed charge Gram of a pure BDM2 HEX mesh on the device, on the leaf partition of the CPU route.
+// Compressed charge Gram of a pure HEX mesh on the device, on the leaf partition of the CPU route: BDM2, and BDM1 in FP32.
 // Dense leaves take the pair kernel shared with the CPU (rad_hdiv_hex_pair.h). Far leaves take two stages:
 // ACA+ on 1/r between the quadrature points of the hosts, images included, then projection on the
 // charges, QR and a one-sided Jacobi SVD. Coefficients never leave the device: ranks and flags do.
@@ -497,6 +497,7 @@ class HexTwoStageOracle {
     HostVector<double> nodes, centre, radius, maps, signs, ruleX[classes], ruleW[classes];
     HostVector<char> flat;
     bool elongated = false;                             // near pairs of flat hosts take the closed form
+    int order = 1;
     Buffer<double> deviceNodes, scale, deviceSigns, deviceRules, moments, closedTables, closedCentres, closedMaps;
     Buffer<int> deviceFirst, deviceExponents, devicePosition, invalid;
     Buffer<Pair> devicePairs;
@@ -550,7 +551,8 @@ class HexTwoStageOracle {
         pair.part[0] = pair.part[1] = hex_two_stage::Part{};
         const int whole = rad_hdiv::HexPairClass(ratio(pair.target, pair.source));
         if (whole >= rad_hdiv::HexPairFarClass) { put(whole, {-1, {0, 1, 2}, {0, 0, 0}, {0, 1, 2}, {0, 0, 0}}); return; }
-        const bool bothFlat = flat[pair.target] && flat[s];
+        // The CPU integrates a BDM1 pair that would be divided, or take the closed form, with another rule: the results would differ.
+        const bool undivided = order == 1, bothFlat = !undivided && flat[pair.target] && flat[s];
         const auto closed = [&] {
             pair.part[0] = pair.part[1] = hex_two_stage::Part{};
             pair.contact = {hex_two_stage::closedContact, {0, 1, 2}, {0, 0, 0}, {0, 1, 2}, {0, 0, 0}};
@@ -572,8 +574,12 @@ class HexTwoStageOracle {
                 store(a, pair.part[0]);
                 store(b, pair.part[1]);
                 put(separation, contact);
-            }, rad_hdiv::HexSplitMaxDeviceParts))
+            }, undivided ? 1 : rad_hdiv::HexSplitMaxDeviceParts)) {
+            if (undivided)
+                throw std::invalid_argument("BDM1 HEX with Precision='fp32' takes no elements or gaps beyond a length ratio of 5 and no contact over a part of a face (hosts "
+                    + std::to_string(pair.target) + " and " + std::to_string(s) + ", image " + std::to_string(pair.source/hosts) + "): use Precision='fp64' or order=2");
             throw std::invalid_argument("The device HEX pair kernel cannot divide a pair of curved or distorted hosts that is too thin, too close or not conforming: refine the long directions of the elements there, or line up the meshes on both sides");
+        }
     }
     hex_two_stage::Device device() const
     {
@@ -718,7 +724,7 @@ public:
     }
     static bool supports(const FlatBlock& b)
     {
-        return b.hex && b.hostTypes.empty() && std::any_of(b.expo.begin(), b.expo.end(), [](int e) { return e == 2; });
+        return b.hex && b.hostTypes.empty() && (b.fp32Pairs || std::any_of(b.expo.begin(), b.expo.end(), [](int e) { return e == 2; }));
     }
     HexTwoStageOracle(const FlatBlock& b, FlatAcaOptions o, FlatAcaPartition p) : block(b), options(o), partition(std::move(p))
     {
@@ -803,7 +809,6 @@ private:
     {
         const std::size_t n = block.charges(), cells = block.cellCount();
         HostVector<int> count, global;
-        int order = 1;
         HexPrepared::layout(block, first, count, global, order);
         hosts = int(first.size());
         images = int(block.images.size());

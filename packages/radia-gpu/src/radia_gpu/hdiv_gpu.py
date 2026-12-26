@@ -195,7 +195,8 @@ class PreparedHDivNonlinear:
 
     For the dense/ACA Gram route, ``Precision="fp32"`` selects FP32 products
     with FP64 accumulation for direct touching and near tetrahedral pairs.
-    The default is ``"fp64"``.
+    On a pure HEX mesh (order 1 or 2, ACA) it selects FP32 pair products and
+    FP32 matrix coefficients. The default is ``"fp64"``.
     """
 
     @classmethod
@@ -481,7 +482,9 @@ class PreparedHDivLinear:
     exact ``gram_compression="dense"``. RT0 is affine TET only. ``inv_chi`` is
     per solve, so one prepared operator serves several susceptibilities.
     ``Precision="fp32"`` selects FP32 products with FP64 accumulation for
-    direct touching and near tetrahedral pairs. The default is ``"fp64"``.
+    direct touching and near tetrahedral pairs. On a pure HEX mesh (order 1
+    or 2, ACA) it selects FP32 pair products and FP32 matrix coefficients.
+    The default is ``"fp64"``.
     """
 
     def __init__(self, mesh_path, *, backend, label_contract, mesh_check_receipt,
@@ -796,7 +799,7 @@ _ACA_COUNTERS = ("elements", "clusters", "dense_leaves", "lowrank_leaves", "admi
 # The explicit kernel expansion route of mixed meshes: far blocks from the Laplace kernel at Chebyshev nodes of their
 # clusters, recompressed by ACA. Its parameters have no preset; the order and tolerance are the caller's measured choice.
 _GRAM_EXPANSION = "hca"
-# Pure BDM2 HEX: the pair kernel shared with the CPU, far leaves by ACA on 1/r between quadrature points.
+# Pure HEX in BDM2, or in BDM1 with FP32: the pair kernel shared with the CPU, far leaves by ACA on 1/r between quadrature points.
 _TWO_STAGE_OPTIONAL_ROWS = tuple((name, "H2D") for name in (
     "far_points", "far_weights", "far_images", "far_rules", "host_dimensions", "leaf_exponents",
     "far_leaves", "far_leaf_hosts", "far_leaf_charges", "aca_factor_moves", "dense_spans", "closed_form_maps")) + (("aca_rank_status", "D2H"),)
@@ -804,7 +807,7 @@ _TWO_STAGE_OPTIONAL_ROWS = tuple((name, "H2D") for name in (
 
 def _two_stage_gram(arguments):
     return (arguments["family"] == _HEX and arguments["compression"] in ("dense", "aca")
-            and int(arguments["charge_exponents"].max()) == 2)
+            and (arguments.get("fp32_pairs", False) or int(arguments["charge_exponents"].max()) == 2))
 
 
 _HCA_COUNTERS = _ACA_COUNTERS + ("expansion_order", "kernel_rank_sum", "moment_coefficients", "moment_microseconds")
@@ -928,7 +931,7 @@ def _expected_hex_ledger(arguments):
         expected = {(name, "H2D"): size for name, size in (
             ("host_nodes", 648*hosts*images), ("image_signs", 8*images), ("quadrature", 1792), ("charge_first", 4*(hosts + 1)),
             ("charge_exponents", 12*charges), ("charge_positions", 4*charges), ("host_pairs", None), ("matrix_tiles", None),
-            ("charge_map_invalid_flag", 4), ("charge_basis", 6480), ("resident_plan", None))}
+            ("charge_map_invalid_flag", 4), ("charge_basis", 8*sum(arguments[name].shape[0]**2 for name in ("cell_exponents", "face_exponents"))), ("resident_plan", None))}
         expected.update((("charge_" + name, "H2D"), arguments[name].nbytes) for name in _CHARGE_TABLE_KEYS
                         if not name.endswith("exponents"))
         expected.update({(name, "D2H"): 4 for name in ("energy_flag", "dense_flag", "charge_map_flag")})
@@ -1415,8 +1418,8 @@ def _prepare_device_components(path, order, native, *, aca, compression=_GRAM_CO
     if precision == "fp32":
         has_tets = family in ("affine-tet", "curved-tet") or (
             family == "mixed" and any(element.type == ng.TET for element in mesh.Elements()))
-        if not (has_tets and compression in ("dense", "aca") or family == _HEX and order == 2 and compression == "aca"):
-            raise ValueError("FP32 requires tetrahedral touching/near blocks in a dense or ACA Gram, or a BDM2 HEX ACA Gram")
+        if not (has_tets and compression in ("dense", "aca") or family == _HEX and compression == "aca"):
+            raise ValueError("FP32 requires tetrahedral touching/near blocks in a dense or ACA Gram, or a pure HEX ACA Gram")
     image_terms = None if images is None else images.checked_terms(mesh, order, family)
     periodic = () if images is None else images.periodic
     if q2_deformation is not None and (family != _HEX or curve_order != 2):

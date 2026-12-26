@@ -239,10 +239,10 @@ __global__ void sparseMapApply(std::size_t rows,const std::size_t* offsets,const
     auto i=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;if(i>=rows)return;
     CompensatedDeviceSum result;for(auto k=offsets[i];k<offsets[i+1];++k)result.addProduct(values[k],x[indices[k]]);y[i]=result.get();
 }
-// In-place change of the charge basis of every host: 27 charges per cell, then 9 per face.
-__global__ void rawCharges(std::size_t cells,std::size_t hosts,const double* matrix,double* q){
+// In-place change of the charge basis of every host: perCell charges per cell, then perFace per face.
+__global__ void rawCharges(std::size_t cells,std::size_t hosts,int perCell,int perFace,const double* matrix,double* q){
     const auto h=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;if(h>=hosts)return;
-    const bool cell=h<cells;const int m=cell?27:9;double* x=q+(cell?27*h:27*cells+9*(h-cells));const double* A=cell?matrix:matrix+729;
+    const bool cell=h<cells;const int m=cell?perCell:perFace;double* x=q+(cell?perCell*h:perCell*cells+perFace*(h-cells));const double* A=cell?matrix:matrix+perCell*perCell;
     double in[27];for(int k=0;k<m;++k)in[k]=x[k];
     for(int a=0;a<m;++a){double sum=0.;for(int c=0;c<m;++c)sum+=A[a*m+c]*in[c];x[a]=sum;}
 }
@@ -501,11 +501,11 @@ public:
     cudaStream_t executionStream(){valid();return stream;}
     std::size_t fieldStateSize()const{return dofs;}
     // Device charges q = B x for a field evaluation; only the resident charge map acts.
-    // The map gives charges in another basis of each host: matrix = per cell 27x27, then per face 9x9, back to the powers of xi.
-    Buffer<double> rawBasis;std::size_t rawCells=0;
-    void setRawBasis(const HostVector<double>& matrix,std::size_t cells){rawBasis.upload(matrix);rawCells=cells;ownedBytes+=rawBasis.size*sizeof(double);}
+    // The map gives charges in another basis of each host: matrix = one for all cells, then one for all faces, back to the powers of xi.
+    Buffer<double> rawBasis;std::size_t rawCells=0;int rawPerCell=0,rawPerFace=0;
+    void setRawBasis(const HostVector<double>& matrix,std::size_t cells,std::size_t perCell,std::size_t perFace){rawBasis.upload(matrix);rawCells=cells;rawPerCell=int(perCell);rawPerFace=int(perFace);ownedBytes+=rawBasis.size*sizeof(double);}
     void chargeProducts(const double* x,double* q){valid();if(!dofs)throw std::invalid_argument("This resident has no charge map");chargeMap.apply(x,q,stream);
-        if(rawBasis.data){const auto hosts=rawCells+(n-27*rawCells)/9;rawCharges<<<unsigned((hosts+63)/64),64,0,stream>>>(rawCells,hosts,rawBasis.data,q);}check(cudaGetLastError());check(cudaStreamSynchronize(stream));}
+        if(rawBasis.data){const auto hosts=rawCells+(n-rawPerCell*rawCells)/rawPerFace;rawCharges<<<unsigned((hosts+63)/64),64,0,stream>>>(rawCells,hosts,rawPerCell,rawPerFace,rawBasis.data,q);}check(cudaGetLastError());check(cudaStreamSynchronize(stream));}
     // Internal device-to-device application for Krylov vectors. No host
     // vector transfer or synchronization; accepted uploaded state is untouched.
     void setChargeAction(std::shared_ptr<ResidentChargeAction> action){

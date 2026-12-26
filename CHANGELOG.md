@@ -6,6 +6,7 @@
 - Add the field gradient inside the iron for HEX, prism and mixed meshes. It raises on the surface of the iron and on a face where the charge density jumps by more than the tolerance of 1e-7.
 - Targets nearer to a charged face than about 1e-12 of the size of the element, or about 2e-15 of their distance from the origin, raise. The limit was about 1e-9.
 - Add `FieldGradient` to the prepared GPU solves, for HEX and mixed meshes in FP64.
+- Order 1 HEX meshes take `Precision="fp32"` on the GPU. Flat elements, gaps beyond a length ratio of 5 and contacts over a part of a face raise: use FP64 or order 2 there.
 - Fix the gradient of flat TET meshes on such faces: it raises instead of returning a value.
 
 ## 5.8.1

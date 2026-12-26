@@ -126,6 +126,31 @@ def _trapezoid(x, y, z):
     return (x*(1.0 + 8.0*y), y + 0.2*x, z*(1.0 + 30.0*y))
 
 
+def _box_mesh(boxes):
+    """Boxes as separate HEX cells: a contact between them shares lattice nodes but no whole entity."""
+    from netgen.meshing import Element2D, Element3D, FaceDescriptor, Mesh, MeshPoint, Pnt
+    mesh = Mesh(dim=3)
+    face = mesh.Add(FaceDescriptor(surfnr=1, domin=1, domout=0, bc=1))
+    for lo, hi in boxes:
+        corners = [mesh.Add(MeshPoint(Pnt(*[(hi if bit else lo)[axis] for axis, bit in enumerate(bits)])))
+                   for bits in ((0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (0, 0, 1), (1, 0, 1), (1, 1, 1), (0, 1, 1))]
+        mesh.Add(Element3D(1, corners))
+        for quad in ((3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)):
+            mesh.Add(Element2D(face, [corners[k] for k in quad]))
+    return mesh
+
+
+def _contact(path):
+    """Two boxes that touch over a part of one face: a contact that no whole entity describes."""
+    _box_mesh((((0.002, 0.002, -0.01), (0.022, 0.022, 0.01)), ((0.022, 0.002, -0.01), (0.032, 0.012, 0.0)))).Save(str(path))
+    return path
+
+
+def _bent(x, y, z):
+    """Parallelepipeds of unequal size, flat elements all the same."""
+    return (x + 2.0*x*x, y + 0.2*x, z)
+
+
 @pytest.fixture(scope="module")
 def cuda():
     from radia._gpu.gpu import _native
@@ -146,6 +171,9 @@ def meshes(tmp_path_factory):
         ring1=_sector(root/"ring1.vol", 1, 8, copies=8),
         ring2=_sector(root/"ring2.vol", 2, 8, copies=8),
         poles=_box(root/"poles.vol", (0.032, -0.006, 0.004), (0.048, 0.006, 0.010), (2, 1, 1)),
+        contact=_contact(root/"contact.vol"),
+        thin=_box(root/"thin.vol", (0.01, -0.01, 0.0), (0.03, 0.01, 0.0004), (2, 2, 1), _bent),
+        narrow=_box(root/"narrow.vol", (0.0001, -0.01, -0.005), (0.0201, 0.01, 0.005), (2, 2, 1), _bent),
         # Long enough that a dense ACA leaf holds host pairs beyond the direct candidate radius, which an image may still bring near.
         bar=_box(root/"bar.vol", (0.0, -0.01, -0.01), (0.32, 0.01, 0.01), (16, 1, 1)))
 
@@ -458,6 +486,72 @@ def test_nonlinear_solve_matches_cpu(meshes, request, prepared, cuda, name, orde
     assert field_relative <= FIELD_REL, (field_relative, FIELD_REL)
     gradient_relative = np.linalg.norm(gradient_gpu - gradient_cpu)/np.linalg.norm(gradient_cpu)
     assert gradient_relative <= MAPPED_REL, f"gradient relative={gradient_relative:.3e} limit={MAPPED_REL:.0e}"
+
+
+_FP32_CASES = [("distorted", 1, {}, False), ("cut", 1, dict(image="-x"), False),
+               ("cut", 2, dict(image="-x"), False), ("cut", 1, dict(image="+x"), False),
+               ("poles", 1, dict(image_cyclic=6), False), ("distorted", 1, dict(image="-x"), False),
+               ("distorted", 2, dict(image="-x"), False), ("thin", 2, dict(image="-x"), False),
+               ("bar", 1, dict(image="-x"), False), ("bar", 2, dict(image="-x"), False),
+               ("cut", 1, dict(image="-x"), True), ("cut", 2, dict(image="-x"), True), ("poles", 1, dict(image_cyclic=6), True)]
+
+
+@pytest.mark.parametrize("name,order,images,nonlinear", _FP32_CASES,
+                         ids=["-".join((name, str(order), *map(str, images.values()), "nonlinear" if nonlinear else "linear"))
+                              for name, order, images, nonlinear in _FP32_CASES])
+@pytest.mark.filterwarnings("ignore:.*closer than 1/[0-9]+ of their size:RuntimeWarning")
+@pytest.mark.gpu_device
+def test_fp32_hex_matches_cpu_m_and_b(meshes, request, prepared, name, order, images, nonlinear):
+    """Guards: Precision="fp32" on pure HEX meshes, BDM1 and BDM2, against the FP64 CPU solve: mean M and B.
+
+    Assumes: ACA Gram; "bar" is long enough for low-rank leaves; "thin" takes the closed form of BDM2.
+    """
+    import json
+    path = meshes[name]
+    material = dict(bh_table=_BH, nl_tol=REFERENCE_NL_TOL) if nonlinear else dict(mu_r=500.0)
+    applied = np.array([0.0, 0.0, 1e5])
+    cpu, x_cpu = _cpu_solve(path, order, **material, **images)
+    b_cpu = np.asarray(radia.Field(cpu, "h", _PROBES, algorithm="direct"), dtype=float) + applied
+    options = dict(backend="gpu", order=order, Precision="fp32", **_RECEIPT, **images)
+    context = (prepared.PreparedHDivNonlinear.FromBHTable(path, _BH, **options) if nonlinear
+               else prepared.PreparedHDivLinear(path, gram_compression="aca", **options))
+    with context as device:
+        solved = (device.Solve(applied, tolerance=1e-8, linear_tolerance=1e-8, preconditioner="patch") if nonlinear
+                  else device.Solve(applied, INV_CHI, tolerance=1e-10, max_iterations=4000))
+        b_gpu = np.asarray(device.Field(solved["x"], _PROBES, algorithm="direct")["field"]) + applied
+        own_field = np.asarray(device.Field(x_cpu, _PROBES, algorithm="direct")["field"])
+        assembly = device.GetStatistics()["assembly"]
+    expected_mean = np.asarray(cpu["M_avg_reduced" if images else "M_avg"], dtype=float)   # not the mean map of the device, which both states would share
+    own = np.linalg.norm(own_field + applied - b_cpu)/np.linalg.norm(b_cpu - applied)
+    assert own <= FIELD_REL, (own, FIELD_REL)
+    pairs, counters = assembly["pair_precision_counts"], assembly["hmatrix"]
+    assert pairs["fp32_pairs"] > 0 and counters["tiled"] == 1, (pairs, counters)
+    if name == "thin":
+        assert pairs["fp64_pairs"] > 0, pairs   # the closed form stays in FP64
+    if name == "bar":
+        assert counters["lowrank_leaves"] > 0, counters
+    comparisons = []
+    for quantity, actual, reference, limit in (
+            ("nonlinear_M" if nonlinear else "linear_M", solved["mean_magnetization"], expected_mean, 1e-3 if nonlinear else 1e-4),
+            ("B", b_gpu, b_cpu, 1e-5)):
+        relative = float(np.linalg.norm(actual - reference)/np.linalg.norm(reference))
+        comparisons.append({"quantity": quantity, "relative": relative, "limit": limit})
+    request.node.user_properties.append(("agreement_comparisons", json.dumps(comparisons)))
+    assert all(row["relative"] <= row["limit"] for row in comparisons), f"{name} order={order} {images} {comparisons}"
+
+
+@pytest.mark.parametrize("name,images,text", [
+    ("thin", {}, r"hosts (\d+) and \1, image 0"),               # a flat element by itself
+    ("narrow", dict(image="-x"), r"hosts \d+ and \d+, image 1"),   # only the gap to the image
+    ("contact", {}, r"hosts (\d+) and (?!\1,)\d+, image 0")], ids=["thin", "narrow", "contact"])
+@pytest.mark.filterwarnings("ignore:.*closer than 1/[0-9]+ of their size:RuntimeWarning")
+@pytest.mark.gpu_device
+def test_fp32_bdm1_refuses_flat_elements_narrow_gaps_and_partial_contacts(meshes, prepared, name, images, text):
+    """Guards: BDM1 FP32 raises where the device rule and the CPU rule of BDM1 differ, instead of returning another field."""
+    with pytest.raises(ValueError, match="length ratio of 5.*" + text):
+        with prepared.PreparedHDivLinear(meshes[name], backend="gpu", order=1, Precision="fp32", gram_compression="aca",
+                                         **images, **_RECEIPT):
+            pass
 
 
 @pytest.mark.parametrize("masks,signs,angles,text", [

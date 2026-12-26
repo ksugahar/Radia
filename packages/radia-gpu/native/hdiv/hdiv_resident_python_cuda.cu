@@ -205,10 +205,10 @@ public:
     bool tiled()const{return resident->tileCoefficientBytes()!=0;}
     std::size_t coefficientBytes()const{return tiled()?resident->tileCoefficientBytes():resident->packedCoefficientBytes();}
     // B and B^T are generated on the device from NGSolve tables; no CSR crosses.
-    // Change of the charge basis of a pure order 2 HEX mesh: entry (a, c) for cells, then for faces. Every host lists the same exponents.
+    // Change of the charge basis of a pure HEX mesh: entry (a, c) for cells, then for faces. Every host lists the same exponents.
     static radia_hmatrix_cuda::HostVector<double> recentring(const FlatInput& flat,const ChargeMapInput& charges,double shift){
         const std::size_t cm=charges.cellMonomials,fm=charges.faceMonomials,first=charges.cellClass.size()*cm;
-        if(cm!=27||fm!=9||flat.host.size()!=first+charges.faceClass.size()*fm)throw std::invalid_argument("The HEX pair Gram needs 27 charges per cell and 9 per face");
+        if(!(cm==27&&fm==9||cm==8&&fm==4)||flat.host.size()!=first+charges.faceClass.size()*fm)throw std::invalid_argument("The HEX pair Gram needs 27 charges per cell and 9 per face, or 8 and 4");
         for(std::size_t i=0;i<flat.host.size();++i){const std::size_t from=i<first?i%cm:first+(i-first)%fm;
             for(int c=0;c<3;++c)if(flat.expo[3*i+c]!=flat.expo[3*from+c])throw std::invalid_argument("HEX charges must list the same exponents on every host");}
         radia_hmatrix_cuda::HostVector<double> m(cm*cm+fm*fm,0.);
@@ -247,7 +247,7 @@ public:
                 else builder.build(flat,charges,B,BT);});
         if constexpr(std::is_same_v<Oracle,radia_hmatrix_cuda::HexTwoStageOracle>){
             const auto raw=recentring(flat,charges,-.5);
-            resident->setRawBasis(raw,charges.cellClass.size());
+            resident->setRawBasis(raw,charges.cellClass.size(),charges.cellMonomials,charges.faceMonomials);
             oracle.record("charge_basis","H2D",raw.size()*sizeof(double));
         }
         resident->materializeDeferred(plan,oracle);
@@ -399,7 +399,7 @@ std::size_t materialEnergyDiagnostic(const radia_hmatrix_cuda::HostVector<double
     double out[2];check(cudaMemcpy(out,result.data,2*sizeof(double),cudaMemcpyDeviceToHost));sum=out[0];maximum=out[1];return blocks;
 }
 namespace {
-// Entries of the order 2 HEX Gram in the powers of xi, from one dense leaf of the production kernel.
+// Entries of the two-stage HEX Gram in the powers of xi, from one dense leaf of the production kernel.
 radia_hmatrix_cuda::HostVector<double> pairKernelEntries(const FlatInput& input,const radia_hmatrix_cuda::FlatBlock& block,
     const radia_hmatrix_cuda::HostVector<std::size_t>& rows,const radia_hmatrix_cuda::HostVector<std::size_t>& cols){
     using namespace radia_hmatrix_cuda;
@@ -896,7 +896,7 @@ std::shared_ptr<DeviceOperator> createFlat(const FlatInput& input,const ChargeMa
             result->record.counters.push_back({"moment_coefficients",s.momentCoefficients});result->record.counters.push_back({"moment_microseconds",s.momentMicroseconds});}
         return result;
         };
-        // Pure BDM2 HEX: the pair kernel shared with the CPU and the two-stage far leaves.
+        // Pure HEX in BDM2, or in BDM1 with FP32: the pair kernel shared with the CPU and the two-stage far leaves.
         if(input.compression=="aca"&&radia_hmatrix_cuda::HexTwoStageOracle::supports(block)){
             radia_hmatrix_cuda::HexTwoStageOracle oracle(block,options,std::move(shared));
             auto result=materialize(oracle);
@@ -906,7 +906,7 @@ std::shared_ptr<DeviceOperator> createFlat(const FlatInput& input,const ChargeMa
             return result;
         }
         if(block.fp32Pairs&&block.hex&&block.hostTypes.empty())
-            throw std::invalid_argument("FP32 on a pure HEX mesh requires BDM2 charges");
+            throw std::invalid_argument("FP32 on a pure HEX mesh requires gram_compression 'aca' or 'dense'");
         radia_hmatrix_cuda::FlatAcaOracle oracle(block,options,std::move(shared));
         return materialize(oracle);
     }
