@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <complex>
 #include <limits>
 #include <map>
 #include <stdexcept>
@@ -266,55 +265,6 @@ double CanonicalPoissonEntry(std::size_t row, std::size_t column) {
     return 0.0;
 }
 
-void AddMonomialDerivative(DynamicsJet6& jet, std::size_t output,
-                           const std::array<std::size_t, 6>& powers,
-                           double coefficient, unsigned maximum_order) {
-    std::size_t degree = 0;
-    double derivative = coefficient;
-    for (std::size_t power : powers) {
-        degree += power;
-        derivative *= SmallFactorial(power);
-    }
-    if (degree == 0 || degree > maximum_order || coefficient == 0.0)
-        return;
-    const auto matches = [&](const std::array<std::size_t, 3>& inputs,
-                             std::size_t count) {
-        std::array<std::size_t, 6> actual{};
-        for (std::size_t index = 0; index < count; ++index)
-            ++actual[inputs[index]];
-        return actual == powers;
-    };
-    if (degree == 1) {
-        for (std::size_t i = 0; i < 6; ++i)
-            if (powers[i] == 1) jet.a_per_m(output, i) += derivative;
-        return;
-    }
-    if (degree == 2) {
-        for (std::size_t i = 0; i < 6; ++i)
-            for (std::size_t j = 0; j < 6; ++j)
-                if (matches({i, j, 0}, 2))
-                    jet.f2_per_m(output, i, j) += derivative;
-        return;
-    }
-    for (std::size_t i = 0; i < 6; ++i)
-        for (std::size_t j = 0; j < 6; ++j)
-            for (std::size_t k = 0; k < 6; ++k)
-                if (matches({i, j, k}, 3))
-                    jet.f3_per_m(output, i, j, k) += derivative;
-}
-
-double Binomial(std::size_t order, std::size_t selected) {
-    static constexpr double values[6][6] = {
-        {1.0, 0.0, 0.0, 0.0, 0.0, 0.0},
-        {1.0, 1.0, 0.0, 0.0, 0.0, 0.0},
-        {1.0, 2.0, 1.0, 0.0, 0.0, 0.0},
-        {1.0, 3.0, 3.0, 1.0, 0.0, 0.0},
-        {1.0, 4.0, 6.0, 4.0, 1.0, 0.0},
-        {1.0, 5.0, 10.0, 10.0, 5.0, 1.0},
-    };
-    return values[order][selected];
-}
-
 void ValidateJet(const DynamicsJet6& jet, unsigned maximum_order,
                  double symmetry_tolerance) {
     RequireFinite(jet.a_per_m, "A");
@@ -424,82 +374,6 @@ TaylorMap6 IntegrateConstantJet(const DynamicsJet6& jet, double length_m,
         throw std::invalid_argument("maximum_order must be 1, 2, or 3");
     ValidateJet(jet, maximum_order, 1.0e-12);
     return IntegrateConstantJetUnchecked(jet, length_m, maximum_order);
-}
-
-DynamicsJet6 BuildParaxialMagneticDynamicsJet(
-        const TransverseMagneticMultipoleExpansion& expansion,
-        double magnetic_rigidity_t_m, double charge_sign,
-        unsigned maximum_order) {
-    if (expansion.order > 4)
-        throw std::invalid_argument("multipole order must not exceed four");
-    if (maximum_order < 1 || maximum_order > 3)
-        throw std::invalid_argument("maximum_order must be 1, 2, or 3");
-    if (!std::isfinite(magnetic_rigidity_t_m) ||
-        magnetic_rigidity_t_m == 0.0)
-        throw std::invalid_argument(
-            "magnetic_rigidity_t_m must be finite and nonzero");
-    if (!std::isfinite(charge_sign))
-        throw std::invalid_argument("charge_sign must be finite");
-    for (double coefficient : expansion.normal_t_per_m_power)
-        if (!std::isfinite(coefficient))
-            throw std::invalid_argument(
-                "normal multipole coefficients must be finite");
-    for (double coefficient : expansion.skew_t_per_m_power)
-        if (!std::isfinite(coefficient))
-            throw std::invalid_argument(
-                "skew multipole coefficients must be finite");
-
-    DynamicsJet6 jet;
-    const double curvature = charge_sign *
-        expansion.normal_t_per_m_power[0] / magnetic_rigidity_t_m;
-    jet.a_per_m(0, 1) = 1.0;
-    jet.a_per_m(1, 0) = -curvature * curvature;
-    jet.a_per_m(1, 5) = curvature;
-    jet.a_per_m(2, 3) = 1.0;
-    jet.a_per_m(4, 0) = curvature;
-
-    // x' = px/(1+delta), y' = py/(1+delta), through cubic order.
-    AddMonomialDerivative(jet, 0, {0, 1, 0, 0, 0, 1}, -1.0,
-                          maximum_order);
-    AddMonomialDerivative(jet, 0, {0, 1, 0, 0, 0, 2}, 1.0,
-                          maximum_order);
-    AddMonomialDerivative(jet, 2, {0, 0, 0, 1, 0, 1}, -1.0,
-                          maximum_order);
-    AddMonomialDerivative(jet, 2, {0, 0, 0, 1, 0, 2}, 1.0,
-                          maximum_order);
-
-    const std::complex<double> imaginary(0.0, 1.0);
-    const unsigned field_order = std::min(expansion.order, maximum_order);
-    for (unsigned order = 1; order <= field_order; ++order) {
-        const std::complex<double> multipole(
-            expansion.normal_t_per_m_power[order],
-            expansion.skew_t_per_m_power[order]);
-        for (unsigned y_power = 0; y_power <= order; ++y_power) {
-            const std::complex<double> polynomial =
-                multipole * Binomial(order, y_power) *
-                std::pow(imaginary, static_cast<int>(y_power));
-            for (unsigned delta_power = 0;
-                 delta_power + order <= maximum_order; ++delta_power) {
-                std::array<std::size_t, 6> powers{};
-                powers[0] = order - y_power;
-                powers[2] = y_power;
-                powers[5] = delta_power;
-                const double chromatic = delta_power % 2 == 0 ? 1.0 : -1.0;
-                AddMonomialDerivative(
-                    jet, 1, powers,
-                    -charge_sign * chromatic * polynomial.real() /
-                        magnetic_rigidity_t_m,
-                    maximum_order);
-                AddMonomialDerivative(
-                    jet, 3, powers,
-                    charge_sign * chromatic * polynomial.imag() /
-                        magnetic_rigidity_t_m,
-                    maximum_order);
-            }
-        }
-    }
-    ValidateJet(jet, maximum_order, 1.0e-12);
-    return jet;
 }
 
 HamiltonianJet6 BuildCanonicalBodyHamiltonianJet(

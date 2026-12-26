@@ -16,8 +16,6 @@ value source of truth; finite differences are used only by regression tests.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from itertools import permutations
-from math import factorial
 
 import numpy as np
 
@@ -438,150 +436,6 @@ def BuildPlanarOrbitCubicMultipoleResponseMatrix(
     return np.ascontiguousarray(rows)
 
 
-def _add_monomial(value, tangent, output, powers, coefficient, coefficient_tangent):
-    degree = int(sum(powers))
-    derivative = float(coefficient)
-    for power in powers:
-        derivative *= factorial(int(power))
-    derivative_tangent = np.asarray(coefficient_tangent, dtype=float).copy()
-    for power in powers:
-        derivative_tangent *= factorial(int(power))
-    inputs = []
-    for coordinate, power in enumerate(powers):
-        inputs.extend([coordinate] * int(power))
-    if degree == 1:
-        value[output, inputs[0]] += derivative
-        tangent[:, output, inputs[0]] += derivative_tangent
-    elif degree in (2, 3):
-        for ordered in set(permutations(inputs)):
-            value[(output,) + ordered] += derivative
-            tangent[(slice(None), output) + ordered] += derivative_tangent
-
-
-def _paraxial_taylor_jet(
-    coefficients,
-    magnetic_rigidity,
-    curvature_sign,
-    *,
-    maximum_order,
-):
-    maximum_order = int(maximum_order)
-    if maximum_order not in (2, 3):
-        raise ValueError("maximum_order must be two or three")
-    parameter_count = 1 + 2 * maximum_order
-    coefficients = _finite_array(
-        coefficients,
-        shape=(parameter_count,),
-        name="segment multipoles",
-    )
-    rigidity = float(magnetic_rigidity)
-    curvature_sign = float(curvature_sign)
-    if (
-        not np.isfinite(rigidity)
-        or rigidity == 0.0
-        or not np.isfinite(curvature_sign)
-    ):
-        raise ValueError("rigidity and the charge sign must be finite")
-
-    A = np.zeros((6, 6), dtype=float)
-    F2 = np.zeros((6, 6, 6), dtype=float)
-    F3 = np.zeros((6, 6, 6, 6), dtype=float)
-    dA = np.zeros((parameter_count, 6, 6), dtype=float)
-    dF2 = np.zeros((parameter_count, 6, 6, 6), dtype=float)
-    dF3 = np.zeros((parameter_count, 6, 6, 6, 6), dtype=float)
-
-    normal_dipole = coefficients[0]
-    curvature = curvature_sign * normal_dipole / rigidity
-    dcurvature = np.zeros(parameter_count)
-    dcurvature[0] = curvature_sign / rigidity
-    A[0, 1] = 1.0
-    A[1, 0] = -curvature * curvature
-    dA[:, 1, 0] = -2.0 * curvature * dcurvature
-    A[1, 5] = curvature
-    dA[:, 1, 5] = dcurvature
-    A[2, 3] = 1.0
-    A[4, 0] = curvature
-    dA[:, 4, 0] = dcurvature
-
-    zero_tangent = np.zeros(parameter_count)
-    _add_monomial(F2, dF2, 0, (0, 1, 0, 0, 0, 1), -1.0, zero_tangent)
-    _add_monomial(F2, dF2, 2, (0, 0, 0, 1, 0, 1), -1.0, zero_tangent)
-    if maximum_order >= 3:
-        _add_monomial(F3, dF3, 0, (0, 1, 0, 0, 0, 2), 1.0, zero_tangent)
-        _add_monomial(F3, dF3, 2, (0, 0, 0, 1, 0, 2), 1.0, zero_tangent)
-
-    for order in range(1, maximum_order + 1):
-        normal_parameter = 2 * order - 1
-        skew_parameter = 2 * order
-        multipole = complex(
-            coefficients[normal_parameter], coefficients[skew_parameter]
-        )
-        multipole_tangent = np.zeros(parameter_count, dtype=complex)
-        multipole_tangent[normal_parameter] = 1.0
-        multipole_tangent[skew_parameter] = 1.0j
-        for y_power in range(order + 1):
-            polynomial_scale = (
-                factorial(order)
-                / (factorial(y_power) * factorial(order - y_power))
-                * (1.0j**y_power)
-            )
-            polynomial = multipole * polynomial_scale
-            polynomial_tangent = multipole_tangent * polynomial_scale
-            for delta_power in range(maximum_order - order + 1):
-                powers = [0] * 6
-                powers[0] = order - y_power
-                powers[2] = y_power
-                powers[5] = delta_power
-                chromatic = 1.0 if delta_power % 2 == 0 else -1.0
-                # The charge sign that maps B_y to h also maps every
-                # harmonic to its focusing strength.
-                horizontal_scale = -curvature_sign * chromatic / rigidity
-                vertical_scale = curvature_sign * chromatic / rigidity
-                degree = sum(powers)
-                if degree == 1:
-                    target_value, target_tangent = A, dA
-                elif degree == 2:
-                    target_value, target_tangent = F2, dF2
-                else:
-                    target_value, target_tangent = F3, dF3
-                _add_monomial(
-                    target_value,
-                    target_tangent,
-                    1,
-                    tuple(powers),
-                    horizontal_scale * polynomial.real,
-                    horizontal_scale * polynomial_tangent.real,
-                )
-                _add_monomial(
-                    target_value,
-                    target_tangent,
-                    3,
-                    tuple(powers),
-                    vertical_scale * polynomial.imag,
-                    vertical_scale * polynomial_tangent.imag,
-                )
-    return A, F2, F3, dA, dF2, dF3
-
-
-def _paraxial_second_order_jet(coefficients, magnetic_rigidity, curvature_sign):
-    A, F2, _, dA, dF2, _ = _paraxial_taylor_jet(
-        coefficients,
-        magnetic_rigidity,
-        curvature_sign,
-        maximum_order=2,
-    )
-    return A, F2, dA, dF2
-
-
-def _paraxial_third_order_jet(coefficients, magnetic_rigidity, curvature_sign):
-    return _paraxial_taylor_jet(
-        coefficients,
-        magnetic_rigidity,
-        curvature_sign,
-        maximum_order=3,
-    )
-
-
 def _second_order_rhs(A, F2, dA, dF2, R, T, dR, dT):
     R_dot = _cached_einsum("ia,aj->ij", A, R, optimize=True)
     T_dot = _cached_einsum("ia,ajk->ijk", A, T, optimize=True) + _cached_einsum(
@@ -598,60 +452,6 @@ def _second_order_rhs(A, F2, dA, dF2, R, T, dR, dT):
         + _cached_einsum("iab,aj,pbk->pijk", F2, R, dR, optimize=True)
     )
     return R_dot, T_dot, dR_dot, dT_dot
-
-
-def _second_order_rk4_step(A, F2, dA, dF2, length):
-    parameter_count = dA.shape[0]
-    state = (
-        np.eye(6),
-        np.zeros((6, 6, 6)),
-        np.zeros((parameter_count, 6, 6)),
-        np.zeros((parameter_count, 6, 6, 6)),
-    )
-
-    def rhs(value):
-        return _second_order_rhs(A, F2, dA, dF2, *value)
-
-    def shifted(value, derivative, scale):
-        return tuple(item + scale * rate for item, rate in zip(value, derivative))
-
-    k1 = rhs(state)
-    k2 = rhs(shifted(state, k1, 0.5 * length))
-    k3 = rhs(shifted(state, k2, 0.5 * length))
-    k4 = rhs(shifted(state, k3, length))
-    return tuple(
-        item + length * (first + 2.0 * second + 2.0 * third + fourth) / 6.0
-        for item, first, second, third, fourth in zip(state, k1, k2, k3, k4)
-    )
-
-
-def _compose_second_order(outer, inner):
-    Ro, To, dRo, dTo = outer
-    Ri, Ti, dRi, dTi = inner
-    R = Ro @ Ri
-    T = _cached_einsum("ia,ajk->ijk", Ro, Ti, optimize=True) + _cached_einsum(
-        "iab,aj,bk->ijk", To, Ri, Ri, optimize=True
-    )
-    dR = _cached_einsum("pia,aj->pij", dRo, Ri, optimize=True) + _cached_einsum(
-        "ia,paj->pij", Ro, dRi, optimize=True
-    )
-    dT = (
-        _cached_einsum("pia,ajk->pijk", dRo, Ti, optimize=True)
-        + _cached_einsum("ia,pajk->pijk", Ro, dTi, optimize=True)
-        + _cached_einsum("piab,aj,bk->pijk", dTo, Ri, Ri, optimize=True)
-        + _cached_einsum("iab,paj,bk->pijk", To, dRi, Ri, optimize=True)
-        + _cached_einsum("iab,aj,pbk->pijk", To, Ri, dRi, optimize=True)
-    )
-    return R, T, dR, dT
-
-
-def _identity_second_order(parameter_count):
-    return (
-        np.eye(6),
-        np.zeros((6, 6, 6)),
-        np.zeros((int(parameter_count), 6, 6)),
-        np.zeros((int(parameter_count), 6, 6, 6)),
-    )
 
 
 def _cross_second_order(F2, R, T):
@@ -789,76 +589,21 @@ def SecondOrderTaylorMapFromMultipoles(
     maximum_step_m=1.0e-3,
     maximum_steps=1_000_000,
 ) -> SecondOrderTaylorMap:
-    """Propagate an AD-differentiated second-order canonical Taylor map."""
+    """Return the second-order truncation of the exact magnetic map."""
+    from .accelerator_lie_topopt import ThirdOrderLieMapFromMultipoles
+
     lengths = _finite_array(segment_lengths, name="segment_lengths").reshape(-1)
-    if lengths.size == 0 or np.any(lengths <= 0.0):
-        raise ValueError("segment_lengths must be non-empty and positive")
     coefficients = _unpack_multipoles(multipole_response, lengths.size)
-    step_limit = float(maximum_step_m)
-    step_cap = int(maximum_steps)
-    if not np.isfinite(step_limit) or step_limit <= 0.0 or step_cap < 1:
-        raise ValueError("Taylor integration limits must be positive")
-    parameter_count = coefficients.size
-    accumulated = _identity_second_order(parameter_count)
-    A_values = np.empty((lengths.size, 6, 6))
-    F2_values = np.empty((lengths.size, 6, 6, 6))
-    total_steps = 0
-    for segment, length in enumerate(lengths):
-        local_coefficients = coefficients[:, segment]
-        A, F2, dA, dF2 = _paraxial_second_order_jet(
-            local_coefficients, magnetic_rigidity, curvature_sign
-        )
-        A_values[segment] = A
-        F2_values[segment] = F2
-        step_count = int(np.ceil(length / step_limit))
-        total_steps += step_count
-        if total_steps > step_cap:
-            raise ValueError("Taylor integration exceeds maximum_steps")
-        step = _second_order_rk4_step(A, F2, dA, dF2, length / step_count)
-        local = _identity_second_order(5)
-        for _ in range(step_count):
-            local = _compose_second_order(step, local)
-        embedded = _identity_second_order(parameter_count)
-        embedded = (
-            local[0],
-            local[1],
-            np.zeros_like(embedded[2]),
-            np.zeros_like(embedded[3]),
-        )
-        indexes = np.asarray(
-            [block * lengths.size + segment for block in range(5)], dtype=np.int64
-        )
-        embedded[2][indexes] = local[2]
-        embedded[3][indexes] = local[3]
-        accumulated = _compose_second_order(embedded, accumulated)
-
-    # The native C++ implementation remains the value source of truth.  The
-    # Python path above exists to propagate exact tangents through the same
-    # RK4/composition algebra and must agree before a result is exposed.
-    from .beam import PropagateVariationalMap
-
-    native = PropagateVariationalMap(
-        lengths,
-        A_values,
-        F2_values,
-        maximum_order=2,
-        maximum_step_m=step_limit,
-        maximum_steps=step_cap,
+    padded = np.pad(coefficients, ((0, 2), (0, 0))).reshape(-1)
+    transfer = ThirdOrderLieMapFromMultipoles(
+        padded, lengths, magnetic_rigidity, curvature_sign=curvature_sign,
+        maximum_step_m=maximum_step_m, maximum_steps=maximum_steps,
     )
-    native_R = np.asarray(native["R"], dtype=float)
-    native_T = np.asarray(native["T"], dtype=float)
-    if not np.allclose(
-        accumulated[0], native_R, rtol=2.0e-12, atol=2.0e-13
-    ) or not np.allclose(accumulated[1], native_T, rtol=3.0e-11, atol=3.0e-12):
-        raise RuntimeError(
-            "forward-AD Taylor propagation disagrees with the native value"
-        )
+    count = coefficients.size
     return SecondOrderTaylorMap(
-        R=native_R,
-        T=native_T,
-        R_jacobian=np.asarray(accumulated[2], dtype=float),
-        T_jacobian=np.asarray(accumulated[3], dtype=float),
-        multipole_components=SECOND_ORDER_MULTIPOLE_COMPONENTS,
+        transfer.R, transfer.T, transfer.R_jacobian[:count],
+        transfer.T_jacobian[:count], SECOND_ORDER_MULTIPOLE_COMPONENTS,
+        transfer.derivative_backend, transfer.value_backend,
     )
 
 
@@ -886,86 +631,18 @@ def ThirdOrderTaylorMapFromMultipoles(
     maximum_step_m=1.0e-3,
     maximum_steps=1_000_000,
 ) -> ThirdOrderTaylorMap:
-    """Propagate an AD-differentiated third-order canonical Taylor map."""
-    lengths = _finite_array(segment_lengths, name="segment_lengths").reshape(-1)
-    if lengths.size == 0 or np.any(lengths <= 0.0):
-        raise ValueError("segment_lengths must be non-empty and positive")
-    coefficients = _unpack_third_order_multipoles(multipole_response, lengths.size)
-    step_limit = float(maximum_step_m)
-    step_cap = int(maximum_steps)
-    if not np.isfinite(step_limit) or step_limit <= 0.0 or step_cap < 1:
-        raise ValueError("Taylor integration limits must be positive")
-    parameter_count = coefficients.size
-    accumulated = _identity_third_order(parameter_count)
-    A_values = np.empty((lengths.size, 6, 6))
-    F2_values = np.empty((lengths.size, 6, 6, 6))
-    F3_values = np.empty((lengths.size, 6, 6, 6, 6))
-    total_steps = 0
-    for segment, length in enumerate(lengths):
-        local_coefficients = coefficients[:, segment]
-        A, F2, F3, dA, dF2, dF3 = _paraxial_third_order_jet(
-            local_coefficients,
-            magnetic_rigidity,
-            curvature_sign,
-        )
-        A_values[segment] = A
-        F2_values[segment] = F2
-        F3_values[segment] = F3
-        step_count = int(np.ceil(length / step_limit))
-        total_steps += step_count
-        if total_steps > step_cap:
-            raise ValueError("Taylor integration exceeds maximum_steps")
-        step = _third_order_rk4_step(A, F2, F3, dA, dF2, dF3, length / step_count)
-        local = _identity_third_order(7)
-        for _ in range(step_count):
-            local = _compose_third_order(step, local)
-        embedded = _identity_third_order(parameter_count)
-        embedded = (
-            local[0],
-            local[1],
-            local[2],
-            np.zeros_like(embedded[3]),
-            np.zeros_like(embedded[4]),
-            np.zeros_like(embedded[5]),
-        )
-        indexes = np.asarray(
-            [block * lengths.size + segment for block in range(7)], dtype=np.int64
-        )
-        embedded[3][indexes] = local[3]
-        embedded[4][indexes] = local[4]
-        embedded[5][indexes] = local[5]
-        accumulated = _compose_third_order(embedded, accumulated)
+    """Return exact canonical Taylor tensors and their multipole tangents."""
+    from .accelerator_lie_topopt import ThirdOrderLieMapFromMultipoles
 
-    from .beam import PropagateVariationalMap
-
-    native = PropagateVariationalMap(
-        lengths,
-        A_values,
-        F2_values,
-        F3_values,
-        maximum_order=3,
-        maximum_step_m=step_limit,
-        maximum_steps=step_cap,
+    transfer = ThirdOrderLieMapFromMultipoles(
+        multipole_response, segment_lengths, magnetic_rigidity,
+        curvature_sign=curvature_sign, maximum_step_m=maximum_step_m,
+        maximum_steps=maximum_steps,
     )
-    native_R = np.asarray(native["R"], dtype=float)
-    native_T = np.asarray(native["T"], dtype=float)
-    native_U = np.asarray(native["U"], dtype=float)
-    if (
-        not np.allclose(accumulated[0], native_R, rtol=2.0e-12, atol=2.0e-13)
-        or not np.allclose(accumulated[1], native_T, rtol=3.0e-11, atol=3.0e-12)
-        or not np.allclose(accumulated[2], native_U, rtol=8.0e-10, atol=8.0e-11)
-    ):
-        raise RuntimeError(
-            "forward-AD cubic Taylor propagation disagrees with the native value"
-        )
     return ThirdOrderTaylorMap(
-        R=native_R,
-        T=native_T,
-        U=native_U,
-        R_jacobian=np.asarray(accumulated[3], dtype=float),
-        T_jacobian=np.asarray(accumulated[4], dtype=float),
-        U_jacobian=np.asarray(accumulated[5], dtype=float),
-        multipole_components=THIRD_ORDER_MULTIPOLE_COMPONENTS,
+        transfer.R, transfer.T, transfer.U, transfer.R_jacobian,
+        transfer.T_jacobian, transfer.U_jacobian, transfer.multipole_components,
+        transfer.derivative_backend, transfer.value_backend,
     )
 
 

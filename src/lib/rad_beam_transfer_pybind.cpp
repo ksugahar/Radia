@@ -763,9 +763,8 @@ six-dimensional R map without constructing a regular-grid field map.
         R"pbdoc(
 Fit a moving-frame transverse multipole expansion from an NGSolve field.
 
-The native adapter evaluates the solved GridFunction on an eight-angle ring
-plus its reference center, fits By+iBx through cubic order, builds the declared
-paraxial A/F2/F3 jet including chromatic 1/(1+delta) terms, and propagates the
-canonical R/T/U map with region-resolved nonlinear attribution.
+The adapter fits the transverse gradient field and longitudinal field on a
+25-point grid, then propagates exact canonical A/F2/F3 jets to obtain
+R/T/U with region-resolved nonlinear attribution. Canonical py includes Ay.
 )pbdoc");
 }

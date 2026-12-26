@@ -110,11 +110,8 @@ struct HamiltonianJet6 {
     double field_curvature_per_m = 0.0;
 };
 
-// Source-free transverse magnetic expansion in a right-handed moving frame:
-//   By + i Bx = sum_n (normal[n] + i skew[n]) (x + i y)^n.
-// Coefficient n has units T/m^n. The generated paraxial jet uses
-// (x, px/p0, y, py/p0, sigma, delta) and expands 1/(1+delta) through the
-// requested order, so quadrupole/sextupole chromatic terms are retained.
+// Midplane Taylor coefficients of By (normal) and Bx (skew) in the
+// right-handed moving frame. Coefficient n has units T/m^n.
 struct TransverseMagneticMultipoleExpansion {
     unsigned order = 0;
     std::array<double, 5> normal_t_per_m_power{};
@@ -190,13 +187,6 @@ TaylorMap6 IntegrateConstantJet(const DynamicsJet6& jet, double length_m,
 
 // ``charge_sign`` maps B_y to h = q*B_y/p and every harmonic to its
 // focusing term in the right-handed frame whose positive h bends toward -x.
-DynamicsJet6 BuildParaxialMagneticDynamicsJet(
-    const TransverseMagneticMultipoleExpansion& expansion,
-    double magnetic_rigidity_t_m, double charge_sign = 1.0,
-    unsigned maximum_order = 3);
-
-// Normal and skew entries are the Taylor coefficients in x at y=0
-// of local By and Bx, respectively, with zero skew dipole.
 HamiltonianJet6 BuildCanonicalBodyHamiltonianJet(
     const TransverseMagneticMultipoleExpansion& expansion,
     double magnetic_rigidity_t_m, double charge_sign = 1.0,

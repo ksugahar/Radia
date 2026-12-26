@@ -176,40 +176,6 @@ void TestRejectsNonsymmetricJet() {
         throw std::runtime_error("nonsymmetric F2 was not rejected");
 }
 
-void TestMultipoleExpansionBuildsChromaticDynamicsJet() {
-    TransverseMagneticMultipoleExpansion expansion;
-    expansion.order = 3;
-    expansion.normal_t_per_m_power = {0.0, 2.4, 5.0, -7.0};
-    expansion.skew_t_per_m_power = {0.0, -0.6, 1.5, 2.0};
-    const double rigidity = 3.0;
-    const auto jet = radia::beam::BuildParaxialMagneticDynamicsJet(
-        expansion, rigidity, 1.0, 3);
-
-    RequireClose(jet.a_per_m(1, 0), -0.8, 1.0e-15,
-                 "multipole normal quadrupole");
-    RequireClose(jet.a_per_m(1, 2), -0.2, 1.0e-15,
-                 "multipole skew quadrupole");
-    RequireClose(jet.a_per_m(3, 0), -0.2, 1.0e-15,
-                 "multipole skew vertical force");
-    RequireClose(jet.a_per_m(3, 2), 0.8, 1.0e-15,
-                 "multipole normal vertical force");
-    RequireClose(jet.f2_per_m(1, 0, 0), -10.0 / 3.0, 1.0e-15,
-                 "normal sextupole xx");
-    RequireClose(jet.f2_per_m(1, 0, 2), 1.0, 1.0e-15,
-                 "skew sextupole xy");
-    RequireClose(jet.f2_per_m(1, 0, 5), 0.8, 1.0e-15,
-                 "quadrupole chromatic term");
-    RequireClose(jet.f2_per_m(0, 1, 5), -1.0, 1.0e-15,
-                 "horizontal drift chromatic term");
-    RequireClose(jet.f3_per_m(1, 0, 0, 0), 14.0, 1.0e-14,
-                 "normal octupole xxx");
-    RequireClose(jet.f3_per_m(1, 0, 0, 5), 10.0 / 3.0, 1.0e-14,
-                 "sextupole chromatic term");
-    RequireClose(jet.f3_per_m(1, 0, 5, 5), -1.6, 1.0e-14,
-                 "quadrupole second chromatic term");
-    RequireClose(jet.f3_per_m(0, 1, 5, 5), 2.0, 1.0e-15,
-                 "drift second chromatic term");
-}
 
 double Poisson(std::size_t row, std::size_t column) {
     if (row == 0 && column == 1) return 1.0;
@@ -326,7 +292,6 @@ int main() {
         TestNonlinearAttribution();
         TestSingleRegionCascadeAcrossSubsteps();
         TestRejectsNonsymmetricJet();
-        TestMultipoleExpansionBuildsChromaticDynamicsJet();
         TestCanonicalHamiltonianJet();
         std::cout << "rad_beam_transfer: all tests passed\n";
         return 0;
