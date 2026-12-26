@@ -421,7 +421,7 @@ class "FieldAPI"
     token field:finiteStrainLaw (
         allowedTokens = ["green_lagrange_linear"]
     )
-    token field:stiffnessQuadrature (allowedTokens = ["four_point", "edge_midpoints"])
+    token field:stiffnessQuadrature (allowedTokens = ["four_point", "edge_midpoints", "fourteen_point"])
     token field:inertia (allowedTokens = ["neglected"])
     token field:massQuadrature (allowedTokens = ["four_point", "eleven_point", "five_point", "seven_point"])
     token field:edgeSpace (allowedTokens = ["second_order_serendipity"])

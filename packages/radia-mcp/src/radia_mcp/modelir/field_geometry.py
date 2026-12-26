@@ -199,7 +199,7 @@ def _validate_thermal_time_options(study):
 
 
 _RULES = {
-    "field:stiffnessQuadrature": ("four_point", "edge_midpoints"),
+    "field:stiffnessQuadrature": ("four_point", "edge_midpoints", "fourteen_point"),
     "field:massQuadrature": ("four_point", "eleven_point", "five_point", "seven_point"),
     "field:bodyForceQuadrature": ("four_point",),
     "field:boundaryMatrixQuadrature": ("edge_midpoints",),
@@ -238,6 +238,13 @@ def _validate_quadrature(field, study_kinds):
             plane = _value(model_space, "space:planeFormulation")
             if formulation in elastic and plane not in (None, "plane_stress"):
                 _fail(field, name, f"got plane formulation {plane!r}; expected plane_stress")
+            continue
+        if name == "field:stiffnessQuadrature" and rule == "fourteen_point":
+            if formulation not in (None, *FORMULATIONS_BY_PHYSICS["elasticity"]):
+                _fail(field, name, f"got formulation {formulation!r}; expected elastic")
+            space = _value(_model_space(field), "space:kind")
+            if space not in (None, "three_dimensional"):
+                _fail(field, name, f"got space {space!r}; expected three_dimensional")
             continue
         if name == "field:stiffnessQuadrature" and formulation in _CURRENT:
             space = _value(_model_space(field), "space:kind")

@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Define ModelIR 1.2 fourteen-point stiffness quadrature for elastic rectangular bricks.
+
 - Define ModelIR 1.2 edge-midpoint stiffness quadrature for plane-stress triangles.
 
 - Define ModelIR 1.2 volume quadrature for the second-order magnetic edge space.

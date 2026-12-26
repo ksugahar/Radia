@@ -63,6 +63,10 @@ from pxr import Sdf, Usd
      ('piezoelectric', 'planar', 'frequency'), "expected acoustic or elastic"),
     ("field:stiffnessQuadrature", "edge_midpoints", ("elastic", "planar", "stationary"),
      ("elastic", "axisymmetric", "stationary"), "axisymmetric.*expected planar"),
+    ("field:stiffnessQuadrature", "fourteen_point", ("elastic", "three_dimensional", "stationary"),
+     ("elastic", "planar", "stationary"), "planar.*expected three_dimensional"),
+    ("field:stiffnessQuadrature", "fourteen_point", ("elastic", None, "transient"),
+     ("piezoelectric", "three_dimensional", "transient"), "piezoelectric.*expected elastic"),
     ("field:bodyForceQuadrature", "four_point", ("elastic", None, None),
      ("elastic", None, None), "invalid.*expected.*four_point"),
     ("field:boundaryMatrixQuadrature", "edge_midpoints", ("magnetostatic", None, None),
@@ -417,3 +421,59 @@ def test_edge_volume_tapered_prism():
     fine = np.sum(np.einsum("i,j,k->ijk", weights, weights, weights) / 8
                   * (1 - r) * integrand(r, (1 - r) * s, z))
     assert abs(value - fine) > 1e-9
+
+
+
+def test_fourteen_point_brick_stiffness():
+    """Guards: Cube rule moments, stiffness accuracy, and rigid-mode count."""
+    from itertools import product
+    from math import sqrt
+
+    import numpy as np
+
+    sympy = pytest.importorskip("sympy")
+    axis = sqrt(19/30) * np.eye(3)
+    corners = np.array(list(product((-1, 1), repeat=3)))
+    points = np.concatenate((axis, -axis, sqrt(19/33) * corners))
+    weights = np.repeat([320/361, 121/361], [6, 8])
+    for degree in range(6):
+        for powers in product(range(degree + 1), repeat=3):
+            if sum(powers) == degree:
+                exact = prod(0 if p % 2 else 2/(p+1) for p in powers)
+                assert weights @ np.prod(points**powers, axis=1) == pytest.approx(exact, abs=1e-12)
+    assert weights @ points[:, 0]**6 != pytest.approx(8/7)
+
+    xyz = sympy.symbols("x y z")
+    # Serendipity basis on corners and on the midpoint of each edge.
+    shape = [prod(1 + s*t for s, t in zip(sign, xyz))
+             * (sum(s*t for s, t in zip(sign, xyz)) - 2) / 8
+             for sign in corners]
+    for axis_index in range(3):
+        fixed = [t for i, t in enumerate(xyz) if i != axis_index]
+        shape.extend((1 - xyz[axis_index]**2) * (1+a*fixed[0]) * (1+b*fixed[1]) / 4
+                     for a, b in product((-1, 1), repeat=2))
+    gradient = sympy.lambdify(xyz, sympy.Matrix(shape).jacobian(xyz), "numpy")
+    half_lengths = np.array([1., 1.5, 2.])
+    # Isotropic law with Lamé parameters lambda = mu = 1 and engineering shear.
+    material = np.diag([2., 2., 2., 1., 1., 1.])
+    material[:3, :3] += 1
+
+    def integrand(point):
+        physical = gradient(*point) / half_lengths
+        strain = np.zeros((6, 60))
+        for i in range(3):
+            strain[i, i::3] = physical[:, i]
+        for row, (i, j) in enumerate(combinations(range(3), 2), start=3):
+            strain[row, i::3] = physical[:, j]
+            strain[row, j::3] = physical[:, i]
+        return prod(half_lengths) * (strain.T @ material @ strain)
+
+    stiffness = sum(weight * integrand(point) for point, weight in zip(points, weights))
+    gauss = list(zip(*np.polynomial.legendre.leggauss(4)))
+    reference = sum(prod(weight) * integrand(point)
+                    for point, weight in (zip(*samples) for samples in product(gauss, repeat=3)))
+    assert not np.allclose(stiffness, reference)
+    np.testing.assert_allclose(stiffness, stiffness.T, atol=1e-12)
+    eigenvalues = np.linalg.eigvalsh(stiffness)
+    np.testing.assert_allclose(eigenvalues[:6], 0, atol=1e-10)
+    assert eigenvalues[6] > 1e-10, eigenvalues

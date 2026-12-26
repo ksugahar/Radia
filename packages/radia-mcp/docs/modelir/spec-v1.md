@@ -2136,8 +2136,8 @@ Here a = (5+3*sqrt(5))/20, b = (5-sqrt(5))/20,
 c = (1+sqrt(5/14))/4, d = 1/2-c,
 e = (6+sqrt(15))/21, f = (6-sqrt(15))/21.
 
-`field:stiffnessQuadrature = four_point` uses four tetrahedral points for terms with a gradient of both trial and
-test functions. It covers elastic strain-stress terms,
+`field:stiffnessQuadrature = four_point` uses four tetrahedral points for terms
+with a gradient of both trial and test functions. It covers elastic strain-stress terms,
 electrostatic grad v · ε grad φ, and the elastic, coupling, and permittivity
 terms of piezoelectricity. In a coupled pair the elastic field's rule
 covers elasticity and coupling, and the electric field's rule covers
@@ -2203,6 +2203,18 @@ exact stiffness on a straight triangle. On a curved triangle it is an
 approximation. The reader states its own rule for the thermal strain load
 and refuses temperature-dependent or anisotropic elasticity, plane strain,
 and axisymmetric elasticity with this quadrature.
+
+From ModelIR 1.2.0, `field:stiffnessQuadrature = fourteen_point` integrates
+the small-strain stiffness Bᵀ C B of three-dimensional elastic fields on
+20-node rectangular bricks with isotropic elasticity constant within each
+element. On the reference cube [-1,1]³, use six points at ±sqrt(19/30)
+along the coordinate axes with weight 320/361 each, and eight points at
+(±sqrt(19/33), ±sqrt(19/33), ±sqrt(19/33)) with weight 121/361 each.
+Multiply each weight by the Jacobian determinant. The rule integrates
+polynomials through total degree 5 exactly. The brick stiffness contains
+higher-degree terms, and this rule gives an approximation. The reader
+refuses other hexahedra, element shapes, and materials with this rule.
+The reader states its own rules for mass, thermal strain, and body loads.
 
 On an acoustic field, boundaryMatrixQuadrature covers absorbing and impedance
 terms containing p. surfaceQuadrature covers prescribed velocity or
@@ -3088,7 +3100,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `field:thickness` | double | m | Optional | — | — | Thickness |
 | `field:incrementalPermeabilityEvaluation` | token | — | Optional | — | `element_centroid` | Incremental permeability evaluation |
 | `field:finiteStrainLaw` | token | — | Optional | — | `green_lagrange_linear` | Finite strain law |
-| `field:stiffnessQuadrature` | token | — | Optional | — | `four_point`, `edge_midpoints` | Stiffness quadrature |
+| `field:stiffnessQuadrature` | token | — | Optional | — | `four_point`, `edge_midpoints`, `fourteen_point` | Stiffness quadrature |
 | `field:inertia` | token | — | Optional | — | `neglected` | Inertia |
 | `field:massQuadrature` | token | — | Optional | — | `four_point`, `eleven_point`, `five_point`, `seven_point` | Mass quadrature |
 | `field:edgeSpace` | token | — | Optional | — | `second_order_serendipity` | Edge space |
