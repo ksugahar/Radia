@@ -377,15 +377,19 @@ def test_affine_hdiv_cone_vertex_values_and_saturation():
         energy.sample(unit)
         np.testing.assert_allclose(energy.sites, np.broadcast_to((0., 0., 1.), energy.sites.shape), atol=1e-11)
         base = unit * 2.75
-        _, gradient = energy.evaluate(base, barrier=1e-2)
+        multiplier = np.broadcast_to((0., 0., 50.), energy.sites.shape)
+        stage = energy._stage(base, [None, multiplier], 100., 0.)
+        change = energy._change(unit)
+        _, gradient = energy.evaluate(base, stage)
+        np.testing.assert_allclose(stage[1].field[:, 2], 25., rtol=1e-9)
         energy.Assemble()
         direction = energy.mat.CreateRowVector()
         response = energy.mat.CreateColVector()
         direction.FV().NumPy()[:] = unit
         energy.mat.Mult(direction, response)
         delta = 1e-5
-        ep, fp = energy.evaluate(base + delta * unit, barrier=1e-2)
-        em, fm = energy.evaluate(base - delta * unit, barrier=1e-2)
+        ep, fp = energy.evaluate(base + delta * unit, stage, change, delta)
+        em, fm = energy.evaluate(base - delta * unit, stage, change, -delta)
         np.testing.assert_allclose((ep - em)/(2 * delta), gradient @ unit, rtol=2e-6)
         np.testing.assert_allclose((fp - fm)/(2 * delta), response.FV().NumPy(), rtol=5e-6, atol=1e-9)
         result = radia.Solve(mesh, order=1, bh_table=table, H_ext=ng.CF((0., 0., 33.)))

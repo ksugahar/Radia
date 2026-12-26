@@ -58,6 +58,41 @@ struct InverseMaterialLaw {
     }
 };
 
+// Response of a capped radial law to the shifted value v = M + multiplier/penalty:
+// the proximal point p of the law carries the field penalty*(|v| - p) along v.
+// `over` is |v| - limit, carried by the caller without cancellation. A null law
+// leaves the cap alone. Returns the field and energy at |v| (energy of p plus
+// field^2/(2 penalty)), with the secant and tangent of the response.
+RAD_HDIV_MATERIAL_HD inline MaterialPoint ProximalResponse(
+    const InverseMaterialLaw* law, double size, double over, double limit, double penalty)
+{
+    MaterialPoint top{0., 0., 0., 0.};
+    if (law) top = law->Evaluate(limit);
+    if (penalty * over >= top.field) {
+        const double field = penalty * over;
+        return {field, size > 0. ? field / size : penalty, penalty,
+                top.energy + field * field / (2. * penalty)};
+    }
+    if (!law) return top;
+    constexpr double epsilon = 2.220446049250313e-16;
+    double low = 0., high = size < limit ? size : limit, value = high;
+    for (int iteration = 0; iteration < 100; ++iteration) {
+        const MaterialPoint point = law->Evaluate(value);
+        const double error = value + point.field / penalty - size;
+        if (error <= 0.) low = value;
+        if (error >= 0.) high = value;
+        double trial = value - error / (1. + point.differential / penalty);
+        if (!(trial > low && trial < high)) trial = .5 * (low + high);
+        const double moved = trial > value ? trial - value : value - trial;
+        value = trial;
+        if (moved <= 2. * epsilon * limit) break;
+    }
+    const MaterialPoint point = law->Evaluate(value);
+    const double tangent = point.differential * penalty / (point.differential + penalty);
+    return {point.field, size > 0. ? point.field / size : tangent, tangent,
+            point.energy + point.field * point.field / (2. * penalty)};
+}
+
 }  // namespace radia::hdiv
 
 #undef RAD_HDIV_MATERIAL_HD

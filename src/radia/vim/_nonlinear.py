@@ -375,11 +375,14 @@ class _EnergyMaterialQuadrature:
         # Keep one grid-function evaluation per quadrature point. Extracting
         # nine components separately evaluates the same tensor nine times.
         self.tangent = self.tensor_samples.Reshape((3, 3))
+        # Part of the tangent that only holds |M| at the cap, set by a saturated solve.
+        self.cap_tangent = None
 
     def bilinear_integrator(self, form):
         return _rule_integrator(form, self.space)
 
-    def update(self, coefficients):
+    def update(self, coefficients, points=None):
+        """Evaluate the laws; with ``points`` (a mask) only there, the caller owning the rest."""
         self.m_field.vec.FV().NumPy()[:] = coefficients
         self.samples.Interpolate(self.m_field)
         values = self.samples.vec.FV().NumPy().reshape(3, self.npoints).T
@@ -395,6 +398,9 @@ class _EnergyMaterialQuadrature:
             local_secant = secant[start:stop]
             local_differential = differential[start:stop]
             regions = self.regions[start:stop]
+            if points is not None:
+                regions = np.where(points[start:stop], regions, -1)
+                energy[:] = local_secant[:] = local_differential[:] = 0.
             for i, law in enumerate(self.laws):
                 selected = regions == i
                 if not np.any(selected):

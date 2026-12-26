@@ -1437,6 +1437,8 @@ def _solve_static_material(mesh, fes, table, operator, ndof, h_ext, cg_tol, cg_m
                            nl_tol, *, m0, material_quadrature=None, **options):
     from ._hdiv_material_operator import _HDivConeEnergy, _solve_hdiv_cone
 
+    if material_quadrature is not None:
+        material_quadrature.cap_tangent = None
     mixed = isinstance(table, dict) and any(np.ndim(value) == 0 for value in table.values())
     if mixed:
         material = _HDivConeEnergy(fes, table, material_quadrature)
@@ -1449,14 +1451,16 @@ def _solve_static_material(mesh, fes, table, operator, ndof, h_ext, cg_tol, cg_m
         except _StaticConeActivation as activated:
             material, initial = activated.cone, activated.feasible
     state, iterations, stats = _solve_hdiv_cone(
-        material, operator, _geometry_mass_apply(operator, h_ext), h_ext,
+        material, operator, _geometry_mass_apply(operator, h_ext),
         cg_tol, cg_maxit, nl_tol, nl_maxit, initial=initial,
         tangent_reuse=options["tangent_reuse"], diagonal=options["inner_preconditioner"] == "jacobi")
-    if material_quadrature is not None:
-        # Retain the tangent of the same central-path problem for the adjoint.
-        _, force = material.evaluate(state, material.barrier)
-        if force is None:
-            raise RuntimeError("Lattice topology adjoint could not recover the cone tangent")
+    if material_quadrature is not None and material.accepted is not None:
+        # The adjoint differentiates the stationary problem, not the last penalty stage.
+        stage = [sites.stationary(1e8) for sites in material.accepted]
+        material.evaluate(state, stage)
+        samples = ng.GridFunction(material_quadrature.tensor_samples.space)
+        samples.vec.FV().NumPy().reshape(9, -1)[:, material.bounded] = stage[0].cap_tensor().reshape(-1, 9).T
+        material_quadrature.cap_tangent = samples.Reshape((3, 3))
     _capture_nonlinear_solve_stats(stats)
     return state, iterations
 
@@ -1817,6 +1821,6 @@ def _solve_nonlinear_energy_cpp(mesh, fes, bh_table, H, n_face, h_ext, cg_tol, c
     sites, caps, _ = cone._cone_sites()
     stats.update(nonlinear_constraint="closed-ball",
                  nonlinear_constraint_max_ratio=float(np.max(np.linalg.norm(sites, axis=1) / caps, initial=0.)),
-                 nonlinear_stationarity=float(relative_residual), nonlinear_complementarity=0.)
+                 nonlinear_stationarity=float(relative_residual), nonlinear_cap_excess=0.)
     _capture_nonlinear_solve_stats(stats)
     return m, total_nit

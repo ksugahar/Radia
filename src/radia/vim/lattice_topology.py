@@ -143,6 +143,15 @@ class _LatticeTopologyProblem:
         if not np.isfinite(residual) or residual > 1e-6 * np.linalg.norm(rhs):
             raise RuntimeError("Lattice topology linear solve failed its true residual bound")
 
+    def _material_matrix(self, tensor):
+        import ngsolve as ng
+
+        trial, test = self.space.TnT()
+        form = ng.BilinearForm(self.space)
+        form += self.material.bilinear_integrator(ng.InnerProduct(tensor * trial, test))
+        form.Assemble()
+        return form.mat
+
     def evaluate(self, occupied, target, previous_state=None, previous_adjoint=None, *, gradient=True):
         """Return the state, adjoint, probe fields, and active-cell density derivatives."""
         import ngsolve as ng
@@ -195,13 +204,7 @@ class _LatticeTopologyProblem:
             tangent = None
             inverse = self.affine_reluctivity
         else:
-            trial, test = self.space.TnT()
-            form = ng.BilinearForm(self.space)
-            form += self.material.bilinear_integrator(
-                ng.InnerProduct(self.material.tangent * trial, test),
-            )
-            form.Assemble()
-            tangent = form.mat
+            tangent = self._material_matrix(self.material.tangent)
             inverse = 1.0
         solved = _solve._h_solve_mass_riesz(
             self.gram, tangent, self.space.ndof, inverse, adjoint_load, tol, maxiter,
@@ -209,10 +212,47 @@ class _LatticeTopologyProblem:
         )
         adjoint = np.asarray(solved["m"], dtype=float)
         self._check_linear_residual(adjoint, adjoint_load, inverse)
+        adjoint_iterations = int(solved["iters"])
+        reaction = None
+        if affine is None and self.material.cap_tangent is not None:
+            # The cap admits no change of |M|, but a finite stiffness leaves one of its
+            # inverse. Remove it with conjugate gradients on that change, preconditioned
+            # by the tangent solve; ``reaction`` collects what the cap returns to the load.
+            cap = self._material_matrix(self.material.cap_tangent)
+            product = cap.CreateColVector()
+
+            def held(vector):
+                product.data = cap * ng.BaseVector(vector)
+                return restricted(product.FV().NumPy())
+
+            reaction, direction, source, previous = np.zeros_like(adjoint), 0., 0., np.inf
+            first, rounding = None, 1e-24 * abs(adjoint @ adjoint_load)
+            for _ in range(30):
+                residual = held(adjoint)
+                if not np.any(residual):
+                    break
+                solved = _solve._h_solve_mass_riesz(
+                    self.gram, tangent, self.space.ndof, inverse, residual, tol, maxiter)
+                correction = np.asarray(solved["m"], dtype=float)
+                self._check_linear_residual(correction, residual, inverse)
+                adjoint_iterations += int(solved["iters"])
+                # What the cap still holds back, in the norm of the tangent problem.
+                energy = float(residual @ correction)
+                first = energy if first is None else first
+                if energy <= max(1e-10 * first, rounding):
+                    break
+                direction = correction + energy / previous * direction
+                source = adjoint + energy / previous * source
+                previous = energy
+                step = energy / (direction @ held(direction))
+                adjoint = adjoint - step * direction
+                reaction += step * source
+            else:
+                raise RuntimeError("Lattice topology adjoint did not settle on the magnetization cap")
 
         self.timings.update(
             adjoint_s=perf_counter() - adjoint_started,
-            adjoint_iterations=int(solved["iters"]),
+            adjoint_iterations=adjoint_iterations,
         )
         sensitivity_started = perf_counter()
         # The material energy at density rho is rho * W(M / rho). At rho=1
@@ -223,12 +263,17 @@ class _LatticeTopologyProblem:
         else:
             field = ng.GridFunction(self.space)
             field.vec.FV().NumPy()[:] = adjoint
+            response = self.material.tangent * field
+            if reaction is not None:
+                total = ng.GridFunction(self.space)
+                total.vec.FV().NumPy()[:] = reaction
+                response = response + self.material.cap_tangent * total
             gradient = np.asarray(ng.Integrate(
-                ng.InnerProduct(field, self.material.tangent * self.material.m_field)
+                ng.InnerProduct(response, self.material.m_field)
                 * self.material.measure, self.mesh, element_wise=True,
             ))
         self.timings["sensitivity_s"] = perf_counter() - sensitivity_started
-        return induced, gradient[active], state, adjoint, forward_iterations, int(solved["iters"])
+        return induced, gradient[active], state, adjoint, forward_iterations, adjoint_iterations
 
 
 def _remove_lattice_cell(occupied, gradient):

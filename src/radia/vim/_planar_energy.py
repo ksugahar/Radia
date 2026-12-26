@@ -130,14 +130,144 @@ class _RegionalPlanarTangent:
         self.mat = self.coordinates.project_matrix(self.tangent.mat)
 
 
+def _weighted_square(weights, values):
+    return float(weights @ np.einsum("ij,ij->i", values, values))
+
+
+class _ProximalSites:
+    """Augmented-Lagrangian response of a radial law with |M| <= cap at a set of sites.
+
+    For the shifted value v = M + multiplier/penalty the response is the proximal
+    point p of the capped law, with the field penalty*(v - p) as the next multiplier.
+    M itself may leave the ball between stages. Without ``radial`` only the cap acts.
+    """
+
+    def __init__(self, sites, caps, weights, multiplier, penalty, margin, radial=None):
+        self.sites, self.weights, self.caps, self.radial = sites.copy(), weights, caps, radial
+        self.limit = caps * (1. - margin)
+        self.multiplier = np.zeros_like(sites) if multiplier is None else multiplier
+        self.penalty = penalty
+        self.start = self.sites + self.multiplier / penalty
+        size = np.linalg.norm(self.start, axis=1)
+        # Recomputing the distance from the cap out of rounded samples would
+        # multiply their error by the penalty, so carry it along the stage.
+        self.square = (size - self.limit) * (size + self.limit)
+        self.offset = np.zeros_like(self.sites)
+        self.yield_field = np.zeros_like(caps) if radial is None else radial(self.limit, slice(None))[0]
+
+    def shift(self, offset):
+        """Shifted value v at M = sites + offset, |v| and |v| - cap; notes the sites on the cap."""
+        shifted = self.start + offset
+        size = np.linalg.norm(shifted, axis=1)
+        over = (self.square + np.einsum("ij,ij->i", 2. * self.start + offset, offset)) / (size + self.limit)
+        self.capped = self.penalty * over >= self.yield_field
+        self.jump = np.zeros_like(self.capped)
+        return shifted, size, over
+
+    def evaluate(self, offset):
+        """Store the field at M = sites + offset; return its derivative and energy density."""
+        penalty, limit = self.penalty, self.limit
+        shifted, size, over = self.shift(offset)
+        capped = self.capped
+        field = penalty * over
+        slope = np.full_like(size, penalty)
+        density = np.zeros_like(size)
+        inside = np.flatnonzero(~capped)
+        if self.radial is None:
+            field[inside] = slope[inside] = 0.
+        else:
+            field[inside], slope[inside], density[inside], self.jump[inside] = self._interior(
+                size[inside], inside, np.linalg.norm((self.sites + offset)[inside], axis=1))
+            density[capped] = self.radial(limit[capped], capped)[2]
+        density += field * field / (2. * penalty)
+        across = np.divide(field, size, out=slope.copy(), where=size > 0.)
+        unit = np.divide(shifted, size[:, None], out=np.zeros_like(shifted), where=size[:, None] > 0.)
+        self.field = field[:, None] * unit
+        tensor = across[:, None, None] * np.eye(shifted.shape[1]) + (
+            (slope - across)[:, None, None] * unit[:, :, None] * unit[:, None, :])
+        return tensor, density
+
+    def _interior(self, size, points, guess):
+        """Solve p + H(p)/penalty = size for p below the cap, from |M| as the guess."""
+        limit, penalty = self.limit[points], self.penalty
+        low, high = np.zeros_like(size), np.minimum(size, limit)
+        value = np.minimum(guess, high)
+        active = np.arange(size.size)
+        for _ in range(100):
+            field, slope, _ = self.radial(value[active], points[active])
+            error = value[active] + field / penalty - size[active]
+            low[active] = np.where(error <= 0., value[active], low[active])
+            high[active] = np.where(error >= 0., value[active], high[active])
+            trial = value[active] - error / (1. + slope / penalty)
+            trial = np.where((trial > low[active]) & (trial < high[active]), trial, .5 * (low[active] + high[active]))
+            moved = np.abs(trial - value[active]) > 2. * np.finfo(float).eps * limit[active]
+            value[active] = trial
+            active = active[moved]
+            if not active.size:
+                break
+        field, slope, density = self.radial(value, points)
+        # A flat part of the magnetization curve is a jump of H; the proximal
+        # point stays on it and the shifted value alone fixes the field.
+        rounding = 64. * np.finfo(float).eps * limit * (1. + slope / penalty)
+        jump = np.isinf(slope) | (np.abs(value + field / penalty - size) > rounding)
+        with np.errstate(invalid="ignore"):
+            slope = np.where(jump, penalty, slope * penalty / (slope + penalty))
+        return np.where(jump, penalty * (size - value), field), slope, density, jump
+
+    def excess(self):
+        """RMS distance from the proximal point relative to the RMS of M, and the largest |M|/cap."""
+        gap = (self.field - self.multiplier) / self.penalty
+        size = np.linalg.norm(self.sites + self.offset, axis=1)
+        distance = np.sqrt(self.weights @ np.einsum("ij,ij->i", gap, gap))
+        scale = np.sqrt(self.weights @ size**2)
+        relative = distance / scale if scale > 0. else np.inf if distance > 0. else 0.
+        return float(relative), float((size / self.caps).max(initial=0.))
+
+    def at_law(self):
+        """The same M with the field H(M) of the law itself below the cap; the stage field elsewhere.
+
+        A steep law turns a small distance from the proximal point into a large field.
+        A (nearly) vertical part of the law leaves H open there and keeps the stage field.
+        """
+        state, field = self.sites + self.offset, self.field.copy()
+        inside = np.flatnonzero(~(self.capped | self.jump))
+        if self.radial is not None and inside.size:
+            size = np.linalg.norm(state[inside], axis=1)
+            law, slope, _ = self.radial(np.minimum(size, self.limit[inside]), inside)
+            secant = np.divide(law, size, out=np.zeros_like(size), where=size > 0.)
+            regular = slope <= 1e8
+            field[inside[regular]] = (secant[:, None] * state[inside])[regular]
+        # M + H/penalty has M as its proximal point; a small penalty keeps rounding of M out of the field.
+        return self._moved(state, field, 1e-6)
+
+    def stationary(self, penalty):
+        """The same field at the proximal point itself: the law's own tangent there, ``penalty`` on the cap."""
+        return self._moved(self.sites + self.offset + (self.multiplier - self.field) / self.penalty,
+                           self.field, penalty)
+
+    def _moved(self, sites, multiplier, penalty):
+        result = _ProximalSites(sites, self.caps, self.weights, multiplier, penalty, 0., self.radial)
+        result.limit = self.limit
+        size = np.linalg.norm(result.start, axis=1)
+        result.square = (size - result.limit) * (size + result.limit)
+        result.yield_field = self.yield_field
+        return result
+
+    def cap_tensor(self):
+        """Part of the derivative that only holds |M| at the cap: ``penalty`` along M there, else zero."""
+        shifted, size, _ = self.shift(self.offset)
+        unit = np.where(self.capped[:, None], shifted / np.where(size > 0., size, 1.)[:, None], 0.)
+        return self.penalty * unit[:, :, None] * unit[:, None, :]
+
+
 class _PlanarEnergy:
     """NGSolve quadrature assembly of the weak gradient and tangent."""
 
     def __init__(self, fes, table, *, vertex_constraints=True, coordinates=None):
         self.coordinates = coordinates
         self.rule = _material_rule_space(fes)
-        self.barrier = None
-        self.previous_rhs = None
+        self.multiplier = self.previous_rhs = self.accepted = None
+        self.penalty = 0.
         self.measure = ng.dx(intrules=self.rule.GetIntegrationRules())
         self.magnetization = ng.GridFunction(fes)
         self.samples = ng.GridFunction(ng.VectorValued(self.rule, dim=2))
@@ -193,41 +323,77 @@ class _PlanarEnergy:
             return self.samples.vec.FV().NumPy().reshape(2, -1).T, self.caps, self.weights
         return self.vertex_samples, self.vertices.caps, self.vertices.weights
 
-    def evaluate(self, coefficients, barrier=0., slack=None):
-        samples = self.sample(coefficients)
-        cone_sites, cone_caps, cone_weights = self._cone_sites()
-        unit = cone_sites / cone_caps[:, None]
-        if slack is None:
-            radius = np.linalg.norm(unit, axis=1)
-            slack = (1. - radius) * (1. + radius)
-        if np.any(~np.isfinite(slack) | (slack <= 0.)):
-            return np.inf, None
-        factor = (2. * barrier / slack) / cone_caps**2
-        cone_force = factor[:, None] * cone_sites
-        cone_tensor = factor[:, None, None] * (
-            np.eye(2) + (2. / slack)[:, None, None] * unit[:, :, None] * unit[:, None, :])
-        cone_density = -barrier * np.log(slack)
+    def _radial(self, amplitude, points):
+        """H(|M|), its derivative and the energy density of the rule-point laws."""
+        points = np.arange(self.caps.size)[points]
+        result = np.empty((3, points.size))
+        for region, law in self.materials:
+            selected = np.isin(points, region) if len(self.materials) > 1 else slice(None)
+            values = amplitude[selected]
+            force, tensor, density = law.evaluate(np.column_stack((values, np.zeros_like(values))))
+            result[:, selected] = force[:, 0], tensor[:, 0, 0], density
+        return result
+
+    def _stage(self, state, multiplier, penalty, margin):
+        """Sites of the material law and, on affine elements, of the vertex caps."""
+        samples = self.sample(state)
+        multiplier = multiplier or (None, None)
+        sites = [_ProximalSites(samples, self.caps, self.weights, multiplier[0], penalty, margin, self._radial)]
+        if self.vertices is not None:
+            sites.append(_ProximalSites(self.vertex_samples, self.vertices.caps, self.vertices.weights,
+                                        multiplier[1], penalty, margin))
+        return sites
+
+    def _change(self, direction):
+        samples = self.sample(direction)
+        return [samples.copy()] if self.vertices is None else [samples.copy(), self.vertex_samples.copy()]
+
+    def evaluate(self, coefficients, stage=None, change=None, fraction=0.):
+        """Material energy and weak field, of the plain law or of a proximal stage."""
         force = self.force.vec.FV().NumPy().reshape(2, -1).T
         tensor = self.tensor.vec.FV().NumPy().reshape(4, -1).T
-        energy = float(cone_weights @ cone_density)
-        for points, law in self.materials:
-            gradient, tangent, density = law.evaluate(samples[points])
-            force[points] = gradient
-            tensor[points] = tangent.reshape(-1, 4)
-            energy += self.weights[points] @ density
+        samples = self.sample(coefficients)
+        vertex_field, vertex_tensor = None, None
+        energy = 0.
+        if stage is None:
+            for points, law in self.materials:
+                gradient, tangent, density = law.evaluate(samples[points])
+                force[points] = gradient
+                tensor[points] = tangent.reshape(-1, 4)
+                energy += float(self.weights[points] @ density)
+            if self.vertices is not None:
+                vertex_field = np.zeros_like(self.vertex_samples)
+                vertex_tensor = np.zeros((*vertex_field.shape, 2))
+        else:
+            responses = self._respond(stage, change, fraction)
+            energy = sum(float(sites.weights @ density) for sites, (_, density) in zip(stage, responses))
+            force[:] = stage[0].field
+            tensor[:] = responses[0][0].reshape(-1, 4)
+            if self.vertices is not None:
+                vertex_field, vertex_tensor = stage[1].field, responses[1][0]
         if self.vertices is None:
-            force += cone_force
-            tensor += cone_tensor.reshape(-1, 4)
             self.load.Assemble()
             weak = self.load.vec.FV().NumPy().copy()
         else:
-            weak = self.vertices.force(force, cone_force, tensor.reshape(-1, 2, 2), cone_tensor)
+            weak = self.vertices.force(force, vertex_field, tensor.reshape(-1, 2, 2), vertex_tensor)
         if self.coordinates is not None:
             weak = self.coordinates.restrict @ weak
         return energy, weak
 
+    @staticmethod
+    def _respond(stage, change, fraction):
+        return [sites.evaluate(sites.offset if change is None else sites.offset + fraction * step)
+                for sites, step in zip(stage, change or stage)]
+
     def solve(self, body, rhs, tol, maxit, initial=None, *, tangent_reuse=True, input_jump=True, on_step=None):
-        """Follow the cone central path and certify stationarity and complementarity."""
+        """Minimize the capped material energy with proximal (augmented Lagrangian) Newton stages.
+
+        Each stage is a smooth convex problem without a feasibility limit on the
+        Newton step. Its field becomes the next multiplier and the penalty grows.
+        The result satisfies stationarity, also with H(M) of the law itself, M equals its
+        proximal point and H its value at M, to ``tol``, and |M| stays within the cap at every site. The method of multipliers and its
+        proximal form: Hestenes (1969), Rockafellar (1976), see references.bib.
+        """
         from ._solve import _energy_armijo_line_search, _refresh_energy_tangent
 
         if not (np.isfinite(tol) and tol > 0 and maxit > 0):
@@ -236,97 +402,66 @@ class _PlanarEnergy:
         if state.shape != (body.ndof,) or not np.isfinite(state).all():
             raise ValueError("Planar initial magnetization must match the HDiv space and be finite")
         scale = np.linalg.norm(rhs)
-        body.last_solve_timings["tangent_factorizations"] = 0
+        timings = body.last_solve_timings
+        timings["tangent_factorizations"] = 0
         if scale == 0.:
             state.fill(0.)
-            self.barrier = 0.
-            self.previous_rhs = rhs.copy()
+            self.multiplier, self.penalty, self.previous_rhs, self.accepted = None, 0., rhs.copy(), None
             self.evaluate(state)
-            body.last_solve_timings["tangent_assemblies"] = 0
-            body.last_solve_timings["stationarity"] = 0.
-            body.last_solve_timings["complementarity"] = 0.
+            timings.update(tangent_assemblies=0, stationarity=0., cap_excess=0.)
             return state, 0, 0.
-        # Reuse the final barrier while the right-hand side stays in its
-        # neighborhood. A larger load change can shift the active cones.
-        warm = (not input_jump and self.previous_rhs is not None
-                and np.linalg.norm(rhs - self.previous_rhs) <= 1e-3 * scale)
-        near_bound = False
-        if initial is not None:
-            self.sample(state)
-            sites, caps, _ = self._cone_sites()
-            site_ratio = float(np.max(np.linalg.norm(sites, axis=1) / caps))
-            near_bound = site_ratio >= 0.98
-            if warm and site_ratio >= 1.:
-                state *= (1. - np.sqrt(np.finfo(float).eps)) / site_ratio
-            elif not warm and near_bound:
-                interior = 0.98 if input_jump else 0.999
-                state *= min(1., interior / site_ratio)
-        measure = self.weights.sum()
-        representative_field = np.sqrt(max(float(rhs @ body._mass_riesz(rhs)), 0.) / measure)
-        energy_density = float(self.weights @ self.caps) * representative_field / measure
-        if not np.isfinite(energy_density) or energy_density <= 0.:
-            raise RuntimeError("Planar cone Newton needs a finite positive energy scale")
-        target = 0.25 * tol * energy_density
-        barrier = max(target, 0.01 * energy_density)
-        if warm:
-            barrier = max(target, self.barrier)
-        elif not input_jump:
-            barrier = max(target, 0.001 * energy_density) if near_bound else target
+        multiplier, penalty = None, 1.
+        if initial is not None and not input_jump and self.multiplier is not None:
+            # Follow a changing load from the field of the previous solution.
+            near = np.linalg.norm(rhs - self.previous_rhs) <= 1e-3 * scale
+            multiplier, penalty = self.multiplier, self.penalty if near else min(self.penalty, 1e3)
         iteration = assemblies = 0
+        balance, updates = 1e-2, 0
         demag = body.apply_demag(state)
-        # Carry the dimensionless slack along the Newton path. Recomputing it
-        # from rounded samples near the cap amplifies their error in the force.
-        self.sample(state)
-        sites, caps, _ = self._cone_sites()
-        unit = sites / caps[:, None]
-        norm = np.linalg.norm(unit, axis=1)
-        slack = (1. - norm) * (1. + norm)
         armijo = 1e-4
-        for _ in range(maxit):
-            previous = None
-            refresh = True
-            energy, force = self.evaluate(state, barrier, slack)
-            limit = max(tol, 0.1 * tol * barrier / target)
+        while True:
+            previous, refresh = None, True
+            stage = self._stage(state, multiplier, penalty, .25 * tol)
+            energy, force = self.evaluate(state, stage)
             while True:
                 residual = rhs - demag - force
                 relative = np.linalg.norm(residual) / scale
-                if relative <= limit and barrier == target:
+                excess, ratio = np.max([sites.excess() for sites in stage], axis=0)
+                # Early stages only prepare the multiplier. It converges when
+                # their balance tightens from stage to stage.
+                final = excess <= tol
+                limit = tol if final else max(tol, balance)
+                if relative <= limit and final:
                     demag = body.apply_demag(state)
                     residual = rhs - demag - force
                     relative = np.linalg.norm(residual) / scale
                 if not np.isfinite(relative):
-                    raise RuntimeError("Planar cone Newton produced a nonfinite residual")
+                    raise RuntimeError("Capped material Newton produced a nonfinite residual")
                 if relative <= limit:
                     break
                 if iteration >= maxit:
-                    raise RuntimeError(f"Planar cone Newton exhausted {maxit} steps (residual {relative:.3g})")
-                rebuild = refresh or _refresh_energy_tangent(tangent_reuse, previous, relative)
+                    raise RuntimeError(f"Capped material Newton exhausted {maxit} steps "
+                                       f"(residual {relative:.3g}, cap excess {excess:.3g})")
+                # The response is smooth only while the same sites stay on the cap.
+                rebuild = (refresh or _refresh_energy_tangent(tangent_reuse, previous, relative)
+                           or any(not np.array_equal(sites.capped, held) for sites, held in zip(stage, capped)))
                 if rebuild:
+                    capped = [sites.capped for sites in stage]
                     self.mass.Assemble()
                     assemblies += 1
                 direction, change_demag = body._solve_mass_preconditioned_tangent(
                     self.mass.mat if rebuild else None, residual)
-
-                self.sample(direction)
-                delta_sites, _, _ = self._cone_sites()
-                delta_unit = delta_sites / caps[:, None]
-                linear_slack = -2. * np.einsum("ij,ij->i", unit, delta_unit)
-                quadratic_slack = -np.einsum("ij,ij->i", delta_unit, delta_unit)
+                change = self._change(direction)
                 decrement = float(direction @ residual)
 
                 def trial_energy(trial, fraction):
-                    nonlocal trial_force, trial_slack, trial_relative
-                    trial_slack = slack + fraction * (linear_slack + fraction * quadratic_slack)
-                    value, trial_force = self.evaluate(trial, barrier, trial_slack)
-                    if trial_force is None:
-                        return np.inf, np.inf, False
-                    remaining = rhs - demag - fraction * change_demag - trial_force
-                    norm = np.linalg.norm(remaining)
+                    nonlocal trial_force, trial_relative
+                    value, trial_force = self.evaluate(trial, stage, change, fraction)
+                    norm = np.linalg.norm(rhs - demag - fraction * change_demag - trial_force)
                     trial_relative = norm / scale
-                    resolved = decrement * fraction > np.finfo(float).eps * abs(energy)
                     if norm <= tol * scale:
                         return value, value, True
-                    if not resolved:
+                    if decrement * fraction <= np.finfo(float).eps * abs(energy):
                         # Below one rounding unit of the material energy, use
                         # sufficient residual decrease with the same forcing.
                         if norm <= (1. - armijo * fraction) * relative * scale:
@@ -334,40 +469,51 @@ class _PlanarEnergy:
                         return np.inf, np.inf, False
                     return value, value, False
 
-                trial_force = trial_slack = None
-                trial_relative = np.inf
+                trial_force, trial_relative = None, np.inf
                 step, trial_value, backtracks = _energy_armijo_line_search(
                     state, direction, decrement, energy,
                     float(direction @ (demag - rhs)), float(direction @ change_demag),
                     trial_energy, armijo=armijo, with_step=True)
                 if step is None:
                     if rebuild:
-                        raise RuntimeError(f"Planar cone Newton line search stalled (residual {relative:.3g})")
-                    energy, force = self.evaluate(state, barrier, slack)
+                        raise RuntimeError(f"Capped material Newton line search stalled (residual {relative:.3g})")
+                    energy, force = self.evaluate(state, stage)
                     refresh = True
                     continue
                 if on_step is not None:
                     total_energy = energy + .5 * float(state @ demag) - float(state @ rhs)
                     on_step(relative, total_energy, step, backtracks, trial_relative <= tol)
                 energy, force = trial_value, trial_force
-                previous = relative
-                refresh = False
-                slack = trial_slack
-                unit += step * delta_unit
+                previous, refresh = relative, False
+                for sites, delta in zip(stage, change):
+                    sites.offset += step * delta
                 state += step * direction
                 demag += step * change_demag
                 iteration += 1
-            if barrier == target:
-                self.barrier = barrier
-                self.previous_rhs = rhs.copy()
-                body.last_solve_timings["tangent_assemblies"] = assemblies
-                complementarity = barrier / energy_density
-                body.last_solve_timings["stationarity"] = relative
-                body.last_solve_timings["complementarity"] = complementarity
-                return state, iteration, max(relative, complementarity)
-            sites, caps, _ = self._cone_sites()
-            # A converged stage deep in the interior can go straight to the
-            # requested barrier. Near the boundary retain the full path.
-            comfortably_interior = np.all(np.einsum("ij,ij->i", sites, sites) <= (0.5 * caps)**2)
-            barrier = target if comfortably_interior else max(target, 0.15 * barrier)
-        raise RuntimeError("Planar cone Newton exhausted its path-following limit")
+            multiplier = [sites.field for sites in stage]
+            # Every site has to respect the cap. The multiplier of a few corner sites can move
+            # slowly, and the magnetization still changes until they are inside. Below the cap
+            # the stage field has to be that of the law at M itself, point by point and in the
+            # assembled equation.
+            mismatch = np.inf
+            if final and ratio <= 1.:
+                laws = [sites.at_law() for sites in stage]
+                difference = sum(_weighted_square(law.weights, law.multiplier - held)
+                                 for law, held in zip(laws, multiplier))
+                square = sum(_weighted_square(sites.weights, sites.field) for sites in stage)
+                mismatch = np.sqrt(difference / square) if square > 0. else 0.
+                if mismatch <= tol:
+                    _, force = self.evaluate(state, laws)
+                    mismatch = max(mismatch, np.linalg.norm(rhs - demag - force) / scale)
+            if mismatch <= tol:
+                self.multiplier, self.penalty, self.previous_rhs = multiplier, penalty, rhs.copy()
+                self.accepted = stage
+                timings.update(tangent_assemblies=assemblies, stationarity=relative, cap_excess=excess)
+                return state, iteration, max(relative, excess, mismatch)
+            updates += 1
+            if updates == 100:
+                raise RuntimeError(f"Capped material Newton did not settle after {updates} multiplier updates "
+                                   f"(|M|/cap - 1 {ratio - 1.:.3g}, distance {excess:.3g}, law mismatch {mismatch:.3g})")
+            balance *= .2
+            # Far from saturation the law is smooth and needs no continuation.
+            penalty = 1e8 if ratio <= .5 else min(1e8, 10. * penalty)

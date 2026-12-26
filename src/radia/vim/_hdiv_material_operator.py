@@ -10,7 +10,7 @@ from radia.ngsolve_sparse import RealSparseMatrixType
 from ._field_batch import _create_field_evaluator
 from ._hdiv_projection import _assemble_initial_material_mass, _project
 from ._nonlinear import _EnergyMaterialQuadrature
-from ._planar_energy import _PlanarEnergy
+from ._planar_energy import _PlanarEnergy, _ProximalSites
 from ._solve import _energy_armijo_line_search, _h_solve_auto_prec, _h_solve_mass_riesz
 from ._vim import DemagOperator
 from ._vim2d import _PlanarDemagBody
@@ -32,12 +32,13 @@ def _apply(matrix, values):
 
 
 class _HDivConeEnergy(_PlanarEnergy):
-    """Use the shared cone solver with tetrahedral vertex or 3D rule sites."""
+    """Use the shared proximal solver with tetrahedral vertex or 3D rule sites."""
 
     def __init__(self, space, table, quadrature=None, *, coordinates=None):
         self.coordinates = coordinates
         self.q = q = quadrature if quadrature is not None else _EnergyMaterialQuadrature(space, table)
-        self.barrier = self.previous_rhs = None
+        self.multiplier = self.previous_rhs = self.accepted = None
+        self.penalty = 0.
         capacity = np.asarray(q.capacity, dtype=float)
         if np.any(np.isnan(capacity) | (capacity <= 0.)):
             raise ValueError("Nonlinear HDiv materials require positive finite saturation caps")
@@ -45,9 +46,11 @@ class _HDivConeEnergy(_PlanarEnergy):
         self.bounded = np.isfinite(self.point_caps)
         self.weights = q.weights[self.bounded]
         self.caps = self.point_caps[self.bounded]
+        self.bounded_regions = q.regions[self.bounded]
         trial, test = space.TnT()
         self.load = ng.LinearForm(space)
-        self.load += q.field * test * q.measure
+        self.point_field = ng.GridFunction(q.vector_space)
+        self.load += self.point_field * test * q.measure
         self.volume_mass = ng.BilinearForm(space, symmetric=True)
         self.volume_mass += q.bilinear_integrator(ng.InnerProduct(q.tangent * trial, test))
         self.mass = self
@@ -89,8 +92,10 @@ class _HDivConeEnergy(_PlanarEnergy):
             self.sites = np.column_stack([matrix @ state for matrix in self.vertex_maps])
 
     def sample(self, state):
+        return self._sample_lifted(state if self.coordinates is None else self.coordinates.lift @ state)
+
+    def _sample_lifted(self, state):
         q = self.q
-        state = state if self.coordinates is None else self.coordinates.lift @ state
         q.m_field.vec.FV().NumPy()[:] = state
         q.samples.Interpolate(q.m_field)
         self._set_sites(state)
@@ -101,46 +106,58 @@ class _HDivConeEnergy(_PlanarEnergy):
             return self.sites[self.bounded], self.caps, self.weights
         return self.sites, self.vertex_caps, self.vertex_weights
 
-    def evaluate(self, state, barrier=0., slack=None):
+    def _radial(self, amplitude, points):
+        regions = self.bounded_regions[points]
+        result = np.empty((3, regions.size))
+        for region in np.unique(regions):
+            selected = regions == region
+            result[:, selected] = self.q.laws[region].evaluate(amplitude[selected])[:, 1:].T
+            result[0, selected] *= amplitude[selected]
+        return result
+
+    def _stage(self, state, multiplier, penalty, margin):
+        samples = self.sample(state)[self.bounded]
+        multiplier = multiplier or (None, None)
+        sites = [_ProximalSites(samples, self.caps, self.weights, multiplier[0], penalty, margin, self._radial)]
+        if self.vertex_maps is not None:
+            sites.append(_ProximalSites(self.sites, self.vertex_caps, self.vertex_weights,
+                                        multiplier[1], penalty, margin))
+        return sites
+
+    def _change(self, direction):
+        samples = self.sample(direction)[self.bounded]
+        return [samples] if self.vertex_maps is None else [samples, self.sites]
+
+    def evaluate(self, state, stage=None, change=None, fraction=0.):
         q = self.q
         state = state if self.coordinates is None else self.coordinates.lift @ state
-        energy = q.update(state)
-        self._set_sites(state)
-        sites, caps, weights = self._cone_sites()
-        if slack is None:
-            radius = np.linalg.norm(sites / caps[:, None], axis=1)
-            slack = (1. - radius) * (1. + radius)
-        if np.any(~np.isfinite(slack) | (slack <= 0.)):
-            return np.inf, None
-        from radia._radia_pybind import _hdiv_cone
-
-        factor, self.cone_tensor, log_slack = _hdiv_cone(sites, caps, slack, barrier)
-        energy -= float(barrier * (weights @ log_slack))
-        if self.vertex_maps is None:
-            q.secant.vec.FV().NumPy()[self.bounded] += factor
-            q.tensor_samples.vec.FV().NumPy().reshape(9, -1)[:, self.bounded] += self.cone_tensor.reshape(-1, 9).T
+        point_field = self.point_field.vec.FV().NumPy().reshape(3, -1)
+        if stage is not None and self.bounded.all():
+            energy = 0.  # The stage below supplies every point.
+            self._sample_lifted(state)
+        else:
+            energy = q.update(state) if stage is None else q.update(state, ~self.bounded)
+            self._set_sites(state)
+            point_field[:] = q.secant.vec.FV().NumPy() * q.samples.vec.FV().NumPy().reshape(3, -1)
+        self.vertex_tensor = None
+        if stage is not None:
+            responses = self._respond(stage, change, fraction)
+            energy += sum(float(sites.weights @ density) for sites, (_, density) in zip(stage, responses))
+            point_field[:, self.bounded] = stage[0].field.T
+            q.tensor_samples.vec.FV().NumPy().reshape(9, -1)[:, self.bounded] = responses[0][0].reshape(-1, 9).T
         self.load.Assemble()
         force = self.load.vec.FV().NumPy().copy()
-        if self.vertex_maps is not None:
-            weighted_force = weights[:, None] * factor[:, None] * sites
+        if stage is not None and self.vertex_maps is not None:
+            self.vertex_tensor = responses[1][0]
+            weighted = self.vertex_weights[:, None] * stage[1].field
             for axis, matrix in enumerate(self.vertex_maps):
-                force += matrix.T @ weighted_force[:, axis]
+                force += matrix.T @ weighted[:, axis]
         if self.coordinates is not None:
             force = self.coordinates.restrict @ force
         return energy, force
 
     def solve(self, body, rhs, tol, maxit, initial=None, **options):
         if self.caps.size:
-            if initial is not None and self.previous_rhs is not None and not options.get("input_jump", True):
-                previous_norm = np.linalg.norm(self.previous_rhs)
-                load_norm = np.linalg.norm(rhs)
-                if previous_norm > 0. and load_norm > previous_norm:
-                    self.sample(initial)
-                    sites, caps, _ = self._cone_sites()
-                    utilization = float(np.max(np.linalg.norm(sites, axis=1) / caps))
-                    # Use a central-path start as a rising load first crosses
-                    # the cap instead of jumping straight to final slack.
-                    options["input_jump"] = utilization < 0.98 < utilization * load_norm / previous_norm
             return super().solve(body, rhs, tol, maxit, initial, **options)
         state = np.zeros(body.ndof)
         self.evaluate(state)
@@ -151,8 +168,7 @@ class _HDivConeEnergy(_PlanarEnergy):
         residual = float(np.linalg.norm(demag + force - rhs) / max(np.linalg.norm(rhs), np.finfo(float).tiny))
         if not np.isfinite(residual) or residual > min(tol, RELATIVE_LIMIT):
             raise RuntimeError(f"Linear HDiv material true residual {residual:.3e}")
-        self.barrier = 0.
-        body.last_solve_timings.update(tangent_assemblies=1, stationarity=residual, complementarity=0.)
+        body.last_solve_timings.update(tangent_assemblies=1, stationarity=residual, cap_excess=0.)
         return state, 1, residual
 
     def Assemble(self):
@@ -180,7 +196,9 @@ class _HDivConeEnergy(_PlanarEnergy):
             self.slots = csr_matrix((np.arange(len(values), dtype=np.intp) + 1, columns, rows))
         target = self.full_mat.AsVector().FV().NumPy()
         target[:] = values
-        tangent = self.cone_tensor * self.vertex_weights[:, None, None]
+        if self.vertex_tensor is None:
+            return
+        tangent = self.vertex_tensor * self.vertex_weights[:, None, None]
         for i, left in enumerate(self.vertex_maps):
             for j, right in enumerate(self.vertex_maps):
                 contribution = (left.T @ right.multiply(tangent[:, i, j, None])).tocoo()
@@ -198,31 +216,21 @@ class _HDivConeBody:
     _solve_mass_preconditioned_tangent = _PlanarDemagBody._solve_mass_preconditioned_tangent
     _factor_tangent = _PlanarDemagBody._factor_tangent
 
-    def __init__(self, space, matrix, demag, cg_tol, cg_maxit, *, projected_load=None):
+    def __init__(self, space, demag, cg_tol, cg_maxit):
         self.fes = space
         self._solve_space = space
         self.ndof = space.ndof
         self.apply_demag = demag
-        self.geometry_mass = matrix
         self.cg_tol = min(cg_tol, RELATIVE_LIMIT * .5)
         self.cg_maxit = cg_maxit
         self.last_solve_timings = {}
-        self.load_inverse = None
-        self.projected_load = projected_load
-
-    def _mass_riesz(self, values):
-        if self.projected_load is not None:
-            return self.projected_load
-        if self.load_inverse is None:
-            self.load_inverse = self.geometry_mass.Inverse(self.fes.FreeDofs(), inverse="sparsecholesky")
-        return _apply(self.load_inverse, values)
 
 
 class _DiagonalConeBody(_HDivConeBody):
     """Keep Krylov operator and preconditioner actions inside the native kernel."""
 
-    def __init__(self, space, demag, operator, cg_tol, cg_maxit, projected_load):
-        super().__init__(space, None, demag, cg_tol, cg_maxit, projected_load=projected_load)
+    def __init__(self, space, demag, operator, cg_tol, cg_maxit):
+        super().__init__(space, demag, cg_tol, cg_maxit)
         self.operator = operator
 
     def _solve_mass_preconditioned_tangent(self, mass, rhs):
@@ -262,17 +270,12 @@ class _RegionalJacobiBody(_HDivConeBody):
 def _solve_regional_hdiv(space, coordinates, laws, demag, load, cg_tol, cg_maxit, nl_tol,
                          nl_maxit, tangent_reuse, diagonal):
     material = _HDivConeEnergy(space, laws, coordinates=coordinates)
-    trial, test = space.TnT()
-    mass = ng.BilinearForm(space, symmetric=True)
-    mass += (trial * test) * ng.dx
-    mass.Assemble()
 
     def regional_demag(state):
         return coordinates.restrict @ demag(coordinates.lift @ state)
 
     body_type = _RegionalJacobiBody if diagonal else _HDivConeBody
-    body = body_type(coordinates, coordinates.project_matrix(mass.mat), regional_demag,
-                     cg_tol, cg_maxit)
+    body = body_type(coordinates, regional_demag, cg_tol, cg_maxit)
     if not diagonal:
         body._factor_retry_steps = 8
     state, iterations, residual = material.solve(
@@ -281,9 +284,9 @@ def _solve_regional_hdiv(space, coordinates, laws, demag, load, cg_tol, cg_maxit
         material, body, iterations, residual, nl_tol, diagonal)
 
 
-def _solve_hdiv_cone(material, operator, load, geometry_solution, cg_tol, cg_maxit, nl_tol, nl_maxit,
+def _solve_hdiv_cone(material, operator, load, cg_tol, cg_maxit, nl_tol, nl_maxit,
                      *, initial=None, tangent_reuse=True, diagonal=False):
-    """Solve the static cone using the existing load projection and demagnetization matrix."""
+    """Solve the capped static material with the existing demagnetization matrix."""
     space = material.q.m_field.space
     matrix = operator.demag_matrix()
     source = matrix.CreateRowVector()
@@ -295,10 +298,9 @@ def _solve_hdiv_cone(material, operator, load, geometry_solution, cg_tol, cg_max
         return target.FV().NumPy().copy()
 
     if diagonal:
-        body = _DiagonalConeBody(space, demag, operator, cg_tol, cg_maxit, geometry_solution)
+        body = _DiagonalConeBody(space, demag, operator, cg_tol, cg_maxit)
     else:
-        body = _HDivConeBody(space, None, demag, max(cg_tol, 5e-7), cg_maxit,
-                             projected_load=geometry_solution)
+        body = _HDivConeBody(space, demag, max(cg_tol, 5e-7), cg_maxit)
         body._factor_retry_steps = 8
     state, iterations, residual = material.solve(
         body, load, nl_tol, nl_maxit, initial, tangent_reuse=tangent_reuse)
@@ -320,7 +322,7 @@ def _cone_stats(material, body, iterations, residual, nl_tol, diagonal):
         "nonlinear_tangent_factorizations": body.last_solve_timings["tangent_factorizations"],
         "nonlinear_inner_preconditioner": "jacobi" if diagonal else "mass-riesz",
         "nonlinear_stationarity": float(body.last_solve_timings["stationarity"]),
-        "nonlinear_complementarity": float(body.last_solve_timings["complementarity"]),
+        "nonlinear_cap_excess": float(body.last_solve_timings["cap_excess"]),
     }
     if "tangent_krylov_iterations" in body.last_solve_timings:
         stats["nonlinear_linear_inner_iters"] = body.last_solve_timings["tangent_krylov_iterations"]
@@ -341,10 +343,6 @@ class _PreparedHDivMaterialOperator:
         self._quadrature = q = _EnergyMaterialQuadrature(space, self._table)
         self._operator = DemagOperator(space, gram_backend=gram_backend,
                                        exact_dense_memory_mb=memory_mb, eps=gram_eps, nonlinear=True)
-        trial, test = space.TnT()
-        self._geometry_mass = ng.BilinearForm(space, symmetric=True)
-        self._geometry_mass += (trial * test) * ng.dx
-        self._geometry_mass.Assemble()
         self._cone = None
         self._initial_mass = _assemble_initial_material_mass(space, q.initial_reluctivity, q.space)
         self._element_points = {el.nr: np.array(q.space.GetDofNrs(el), dtype=np.intp)
@@ -433,7 +431,7 @@ class _PreparedHDivMaterialOperator:
         if self._cone is None:
             self._cone = _HDivConeEnergy(self.Space, self._table, self._quadrature)
             self._cone_body = _HDivConeBody(
-                self.Space, self._geometry_mass.mat, lambda m: _apply(self._operator.mat, m), 1e-8, 4000)
+                self.Space, lambda m: _apply(self._operator.mat, m), 1e-8, 4000)
         state, _, _ = self._cone.solve(
             self._cone_body, load, Tolerance, 300, initial,
             input_jump=initial is None or self._cone.previous_rhs is None)
