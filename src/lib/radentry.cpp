@@ -132,7 +132,6 @@ void PhysicalUnits();
 void PhysicalUnitsSet(const char*);
 void RandomizationOnOrOff( char* );
 void TolForConvergence( double, double, double );
-void ShimSignature( int, char*, double,double,double, double,double,double, double,double,double, int, double,double,double );
 
 // GraphicsForElemVTK and ApplyDrawAttrToElem removed (Graphics3D code)
 
@@ -1044,28 +1043,6 @@ int CALL RadFldLst(double* pF, int* pNf, int Obj, char* id, double* P1, double* 
 	return ErrStat;
 }
 
-
-//-------------------------------------------------------------------------
-
-int CALL RadFldShimSig(double* pF, int* pNf, int obj, char* id, double* V, double* P1, double* P2, int np, double* inVi)
-{
-	double Vi[] = {0,0,0};
-	if(inVi != 0) { Vi[0] = inVi[0]; Vi[1] = inVi[1]; Vi[2] = inVi[2];}
-
-	ShimSignature(obj, id, V[0], V[1], V[2], P1[0], P1[1], P1[2], P2[0], P2[1], P2[2], np, Vi[0], Vi[1], Vi[2]);
-
-	int ErrStat = ioBuffer.OutErrorStatus();
-	if(ErrStat > 0) return ErrStat;
-
-	int Dims[20];
-	int NumDims;
-	ioBuffer.OutMultiDimArrayOfDouble(pF, Dims, NumDims);
-
-	int TotLen = 1;
-	for(int k=0; k<NumDims; k++) TotLen *= Dims[k];
-	*pNf = TotLen;
-	return ErrStat;
-}
 
 //-------------------------------------------------------------------------
 

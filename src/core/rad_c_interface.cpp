@@ -167,7 +167,6 @@ void ComputeScalarPotentialBatch( double*, int, double*, int );
 void ComputeScalarPotentialBatchSerial( double*, int, double*, int );
 void ComputeVectorPotentialBatch( double*, int, double*, int );
 void ComputeVectorPotentialBatchSerial( double*, int, double*, int );
-void ShimSignature( int, char*, double,double,double, double,double,double, double,double,double, int, double,double,double );
 
 void TolForConvergence( double, double, double );
 void RandomizationOnOrOff( char* );
@@ -1808,17 +1807,6 @@ void FieldForce(int ElemKey, int ShapeElemKey)
 //-------------------------------------------------------------------------
 
 // FieldEnergy / FieldForceThroughEnergy / FieldTorqueThroughEnergy REMOVED (Phase C, 2026-04-16)
-
-//-------------------------------------------------------------------------
-
-void ShimSignature(int ElemKey, char* FldID, double vx, double vy, double vz, double x1, double y1, double z1, double x2, double y2, double z2, int Np, double vix, double viy, double viz)
-{
-	double V[] = {vx, vy, vz};
-	double StPoi[] = {radCR.Double(x1), radCR.Double(y1), radCR.Double(z1)};
-	double FiPoi[] = {radCR.Double(x2), radCR.Double(y2), radCR.Double(z2)};
-	double Vi[] = {radCR.Double(vix), radCR.Double(viy), radCR.Double(viz)};
-	rad.ComputeShimSignature(ElemKey, FldID, V, StPoi, FiPoi, Np, Vi);
-}
 
 //-------------------------------------------------------------------------
 

@@ -87,47 +87,6 @@ RAD_PLANAR_ENERGY_HD inline void InverseMaterial(const double* knots, const doub
     density = field * radius - ((((a[0] * t + a[1]) * t + a[2]) * t + a[3]) * t + a[4]);
 }
 
-RAD_PLANAR_ENERGY_HD inline double ConeSlack(double x, double y, double cap)
-{
-    x /= cap;
-    y /= cap;
-    return 1. - (x * x + y * y);
-}
-
-RAD_PLANAR_ENERGY_HD inline void Cone(double x, double y, double cap, double slack, double barrier,
-                 double* force, double* tensor, double& density)
-{
-    const double diagonal = 2. * (barrier / slack) / (cap * cap);
-    force[0] = diagonal * x;
-    force[1] = diagonal * y;
-    x /= cap;
-    y /= cap;
-    const double rank_one = 2. / slack;
-    tensor[0] = diagonal * (1. + rank_one * x * x);
-    tensor[1] = tensor[2] = diagonal * rank_one * x * y;
-    tensor[3] = diagonal * (1. + rank_one * y * y);
-    density = -barrier * std::log(slack);
-}
-
-// Three-dimensional cone response evaluated at a line-search slack.
-RAD_PLANAR_ENERGY_HD inline double HDivConePoint(
-    const double* value, double cap, double slack, double barrier,
-    double* tensor, double& logSlack)
-{
-    const double factor = (2. * barrier / slack) / (cap * cap);
-    const double rankOne = 2. / slack;
-    const double unit[3] = {value[0] / cap, value[1] / cap, value[2] / cap};
-    for (int row = 0; row < 3; ++row) {
-        for (int column = 0; column < 3; ++column) {
-            const double diagonal = row == column ? 1. : 0.;
-            tensor[3 * row + column] =
-                factor * (diagonal + rankOne * unit[row] * unit[column]);
-        }
-    }
-    logSlack = std::log(slack);
-    return factor;
-}
-
 } // namespace radia_planar_energy
 
 #undef RAD_PLANAR_ENERGY_HD

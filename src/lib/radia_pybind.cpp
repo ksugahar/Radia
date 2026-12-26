@@ -2451,62 +2451,6 @@ py::tuple PlanarInverseMaterial(PlanarArray values, PlanarArray knots, PlanarArr
     return py::make_tuple(force, tangent, density);
 }
 
-py::tuple HDivCone(PlanarArray values, PlanarArray caps, PlanarArray slack, double barrier)
-{
-    if (values.ndim() != 2 || values.shape(1) != 3 ||
-        caps.ndim() != 1 || slack.ndim() != 1 ||
-        caps.size() != values.shape(0) || slack.size() != values.shape(0))
-        throw py::value_error("Invalid HDiv cone site arrays");
-
-    const auto count = values.shape(0);
-    ngcore::NumpyArray<double> factors(count), logSlack(count);
-    ngcore::NumpyArray<double> tensors({Py_ssize_t(count), Py_ssize_t(3), Py_ssize_t(3)});
-    const double* points = values.data();
-    const double* capacity = caps.data();
-    const double* carried = slack.data();
-    double* factor = factors.mutable_data();
-    double* tensor = tensors.mutable_data();
-    double* logValue = logSlack.mutable_data();
-    {
-        py::gil_scoped_release release;
-        for (Py_ssize_t i = 0; i < count; ++i) {
-            factor[i] = radia_planar_energy::HDivConePoint(
-                points + 3*i, capacity[i], carried[i], barrier, tensor + 9*i, logValue[i]);
-        }
-    }
-    return py::make_tuple(factors, tensors, logSlack);
-}
-
-py::object PlanarCone(PlanarArray values, PlanarArray caps, double barrier)
-{
-    const auto count = values.shape(0);
-    if (values.ndim() != 2 || values.shape(1) != 2 || caps.ndim() != 1 || caps.size() != count)
-        throw py::value_error("Invalid planar cone site arrays");
-    ngcore::NumpyArray<double> force({Py_ssize_t(count), Py_ssize_t(2)});
-    ngcore::NumpyArray<double> tangent({Py_ssize_t(count), Py_ssize_t(2), Py_ssize_t(2)});
-    ngcore::NumpyArray<double> density(count);
-    bool feasible = true;
-    {
-        const double* field = values.data();
-        const double* cap = caps.data();
-        double* gradient = force.mutable_data();
-        double* tensor = tangent.mutable_data();
-        double* energy = density.mutable_data();
-        py::gil_scoped_release release;
-        for (Py_ssize_t i = 0; i < count; ++i) {
-            const double x = field[2*i], y = field[2*i+1];
-            const double slack = radia_planar_energy::ConeSlack(x, y, cap[i]);
-            if (!(slack > 0.)) {
-                feasible = false;
-                break;
-            }
-            radia_planar_energy::Cone(x, y, cap[i], slack, barrier,
-                                     gradient + 2*i, tensor + 4*i, energy[i]);
-        }
-    }
-    if (!feasible) return py::none();
-    return py::make_tuple(force, tangent, density);
-}
 // H at observation points from a 2D point-charge cloud.  Xq (nq,2), Q (nq,), P (nP,2) -> H (nP,2)
 ngcore::NumpyArray<double> PlanarChargeField(
         ngcore::NumpyArray<double> Xq,
@@ -5750,8 +5694,6 @@ NB_MODULE(_radia_pybind, m) {
         return HexNarrowGapPairs(targets.data(), (size_t)targets.size()/81, sources.data(), (size_t)sources.size()/81, same, ratio);
     }, py::arg("targets"), py::arg("sources"), py::arg("same"), py::arg("ratio"));
     m.def("_planar_inverse_material", &radia_planar_charges::PlanarInverseMaterial);
-    m.def("_planar_cone", &radia_planar_charges::PlanarCone);
-    m.def("_hdiv_cone", &radia_planar_charges::HDivCone);
     m.def("_planar_current_quadrature", &radia_planar_charges::PlanarCurrentQuadrature);
     m.def("_planar_charge_field", &radia_planar_charges::PlanarChargeField,
           py::arg("Xq"), py::arg("Q"), py::arg("P"),

@@ -889,21 +889,6 @@ EXP int CALL RadFldLst(double* B, int* nB, int obj, char* id, double* P1, double
 
 
 
-/** Computes a virtual "shim signature", i.e. variation of a given magnetic field component introduced by given displacement of magnetic field source object.
-@param f [out] computed array of field component values
-@param nf [out] number of values in the field component array computed
-@param obj [in] reference number of the magnetic field source object
-@param id [in] string identifying magnetic field component to be computed (can be e.g. "bx", "bz", "ix", "iz",...)
-@param V [in] array of 3 real numbers specifying cartesian coordinates of the field source object displacement
-@param P1 [in] array of 3 real numbers specifying cartesian coordinates of an edge point of the line segment along which the "shim signature" should be computed
-@param P2 [in] array of 3 real numbers specifying cartesian coordinates of another edge point of the line segment
-@param np [in] number of points where the magnetic field should be computed
-@param Vi [in] array of 3 real numbers specifying cartesian coordinates of a vector defining the integration line (is taken into account only if id string specifies field integral component)
-@return integer error code (0 : no error, >0 : error number, <0 : warning number)
-@authors: O.C.
-*/
-EXP int CALL RadFldShimSig(double* f, int* nf, int obj, char* id, double* V, double* P1, double* P2, int np, double* Vi);
-
 /** Creates a rectangle with central point P and dimensions W (to be used for force computation via Maxwell tensor).
 @param n [out] reference number of the object created
 @param P [in] array of 3 real numbers specifying cartesian coordinates of the center point
