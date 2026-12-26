@@ -2136,8 +2136,8 @@ Here a = (5+3*sqrt(5))/20, b = (5-sqrt(5))/20,
 c = (1+sqrt(5/14))/4, d = 1/2-c,
 e = (6+sqrt(15))/21, f = (6-sqrt(15))/21.
 
-`field:stiffnessQuadrature = four_point` integrates terms with a gradient
-of both trial and test functions. It covers elastic strain-stress terms,
+`field:stiffnessQuadrature = four_point` uses four tetrahedral points for terms with a gradient of both trial and
+test functions. It covers elastic strain-stress terms,
 electrostatic grad v · ε grad φ, and the elastic, coupling, and permittivity
 terms of piezoelectricity. In a coupled pair the elastic field's rule
 covers elasticity and coupling, and the electric field's rule covers
@@ -2188,11 +2188,21 @@ or transient studies, with the same study applicability as four_point and
 eleven_point. Piezoelectric fields and three-dimensional space refuse
 seven_point.
 
-`field:stiffnessQuadrature = edge_midpoints` is defined only for planar
-acoustic fields on six-node triangles and integrates grad p . grad q / rho.
+`field:stiffnessQuadrature = edge_midpoints` on planar acoustic fields with six-node triangles integrates grad p . grad q / rho.
 It is exact through degree 2 and gives the exact stiffness matrix for a
 straight triangle with constant material. Axisymmetric acoustic stiffness
 has no quadrature word. The reader states its own rule for that term.
+
+From ModelIR 1.2.0, the same edge-midpoint rule also covers planar
+plane-stress elastic fields on straight or curved six-node triangles.
+It integrates the small-strain stiffness Bᵀ C B with isotropic elasticity
+constant within each element. At each reference edge midpoint, multiply
+one third of the reference triangle area by the Jacobian determinant and
+evaluate the stiffness using the geometry at that point. This gives the
+exact stiffness on a straight triangle. On a curved triangle it is an
+approximation. The reader states its own rule for the thermal strain load
+and refuses temperature-dependent or anisotropic elasticity, plane strain,
+and axisymmetric elasticity with this quadrature.
 
 On an acoustic field, boundaryMatrixQuadrature covers absorbing and impedance
 terms containing p. surfaceQuadrature covers prescribed velocity or

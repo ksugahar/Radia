@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Define ModelIR 1.2 edge-midpoint stiffness quadrature for plane-stress triangles.
+
 - Define ModelIR 1.2 volume quadrature for the second-order magnetic edge space.
 
 - Define the ModelIR 1.2 second-order magnetic edge space on tetrahedra and prisms.

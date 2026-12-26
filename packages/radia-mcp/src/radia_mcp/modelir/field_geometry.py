@@ -228,11 +228,16 @@ def _validate_quadrature(field, study_kinds):
         if name == "field:stiffnessQuadrature" and formulation not in (None, *_STIFFNESS):
             _fail(field, name, f"got formulation {formulation!r}; expected one of {', '.join(_STIFFNESS)}")
         if name == "field:stiffnessQuadrature" and rule == "edge_midpoints":
-            if formulation not in (None, "acoustic"):
-                _fail(field, name, f"got formulation {formulation!r}; expected acoustic")
-            space = _value(_model_space(field), "space:kind")
+            elastic = FORMULATIONS_BY_PHYSICS["elasticity"]
+            if formulation not in (None, "acoustic", *elastic):
+                _fail(field, name, f"got formulation {formulation!r}; expected acoustic or elastic")
+            model_space = _model_space(field)
+            space = _value(model_space, "space:kind")
             if space not in (None, "planar"):
                 _fail(field, name, f"got space {space!r}; expected planar")
+            plane = _value(model_space, "space:planeFormulation")
+            if formulation in elastic and plane not in (None, "plane_stress"):
+                _fail(field, name, f"got plane formulation {plane!r}; expected plane_stress")
             continue
         if name == "field:stiffnessQuadrature" and formulation in _CURRENT:
             space = _value(_model_space(field), "space:kind")

@@ -60,7 +60,9 @@ from pxr import Sdf, Usd
     ("field:stiffnessQuadrature", "edge_midpoints", ('acoustic', None, None),
      ('acoustic', 'three_dimensional', 'frequency'), "three_dimensional.*expected planar"),
     ("field:stiffnessQuadrature", "edge_midpoints", ('acoustic', 'planar', 'eigenfrequency'),
-     ('elastic', 'planar', 'frequency'), "expected acoustic"),
+     ('piezoelectric', 'planar', 'frequency'), "expected acoustic or elastic"),
+    ("field:stiffnessQuadrature", "edge_midpoints", ("elastic", "planar", "stationary"),
+     ("elastic", "axisymmetric", "stationary"), "axisymmetric.*expected planar"),
     ("field:bodyForceQuadrature", "four_point", ("elastic", None, None),
      ("elastic", None, None), "invalid.*expected.*four_point"),
     ("field:boundaryMatrixQuadrature", "edge_midpoints", ("magnetostatic", None, None),
@@ -104,6 +106,14 @@ def test_integration_conformance(word, token, context, invalid, diagnostic):
         return stage, version, validator
 
     stage, version, validator = record(context, token)
+    if token == "edge_midpoints" and context[0] == "elastic":
+        plane = stage.GetDefaultPrim().GetAttribute("space:planeFormulation")
+        plane.Set("plane_stress")
+        validator(stage)
+        plane.Set("plane_strain")
+        with pytest.raises(ValueError, match="stiffnessQuadrature.*expected plane_stress"):
+            validator(stage)
+        plane.Clear()
     assert not scan_names(stage)["rejected"]
     validator(stage)
     if word.startswith("field:"):
@@ -275,11 +285,20 @@ def test_quadratic_triangle_mass_and_stiffness():
         trace = values(x, y)
         return trace @ trace.T
 
-    def stiffness(x, y, coordinates):
+    def stiffness(x, y, coordinates, elastic):
         gradient = derivatives(x, y)
         jacobian = coordinates.T @ gradient
         physical = gradient @ np.linalg.inv(jacobian)
-        return np.linalg.det(jacobian) * (physical @ physical.T)
+        if not elastic:
+            return np.linalg.det(jacobian) * (physical @ physical.T)
+        dx, dy = physical.T
+        strain = np.zeros((3, 12))
+        strain[0, ::2], strain[1, 1::2] = dx, dy
+        strain[2, ::2], strain[2, 1::2] = dy, dx
+        poisson = .3
+        material = np.array([[1, poisson, 0], [poisson, 1, 0],
+                             [0, 0, (1-poisson)/2]]) / (1-poisson**2)
+        return np.linalg.det(jacobian) * (strain.T @ material @ strain)
 
     def rule_integral(integrand, rule):
         return sum(float(weight) * integrand(float(point[1]), float(point[2])) / 2
@@ -293,10 +312,11 @@ def test_quadratic_triangle_mass_and_stiffness():
 
     assert np.allclose(rule_integral(mass, mass_rule), reference(mass))
     for coordinates, exact in ((nodes, True), (bent, False)):
-        def integrand(x, y):
-            return stiffness(x, y, coordinates)
+        for elastic in (False, True):
+            def integrand(x, y):
+                return stiffness(x, y, coordinates, elastic)
 
-        assert np.allclose(rule_integral(integrand, stiffness_rule), reference(integrand)) == exact
+            assert np.allclose(rule_integral(integrand, stiffness_rule), reference(integrand)) == exact
 
 
 def test_four_point_thermal_strain_and_volume_joule_loads():
