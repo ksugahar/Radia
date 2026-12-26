@@ -2197,8 +2197,10 @@ The hyperelastic energy fixes its own measure, and authoring the word for
 such a field is rejected.
 
 - `green_lagrange` uses the second variation of the integral of
-  W(E) = E:C:E/2 over undeformed volume. E is Green-Lagrange strain and
-  S = C:E. The stress term is S:(grad u^T grad v). Piezoelectric coupling
+  W(E) = (E - e_th):C:(E - e_th)/2 over undeformed volume, with
+  Green–Lagrange strain E and e_th zero in the absence of thermal strain.
+  The stress term is S:(grad u^T grad v), with S = C:(E - e_th).
+  Piezoelectric coupling
   and permittivity act on the undeformed shape with E and the undeformed
   electric field.
 - `small_strain_deformed_geometry` uses the symmetric gradient in deformed
@@ -2924,14 +2926,29 @@ is the usual plane-stress stiffness and
 area times the authored undeformed thickness throughout equilibrium.
 Prony materials are excluded in plane stress.
 
-Thermal strain with this law is undefined. Shells, plates,
+With a temperature coupling, an imported temperature load,
+`study:mechanicalConstantTemperature = true`, or `study:loadStepTemperatures`,
+the law uses e_th = alpha (T - T0) I, S = C : (E - e_th), and
+W = (E - e_th) : C : (E - e_th) / 2 per undeformed volume. Use the
+existing stress-free temperature T0 and evaluate T at the points used for
+S : δE. The consistent geometric tangent includes the thermal contribution
+to S, including in eigenfrequency analysis about the deformed state.
+In plane strain E33 is zero and thermal strain contributes to S33. In
+axisymmetry thermal strain contributes to the hoop stress.
+
+A temperature load requires three dimensions, plane strain or axisymmetry,
+constant isotropic elastic coefficients and constant scalar thermal
+expansion. It is incompatible with a nonzero thermal expansion tensor,
+temperature tables of expansion or elastic coefficients, and
+`elastic:stiffnessTemperatureValues`.
+
+Shells, plates,
 initial strain, initial stress and combinations with hyperelasticity,
 plasticity or creep are excluded. For a Prony material, the same hereditary
 update uses \(S_0=C:E\) and the ordinary trace of \(E\) in the undeformed
-frame to obtain the second Piola–Kirchhoff stress. Temperature is allowed
-only through the shift factor, when at least one region material has a
-Prony shift law other than `none` and all region materials have zero or
-absent thermal expansion. Thermoelastic damping remains excluded.
+frame to obtain the second Piola–Kirchhoff stress. With a Prony material, temperature requires zero or absent thermal
+expansion in all region materials and a temperature-dependent shift law
+in at least one region material. Thermoelastic damping remains excluded.
 
 A study using the field must state `study:geometricNonlinearity = true`.
 For eigenfrequency analysis about a deformed state, this requirement

@@ -565,3 +565,18 @@ def test_gauss_3x3_reference_moments():
             exact = 0 if i % 2 or j % 2 else 4 / ((i + 1) * (j + 1))
             assert moment == pytest.approx(exact)
     assert sum(wx * wy * x**6 for x, wx in rule for _, wy in rule) != pytest.approx(4 / 7)
+
+
+@pytest.mark.parametrize("attribute", ["field:stiffnessQuadrature", "field:massQuadrature"])
+def test_gauss_3x3_token_version_gate(attribute, monkeypatch):
+    from radia_mcp.modelir.names import _INTRODUCED_IN
+    from test_modelir_acoustic_laws import api, record
+
+    stage = record()
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.1.0")
+    api(stage, "Solid", "FieldAPI", [(attribute, "gauss_3x3")])
+    # Isolate the token gate from the independently tested attribute gate.
+    monkeypatch.delitem(_INTRODUCED_IN, attribute)
+    assert ("/Model/Solid", f"{attribute}=gauss_3x3 (requires ModelIR 1.2.0)") in (
+        scan_names(stage)["rejected"]
+    )

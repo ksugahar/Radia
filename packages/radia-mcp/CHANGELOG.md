@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Define isotropic thermal strain for the ModelIR Green–Lagrange linear elastic law in three dimensions, plane strain and axisymmetry.
+
 - Define ModelIR 1.2 three-by-three Gauss stiffness and mass quadrature for planar eight-node quadrilaterals.
 
 - Extend the ModelIR 1.2 Green–Lagrange linear law to plane stress and allow edge-midpoint stiffness quadrature in plane stress and plane strain.

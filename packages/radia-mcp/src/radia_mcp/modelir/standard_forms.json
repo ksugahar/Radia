@@ -915,7 +915,7 @@
         }
       ],
       "notes": [
-        "All integrals, x and n belong to the undeformed body. Isotropic. This residual uses the instantaneous stress linear in E and the reference inertia density. The residual is nonlinear in u.",
+        "All integrals, x and n belong to the undeformed body. Isotropic. This residual uses the instantaneous stress and the reference inertia density. With a supported temperature load, replace E by E - alpha*(T - T0)*I in S only. The tangent uses this same stress in the geometric term. The residual is nonlinear in u.",
         "Anisotropic stiffness is outside this isotropic law.",
         "Eigenfrequencies about a deformed state use the tangent of this residual.",
         "The traction term integrates over the undeformed face. It excludes boundary:loadConfiguration = previous_step."

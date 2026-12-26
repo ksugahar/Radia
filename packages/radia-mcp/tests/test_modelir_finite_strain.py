@@ -7,6 +7,7 @@ import pytest
 from pxr import Gf
 
 from radia_mcp.modelir import usd_io
+from radia_mcp.modelir.finite_strain import validate_finite_strain
 from radia_mcp.modelir.laws import validate_laws
 from test_modelir_acoustic_laws import api, record, round_trip
 from test_modelir_linearization import eigen_study
@@ -33,8 +34,6 @@ def strain_record():
     ("field:formulation", "thermal"),
     (GEOMETRY, None),
     (GEOMETRY, False),
-    ("study:loadStepTemperatures", [300.]),
-    ("study:mechanicalConstantTemperature", True),
 ])
 def test_field_and_study(name, value):
     stage, field, study = strain_record()
@@ -117,8 +116,10 @@ def test_temperature_input(imported):
         name = "coupling:quantity"
         api(stage, "Temperature", "CouplingAPI", [(name, "temperature")],
             [("coupling:targetField", ["/Model/Solid"])])
-    with pytest.raises(ValueError, match=name):
-        validate_laws(stage)
+    validate_finite_strain(round_trip(stage, check_names=not imported))
+    set_space(stage, "planar", "plane_stress")
+    with pytest.raises(ValueError, match=f"{name}.*plane strain"):
+        validate_finite_strain(stage)
 
 
 @pytest.mark.parametrize("measure", ["green_lagrange", "small_strain_deformed_geometry", None])
@@ -285,3 +286,85 @@ def test_curved_triangle_edge_midpoint_force_is_energy_gradient():
         increment[index] = step
         numerical[index] = (energy(displacement + increment) - energy(displacement - increment)) / (2 * step)
     np.testing.assert_allclose(force, numerical, rtol=1e-7, atol=1e-9)
+
+
+
+@pytest.mark.parametrize("route,value", [
+    ("study:loadStepTemperatures", [300.]),
+    ("study:mechanicalConstantTemperature", True),
+])
+@pytest.mark.parametrize("kind,plane", [
+    ("three_dimensional", None), ("axisymmetric", None), ("planar", "plane_strain"),
+])
+def test_study_temperature(route, value, kind, plane):
+    stage, _, study = strain_record()
+    set_space(stage, kind, plane)
+    study.GetAttribute(route).Set(value)
+    validate_finite_strain(round_trip(stage))
+    set_space(stage, "planar", "plane_stress")
+    with pytest.raises(ValueError, match=f"{route}.*plane strain"):
+        validate_finite_strain(stage)
+
+
+@pytest.mark.parametrize("dependent", [
+    "material:thermalExpansionCoefficient", "material:thermalExpansionCoefficientTensor",
+    "elastic:youngModulus", "elastic:poissonRatio",
+])
+def test_temperature_table_refused(dependent):
+    stage, _, study = strain_record()
+    api(stage, "SolidRegion", "RegionAPI", targets=[("region:material", ["/Model/Mat"])])
+    api(stage, "Mat", "MaterialAPI")
+    api(stage, "Table", "PropertyTableAPI", [("table:independentQuantity", "temperature")],
+        [("table:dependentProperty", [f"/Model/Mat.{dependent}"])])
+    validate_finite_strain(stage)
+    study.GetAttribute("study:mechanicalConstantTemperature").Set(True)
+    with pytest.raises(ValueError, match="constant expansion and elastic coefficients"):
+        validate_finite_strain(stage)
+
+
+@pytest.mark.parametrize("name,value,schema,reason", [
+    ("material:thermalExpansionCoefficientTensor", Gf.Matrix3d(1e-5),
+     "MaterialAPI", "scalar thermal expansion"),
+    ("elastic:stiffnessTensor", [1.] * 21, "ElasticMaterialAPI", "isotropic elastic stiffness"),
+    ("elastic:stiffnessTemperatureValues", [1.] * 21,
+     "ElasticMaterialAPI", "temperature-independent elastic stiffness"),
+    ("prony:deviatoricRatios", [0.2], "PronyViscoelasticAPI", "Prony materials"),
+])
+def test_temperature_material_refusals(name, value, schema, reason):
+    stage, _, study = strain_record()
+    api(stage, "SolidRegion", "RegionAPI", targets=[("region:material", ["/Model/Mat"])])
+    api(stage, "Mat", "MaterialAPI", [("material:thermalExpansionCoefficient", 1e-5)])
+    api(stage, "Mat", schema, [(name, value)])
+    validate_finite_strain(stage)
+    study.GetAttribute("study:mechanicalConstantTemperature").Set(True)
+    with pytest.raises(ValueError, match=reason):
+        validate_finite_strain(stage)
+
+
+def test_thermal_strain_energy_and_stress():
+    thermal = 0.001
+    lame, shear = 18., 12.
+    identity = np.eye(3)
+
+    def stress(strain):
+        elastic = strain - thermal * identity
+        return lame * np.trace(elastic) * identity + 2 * shear * elastic
+
+    def energy(strain):
+        elastic = strain - thermal * identity
+        return np.sum(elastic * stress(strain)) / 2
+
+    stretch = np.sqrt(1 + 2 * thermal)
+    gradient = stretch * identity
+    np.testing.assert_allclose(stress((gradient.T @ gradient - identity) / 2), 0., atol=1e-13)
+    radial_displacement = (stretch - 1) * 2.
+    hoop_stretch = 1 + radial_displacement / 2.
+    axisymmetric_strain = np.diag([(stretch**2 - 1) / 2, (stretch**2 - 1) / 2,
+                                   (hoop_stretch**2 - 1) / 2])
+    assert stress(axisymmetric_strain)[2, 2] == pytest.approx(0., abs=1e-13)
+    strain = np.diag([0.03, -0.01, 0.])
+    direction = np.array([[0.4, 0.1, 0.], [0.1, -0.2, 0.], [0., 0., 0.3]])
+    step = 1e-6
+    derivative = (energy(strain + step * direction) - energy(strain - step * direction)) / (2 * step)
+    assert derivative == pytest.approx(np.sum(stress(strain) * direction))
+    assert stress(strain)[2, 2] == pytest.approx(lame * (0.02 - 3 * thermal) - 2 * shear * thermal)

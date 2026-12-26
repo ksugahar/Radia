@@ -43,16 +43,42 @@ def validate_finite_strain(stage):
             for material in materials:
                 if _value(material, "prony:deviatoricRatios") is not None:
                     _fail(material, "prony:deviatoricRatios", f"Prony material is incompatible with plane stress for {name}")
-        shifted = not plane_stress and any(_value(material, "prony:shiftLaw") not in (None, "none")
-                      for material in materials)
-        allow_temperature = shifted and not any(_has_expansion(material) for material in materials)
-        _validate_strain_studies(stage, prims, field, name, allow_temperature)
+        reason = _thermal_strain_refusal(prims, materials, plane_stress)
+        _validate_strain_studies(stage, prims, field, name, reason)
 
 
-def _has_expansion(material):
-    coefficient = _value(material, "material:thermalExpansionCoefficient")
-    tensor = _value(material, "material:thermalExpansionCoefficientTensor")
-    return bool(coefficient) or (tensor is not None and any(value for row in tensor for value in row))
+def _thermal_strain_refusal(prims, materials, plane_stress):
+    if plane_stress:
+        return "thermal strain requires three dimensions, plane strain or axisymmetry"
+    properties = {
+        material.GetPath().AppendProperty(name)
+        for material in materials if material
+        for name in ("material:thermalExpansionCoefficient",
+                     "material:thermalExpansionCoefficientTensor",
+                     "elastic:youngModulus", "elastic:poissonRatio", "elastic:stiffnessTensor")
+    }
+    if any(prim.HasAPI("PropertyTableAPI")
+           and _value(prim, "table:independentQuantity") == "temperature"
+           and properties.intersection(_targets(prim, "table:dependentProperty"))
+           for prim in prims):
+        return "thermal strain requires constant expansion and elastic coefficients"
+    for material in materials:
+        tensor = _value(material, "material:thermalExpansionCoefficientTensor")
+        if tensor is not None and any(value for row in tensor for value in row):
+            return "thermal strain requires scalar thermal expansion"
+        if _value(material, "elastic:stiffnessTemperatureValues") is not None:
+            return "thermal strain requires temperature-independent elastic stiffness"
+        if _value(material, "elastic:stiffnessTensor") is not None:
+            return "thermal strain requires isotropic elastic stiffness"
+    prony = [material for material in materials
+             if _value(material, "prony:deviatoricRatios") is not None
+             or _value(material, "prony:shiftLaw") not in (None, "none")]
+    if prony and any(_value(material, "material:thermalExpansionCoefficient") for material in materials):
+        return "thermal strain with nonzero expansion is incompatible with Prony materials"
+    if prony and not any(_value(material, "prony:shiftLaw") not in (None, "none")
+                         for material in prony):
+        return "temperature with Prony materials requires a temperature-dependent shift law"
+    return None
 
 
 def _validate_strain_region(stage, region, name):
@@ -78,26 +104,28 @@ def _validate_strain_region(stage, region, name):
                     _fail(material, prop, f"got {value!r}, expected no inelastic law for {name}")
 
 
-def _validate_strain_studies(stage, prims, field, name, allow_temperature):
+def _validate_strain_studies(stage, prims, field, name, reason):
     path = field.GetPath()
     for prim in prims:
         if prim.HasAPI("StudyAPI"):
-            _validate_strain_study(stage, prim, path, name, allow_temperature)
+            _validate_strain_study(stage, prim, path, name, reason)
         if prim.HasAPI("CouplingAPI") and _value(prim, "coupling:quantity") in ("temperature", "thermoelastic_damping"):
             if path in (_targets(prim, "coupling:targetField") or (path,)) or (
                 _value(prim, "coupling:quantity") == "thermoelastic_damping"
                 and path in _targets(prim, "coupling:sourceField")
             ):
-                if allow_temperature and _value(prim, "coupling:quantity") == "temperature":
+                if reason is None and _value(prim, "coupling:quantity") == "temperature":
                     continue
-                _fail(prim, "coupling:quantity", f"got {_value(prim, 'coupling:quantity')!r}, expected no thermal strain for {name}")
-        if (not allow_temperature and prim.HasAPI("ImportedStateAPI") and _value(prim, "importedState:quantity") == "temperature"
+                detail = ("thermoelastic damping is incompatible"
+                          if _value(prim, "coupling:quantity") == "thermoelastic_damping" else reason)
+                _fail(prim, "coupling:quantity", f"{detail} for {name}")
+        if (reason is not None and prim.HasAPI("ImportedStateAPI") and _value(prim, "importedState:quantity") == "temperature"
                 and _value(prim, "importedState:role") == "load"
                 and path in (_targets(prim, "importedState:field") or (path,))):
-            _fail(prim, "importedState:quantity", f"got temperature load, expected no thermal strain for {name}")
+            _fail(prim, "importedState:quantity", f"{reason} for {name}")
 
 
-def _validate_strain_study(stage, study, path, name, allow_temperature):
+def _validate_strain_study(stage, study, path, name, reason):
     fields = _targets(study, "study:fields")
     base = study
     links = _targets(study, "study:linearizationStudy")
@@ -117,12 +145,12 @@ def _validate_strain_study(stage, study, path, name, allow_temperature):
     value = _value(base, geometry)
     if value is not True:
         _fail(base, geometry, f"got {value!r}, expected true for {path} {name}")
-    if allow_temperature:
+    if reason is None:
         return
     uniform = "study:mechanicalConstantTemperature"
     if _value(base, uniform) is True:
-        _fail(base, uniform, f"got true, expected no thermal strain for {name}")
+        _fail(base, uniform, f"{reason} for {name}")
     temperature = "study:loadStepTemperatures"
     value = _value(base, temperature)
     if value is not None and len(value):
-        _fail(base, temperature, f"got {value!r}, expected no thermal strain for {name}")
+        _fail(base, temperature, f"{reason} for {name}")
