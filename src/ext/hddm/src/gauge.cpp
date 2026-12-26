@@ -96,7 +96,7 @@ std::vector<GaugeFace> gauge_faces(const Subdomain& sub)
 
 std::vector<std::vector<double>> gauge_components(const GaugeFace& first,
                                                   const GaugeFace& second, int n,
-                                                  bool screen, int* inertia, GaugeFloor* statistics)
+                                                  bool screen)
 {
     auto fixed = parallel_sum(first.fixed, second.fixed, n);
     auto relaxed = parallel_sum(first.relaxed, second.relaxed, n);
@@ -129,14 +129,6 @@ std::vector<std::vector<double>> gauge_components(const GaugeFace& first,
         trial[std::size_t(i) * n + i] -= minimum_floor;
     }
     const bool needs_floor = LAPACKE_dpotrf(LAPACK_COL_MAJOR, 'L', n, trial.data(), n) != 0;
-    if (statistics && !needs_floor) {
-        trial = relaxed;
-        Matrix spectrum(n);
-        if (LAPACKE_dsyevd(LAPACK_COL_MAJOR, 'N', 'L', n, trial.data(), n, spectrum.data()) != 0) {
-            throw std::runtime_error("relaxed gauge face eigensolve failed");
-        }
-        *statistics = {spectrum.front(), minimum_floor, 0};
-    }
     if (needs_floor) {
         trial = relaxed;
         Matrix spectrum(n);
@@ -148,13 +140,7 @@ std::vector<std::vector<double>> gauge_components(const GaugeFace& first,
             throw std::runtime_error("relaxed gauge face is materially indefinite");
         }
         const double floor = std::max(minimum_floor, -2 * spectrum.front());
-        if (statistics) {
-            *statistics = {spectrum.front(), floor, 0};
-        }
         for (int j = 0; j < n && spectrum[j] < floor; ++j) {
-            if (statistics) {
-                ++statistics->raised;
-            }
             cblas_dsyr(CblasColMajor, CblasLower, n, floor - spectrum[j],
                        trial.data() + std::size_t(j) * n, 1, relaxed.data(), n);
         }
@@ -189,9 +175,6 @@ std::vector<std::vector<double>> gauge_components(const GaugeFace& first,
                 positive += (half_trace + radius > 0) + (half_trace - radius > 0);
                 ++i;
             }
-        }
-        if (inertia) {
-            *inertia = info == 0 ? positive : -1;
         }
         if (info == 0 && positive == 0) {
             return {};

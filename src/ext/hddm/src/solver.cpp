@@ -240,10 +240,8 @@ public:
                 }
             }
         });
-        const auto classification_start = Clock::now();
         auto topology = classify(p, elements, executor, owners, communicator);
         repair_primal(p, elements, executor, topology, owners, communicator);
-        classification_repair_seconds = elapsed(classification_start);
         collective_phase(communicator, [&] {
             std::vector<std::size_t> dense_offsets;
             if (owned_offsets.empty()) {
@@ -256,9 +254,7 @@ public:
             const auto& matrix_offsets = owned_offsets.empty() ? dense_offsets : owned_offsets;
 
             subdomains.resize(elements.size());
-            const auto factor_start = Clock::now();
             std::vector<AssemblyScratch> scratch(executor.workers());
-            std::vector<std::array<double, 4>> timings(executor.workers());
             executor.for_each(elements.size(), [&](std::size_t part, std::size_t worker) {
                 if (owners[part] != communicator.rank()) {
                     subdomains[part] = describe_subdomain(topology, static_cast<int>(part));
@@ -267,16 +263,10 @@ public:
                 sequential_blas([&] {
                     subdomains[part] = assemble_subdomain(
                         p, matrix_offsets, elements[part], topology, static_cast<int>(part),
-                        scratch[worker], timings[worker]);
+                        scratch[worker]);
                 });
             });
 
-            interior_seconds = elapsed(factor_start);
-            for (const auto& worker : timings) {
-                for (std::size_t phase = 0; phase < worker.size(); ++phase) {
-                    assembly_work_seconds[phase] += worker[phase];
-                }
-            }
             primal_index.assign(size, -1);
             for (const auto kind : {EdgeKind::face, EdgeKind::primal}) {
                 for (std::size_t i = 0; i < size; ++i) {
@@ -292,21 +282,16 @@ public:
                 primal_index[interface_edges[face_count + i]] = i;
             }
         });
-        const auto weights_start = Clock::now();
         setup_weights(subdomains, owners, executor, communicator);
-        weights_seconds = elapsed(weights_start);
         collective_phase(communicator, [&] {
             coarse_unknowns.assign(interface_edges.begin() + face_count, interface_edges.end());
             if (communicator.size() == 1 && (depth != 0 || subdomains.size() <= 64)) {
-                const auto gauge_start = Clock::now();
                 setup_gauges();
-                gauge_seconds = elapsed(gauge_start);
             }
             executor.for_each(subdomains.size(), [&](std::size_t part, std::size_t) {
                 Vector{}.swap(subdomains[part].schur);
             });
         });
-        const auto layout_start = Clock::now();
         collective_phase(communicator, [&] {
             std::vector<std::vector<int>> participants(size);
             for (std::size_t part = 0; part < subdomains.size(); ++part) {
@@ -372,7 +357,6 @@ public:
                 }
             }
         });
-        layout_seconds = elapsed(layout_start);
         primal_count = static_cast<int>(coarse_unknowns.size());
         const int count = static_cast<int>(subdomains.size());
         int parts = 0;
@@ -391,16 +375,13 @@ public:
             }
         }
         if (parts > 0 && primal_count > 0) {
-            const auto child_start = Clock::now();
             if (build_child(p, options, depth, parts, primal_count)) {
-                coarse_seconds = elapsed(child_start) - child->construction_seconds;
                 return;
             }
         }
         if (primal_count > options.dense_limit) {
             throw std::length_error("primal system exceeds the dense limit");
         }
-        const auto coarse_start = Clock::now();
         Vector coarse;
         collective_phase(communicator, [&] {
             coarse.resize(std::size_t(primal_count) * primal_count);
@@ -424,34 +405,15 @@ public:
         if (communicator.size() > 1) {
             communicator.sum(coarse);
         }
-        coarse_seconds = elapsed(coarse_start);
         collective_phase(communicator, [&] {
             if (communicator.node_leader()) {
-                const auto top_start = Clock::now();
                 sequential_blas([&] {
                     top = std::make_unique<DenseFactor>(std::move(coarse), primal_count, &executor);
                 });
-                top_seconds = elapsed(top_start);
             }
         });
     }
 
-    void gauge_counts(std::vector<std::size_t>& counts, std::vector<double>& timings,
-                      std::vector<std::array<double, 4>>& phases, std::vector<GaugeFloor>& floors,
-                      std::vector<std::array<double, 5>>& details, std::vector<double>& layouts) const
-    {
-        layouts.push_back(layout_seconds);
-        floors.push_back(gauge_floor);
-        counts.push_back(coarse_unknowns.size() - (interface_edges.size() - face_count));
-        timings.push_back(gauge_seconds);
-        phases.push_back({interior_seconds, weights_seconds, coarse_seconds, top_seconds});
-        details.push_back({classification_repair_seconds, assembly_work_seconds[0],
-                           assembly_work_seconds[1], assembly_work_seconds[2],
-                           assembly_work_seconds[3]});
-        if (child) {
-            child->gauge_counts(counts, timings, phases, floors, details, layouts);
-        }
-    }
 
     void expand(const Vector& rhs, const Vector& compact, Vector& full, bool assemble_global = true) const
     {
@@ -805,21 +767,6 @@ private:
     }
 
 public:
-    void record_local_work(Result& result) const {
-        const auto rank = communicator.rank();
-        auto unknowns = local_edges.size();
-        int parts = 0;
-        for (std::size_t part = 0; part < subdomains.size(); ++part) {
-            if (owners[part] == rank) {
-                ++parts;
-                unknowns += subdomains[part].interior.size();
-            }
-        }
-        result.subdomains_per_rank.assign(communicator.size(), 0);
-        result.unknowns_per_rank.assign(communicator.size(), 0);
-        result.subdomains_per_rank[rank] = parts;
-        result.unknowns_per_rank[rank] = static_cast<int>(unknowns);
-    }
 
     void record_factor_storage(Result& result) const {
         result.subdomains_per_level.push_back(subdomains.size());
@@ -833,23 +780,7 @@ public:
         if (child) child->record_factor_storage(result);
     }
 
-    std::size_t factor_entries(bool real_only = false) const {
-        std::size_t total = child ? child->factor_entries(real_only) : 0;
-        for (const auto& sub : subdomains) {
-            if (sub.factor) {
-                total += real_only ? sub.factor->real_entries() : sub.factor->stored_entries();
-            }
-        }
-        return total;
-    }
-
 private:
-    double construction_seconds = 0;
-    double layout_seconds = 0, gauge_seconds = 0, classification_repair_seconds = 0;
-    std::array<double, 4> assembly_work_seconds{};
-    GaugeFloor gauge_floor;
-    double interior_seconds = 0, weights_seconds = 0, coarse_seconds = 0, top_seconds = 0;
-
     void setup_gauges()
     {
         std::vector<std::map<int, GaugeBasis>> bases(subdomains.size());
@@ -875,7 +806,6 @@ private:
             }
         }
         std::vector<GaugeBasis> pair_bases(pairs.size());
-        std::vector<GaugeFloor> face_floors(pairs.size());
         {
             std::vector<std::vector<GaugeFace>> faces(subdomains.size());
             executor.for_each(subdomains.size(), [&](std::size_t s, std::size_t) {
@@ -886,20 +816,12 @@ private:
                 const int size = subdomains[pair.subdomain].faces[pair.face].size;
                 sequential_blas([&] {
                     const auto components = gauge_components(faces[pair.subdomain][pair.face],
-                        faces[pair.neighbor][pair.peer_face], size, true, nullptr, &face_floors[index]);
+                        faces[pair.neighbor][pair.peer_face], size, true);
                     if (!components.empty()) {
                         pair_bases[index] = gauge_basis(components, size);
                     }
                 });
             });
-        }
-        if (!face_floors.empty()) {
-            gauge_floor.raw_minimum = face_floors.front().raw_minimum;
-        }
-        for (const auto& statistics : face_floors) {
-            gauge_floor.raw_minimum = std::min(gauge_floor.raw_minimum, statistics.raw_minimum);
-            gauge_floor.floor = std::max(gauge_floor.floor, statistics.floor);
-            gauge_floor.raised += statistics.raised;
         }
         for (std::size_t index = 0; index < pairs.size(); ++index) {
             auto& basis = pair_bases[index];
@@ -1158,9 +1080,7 @@ private:
         problem.coordinates = p.coordinates;
         problem.free_flags = {free_flags.data(), free_flags.size()};
         problem.rhs = {rhs.data(), rhs.size()};
-        const auto construction_start = Clock::now();
         child->initialize(problem, options, groups, depth + 1, group_owners, local_offsets);
-        child->construction_seconds = elapsed(construction_start);
         return true;
     }
 
@@ -1202,7 +1122,6 @@ struct PreparedSolver::Impl {
 PreparedSolver::PreparedSolver(const ElementProblem& p, const Options& options,
                                const Executor& executor, const Communicator& communicator)
 {
-    const auto start = Clock::now();
     std::uint64_t signature = 0;
     collective_phase(communicator, [&] {
         validate(p, options, executor);
@@ -1212,7 +1131,6 @@ PreparedSolver::PreparedSolver(const ElementProblem& p, const Options& options,
     });
     if (communicator.size() > 1)
         communicator.require_consistent(signature);
-    impl->setup.input_seconds = elapsed(start);
 }
 
 PreparedSolver::~PreparedSolver() = default;
@@ -1222,7 +1140,6 @@ void PreparedSolver::Impl::prepare()
     if (level)
         return;
     Result result;
-    result.input_seconds = setup.input_seconds;
     const auto partition_start = Clock::now();
     owned_offsets.clear();
     std::vector<std::vector<int>> elements;
@@ -1231,9 +1148,6 @@ void PreparedSolver::Impl::prepare()
     collective_phase(communicator, [&] {
         local_problem = p;
         result.partition_seconds = elapsed(partition_start);
-        result.partition_other_seconds = result.partition_seconds - result.graph_incidence_seconds
-            - result.coarse_partition_seconds - result.refinement_seconds - result.classification_seconds;
-        const auto matrix_start = Clock::now();
         if (communicator.size() > 1) {
             const auto count = p.unknown_offsets.size - 1;
             std::vector<std::size_t> offsets(count + 1);
@@ -1250,7 +1164,6 @@ void PreparedSolver::Impl::prepare()
                 }
             }
         }
-        result.matrix_preparation_seconds = elapsed(matrix_start);
     });
     std::unique_ptr<Level> candidate;
     const auto setup_start = Clock::now();
@@ -1259,24 +1172,9 @@ void PreparedSolver::Impl::prepare()
     });
     candidate->initialize(local_problem, options, elements, 0, first_owners, {});
     collective_phase(communicator, [&] {
-        candidate->gauge_counts(result.gauge_components_per_level, result.gauge_setup_seconds_per_level,
-                            result.setup_phases_per_level, result.gauge_floor_per_level,
-                            result.setup_details_per_level, result.setup_layout_seconds_per_level);
-        result.interior_factor_entries = candidate->factor_entries();
-        result.real_interior_factor_entries = candidate->factor_entries(true);
         result.setup_seconds = elapsed(setup_start);
-        candidate->record_local_work(result);
         candidate->record_factor_storage(result);
-        result.setup_other_seconds = result.setup_seconds;
-        for (std::size_t i = 0; i < result.setup_phases_per_level.size(); ++i) {
-            const auto& phases = result.setup_phases_per_level[i];
-            result.setup_other_seconds -= std::accumulate(phases.begin(), phases.end(), 0.0)
-                + result.setup_details_per_level[i][0] + result.gauge_setup_seconds_per_level[i]
-                + result.setup_layout_seconds_per_level[i];
-        }
     });
-    communicator.sum(result.subdomains_per_rank);
-    communicator.sum(result.unknowns_per_rank);
     setup = std::move(result);
     level = std::move(candidate);
 }
@@ -1396,7 +1294,6 @@ Result PreparedSolver::Impl::run(View<Complex> source)
         result.solution.swap(best.solution);
         result.true_residual = best.true_residual;
     }
-    result.best_residual = result.true_residual;
     result.solve_seconds = elapsed(solve_start);
     return result;
 }

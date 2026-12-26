@@ -4,7 +4,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <chrono>
 #include <cstdint>
 #include <numeric>
 #include <limits>
@@ -89,8 +88,6 @@ std::vector<int> spatial_partition(const ElementProblem& p, const BuildRows& bui
                                    const Executor& executor, const Communicator& communicator,
                                    std::vector<int>& owners, Result& result)
 {
-    using Clock = std::chrono::steady_clock;
-    const auto coarse_start = Clock::now();
     const int count = static_cast<int>(weights.size());
     const int ranks = communicator.size();
     std::vector<int> labels;
@@ -148,8 +145,6 @@ std::vector<int> spatial_partition(const ElementProblem& p, const BuildRows& bui
 
     });
     communicator.broadcast_from_leader(block);
-    const auto graph_start = Clock::now();
-    result.center_split_seconds = std::chrono::duration<double>(graph_start - coarse_start).count();
 
     // Each rank owns a contiguous interval of source block rows. Bin its
     // elements once, then build independent rows through the executor.
@@ -234,18 +229,14 @@ std::vector<int> spatial_partition(const ElementProblem& p, const BuildRows& bui
             });
         }
     });
-    MetisTiming coarse_timing;
-    const auto metis_start = Clock::now();
-    result.block_graph_seconds = std::chrono::duration<double>(metis_start - graph_start).count();
     collective_phase(communicator, [&] {
         if (rank == 0) {
-            piece_by_block = partition_graph(coarse, pieces, block_weights, 30, edge_weights, &coarse_timing);
+            piece_by_block = partition_graph(coarse, pieces, block_weights, 30, edge_weights);
         }
     });
-    const auto refine_start = Clock::now();
-    result.coarse_metis_seconds = std::chrono::duration<double>(refine_start - metis_start).count();
     communicator.broadcast_from_leader(piece_by_block);
     pieces = 1 + *std::max_element(piece_by_block.begin(), piece_by_block.end());
+    result.partition_coarse_pieces = pieces;
     collective_phase(communicator, [&] {
         executor.for_each_range(piece.size(), 512, [&](auto first_row, auto end_row, auto) {
             for (auto e = first_row; e < end_row; ++e) {
@@ -260,9 +251,6 @@ std::vector<int> spatial_partition(const ElementProblem& p, const BuildRows& bui
     std::vector<int>().swap(block);
     std::vector<int>().swap(payload);
     std::vector<std::vector<std::pair<int, int>>>().swap(rows);
-    result.coarse_refinement_seconds = std::chrono::duration<double>(Clock::now() - refine_start).count();
-    result.coarse_partition_seconds = std::chrono::duration<double>(Clock::now() - coarse_start).count();
-    const auto refinement_start = Clock::now();
     collective_phase(communicator, [&] {
         std::vector<std::vector<int>> members(pieces);
         std::vector<double> totals(pieces);
@@ -290,7 +278,6 @@ std::vector<int> spatial_partition(const ElementProblem& p, const BuildRows& bui
         const auto targets = cap_partition_targets(offsets, capacities);
         std::partial_sum(targets.begin(), targets.end(), offsets.begin() + 1);
         owners.resize(parts);
-        std::vector<MetisTiming> timings(pieces);
         executor.for_each(pieces, [&](std::size_t group, std::size_t) {
             const int first = offsets[group], target = offsets[group + 1];
             std::fill(owners.begin() + first, owners.begin() + target, static_cast<int>(group) / pieces_per_rank);
@@ -312,7 +299,7 @@ std::vector<int> spatial_partition(const ElementProblem& p, const BuildRows& bui
             if (target == first) {
                 return;
             }
-            auto local_labels = partition_graph(induced, target - first, local_weights, 100, {}, &timings[group]);
+            auto local_labels = partition_graph(induced, target - first, local_weights, 100);
             if (ranks > 1 && target - first > 1) {
                 refine_partition(induced, local_labels, 1 + *std::max_element(local_labels.begin(), local_labels.end()));
             }
@@ -320,12 +307,6 @@ std::vector<int> spatial_partition(const ElementProblem& p, const BuildRows& bui
                 labels[members[group][i]] = first + local_labels[i];
             }
         });
-        result.partition_metis_wait_seconds = coarse_timing.wait;
-        result.partition_metis_work_seconds = coarse_timing.work;
-        for (const auto& timing : timings) {
-            result.partition_metis_wait_seconds += timing.wait;
-            result.partition_metis_work_seconds += timing.work;
-        }
         if (ranks == 1) {
             std::vector<int> remap(parts, -1);
             for (int label : labels) remap[label] = 0;
@@ -340,7 +321,6 @@ std::vector<int> spatial_partition(const ElementProblem& p, const BuildRows& bui
     if (ranks > 1) {
         communicator.sum(labels);
     }
-    result.refinement_seconds = std::chrono::duration<double>(Clock::now() - refinement_start).count();
     std::uint64_t hash = 14695981039346656037ull;
     for (int label : labels) {
         hash = (hash ^ static_cast<std::uint64_t>(label)) * 1099511628211ull;

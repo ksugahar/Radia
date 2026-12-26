@@ -12,8 +12,7 @@ struct GaugeFace {
 std::vector<GaugeFace> gauge_faces(const Subdomain& subdomain);
 std::vector<std::vector<double>> gauge_components(const GaugeFace& first,
                                                   const GaugeFace& second, int size,
-                                                  bool screen = true, int* inertia = nullptr,
-                                                  GaugeFloor* statistics = nullptr);
+                                                  bool screen = true);
 
 struct GaugeBasis {
     std::vector<int> pivots;

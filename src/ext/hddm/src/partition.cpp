@@ -4,21 +4,12 @@
 
 #include <algorithm>
 #include <atomic>
-#include <chrono>
 #include <cmath>
 #include <limits>
 #include <numeric>
 #include <stdexcept>
 
 namespace radia::hddm::detail {
-namespace {
-using Clock = std::chrono::steady_clock;
-
-double elapsed(Clock::time_point start)
-{
-    return std::chrono::duration<double>(Clock::now() - start).count();
-}
-}
 
 std::vector<std::vector<int>> partition(const ElementProblem& p, const Options& options,
                                         const Executor& executor, const Communicator& communicator,
@@ -43,7 +34,6 @@ std::vector<std::vector<int>> partition(const ElementProblem& p, const Options& 
     std::vector<std::size_t> vertex_offsets;
     std::vector<int> incidence;
     collective_phase(communicator, [&] {
-        const auto incidence_start = Clock::now();
         weights.resize(count);
         // Count and scatter by vertex, then restore element order within each row.
         vertex_offsets.resize(p.coordinates.size + 1);
@@ -85,8 +75,6 @@ std::vector<std::vector<int>> partition(const ElementProblem& p, const Options& 
             });
         }
 
-        result.graph_incidence_seconds = elapsed(incidence_start);
-        result.graph_seconds = result.graph_incidence_seconds;
         executor.for_each_range(count, 512, [&](auto first, auto end, auto) {
             for (auto e = first; e < end; ++e) {
                 weights[e] = std::max(1, static_cast<int>(p.vertex_offsets[e + 1] - p.vertex_offsets[e]) - 3);
@@ -94,17 +82,11 @@ std::vector<std::vector<int>> partition(const ElementProblem& p, const Options& 
         });
     });
     const BuildRows build = [&](const std::vector<int>& owner, int first_owner, int end_owner, const Graph* previous) {
-        const auto start = Clock::now();
         Graph graph;
-        const auto rows_start = Clock::now();
         // Each block emits sorted CSR rows with a reusable candidate buffer.
         constexpr std::size_t grain = 256;
         const auto blocks = (std::size_t(count) + grain - 1) / grain;
         std::vector<std::vector<int>> block_neighbors(blocks);
-        struct RowCounts {
-            std::uint64_t rows = 0, candidates = 0, accepted = 0, reused = 0;
-        };
-        std::vector<RowCounts> counts(blocks);
         graph.offsets.resize(std::size_t(count) + 1);
         executor.for_each(blocks, [&](std::size_t block, std::size_t) {
             struct Candidate {
@@ -113,7 +95,6 @@ std::vector<std::vector<int>> partition(const ElementProblem& p, const Options& 
             };
             std::vector<Candidate> candidates;
             std::vector<std::size_t> touched;
-            auto& stats = counts[block];
             auto& neighbors = block_neighbors[block];
             const auto last = std::min(std::size_t(count), (block + 1) * grain);
             for (auto e = block * grain; e < last; ++e) {
@@ -126,10 +107,8 @@ std::vector<std::vector<int>> partition(const ElementProblem& p, const Options& 
                         previous->neighbors.begin() + previous->offsets[e],
                         previous->neighbors.begin() + previous->offsets[e + 1]);
                     graph.offsets[e + 1] = static_cast<int>(neighbors.size() - before);
-                    ++stats.reused;
                     continue;
                 }
-                ++stats.rows;
                 std::size_t visits = 0;
                 for (auto i = p.vertex_offsets[e]; i < p.vertex_offsets[e + 1]; ++i) {
                     const auto vertex = p.vertices[i];
@@ -150,7 +129,6 @@ std::vector<std::vector<int>> partition(const ElementProblem& p, const Options& 
                     for (auto j = vertex_offsets[vertex]; j < vertex_offsets[vertex + 1]; ++j) {
                         const int other = incidence[j];
                         if (other != previous && other != static_cast<int>(e)) {
-                            ++stats.candidates;
                             auto slot = (std::uint32_t(other) * 2654435761u) & mask;
                             while (candidates[slot].element != -1 &&
                                    candidates[slot].element != other) {
@@ -174,18 +152,9 @@ std::vector<std::vector<int>> partition(const ElementProblem& p, const Options& 
                 }
                 touched.clear();
                 std::sort(neighbors.begin() + before, neighbors.end());
-                stats.accepted += neighbors.size() - before;
                 graph.offsets[e + 1] = static_cast<int>(neighbors.size() - before);
             }
         });
-        for (const auto& stats : counts) {
-            result.graph_counted_rows += stats.rows;
-            result.graph_candidate_visits += stats.candidates;
-            result.graph_accepted_neighbors += stats.accepted;
-            result.graph_reused_rows += stats.reused;
-        }
-        result.graph_rows_seconds += elapsed(rows_start);
-        const auto pack_start = Clock::now();
         std::vector<std::size_t> block_offsets(blocks + 1);
         for (std::size_t block = 0; block < blocks; ++block) {
             block_offsets[block + 1] = block_offsets[block] + block_neighbors[block].size();
@@ -205,12 +174,9 @@ std::vector<std::vector<int>> partition(const ElementProblem& p, const Options& 
             std::copy(neighbors.begin(), neighbors.end(),
                       graph.neighbors.begin() + block_offsets[block]);
         });
-        result.graph_pack_seconds += elapsed(pack_start);
-        result.graph_seconds += elapsed(start);
         return graph;
     };
     const auto labels = spatial_partition(p, build, weights, parts, executor, communicator, owners, result);
-    const auto class_start = Clock::now();
     std::vector<std::vector<int>> groups;
     collective_phase(communicator, [&] {
         groups.resize(owners.size());
@@ -227,7 +193,6 @@ std::vector<std::vector<int>> partition(const ElementProblem& p, const Options& 
             }
         });
     });
-    result.classification_seconds = elapsed(class_start);
     return groups;
 }
 

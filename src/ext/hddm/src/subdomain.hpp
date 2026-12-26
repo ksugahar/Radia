@@ -56,7 +56,6 @@ struct AssemblyScratch {
 Subdomain assemble_subdomain(const ElementProblem& problem,
                              const std::vector<std::size_t>& matrix_offsets,
                              const std::vector<int>& elements,
-                             const Topology& topology, int part, AssemblyScratch& scratch,
-                             std::array<double, 4>& timings);
+                             const Topology& topology, int part, AssemblyScratch& scratch);
 
 } // namespace radia::hddm::detail

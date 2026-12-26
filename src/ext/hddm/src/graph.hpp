@@ -14,12 +14,9 @@ struct Graph {
 
 using BuildRows = std::function<Graph(const std::vector<int>&, int, int, const Graph*)>;
 
-struct MetisTiming { double wait = 0, work = 0; };
-
 std::vector<int> partition_graph(const Graph& graph, int parts,
                                  const std::vector<int>& weights, int imbalance,
-                                 const std::vector<int>& edge_weights = {},
-                                 MetisTiming* timing = nullptr);
+                                 const std::vector<int>& edge_weights = {});
 
 void refine_partition(Graph& graph, std::vector<int>& labels, int parts,
                       int smoothing_passes = 4, int component_passes = 4,

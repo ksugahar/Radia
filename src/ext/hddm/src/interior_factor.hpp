@@ -30,9 +30,6 @@ class InteriorFactor {
 public:
     InteriorFactor(const SparseColumns& columns, int interior,
                    std::vector<Complex>& schur, std::vector<Complex>& panel);
-    std::size_t stored_entries() const { return values_.size() + inverse_diagonal_.size() +
-               real_values_.size() + real_inverse_diagonal_.size(); }
-    std::size_t real_entries() const { return real_values_.size() + real_inverse_diagonal_.size(); }
     std::size_t allocated_bytes() const {
         return panels_.capacity() * sizeof(Panel) + rows_.capacity() * sizeof(std::int32_t)
              + (real_values_.capacity() + real_inverse_diagonal_.capacity()) * sizeof(double)

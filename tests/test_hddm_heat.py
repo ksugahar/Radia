@@ -189,6 +189,8 @@ def test_partition_with_empty_metis_parts(n, order, edges):
         reference.data = form.mat.Inverse(space.FreeDofs(), inverse="sparsecholesky") * rhs.vec
         solver = HDDM(form, EdgesPerSubdomain=edges)
         actual = solver.Solve(rhs.vec)
+        if (n, order, edges) == (4, 0, 60):
+            assert 0 < solver.Report["partition_coarse_pieces"] < 8
         if edges == 1:
             target = min(mesh.ne, sum(space.FreeDofs()))
             assert 0 < solver.Report["subdomains_per_level"][0] < target

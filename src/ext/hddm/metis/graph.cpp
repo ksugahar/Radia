@@ -3,7 +3,6 @@
 #include <metis.h>
 
 #include <algorithm>
-#include <chrono>
 #include <mutex>
 #include <stdexcept>
 
@@ -17,7 +16,7 @@ std::mutex metis_calls;
 
 std::vector<int> partition_graph(const Graph& graph, int parts,
                                  const std::vector<int>& weights, int imbalance,
-                                 const std::vector<int>& edge_weights, MetisTiming* timing)
+                                 const std::vector<int>& edge_weights)
 {
     const auto count = graph.offsets.size() - 1;
     if (parts < 1 || static_cast<std::size_t>(parts) > count ||
@@ -52,10 +51,7 @@ std::vector<int> partition_graph(const Graph& graph, int parts,
     idx_t part_count = parts;
     idx_t edge_cut = 0;
     idx_t options[METIS_NOPTIONS];
-    using Clock = std::chrono::steady_clock;
-    const auto start = Clock::now();
     std::unique_lock<std::mutex> lock(metis_calls);
-    const auto acquired = Clock::now();
     METIS_SetDefaultOptions(options);
     options[METIS_OPTION_SEED] = 1;
     options[METIS_OPTION_CONTIG] = queue.size() == count;
@@ -67,12 +63,7 @@ std::vector<int> partition_graph(const Graph& graph, int parts,
                            options, &edge_cut, labels.data()) != METIS_OK) {
         throw std::runtime_error("graph partition failed");
     }
-    const auto finished = Clock::now();
     lock.unlock();
-    if (timing) {
-        timing->wait += std::chrono::duration<double>(acquired - start).count();
-        timing->work += std::chrono::duration<double>(finished - acquired).count();
-    }
     std::vector<int> remap(parts, -1);
     for (const auto label : labels) {
         if (label < 0 || label >= parts) {

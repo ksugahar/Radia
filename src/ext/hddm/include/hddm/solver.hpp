@@ -51,60 +51,18 @@ struct Options {
 
 enum class StopReason { converged, stagnated, iteration_limit, cycle_limit };
 
-struct GaugeFloor {
-    double raw_minimum = 0;
-    double floor = 0;
-    std::size_t raised = 0;
-};
-
 struct Result {
     std::vector<Complex> solution;
     int iterations = 0;
     double true_residual = 0;
-    double best_residual = 0;
     StopReason stop_reason = StopReason::converged;
-    double input_seconds = 0;
-    double graph_seconds = 0;
-    double graph_incidence_seconds = 0;
-    double graph_rows_seconds = 0;
-    double graph_pack_seconds = 0;
-    double partition_other_seconds = 0;
-    double setup_other_seconds = 0;
-    std::vector<double> setup_layout_seconds_per_level;
-    double matrix_preparation_seconds = 0;
-    std::uint64_t graph_counted_rows = 0;
-    std::uint64_t graph_candidate_visits = 0;
-    std::uint64_t graph_accepted_neighbors = 0;
-    std::uint64_t graph_reused_rows = 0;
     std::uint64_t partition_label_hash = 0;
-    double center_split_seconds = 0;
-    double block_graph_seconds = 0;
-    std::size_t interior_factor_entries = 0;
-    std::size_t real_interior_factor_entries = 0;
-    double partition_metis_wait_seconds = 0;
-    double partition_metis_work_seconds = 0;
-    double coarse_metis_seconds = 0;
-    double coarse_refinement_seconds = 0;
-    double coarse_partition_seconds = 0;
-    double refinement_seconds = 0;
-    double classification_seconds = 0;
+    int partition_coarse_pieces = 1;
     double partition_seconds = 0;
-    // Level-zero work by MPI rank. Shared unknowns count once on each participating rank.
-    std::vector<int> subdomains_per_rank, unknowns_per_rank;
     double setup_seconds = 0;
     double solve_seconds = 0;
-    // Interior assembly and factorization, weights, coarse assembly, top factor.
-    std::vector<std::array<double, 4>> setup_phases_per_level;
-    // Classification wall time followed by worker-seconds for assembly, ordering,
-    // interior factorization and face elimination on this rank.
-    std::vector<std::array<double, 5>> setup_details_per_level;
-    // Local factor allocations, including face, gauge and top factors.
     std::size_t factor_bytes = 0;
     std::vector<std::size_t> subdomains_per_level;
-    std::size_t peak_bytes = 0;
-    std::vector<std::size_t> gauge_components_per_level;
-    std::vector<double> gauge_setup_seconds_per_level;
-    std::vector<GaugeFloor> gauge_floor_per_level;
 };
 
 class Executor {

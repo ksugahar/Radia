@@ -274,9 +274,12 @@ public:
                 residual_norm = std::hypot(residual_norm, std::abs(values[d] - assembled(d)));
                 rhs_norm = std::hypot(rhs_norm, std::abs(values[d]));
             }
+            const double assembled_residual = rhs_norm > 0 ? residual_norm / rhs_norm
+                : residual_norm == 0 ? 0 : std::numeric_limits<double>::infinity();
+            result.true_residual = std::isfinite(assembled_residual)
+                ? std::max(result.true_residual, assembled_residual)
+                : std::numeric_limits<double>::infinity();
             if (!(residual_norm <= options.tolerance * rhs_norm)) {
-                result.true_residual = rhs_norm > 0 ? residual_norm / rhs_norm
-                                                  : std::numeric_limits<double>::infinity();
                 std::ostringstream message;
                 message << std::scientific << std::setprecision(3)
                         << "Solution failed the residual check against assembled Form.mat. "
@@ -323,6 +326,7 @@ public:
         report["free_unknowns"] = std::count(free.begin(), free.end(), 1);
         report["subdomains_per_level"] = nb::cast(result.subdomains_per_level);
         report["partition_label_hash"] = result.partition_label_hash;
+        report["partition_coarse_pieces"] = result.partition_coarse_pieces;
         report["threads"] = threads;
         report["source_divergence"] = source_divergence;
         report["source_divergence_limit"] = SourceDivergenceLimit;

@@ -126,6 +126,14 @@ def test_stale_form_and_parameter():
     form.Assemble()
     with pytest.raises(ValueError, match="assembled again"):
         solver.Solve(rhs.vec)
+    coefficient.Set(5.000001)
+    admitting = HDDM(form, Tolerance=1e-5)
+    solution = admitting.Solve(rhs.vec)
+    residual = rhs.vec.CreateVector()
+    residual.data = rhs.vec - form.mat * solution
+    measured = ng.Norm(residual) / ng.Norm(rhs.vec)
+    assert admitting.TrueResidual == pytest.approx(measured, rel=1e-6, abs=1e-12)
+    assert admitting.Report["true_residual"] == admitting.TrueResidual
     coefficient.Set(4)
     retained = HDDM(form)
     del form

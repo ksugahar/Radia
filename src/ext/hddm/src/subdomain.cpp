@@ -7,7 +7,6 @@
 #include "graph.hpp"
 
 #include <algorithm>
-#include <chrono>
 #include <numeric>
 #include <iterator>
 #include <limits>
@@ -245,17 +244,8 @@ Subdomain describe_subdomain(const Topology& topology, int part)
 Subdomain assemble_subdomain(const ElementProblem& p,
                              const std::vector<std::size_t>& matrix_offsets,
                              const std::vector<int>& elements,
-                             const Topology& topology, int part, AssemblyScratch& scratch,
-                             std::array<double, 4>& timings)
+                             const Topology& topology, int part, AssemblyScratch& scratch)
 {
-    using Clock = std::chrono::steady_clock;
-    auto start = Clock::now();
-    auto lap = [&] {
-        const auto now = Clock::now();
-        const double seconds = std::chrono::duration<double>(now - start).count();
-        start = now;
-        return seconds;
-    };
     auto sub = describe_subdomain(topology, part);
     const int interior = static_cast<int>(sub.interior.size());
     const int count = interior + static_cast<int>(sub.boundary.size());
@@ -296,7 +286,6 @@ Subdomain assemble_subdomain(const ElementProblem& p,
         }
     }
 
-    timings[0] += lap();
     auto& offsets = scratch.adjacency_offsets;
     offsets.assign(std::size_t(interior) + 1, 0);
     for (const auto& [column, row, value] : entries) {
@@ -338,7 +327,6 @@ Subdomain assemble_subdomain(const ElementProblem& p,
     } else {
         order = &minimum_degree(graph, scratch, std::vector<int>(interior, 1));
     }
-    timings[1] += lap();
     auto& inverse = scratch.inverse;
     inverse.resize(interior);
     std::vector<int> ordered_edges(interior);
@@ -400,13 +388,10 @@ Subdomain assemble_subdomain(const ElementProblem& p,
         }
         sub.boundary_offsets.push_back(sub.boundary_values.size());
     }
-    timings[0] += lap();
     sub.factor = std::make_unique<InteriorFactor>(
         ordered_columns, interior, sub.schur, scratch.frontal_panel);
-    timings[2] += lap();
     sub.face_factor = std::make_unique<FaceElimination>(
         sub.schur, sub.face_size, static_cast<int>((sub.boundary.size() - sub.face_size)));
-    timings[3] += lap();
     return sub;
 }
 
