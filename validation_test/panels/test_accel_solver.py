@@ -288,7 +288,7 @@ class TestHysteresisMaterial:
         return mat
 
     def test_create_play_material(self, play_material):
-        assert play_material > 0
+        assert isinstance(play_material, radia.PlayHysteresisMaterial)
 
     def test_nu_rev_positive(self, play_material):
         nu_rev = play_material.ReversibleReluctivity()
