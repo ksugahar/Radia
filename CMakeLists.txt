@@ -768,6 +768,8 @@ set_target_properties(_radia_pybind PROPERTIES PREFIX "" SUFFIX "${RADIA_PYMOD_S
 if(WIN32)
     find_package(Python3 3.12 REQUIRED COMPONENTS Development.SABIModule)
     target_link_libraries(_radia_pybind PRIVATE Python3::SABIModule)
+else()
+    target_include_directories(_radia_pybind PRIVATE ${Python3_INCLUDE_DIRS})
 endif()
 if(RADIA_BUILD_MATLAB_MEX AND NOT NGSOLVE_USE_PYTHON)
     set(RADIA_MATLAB_PYBIND_HEADERS "" CACHE PATH "Isolated pybind11 headers matching the oracle wheel")
@@ -919,6 +921,8 @@ target_include_directories(ams PRIVATE
 if(WIN32)
     find_package(Python3 3.12 REQUIRED COMPONENTS Development.SABIModule)
     target_link_libraries(ams PRIVATE Python3::SABIModule)
+else()
+    target_include_directories(ams PRIVATE ${Python3_INCLUDE_DIRS})
 endif()
 
 target_compile_definitions(ams PRIVATE
@@ -994,6 +998,8 @@ target_include_directories(axifem PRIVATE
 if(WIN32)
     find_package(Python3 3.12 REQUIRED COMPONENTS Development.SABIModule)
     target_link_libraries(axifem PRIVATE Python3::SABIModule)
+else()
+    target_include_directories(axifem PRIVATE ${Python3_INCLUDE_DIRS})
 endif()
 
 target_compile_definitions(axifem PRIVATE
