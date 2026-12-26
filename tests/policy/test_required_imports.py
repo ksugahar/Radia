@@ -7,8 +7,6 @@ import tomllib
 
 ROOT = Path(__file__).resolve().parents[2]
 MODULE_NAMES = {"ngsolve-radia": "ngsolve", "netgen-mesher-radia": "netgen"}
-# Owned by the HDiv-MMM work order.
-LEGACY = {("tests/feec/test_hdiv_vim_prism_field.py", "ngsolve"): 1}
 
 
 def test_required_dependencies_are_not_skipped():
@@ -17,7 +15,6 @@ def test_required_dependencies_are_not_skipped():
     for dependency in project["project"]["dependencies"]:
         name = re.match(r"[\w.-]+", dependency)[0]
         required.add(MODULE_NAMES.get(name, name.replace("-", "_")))
-    remaining = LEGACY.copy()
     violations = []
     for path in sorted((ROOT / "tests").rglob("*.py")):
         relative = path.relative_to(ROOT).as_posix()
@@ -35,9 +32,6 @@ def test_required_dependencies_are_not_skipped():
                 violations.append(f"{relative}:{node.lineno}: use a literal module name")
                 continue
             module = argument.value
-            key = relative, module
-            if remaining.get(key, 0):
-                remaining[key] -= 1
-            elif module.partition(".")[0] in required:
+            if module.partition(".")[0] in required:
                 violations.append(f"{relative}:{node.lineno}: import {module} directly")
     assert not violations, "\n".join(violations)

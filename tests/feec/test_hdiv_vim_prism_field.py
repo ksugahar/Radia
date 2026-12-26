@@ -8,8 +8,6 @@ Assumes: NGSolve's integral of -div M and M.n resolves targets half an edge away
 import numpy as np
 import pytest
 
-pytest.importorskip("ngsolve")
-
 import ngsolve as ng  # noqa: E402
 from netgen.meshing import Element2D, Element3D, FaceDescriptor, MeshPoint, Pnt  # noqa: E402
 from netgen.meshing import Mesh as NetgenMesh  # noqa: E402
