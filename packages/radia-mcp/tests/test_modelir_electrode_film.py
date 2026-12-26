@@ -68,3 +68,145 @@ def test_uniform_electrolyte_requires_v12(uniform):
     stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.1.0")
     with pytest.raises(ValueError, match=SURFACE):
         require_known_names(stage)
+
+MODEL = "boundary:electrodeFilmModel"
+THICKNESS = "boundary:electrodeFilmThickness"
+REVERSED = "boundary:electrodeFilmReversedFaces"
+
+
+@pytest.fixture
+def film(stage):
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.2.0")
+    boundary = stage.GetPrimAtPath("/Model/Electrode")
+    boundary.GetAttribute("boundary:current").Clear()
+    assert boundary.GetAttribute("boundary:electricPotential").Set(-2)
+    assert boundary.GetAttribute(MODEL).Set("extruded_flat_facet")
+    assert boundary.GetAttribute(THICKNESS).Set(0.02)
+    return stage, boundary
+
+
+@pytest.mark.parametrize("targets", ["absent", "empty", "mesh"])
+def test_film_accepts_unspecified_space(film, targets):
+    stage, boundary = film
+    if targets == "empty":
+        boundary.GetRelationship(REVERSED).SetTargets([])
+    if targets == "mesh":
+        mesh = reversed_mesh(stage)
+        boundary.GetRelationship(REVERSED).SetTargets([mesh.GetPath()])
+    require_known_names(stage)
+    validate_laws(stage)
+
+
+def reversed_mesh(stage):
+    mesh = stage.DefinePrim("/Model/Triangles", "Scope")
+    assert mesh.AddAppliedSchema("GeometryBindingAPI")
+    for name, value in dict(meshAsset="mesh.msh", meshSha256="a" * 64,
+                            meshFormat="msh", elementKind="tri6", elementIndices=[0, 1]).items():
+        assert mesh.GetAttribute("geometry:" + name).Set(value)
+    return mesh
+
+
+@pytest.mark.parametrize("name,value,diagnostic", [
+    (MODEL, None, MODEL), (MODEL, "other", MODEL),
+    (THICKNESS, None, THICKNESS), (THICKNESS, 0, THICKNESS),
+    (THICKNESS, float("inf"), THICKNESS),
+    ("boundary:kind", None, MODEL),
+    ("boundary:current", -6, "boundary:current"),
+])
+def test_film_attribute_refusals(film, name, value, diagnostic):
+    stage, boundary = film
+    if name == "boundary:current":
+        boundary.GetAttribute("boundary:electricPotential").Clear()
+    attr = boundary.GetAttribute(name)
+    attr.Clear() if value is None else attr.Set(value)
+    with pytest.raises(ValueError, match=diagnostic):
+        validate_laws(stage)
+
+
+def test_film_refuses_non_3d_space(film):
+    stage, _ = film
+    field = stage.GetPrimAtPath("/Model/Conduction")
+    assert field.AddAppliedSchema("ModelSpaceAPI")
+    assert field.GetAttribute("space:kind").Set("planar")
+    with pytest.raises(ValueError, match="three_dimensional"):
+        validate_laws(stage)
+
+
+@pytest.mark.parametrize("target", ["/Missing", "/Model/Support"])
+def test_film_refuses_invalid_target(film, target):
+    stage, boundary = film
+    boundary.GetRelationship(REVERSED).SetTargets([target])
+    with pytest.raises(ValueError, match=REVERSED):
+        validate_laws(stage)
+
+
+@pytest.mark.parametrize("name,value", [
+    ("meshAsset", None), ("meshSha256", None), ("meshFormat", None),
+    ("elementKind", "tri3"), ("elementIndices", []), ("elementIndices", [1, 1]),
+])
+def test_film_refuses_incomplete_mesh(film, name, value):
+    stage, boundary = film
+    mesh = reversed_mesh(stage)
+    attr = mesh.GetAttribute("geometry:" + name)
+    attr.Clear() if value is None else attr.Set(value)
+    boundary.GetRelationship(REVERSED).SetTargets([mesh.GetPath()])
+    with pytest.raises(ValueError, match=REVERSED):
+        validate_laws(stage)
+
+
+def test_authored_empty_reversal_requires_film(film):
+    stage, boundary = film
+    boundary.GetAttribute(MODEL).Clear()
+    boundary.GetAttribute(THICKNESS).Clear()
+    assert boundary.GetRelationship(REVERSED).SetTargets([])
+    with pytest.raises(ValueError, match=MODEL):
+        validate_laws(stage)
+
+
+@pytest.mark.parametrize("name", [MODEL, THICKNESS, REVERSED])
+def test_film_names_require_v12(film, name):
+    stage, boundary = film
+    for other in {MODEL, THICKNESS} - {name}:
+        boundary.GetAttribute(other).Clear()
+    if name == REVERSED:
+        boundary.GetRelationship(REVERSED).SetTargets([])
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.1.0")
+    with pytest.raises(ValueError, match=name):
+        require_known_names(stage)
+
+
+def film_gradients(n, m, gradient, test_gradient, delta, test_value, thickness):
+    c = n @ m
+    q = gradient / 2 + n * (delta / thickness - gradient @ m / 2) / c
+    q0 = test_gradient / 2 - n * (test_value / thickness + test_gradient @ m / 2) / c
+    return q, q0
+
+
+@pytest.mark.parametrize("sign", [1, -1])
+def test_film_weak_integrand(sign):
+    import numpy as np
+
+    n = np.array([0., 0., 1.])
+    m = np.array([0.6, 0., 0.8])
+    gradient = np.array([2., 1., 0.])
+    test_gradient = np.array([1., -1., 0.])
+    zero = np.zeros(3)
+    delta, v, h = sign * 2, 0.4, 0.1
+    law = "tafel_anodic" if sign > 0 else "tafel_cathodic"
+    j = electrode_current_density(law, 3, 0.5, delta)
+    s = j * h / delta
+    assert s > 0
+    q, _ = film_gradients(n, m, gradient, test_gradient, delta, v, h)
+    assert q @ m == pytest.approx(delta / h)
+    np.testing.assert_allclose(q - n * (q @ n), gradient / 2)
+
+    def integrand(n, m, gradient):
+        q, q0 = film_gradients(n, m, gradient, test_gradient, delta, v, h)
+        return s * h * (n @ m) * (q @ q0)
+
+    assert integrand(n, n, zero) == pytest.approx(-j * v)
+    assert integrand(n, m, zero) == pytest.approx(-j * (v + h * (test_gradient @ m) / 2) / (n @ m))
+    assert integrand(n, m, zero) != pytest.approx(integrand(-n, -m, zero))
+    flat = integrand(n, n, gradient)
+    assert flat == pytest.approx(-j * v + s * h * (gradient @ test_gradient) / 4)
+    assert flat == pytest.approx(integrand(-n, -n, gradient))

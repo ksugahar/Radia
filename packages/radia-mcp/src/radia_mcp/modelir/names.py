@@ -4,6 +4,9 @@ from .registration import require_schema_registration
 
 
 _INTRODUCED_IN = {
+    "boundary:electrodeFilmModel": (1, 2, 0),
+    "boundary:electrodeFilmThickness": (1, 2, 0),
+    "boundary:electrodeFilmReversedFaces": (1, 2, 0),
     "boundary:electrodeSurfacePotential": (1, 2, 0),
     "geometry:sheetMagneticFields": (1, 2, 0),
     "coil:sheetCurrentQuadrature": (1, 2, 0),

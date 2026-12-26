@@ -510,6 +510,44 @@ evaluation below the offset or with the opposite overpotential sign.
 Pressure requires existing support faces or an exclusive field default.
 Electrode kinetics requires existing electrode faces and cannot be a field default.
 
+### Extruded electrode film
+
+With `boundary:electrodeFilmModel = extruded_flat_facet`, use six-node
+triangles bounding a three-dimensional electric currents field.
+Supply a prescribed metal potential φ_m and a finite positive
+`boundary:electrodeFilmThickness` h in m. All four electrode laws apply.
+
+Translate the face by h along the unit normal m of the plane through its
+three corner nodes. Let n be the unit normal of the face at the integration
+point. Both normals point out of the electrolyte and n · m > 0. The
+potential varies linearly along m from the electrolyte potential u to φ_m.
+Evaluate its gradient once through the thickness, at the midpoint.
+With G and Gv the surface gradients of u and the test function v, use
+
+```text
+q(u) = G/2 + n ((φ_m − u)/h − (G · m)/2) / (n · m)
+q0(v) = Gv/2 − n (v/h + (Gv · m)/2) / (n · m)
+s = j h / (φ_m − u)
+```
+
+Evaluate j from the electrode law at the integration point. E_eq enters
+only through j. Refuse φ_m = u or negative s. Replace the usual electrode
+face term with the integral of s h (n · m) q(u) · q0(v) over the face on
+the left side of the weak equation. On a flat face with constant u the
+integrand is the usual −j v. With varying u the layer also conducts along
+the face. `field:boundaryMatrixQuadrature = edge_midpoints` applies with
+the curved face geometry. When absent, the reader states its face rule.
+
+`boundary:electrodeFilmReversedFaces` can target GeometryBindingAPI
+prims with `geometry:meshAsset`, `geometry:meshSha256`,
+`geometry:meshFormat`, `geometry:elementKind = tri6` and
+`geometry:elementIndices`. The indices select triangles in the identified
+mesh file. On those triangles both n and m point into the electrolyte.
+All other triangles use outward normals. The choice changes the result
+only on curved faces. When the relationship is absent and a face is curved,
+the reader states that it used outward normals on all triangles. An
+authored empty relationship selects no triangles.
+
 ### Uniform electrolyte potential
 
 With `boundary:electrodeSurfacePotential` = `uniform_electrolyte`, a

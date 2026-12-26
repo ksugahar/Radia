@@ -696,7 +696,9 @@ def validate_boundary_laws(stage):
     tafel = ("boundary:electrodeExchangeCurrentDensity", "boundary:electrodeTafelSlope")
     linear = ("boundary:electrodeOverpotentialOffset", "boundary:electrodeArealResistance")
     surface_potential = "boundary:electrodeSurfacePotential"
-    electrode = (surface_potential, law_name, equilibrium, *tafel, *linear)
+    film = ("boundary:electrodeFilmModel", "boundary:electrodeFilmThickness")
+    reversed_faces = "boundary:electrodeFilmReversedFaces"
+    electrode = (surface_potential, *film, law_name, equilibrium, *tafel, *linear)
     defaults = _defaults(prims)
     for prim in prims:
         kind = _value(prim, "boundary:kind")
@@ -707,6 +709,10 @@ def validate_boundary_laws(stage):
                 for name in names:
                     if _value(prim, name) is not None:
                         _fail(prim, name, f"requires boundary:kind {expected}")
+        reversal = prim.GetRelationship(reversed_faces)
+        has_reversal = reversal and reversal.HasAuthoredTargets()
+        if has_reversal and kind != "electrode_kinetics":
+            _fail(prim, reversed_faces, "requires boundary:kind electrode_kinetics")
         if _value(prim, impedance) is not None:
             _attribute_number(prim, impedance)
             _attribute_number(prim, "boundary:specificAcousticImpedance")
@@ -753,6 +759,10 @@ def validate_boundary_laws(stage):
                     _fail(prim, surface_potential, "requires a linear electrode law")
                 if not has_current or has_potential:
                     _fail(prim, surface_potential, "requires boundary:current without boundary:electricPotential")
+            if any(_value(prim, name) is not None for name in film) or has_reversal:
+                from .electrode_film import validate_electrode_film
+
+                validate_electrode_film(prim, fields, film, reversal if has_reversal else None)
             if has_potential == has_current:
                 _fail(prim, f"{potential}/{current}", "requires exactly one excitation")
             if has_potential:

@@ -30,7 +30,10 @@ def owner_and_value(name):
     return None, None
 
 
-@pytest.mark.parametrize("name", sorted(set(_INTRODUCED_IN) - {"geometry:sheetMagneticFields"}))
+RELATIONSHIPS = {"geometry:sheetMagneticFields", "boundary:electrodeFilmReversedFaces"}
+
+
+@pytest.mark.parametrize("name", sorted(set(_INTRODUCED_IN) - RELATIONSHIPS))
 def test_solve_never_ignores_an_unimplemented_name(tmp_path, name):
     from radia_mcp.modelir.solve import SolveModelIR
 
