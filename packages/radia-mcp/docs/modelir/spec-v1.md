@@ -2408,14 +2408,20 @@ are given below for a < b and k = 0, 1.
 The prism space contains the gradients of the 15-node functions and has
 14 independent curls. Both cell shapes have two unknowns per edge and
 two per face, and share the same eight tangential functions on a triangle.
-Tangential components are continuous between cells.
+Tangential components are continuous between cells. The two functions of a
+face depend on the vertex numbering, so adjacent cells use one global vertex
+order. On each triangle take L_c w_ab and L_a w_bc with a < b < c in that
+order, separately for the two triangles of a prism. On a quadrilateral, the
+direction of h_0 h_1 w_ab and L_a L_b grad z along the face follows from its
+vertex with the lowest global number. This convention does not change the space.
 
 Outside conductors the gradient part of A is undetermined. The reader chooses
 and states a gauge that leaves B unchanged. It may, for example, remove the
 gradient function of each edge strictly inside a non-conducting region:
 grad(L_a L_b) on tetrahedra, and grad(L_a L_b h_k) and grad(L_a h_0 h_1) on
-prisms. A Lagrange multiplier or a consistent singular system is equally
-valid. The load must be discretely divergence-free. When A alone carries the
+prisms. This alone does not make A unique, because gradients of the vertex
+functions remain in the span of w_ab. A Lagrange multiplier or a consistent
+singular system is equally valid. The load must be discretely divergence-free. When A alone carries the
 eddy current, the gradients on every conductor edge, including its surface
 edges, are part of the solution and stay in the space, except on edges where
 the tangential component of A is prescribed. Compare B and the conductor
@@ -2436,7 +2442,8 @@ From ModelIR 1.2.0, `field:edgeVolumeQuadrature = eleven_and_twenty_four_point`
 requires `field:edgeSpace = second_order_serendipity` and applies to linear
 time-harmonic problems. Use the same rule for all field volume terms, including
 curl-curl, eddy current, source load, coil-current normalisation, coupling
-with the coil potential, and the coil-potential equation.
+with the coil potential, and the coil-potential equation. The word does not
+cover surface terms.
 
 On tetrahedra use the eleven points and weights of `eleven_point` in
 [Field integration rules](#field-integration-rules).
