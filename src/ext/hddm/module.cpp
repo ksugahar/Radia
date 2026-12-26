@@ -1,5 +1,6 @@
 #include <chrono>
 #include <limits>
+#include <iomanip>
 #include <sstream>
 #ifdef _WIN32
 // The SDK's nanobind headers mark inline exception types for export.
@@ -90,7 +91,8 @@ NB_MODULE(hddm, module)
     namespace nb = nanobind;
     nb::class_<HDDM>(module, "HDDM",
         "Experimental HDDM solver for complex HCurl forms in SI units. "
-        "Tolerance is the relative true residual norm(f - K x) / norm(f) on free unknowns.")
+        "Tolerance is the relative true residual norm(f - K x) / norm(f) on free unknowns. "
+        "For an unassembled form, the element matrices computed at construction define the system.")
         .def(nb::init<const ngcomp::BilinearForm&, double, int>(),
              nb::arg("Form"), nb::arg("Tolerance") = 1e-8,
              nb::arg("EdgesPerSubdomain") = 1000)

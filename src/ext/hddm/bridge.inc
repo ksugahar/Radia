@@ -24,7 +24,6 @@ class HDDM {
     std::vector<std::array<int, 2>> endpoints;
     std::vector<std::array<double, 3>> points;
     std::vector<unsigned char> free;
-    size_t material_count;
     std::vector<unsigned char> check_vertex;
     TaskExecutor executor;
     radia::hddm::SerialCommunicator communicator;
@@ -96,7 +95,6 @@ public:
         for (const auto& name : mesh->GetMaterials(VOL))
             names.push_back(name);
         std::sort(names.begin(), names.end());
-        material_count = names.size();
         for (const auto& element : mesh->Elements(VOL)) {
             ++element_types[ngfem::ElementTopology::GetElementName(mesh->GetElType(element))];
             space->GetDofNrs(element, numbers);
@@ -178,13 +176,15 @@ public:
         status = "refused";
         reason.clear();
         has_latest_result = false;
+        result = {};
+        source_divergence = 0;
         const auto* form = dynamic_cast<const BilinearForm*>(original_form.get());
         if (form && form->GetTimeStamp() != assembly_stamp)
             throw std::invalid_argument("Form was assembled again. Construct HDDM again from the assembled form.");
         if (!rhs.IsComplex() || rhs.Size() != free.size() || rhs.EntrySize() != 2)
             throw std::invalid_argument("Expected a scalar complex RHS of length " + std::to_string(free.size()) +
                                         ", got length " + std::to_string(rhs.Size()));
-        auto entries = rhs.FVComplex();
+        auto entries = rhs.FV<Complex>();
         std::vector<Complex> values(free.size());
         for (size_t d = 0; d < values.size(); ++d) {
             if (!std::isfinite(entries(d).real()) || !std::isfinite(entries(d).imag()))
@@ -213,6 +213,7 @@ public:
                 peak_vertex = v;
             }
         }
+        source_divergence = peak;
         if (peak > SourceDivergenceLimit) {
             std::ostringstream message;
             message.precision(17);
@@ -222,11 +223,10 @@ public:
                     << ". Make the mesh follow the coil, or raise the integration order of the source.";
             throw std::invalid_argument(message.str());
         }
-        source_divergence = peak;
         radia::hddm::ElementProblem problem{
             ViewOf(dofs), ViewOf(vertices), ViewOf(dof_offsets), ViewOf(vertex_offsets),
             ViewOf(matrices), ViewOf(endpoints), ViewOf(points), ViewOf(free),
-            {}, ViewOf(materials), material_count, 0.0
+            {}
         };
         status = "not_converged";
         if (!prepared)
@@ -246,25 +246,39 @@ public:
             throw;
         }
         has_latest_result = true;
-        if (result.stop_reason != radia::hddm::StopReason::converged)
-            throw std::runtime_error("HDDM did not converge. True residual: " + std::to_string(result.true_residual));
+        if (result.stop_reason != radia::hddm::StopReason::converged) {
+            std::ostringstream message;
+            message << std::scientific << std::setprecision(3)
+                    << "HDDM did not converge after " << result.iterations
+                    << " iterations. True residual: " << result.true_residual
+                    << ", tolerance: " << options.tolerance;
+            throw std::runtime_error(message.str());
+        }
         std::shared_ptr<BaseVector> output = rhs.CreateVector();
-        auto data = output->FVComplex();
+        auto data = output->FV<Complex>();
         for (size_t d = 0; d < values.size(); ++d)
             data(d) = result.solution[d];
         if (form && form->GetNLevels()) {
             auto product = rhs.CreateVector();
             form->GetMatrix().Mult(*output, *product);
-            const auto assembled = (*product).FVComplex();
+            const auto assembled = (*product).FV<Complex>();
             double residual_norm = 0, rhs_norm = 0;
             for (size_t d = 0; d < values.size(); ++d) {
                 if (!free[d]) continue;
                 residual_norm = std::hypot(residual_norm, std::abs(values[d] - assembled(d)));
                 rhs_norm = std::hypot(rhs_norm, std::abs(values[d]));
             }
-            if (!(residual_norm <= options.tolerance * rhs_norm))
-                throw std::runtime_error("Solution failed the residual check against assembled Form.mat. "
-                    "Assemble Form after changing its coefficients and construct HDDM again.");
+            if (!(residual_norm <= options.tolerance * rhs_norm)) {
+                result.true_residual = rhs_norm > 0 ? residual_norm / rhs_norm
+                                                  : std::numeric_limits<double>::infinity();
+                std::ostringstream message;
+                message << std::scientific << std::setprecision(3)
+                        << "Solution failed the residual check against assembled Form.mat. "
+                        << "Relative residual: " << result.true_residual
+                        << ", tolerance: " << options.tolerance
+                        << ". Assemble Form after changing its coefficients and construct HDDM again.";
+                throw std::runtime_error(message.str());
+            }
         }
         status = "converged";
         return output;

@@ -45,6 +45,10 @@ Python_add_library(hddm MODULE USE_SABI 3.12 WITH_SOABI
     src/input.cpp src/interior_factor.cpp src/partition.cpp src/partition_refine.cpp
     src/primal_repair.cpp src/serial_executor.cpp src/solver.cpp src/spatial_partition.cpp
     src/subdomain.cpp src/topology.cpp src/verification.cpp)
+# The SDK's nanobind target supplies the same stable ABI definition.
+get_target_property(hddm_definitions hddm COMPILE_DEFINITIONS)
+list(FILTER hddm_definitions EXCLUDE REGEX "^Py_LIMITED_API=")
+set_property(TARGET hddm PROPERTY COMPILE_DEFINITIONS "${hddm_definitions}")
 target_compile_features(hddm PRIVATE cxx_std_20)
 target_include_directories(hddm PRIVATE include src "${BLAS_INCLUDE_DIR}" "${HDDM_METIS_INCLUDE}")
 target_compile_definitions(hddm PRIVATE NB_SHARED

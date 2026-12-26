@@ -27,7 +27,15 @@ source divergence at eligible nonconducting vertices using the maximum
 ratio of the magnitude of signed edge-source sums to the corresponding
 sum of magnitudes. A ratio above 0.001 raises an error with the measured
 ratio. The source is used as supplied. For higher-order spaces, set
-`gradientdomains` to disable high-order gradients in nonconducting domains.
+`gradientdomains` to disable high-order gradients in nonconducting domains. This limits use with higher-order meshes whose nonconducting regions
+retain those gradients.
+
+For an unassembled form, the matrices computed at construction define the
+system. HDDM keeps the form and checks any assembled matrix during Solve.
+Retained element matrices alone use 16 bytes times the square of the local
+DOF count per element. For one million tetrahedra, six local DOFs at order 0
+use 0.576 GB, and 30 local DOFs at order 2 use 14.4 GB. Factors, solver
+workspace, and an assembled form add to this memory.
 
 The regression cases cover orders 0 and 2 on a mixed prism and tetrahedron
 mesh. The binding accepts orders up to 3. Support is experimental. The

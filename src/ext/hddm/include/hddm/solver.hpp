@@ -35,9 +35,6 @@ struct ElementProblem {
     View<std::array<double, 3>> coordinates;
     View<unsigned char> free_flags;
     View<Complex> rhs;
-    View<int> materials;
-    std::size_t material_count = 0;
-    double angular_frequency = 0;
     // Optional source for rank-owned matrices. When set, matrices must be empty.
     // Called on the solving thread with a global element index and a row-major
     // output buffer of width squared entries. The buffer lasts for the call.
@@ -105,8 +102,6 @@ struct Result {
     std::size_t factor_bytes = 0;
     std::vector<std::size_t> subdomains_per_level;
     std::size_t peak_bytes = 0;
-    Complex rhs_dot_solution{};
-    std::vector<double> material_heat;
     std::vector<std::size_t> gauge_components_per_level;
     std::vector<double> gauge_setup_seconds_per_level;
     std::vector<GaugeFloor> gauge_floor_per_level;

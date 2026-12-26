@@ -81,7 +81,10 @@ def test_refusals():
     assert abs(insulating_solver.SourceDivergence - .000999) < 1e-14
     values[endpoints[a,b]] = (1 + .001001) / (1 - .001001)
     reject(lambda: insulating_solver.Solve(zero), "exceeds limit")
-    assert abs(insulating_solver.SourceDivergence - .000999) < 1e-14
+    assert abs(insulating_solver.SourceDivergence - .001001) < 1e-14
+    assert insulating_solver.Report["source_divergence"] == insulating_solver.SourceDivergence
+    assert insulating_solver.Iterations == 0
+    assert insulating_solver.Report["true_residual"] is None
     order1 = ng.HCurl(mesh, order=1, type1=False, complex=True)
     a,b = order1.TnT()
     real_order1 = ng.BilinearForm(order1)

@@ -63,9 +63,6 @@ std::uint64_t input_signature(const ElementProblem& p, const Options& options, c
     append_view(p.endpoints);
     append_view(p.coordinates);
     append_view(p.free_flags);
-    append_view(p.materials);
-    append(&p.material_count, 1);
-    append(&p.angular_frequency, 1);
     append(&options.tolerance, 1);
     append(&options.edges_per_subdomain, 1);
     append(&options.dense_limit, 1);
@@ -419,7 +416,7 @@ public:
                     for (std::size_t i = 0; i < local_count; ++i) {
                         const int row = primal_index[layout[dual + i]];
                         coarse[std::size_t(column) * primal_count + row] +=
-                            coarse_factor(sub).coarse[j * local_count + i];
+                            coarse_factor(sub).coarse[std::size_t(j) * local_count + i];
                     }
                 }
             }
@@ -1346,7 +1343,6 @@ Result PreparedSolver::Impl::run(View<Complex> source)
     Result best;
     collective_phase(communicator, [&] {
         best.solution = result.solution;
-        best.material_heat.resize(p.material_count);
     });
     best.true_residual = 1;
     result.stop_reason = StopReason::cycle_limit;
@@ -1384,9 +1380,7 @@ Result PreparedSolver::Impl::run(View<Complex> source)
         if (result.true_residual < best.true_residual) {
             collective_phase(communicator, [&] {
                 best.solution = result.solution;
-                best.material_heat = result.material_heat;
             });
-            best.rhs_dot_solution = result.rhs_dot_solution;
             best.true_residual = result.true_residual;
         }
         if (result.true_residual >= previous) {
@@ -1400,8 +1394,6 @@ Result PreparedSolver::Impl::run(View<Complex> source)
     }
     if (result.stop_reason != StopReason::converged && best.true_residual < result.true_residual) {
         result.solution.swap(best.solution);
-        result.material_heat.swap(best.material_heat);
-        result.rhs_dot_solution = best.rhs_dot_solution;
         result.true_residual = best.true_residual;
     }
     result.best_residual = result.true_residual;

@@ -109,7 +109,7 @@ void InteriorFactor::build(const SparseColumns& columns, int interior,
     };
     const int count = static_cast<int>(columns.size());
     const auto boundary = static_cast<std::size_t>(count - interior);
-    schur.assign(boundary * boundary, Scalar{});
+    schur.assign(std::size_t(boundary) * boundary, Scalar{});
     for (int j = interior; j < count; ++j) {
         for (const auto& [i, value] : columns[j]) {
             schur[std::size_t(j - interior) * boundary + i - interior] += scalar(value);
@@ -257,7 +257,7 @@ void InteriorFactor::build(const SparseColumns& columns, int interior,
             }
             front.update.reserve(packed_size);
             for (std::size_t j = 0; j < size; ++j) {
-                const auto* diagonal = panel.data() + (width + j) * order + width + j;
+                const auto* diagonal = panel.data() + std::size_t(width + j) * order + width + j;
                 front.update.insert(front.update.end(), diagonal, diagonal + size - j);
             }
         } else {
@@ -266,7 +266,7 @@ void InteriorFactor::build(const SparseColumns& columns, int interior,
                 for (std::size_t i = j; i < size; ++i) {
                     const int row = front.update_rows[i] - interior;
                     schur[std::size_t(column) * boundary + row] +=
-                        panel[(width + j) * order + width + i];
+                        panel[std::size_t(width + j) * order + width + i];
                 }
             }
         }

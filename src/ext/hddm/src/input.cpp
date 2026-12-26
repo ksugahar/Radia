@@ -46,34 +46,6 @@ void check_finite(double value)
 
 } // namespace
 
-void validate_matrix(const Complex* matrix, std::size_t width, std::size_t element)
-{
-    double scale = 0;
-    for (std::size_t i = 0; i < width * width; ++i) {
-        const auto value = matrix[i];
-        if (!std::isfinite(value.real()) || !std::isfinite(value.imag())) {
-            throw std::invalid_argument("nonfinite matrix for element " + std::to_string(element));
-        }
-        scale = std::max({scale, std::abs(value.real()), std::abs(value.imag())});
-    }
-    if (scale == 0) {
-        return;
-    }
-    double norm_squared = 0;
-    double difference_squared = 0;
-    for (std::size_t i = 0; i < width; ++i) {
-        for (std::size_t j = 0; j < width; ++j) {
-            const auto a = matrix[i * width + j] / scale;
-            const auto b = matrix[j * width + i] / scale;
-            norm_squared += std::norm(a);
-            difference_squared += std::norm(a - b);
-        }
-    }
-    if (difference_squared > 1e-24 * norm_squared) {
-        throw std::invalid_argument("matrix is not complex symmetric for element " + std::to_string(element));
-    }
-}
-
 void validate(const ElementProblem& problem, const Options& options, const Executor& executor)
 {
     const auto& p = problem;
@@ -98,7 +70,6 @@ void validate(const ElementProblem& problem, const Options& options, const Execu
     check_view(p.endpoints);
     check_view(p.coordinates);
     check_view(p.free_flags);
-    check_view(p.materials);
 
     check_offsets(p.unknown_offsets, p.unknowns.size);
     check_offsets(p.vertex_offsets, p.vertices.size);
@@ -114,14 +85,12 @@ void validate(const ElementProblem& problem, const Options& options, const Execu
     }
 
     std::size_t remaining = p.matrices.size;
-    std::vector<std::size_t> matrix_offsets(elements);
     for (std::size_t e = 0; e < elements; ++e) {
         const std::size_t width = p.unknown_offsets[e + 1] - p.unknown_offsets[e];
         if (width >= index_limit || width > std::numeric_limits<std::size_t>::max() / width ||
             width > remaining / width) {
             throw std::invalid_argument("short element matrix buffer or unsupported element width");
         }
-        matrix_offsets[e] = p.matrices.size - remaining;
         remaining -= width * width;
     }
     if (remaining != 0) {
@@ -154,18 +123,6 @@ void validate(const ElementProblem& problem, const Options& options, const Execu
         for (double coordinate : p.coordinates[i]) {
             check_finite(coordinate);
         }
-    });
-    scan(matrix_offsets.size(), [&](std::size_t e) {
-        validate_matrix(p.matrices.data + matrix_offsets[e], p.unknown_offsets[e + 1] - p.unknown_offsets[e], e);
-    });
-
-    check_finite(p.angular_frequency);
-    if (p.angular_frequency < 0 || p.material_count > index_limit ||
-        (p.material_count == 0 ? p.materials.size != 0 : p.materials.size != elements)) {
-        throw std::invalid_argument("inconsistent material data");
-    }
-    scan(p.materials.size, [&](std::size_t e) {
-        check_index(p.materials[e], p.material_count);
     });
 }
 
