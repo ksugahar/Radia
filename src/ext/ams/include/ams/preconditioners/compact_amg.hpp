@@ -102,7 +102,7 @@ inline void ValidateAMSMatrix(const SparseMatrix<double>& A, const BitArray* fre
     if (result.nonfinite_row != end)
         throw std::runtime_error("Nonfinite AMS matrix coefficient at row " +
                                  std::to_string(result.nonfinite_row));
-    // A Galerkin cancellation can leave a row at the scale of a few rounding errors.
+    // A row of a few rounding errors against the rest of the matrix is not a sign defect.
     constexpr double rounding = 8 * std::numeric_limits<double>::epsilon();
     if (result.suspect > rounding * result.scale)
         throw std::runtime_error("Invalid AMS smoother diagonal at row " + std::to_string(result.suspect_row));
