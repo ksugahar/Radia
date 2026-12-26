@@ -531,7 +531,9 @@ s = j h / (φ_m − u)
 ```
 
 Evaluate j from the electrode law at the integration point. E_eq enters
-only through j. Refuse φ_m = u or negative s. Replace the usual electrode
+only through j. At convergence, refuse φ_m = u or negative s. Readers
+choose how to pass such states during iteration. At j = 0 with φ_m
+different from u, s = 0 is allowed. Replace the usual electrode
 face term with the integral of s h (n · m) q(u) · q0(v) over the face on
 the left side of the weak equation. On a flat face with constant u the
 integrand is the usual −j v. With varying u the layer also conducts along
@@ -542,9 +544,15 @@ the curved face geometry. When absent, the reader states its face rule.
 prims with `geometry:meshAsset`, `geometry:meshSha256`,
 `geometry:meshFormat`, `geometry:elementKind = tri6` and
 `geometry:elementIndices`. The indices select triangles in the identified
-mesh file. On those triangles both n and m point into the electrolyte.
+mesh file. A reader refuses any selected triangle outside this record’s
+electrode supports in the same mesh. Match faces by mesh identity and
+face row, or by the same six-node connectivity when a support identifies
+the face through a volume element. On selected triangles both n and m
+point into the electrolyte.
 All other triangles use outward normals. The choice changes the result
-only on curved faces. When the relationship is absent and a face is curved,
+only on faces whose six nodes are not coplanar. A planar face with curved
+edges has n = m, and both choices of side agree there. When the
+relationship is absent and a face has six nodes that are not coplanar,
 the reader states that it used outward normals on all triangles. An
 authored empty relationship selects no triangles.
 

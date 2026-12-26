@@ -210,3 +210,46 @@ def test_film_weak_integrand(sign):
     flat = integrand(n, n, gradient)
     assert flat == pytest.approx(-j * v + s * h * (gradient @ test_gradient) / 4)
     assert flat == pytest.approx(integrand(-n, -n, gradient))
+
+
+@pytest.mark.parametrize("warp", [0., 0.35])
+def test_film_gradient_from_differentiated_layer_map(warp):
+    import numpy as np
+
+    def face(r, t):
+        return np.array([r + 0.2 * r * (1 - r - t), t, warp * r * t])
+
+    def difference(function, point):
+        step = 1e-5
+        return np.stack([
+            (function(*(point + step * axis)) - function(*(point - step * axis))) / (2 * step)
+            for axis in np.eye(len(point))
+        ], axis=-1)
+
+    r, t, h, metal = 0.3, 0.2, 0.15, 2.
+    base = difference(face, np.array([r, t]))
+    n = np.cross(base[:, 0], base[:, 1])
+    n /= np.linalg.norm(n)
+    m = np.array([0., 0., 1.])
+    u, v = r + 2 * t, 3 * r - t
+    surface_gradient = np.linalg.pinv(base).T
+    values = []
+    for side in (1, -1):
+        jacobian = difference(
+            lambda a, b, z: face(a, b) + z * h * side * m,
+            np.array([r, t, 0.5]),
+        )
+        du = difference(lambda a, b, z: (1 - z) * (a + 2*b) + z * metal,
+                        np.array([r, t, 0.5]))
+        dv = difference(lambda a, b, z: (1 - z) * (3*a - b),
+                        np.array([r, t, 0.5]))
+        q, q0 = film_gradients(side * n, side * m, surface_gradient @ [1, 2],
+                               surface_gradient @ [3, -1], metal - u, v, h)
+        np.testing.assert_allclose(q, np.linalg.solve(jacobian.T, du), atol=1e-9)
+        np.testing.assert_allclose(q0, np.linalg.solve(jacobian.T, dv), atol=1e-9)
+        values.append(q @ q0)
+    if warp == 0.:
+        np.testing.assert_allclose(n, m)
+        assert values[0] == pytest.approx(values[1])
+    else:
+        assert values[0] != pytest.approx(values[1])
