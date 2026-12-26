@@ -87,8 +87,8 @@ def test_second_order_R_T_forward_ad_matches_centered_difference():
         raw, lengths, 3.0, maximum_step_m=0.01
     )
 
-    assert differentiated.derivative_backend == ("forward-mode-rk4-taylor-ad")
-    assert differentiated.value_backend == "native-cpp-variational-map"
+    assert differentiated.derivative_backend == "forward-mode-hamiltonian-lie-ad"
+    assert differentiated.value_backend == "native-cpp-hamiltonian-jet-plus-dragt-finn"
     assert abs(differentiated.R[1, 2]) > 1.0e-5
     assert abs(differentiated.R[3, 0]) > 1.0e-5
     assert abs(differentiated.T[1, 0, 2]) > 1.0e-5

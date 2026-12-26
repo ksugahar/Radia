@@ -24,6 +24,8 @@ These results can be wrong, and those versions gave no error or warning. Recalcu
 - **Beam maps on curved references:** map terms from second order were wrong for curved references with gradient or higher multipoles.
   - Affected: `CanonicalBodyHamiltonianJet`, `CanonicalBodyHamiltonianRightHandSide`, `ThirdOrderLieMapFromMultipoles`, `FourthOrderLieMapFromMultipoles`, and the Lie objectives, material inverse pipelines, optimizers and canonical trackers that use them.
   - Recalculate these maps.
+- **Sampled-field and Taylor maps:** from second order, curved references with field gradients and fields with a longitudinal component could give incorrect map coefficients. The Taylor builders also used paraxial chromatic terms.
+  - Affected: `PropagateGridFunctionMultipoleMap`, `PropagateHCurlGridFunctionMultipoleMap`, `FourthOrderLieMapFromTrackedOrbit` and its convergence and tracking helpers, and `SecondOrderTaylorMapFromMultipoles` and `ThirdOrderTaylorMapFromMultipoles` with their objectives, reachability certificates, section optics and FFAG optimization pipelines.
 
 ### Upgrading
 
@@ -35,6 +37,7 @@ These results can be wrong, and those versions gave no error or warning. Recalcu
 - Experimental HDDM solver for linear, current-driven complex HCurl eddy-current problems. Import it with `from radia.hddm import HDDM`. Supports orders up to 3 in one process on Windows and Linux.
 
 - Fix the arc potentials and the beam maps named above.
+- Sampled-field maps use canonical `py`, which includes the normalized axial-gauge vector potential. The fit samples 25 points per plane instead of 9. Reports include `field_taylor_t_per_m_power` and `reference_vertical_force_residual_per_m`. The latter gives the omitted constant vertical force per segment, positive toward increasing mechanical `py`. Remove the tracked-orbit `multipole_noise_factor` argument and the flat-harmonic clipping report keys.
 - Add `radia.beam.LieMap`: the transfer map of a static field about a curved design orbit from the transverse Taylor coefficients of B, at a selectable order from 1 to 6. It uses the exact Hamiltonian without the paraxial approximation and no derivative along the orbit. Maps evaluate as polynomials (`Evaluate`), track symplectically (`Track`) and combine with `@`.
 - `radia.IntegrateField` and `radia.Force` now integrate `radia.Field` adaptively, also through magnets and with solved soft iron. They raise if the integral does not converge, and a line integral raises if the path touches a line current.
 - `radia.Field` of a Compound now sums the solution of each soft iron and the field of every other object in it, at any depth. The magnetization of the iron stays as solved: solve again, with all irons and sources in one Compound, to include their effect on each other. `radia.Field` also accepts a 3D or planar `radia.SoftIron`.

@@ -77,7 +77,7 @@ def test_third_order_R_T_U_forward_ad_matches_centered_difference():
         raw, [0.07], 3.0, maximum_step_m=0.01
     )
 
-    assert differentiated.value_backend == "native-cpp-variational-map"
+    assert differentiated.value_backend == "native-cpp-hamiltonian-jet-plus-dragt-finn"
     assert abs(differentiated.U[1, 0, 0, 2]) > 1.0e-3
     assert abs(differentiated.U[0, 1, 5, 5]) > 1.0e-3
     np.testing.assert_allclose(
@@ -262,3 +262,23 @@ def test_whole_hex_topology_controls_skew_octupole_U_term():
     np.testing.assert_allclose(result.realized_U, objective.target_U)
     assert result.taylor_map_max_band_ratio < 1.0e-7
     assert result.topology.valid
+
+
+def test_cartesian_taylor_sector_convergence():
+    from pathlib import Path
+    from runpy import run_path
+
+    script = Path(__file__).resolve().parents[1] / "validation_test" / "lie_map_order" / "verify_taylor_sector.py"
+    namespace = run_path(str(script))
+    namespace["check"](ThirdOrderTaylorMapFromMultipoles, 3)
+    namespace["check"](namespace["SecondOrderTaylorMapFromMultipoles"], 2)
+
+
+def test_cartesian_taylor_sector_convergence():
+    from pathlib import Path
+    from runpy import run_path
+
+    script = Path(__file__).resolve().parents[1] / "validation_test" / "lie_map_order" / "verify_taylor_sector.py"
+    namespace = run_path(str(script))
+    namespace["check"](ThirdOrderTaylorMapFromMultipoles, 3)
+    namespace["check"](namespace["SecondOrderTaylorMapFromMultipoles"], 2)

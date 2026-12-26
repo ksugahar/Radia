@@ -53,6 +53,7 @@ struct GridFunctionSegmentLinearization {
     std::array<double, 3 * kGridFunctionSampleCount> sample_positions_m{};
     std::array<double, 3 * kGridFunctionSampleCount> sample_fields_local_t{};
     double curvature_per_m = 0.0;
+    double reference_vertical_force_residual_per_m = 0.0;
     double normal_gradient_per_m2 = 0.0;
     double skew_gradient_per_m2 = 0.0;
     double transverse_divergence_t_per_m = 0.0;

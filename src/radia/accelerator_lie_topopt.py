@@ -2057,6 +2057,17 @@ def DragtFinnFactorizeFourthOrder(
     )
 
 
+def _repeat_map(step, count, identity, compose):
+    result = identity
+    while count:
+        if count & 1:
+            result = compose(step, result)
+        count >>= 1
+        if count:
+            step = compose(step, step)
+    return result
+
+
 def ThirdOrderLieMapFromMultipoles(
     multipole_response,
     segment_lengths,
@@ -2072,7 +2083,8 @@ def ThirdOrderLieMapFromMultipoles(
     """Build a formally symplectic third-order map from canonical Hamiltonians.
 
     Normal and skew inputs are Taylor coefficients in x at y=0 of the local
-    By and Bx fields, respectively.
+    By and Bx fields, respectively. Integration steps are bounded by both
+    ``maximum_step_m`` and the 1 mm projection accuracy ceiling.
     """
     lengths = _finite_array(segment_lengths, name="segment_lengths").reshape(-1)
     if lengths.size == 0 or np.any(lengths <= 0.0):
@@ -2139,9 +2151,9 @@ def ThirdOrderLieMapFromMultipoles(
             jet.F3_jacobian,
             length / step_count,
         )
-        local = _identity_third_order(7)
-        for _ in range(step_count):
-            local = _compose_third_order(step, local)
+        local = _repeat_map(
+            step, step_count, _identity_third_order(7), _compose_third_order
+        )
         embedded = _identity_third_order(parameter_count)
         embedded = (
             local[0],
@@ -2316,9 +2328,9 @@ def FourthOrderLieMapFromMultipoles(
             jet.F4_jacobian,
             length / step_count,
         )
-        local = _identity_fourth_order(component_count)
-        for _ in range(step_count):
-            local = _compose_fourth_order(step, local)
+        local = _repeat_map(
+            step, step_count, _identity_fourth_order(component_count), _compose_fourth_order
+        )
         embedded = list(_identity_fourth_order(parameter_count))
         embedded[:4] = local[:4]
         indexes = np.asarray(
@@ -2719,9 +2731,10 @@ def _fourth_order_lie_map_from_vector_potential_polynomials(
                 jet.F4_jacobian,
                 float(length) / step_count,
             )
-            local = _identity_fourth_order(local_parameter_count)
-            for _ in range(step_count):
-                local = _compose_fourth_order(step, local)
+            local = _repeat_map(
+                step, step_count, _identity_fourth_order(local_parameter_count),
+                _compose_fourth_order,
+            )
             embedded = list(_identity_fourth_order(parameter_count))
             embedded[:4] = local[:4]
             for derivative_index in range(4):
@@ -5083,7 +5096,9 @@ def FourthOrderLieMapFromTrackedOrbit(
 
     The transverse fit retains all three magnetic components. The map uses
     canonical momentum, with normalized vector potential added to mechanical
-    ``py`` in the axial gauge.
+    ``py`` in the axial gauge. The constant vertical force is omitted about
+    the design orbit and reported as ``reference_vertical_force_residual_per_m``
+    (positive for increasing mechanical py, sign-adjusted Bx / rigidity).
 
     Use :func:`radia.ffag_topopt.RecoverPeriodicPlanarClosedOrbit` (or an
     equivalent Lorentz RK tracker) first.  This function consumes its
@@ -5148,7 +5163,8 @@ def FourthOrderLieMapFromTrackedOrbit(
             ay[:, i + 1, j] = bs[:, i, j] / (i + 1)
             metric_term = field_curvature * by[:, i - 1, j] if i else 0.0
             as_cov[:, i + 1, j] = -(by[:, i, j] + metric_term) / (i + 1)
-        as_cov[:, 0, i + 1] = bx[:, 0, i] / (i + 1)
+        if i:
+            as_cov[:, 0, i + 1] = bx[:, 0, i] / (i + 1)
     fitted["lie_Ay_coefficients_t_m"] = ay
     fitted["lie_As_covariant_coefficients_t_m"] = as_cov
     curvature_residual = reference_curvature - field_curvature
@@ -5438,23 +5454,35 @@ def CompareTrackedLieMapToRungeKutta(
         np.linalg.norm(exit_origin - entry_origin) <= 1.0e-10 * closure_scale
         and np.linalg.norm(frame.tangent[-1] - frame.tangent[0]) <= 1.0e-10
     )
+    field_model = GridFunctionField(vector_potential, representation)
     tracker = Tracker(
         LorentzEquation(
             particle,
-            GridFunctionField(vector_potential, representation),
+            field_model,
             independent="path_length",
         ),
         ClassicalRK4(),
     )
 
-    ay = result.field_fit["lie_Ay_coefficients_t_m"]
+    gauss_nodes, gauss_weights = np.polynomial.legendre.leggauss(8)
     normalization = result.field_fit["lie_curvature_sign"] / result.orbit.magnetic_rigidity
+
+    def plane_ay(x, y, index):
+        center = result.orbit.positions[index] + y * frame.vertical[index]
+        offset = 0.5 * x * (gauss_nodes + 1.0)
+        longitudinal = [
+            np.dot(
+                field_model.evaluate(center + dx * frame.horizontal[index],
+                                     electric=False).magnetic_t,
+                frame.tangent[index],
+            )
+            for dx in offset
+        ]
+        return normalization * 0.5 * x * np.dot(gauss_weights, longitudinal)
 
     def direct_track(value):
         mechanical = value.copy()
-        mechanical[3] -= normalization * np.polynomial.polynomial.polyval2d(
-            value[0], value[2], ay[0]
-        )
+        mechanical[3] -= plane_ay(value[0], value[2], 0)
         cartesian = _cartesian_state_on_entry(
             mechanical,
             origin=entry_origin,
@@ -5481,9 +5509,7 @@ def CompareTrackedLieMapToRungeKutta(
             vertical=frame.vertical[-1],
             reference_momentum=reference_momentum,
         )
-        coordinates[3] += normalization * np.polynomial.polynomial.polyval2d(
-            coordinates[0], coordinates[2], ay[-1]
-        )
+        coordinates[3] += plane_ay(coordinates[0], coordinates[2], -1)
         initial_momentum = np.linalg.norm(cartesian.kinetic_momentum_kg_m_s)
         momentum_error = abs(
             np.linalg.norm(final.kinetic_momentum_kg_m_s) / initial_momentum

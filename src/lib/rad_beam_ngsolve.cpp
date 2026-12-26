@@ -239,6 +239,8 @@ void BuildDynamicsJet(GridFunctionSegmentLinearization& output,
     output.transverse_curl_mismatch_t_per_m =
         0.5 * (d_by_dx - d_bx_dy);
 
+    output.reference_vertical_force_residual_per_m = options.curvature_sign *
+        output.field.bx[0][0] / options.magnetic_rigidity_t_m;
     output.field.curvature = output.curvature_per_m;
     const unsigned order = options.maximum_map_order;
     const auto hamiltonian = rad_lie::truncated::Hamiltonian(

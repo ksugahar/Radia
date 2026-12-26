@@ -333,6 +333,7 @@ py::dict GridFunctionReportDictionary(
     ngcore::NumpyArray<double> rms_residual(count);
     ngcore::NumpyArray<double> maximum_residual(count);
     ngcore::NumpyArray<std::int64_t> fit_rank(count);
+    ngcore::NumpyArray<double> vertical_force_residual(count);
     ngcore::NumpyArray<double> fit_condition(count);
     const Py_ssize_t multipole_columns = static_cast<Py_ssize_t>(
         report.multipole_order + 1);
@@ -377,6 +378,8 @@ py::dict GridFunctionReportDictionary(
                     value.sample_fields_local_t[sample * 3 + component];
             }
         curvature.mutable_data()[index] = value.curvature_per_m;
+        vertical_force_residual.mutable_data()[index] =
+            value.reference_vertical_force_residual_per_m;
         normal_gradient.mutable_data()[index] =
             value.normal_gradient_per_m2;
         skew_gradient.mutable_data()[index] = value.skew_gradient_per_m2;
@@ -426,6 +429,8 @@ py::dict GridFunctionReportDictionary(
     output["field_sample_positions_m"] = std::move(raw_positions);
     output["field_samples_local_t"] = std::move(raw_fields);
     output["curvature_per_m"] = std::move(curvature);
+    output["reference_vertical_force_residual_per_m"] =
+        std::move(vertical_force_residual);
     output["normal_gradient_per_m2"] = std::move(normal_gradient);
     output["skew_gradient_per_m2"] = std::move(skew_gradient);
     output["transverse_divergence_t_per_m"] = std::move(divergence);

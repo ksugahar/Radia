@@ -1484,3 +1484,21 @@ def test_multipole_map_agrees_with_direct_grid_function_tracking(
     )
     np.testing.assert_allclose(predicted[:4], direct, atol=3e-8, rtol=2e-5)
     assert trajectory.summary.momentum_conservation_applicable
+
+
+def test_cartesian_grid_function_convergence():
+    from pathlib import Path
+    from runpy import run_path
+
+    script = Path(__file__).resolve().parents[1] / "validation_test" / "lie_map_order" / "verify_grid_function.py"
+    namespace = run_path(str(script))
+    namespace["check"]((8, 16, 32), check_map_order=False)
+
+
+def test_cartesian_grid_function_convergence():
+    from pathlib import Path
+    from runpy import run_path
+
+    script = Path(__file__).resolve().parents[1] / "validation_test" / "lie_map_order" / "verify_grid_function.py"
+    namespace = run_path(str(script))
+    namespace["check"]((8, 16, 32), check_map_order=False)
