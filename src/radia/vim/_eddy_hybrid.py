@@ -6473,7 +6473,9 @@ def _solve_native_reduced_operator(
         solution = native.CreateColVector()
         solution.FV().NumPy()[:] = 0.0
         residual = native.CreateRowVector()
-        denominator = float(np.linalg.norm(source.FV().NumPy())) or 1.0
+        # Norms of parts divided by the largest one: squares stay finite.
+        unit = float(np.max(np.abs(source.FV().NumPy().view(float)), initial=0.0)) or 1.0
+        denominator = float(np.linalg.norm(source.FV().NumPy().view(float) / unit)) or 1.0
         total_iterations = 0
         relative_residual = np.inf
         refinement_count = 0
@@ -6494,12 +6496,12 @@ def _solve_native_reduced_operator(
                 total_iterations += solver_iterations
             residual.data = source - native * solution
             relative_residual = float(
-                np.linalg.norm(residual.FV().NumPy()) / denominator
+                np.linalg.norm(residual.FV().NumPy().view(float) / unit) / denominator
             )
             if relative_residual <= max(10.0 * tolerance, 1.0e-12):
                 break
             correction_rhs = residual
-        if relative_residual > max(10.0 * tolerance, 1.0e-12):
+        if not relative_residual <= max(10.0 * tolerance, 1.0e-12):
             raise RuntimeError(
                 f"native reduced {solver.upper()} residual {relative_residual:.3e} "
                 f"exceeds tolerance {tolerance:.3e}"

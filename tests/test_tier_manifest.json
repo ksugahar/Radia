@@ -279,15 +279,21 @@
       "tests/test_esim_finite_slab_regression.py"
     ],
     "src/ext/ams/include/ams/preconditioners/compact_amg.hpp": [
-      "tests/test_ams_smoother_only_rows.py"
+      "tests/test_ams_smoother_only_rows.py",
+      "tests/test_ams_solver_contract.py"
     ],
     "src/ext/ams/include/ams/preconditioners/compact_ams.hpp": [
       "tests/test_ih_ams_f1_surrogate.py",
-      "tests/test_ams_smoother_only_rows.py"
+      "tests/test_ams_smoother_only_rows.py",
+      "tests/test_ams_solver_contract.py"
     ],
     "src/ext/ams/include/ams/preconditioners/complex_compact_ams.hpp": [
       "tests/test_ih_ams_f1_surrogate.py",
-      "tests/test_ams_smoother_only_rows.py"
+      "tests/test_ams_smoother_only_rows.py",
+      "tests/test_ams_solver_contract.py"
+    ],
+    "src/ext/ams/include/ams/ngsolve/ams_solvers.hpp": [
+      "tests/test_ams_solver_contract.py"
     ],
     "src/ext/ams/include/ams/ngsolve/ams_wirebasket.hpp": [
       "tests/test_ih_ams_f1_surrogate.py"
@@ -352,7 +358,8 @@
     ],
     "src/ext/ams/include/ams/ngsolve/ams_python_export.hpp": [
       "tests/test_radia_gpu_contract.py",
-      "tests/test_gpu_sparse_entry.py"
+      "tests/test_gpu_sparse_entry.py",
+      "tests/test_ams_solver_contract.py"
     ],
     "packages/radia-gpu/native/ams_core.cuh": [
       "tests/test_radia_gpu_contract.py",
@@ -1112,6 +1119,7 @@
         "tests/test_cubit_mesh_quality.py",
         "tests/test_planar_eddy_direct_inverse.py",
         "tests/test_ams_smoother_only_rows.py",
+        "tests/test_ams_solver_contract.py",
         "tests/test_vector_potential_bddc_ams.py",
         "tests/test_vector_potential_direct_inverse.py",
         "tests/test_bem_complete_reaction.py",

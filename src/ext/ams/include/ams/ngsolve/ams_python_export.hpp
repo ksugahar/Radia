@@ -166,6 +166,12 @@ public:
       throw std::runtime_error("NativePCG: r.z <= 0 (preconditioner not SPD on the free dofs)");
     const double target = tolerance * bnorm;
     double true_relative = 1.0;
+    // ||b - A v|| / ||b|| computed with the given matrix; leaves b - A v in r
+    auto residual = [&](const BaseVector& v) {
+      mat_->Mult(v, q_);
+      ParallelFor(n_, [&](size_t i) { r[i] = is_free(i) ? fb[i] - q[i] : 0.0; });
+      return std::sqrt(Dot(r, r)) / bnorm;
+    };
     for (int it = 1; it <= maxiter; it++) {
       mat_->Mult(p_, q_);
       if (masked) ParallelFor(n_, [&](size_t i) { if (!free_->Test(i)) q[i] = 0.0; });
@@ -176,10 +182,15 @@ public:
       ParallelFor(n_, [&](size_t i) { fx[i] += alpha * p[i]; r[i] -= alpha * q[i]; });
       if (std::sqrt(Dot(r, r)) <= target) {
         // Confirm with the true residual; continue from it when it disagrees.
-        mat_->Mult(x, q_);
-        ParallelFor(n_, [&](size_t i) { r[i] = is_free(i) ? fb[i] - q[i] : 0.0; });
-        true_relative = std::sqrt(Dot(r, r)) / bnorm;
-        if (true_relative <= tolerance) { x *= unscale; return py::make_tuple(it, true_relative, true); }
+        true_relative = residual(x);
+        if (true_relative <= tolerance) {
+          // False: the solution lies outside the range of double precision.
+          const bool stands = RestoreScale<double>(x, z_, unscale, [&](const BaseVector& v) {
+            true_relative = residual(v);
+            return FiniteValue(true_relative) && true_relative <= tolerance;
+          });
+          return py::make_tuple(it, true_relative, stands);
+        }
       }
       pre_->Mult(r_, z_);
       const double rz_new = Dot(r, z);
@@ -189,10 +200,9 @@ public:
       rz = rz_new;
       ParallelFor(n_, [&](size_t i) { p[i] = z[i] + beta * p[i]; });
     }
-    mat_->Mult(x, q_);
-    ParallelFor(n_, [&](size_t i) { r[i] = is_free(i) ? fb[i] - q[i] : 0.0; });
+    true_relative = residual(x);
     x *= unscale;
-    return py::make_tuple(maxiter, std::sqrt(Dot(r, r)) / bnorm, false);
+    return py::make_tuple(maxiter, true_relative, false);
   }
 
 private:
@@ -1515,7 +1525,7 @@ mixed_precision : bool
 
       // Auto-derive ndof_complex from matrix if not specified (0 = auto)
       int ndof = ndof_complex;
-      if (ndof <= 0) {
+      if (ndof == 0) {
         ndof = static_cast<int>(sp_mat->VHeight());
       }
 

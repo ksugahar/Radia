@@ -111,6 +111,60 @@ def test_solution_scales_with_the_right_hand_side_and_may_overwrite_it(name, kin
         np.testing.assert_allclose(x*2.0**-power, expected, rtol=1e-10)
 
 
+@pytest.mark.parametrize("name", ["COCRSolver", "GMRESSolver", "NativePCG", "AMSSolver"])
+@pytest.mark.parametrize("coefficient,power", [(0.25, 1023), (2.0**60, -1020)])
+def test_solution_outside_the_number_range_is_not_reported_as_solved(name, coefficient, power):
+    """The solutions 2^1025 and 2^-1080 become infinity and zero."""
+    mat = matrix(coefficient*np.eye(2))
+    rhs, x = vector(mat, [2.0**power, 0]), mat.CreateColVector()
+    if name in ("COCRSolver", "GMRESSolver"):
+        with pytest.raises(Exception, match=f"{name} did not converge .solution outside the range"):
+            solve(name, mat, rhs, 1e-8, solution=x)
+        return
+    with ng.TaskManager():
+        if name == "NativePCG":
+            converged = ams.NativePCG(mat, matrix(np.eye(2)), None).Solve(rhs, x, 1e-8, 10)[2]
+        else:
+            x[:] = 0.0
+            try:
+                converged = ams.AMSSolver(mat, method="CG").Solve(rhs, x).converged
+            except ValueError as error:     # the diagonally scaled right-hand side overflows
+                assert "not finite" in str(error)
+                return
+    print(values(x), "converged", converged)
+    assert not converged
+
+
+@pytest.mark.parametrize("name", ["COCRSolver", "GMRESSolver", "NativePCG"])
+def test_solution_near_the_end_of_the_number_range_is_returned(name):
+    mat = matrix(3.0*np.eye(2))
+    rhs = vector(mat, [2.0**-1020, 0])
+    np.testing.assert_allclose(solve(name, mat, rhs, 1e-8)*2.0**1020, [1/3, 0], rtol=1e-8)
+
+
+@pytest.mark.parametrize("name", ["COCRSolver", "GMRESSolver", "NativePCG", "CG", "COCR"])
+@pytest.mark.parametrize("masked", [False, True])
+@pytest.mark.parametrize("shift", [-1, 0, 1])
+def test_right_hand_side_and_solution_may_share_memory(name, masked, shift):
+    mat = matrix(np.diag([1.0, 2.0, 4.0]))
+    free = ng.BitArray(3)
+    free.Set()
+    free = free if masked else None
+    pre = matrix(np.eye(3))
+    shared = matrix(np.eye(4)).CreateColVector()
+    first, second = max(0, -shift), max(0, shift)
+    shared.FV().NumPy()[first:first + 3] = [1, 2, 3]
+    rhs, x = shared.Range(first, first + 3), shared.Range(second, second + 3)
+    with ng.TaskManager():
+        if name == "NativePCG":
+            assert ams.NativePCG(mat, pre, free).Solve(rhs, x, 1e-12, 20)[2]
+        elif name in ("CG", "COCR"):
+            ams.AMSSolver(mat, method=name, freedofs=free, tol=1e-12).Mult(rhs, x)
+        else:
+            getattr(ams, name)(mat, pre, freedofs=free, tol=1e-12).Mult(rhs, x)
+    np.testing.assert_allclose(values(x), [1, 1, 0.75], rtol=1e-10)
+
+
 @pytest.mark.parametrize("method", ["CG", "COCR"])
 @pytest.mark.parametrize("kind", [float, complex])
 def test_constrained_values_enter_the_solution(method, kind):
@@ -144,6 +198,8 @@ def test_preconditioners_refuse_wrong_sizes(change):
     size = space.ndof + change
     with pytest.raises(ValueError, match=f"ndof_complex is {size} but the matrix has {space.ndof} rows"):
         ams.ComplexAMSPreconditioner(a_real_mat=mat, ndof_complex=size, **options)
+    with pytest.raises(ValueError, match="ndof_complex is -1 but"):
+        ams.ComplexAMSPreconditioner(a_real_mat=mat, ndof_complex=-1, **options)
     assert ams.ComplexAMSPreconditioner(a_real_mat=mat, ndof_complex=space.ndof, **options).height == space.ndof
     mask = ng.BitArray(size)
     mask.Set()

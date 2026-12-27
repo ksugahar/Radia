@@ -50,7 +50,7 @@ public:
         bool auto_line_smoothing = false,
         int line_max_length = 256,
         int line_min_length = 16)
-        : ndof_complex_(ndof_complex > 0 ? ndof_complex : CheckedAMSHeight(a_real_mat->Height()))
+        : ndof_complex_(ndof_complex != 0 ? ndof_complex : CheckedAMSHeight(a_real_mat->Height()))
     {
         if (size_t(ndof_complex_) != a_real_mat->Height())
             throw std::invalid_argument("ComplexAMSPreconditioner: ndof_complex is " + std::to_string(ndof_complex_)

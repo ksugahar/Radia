@@ -53,6 +53,33 @@ double CopyScaledRhs(const SCAL* rhs, SCAL* copy, size_t n, const BitArray* free
     return std::ldexp(1.0, exponent);
 }
 
+/// Multiply an accepted solution of the scaled system by the factor of
+/// CopyScaledRhs. A component may leave the range of double there; accepted()
+/// then judges the solution that is really returned, given in work in the
+/// scale of the solve. Returns whether the solution stands.
+template<typename SCAL, typename Accepted>
+bool RestoreScale(BaseVector& sol, BaseVector& work, double unscale, Accepted&& accepted) {
+    work = sol;
+    sol *= unscale;
+    const double scale = 1.0 / unscale;  // a power of two as well: exact
+    const SCAL* x = GetVectorData<SCAL>(sol);
+    SCAL* w = GetVectorData<SCAL>(work);
+    const bool exact = ParallelReduce(sol.Size(), [&](size_t i) {
+        const SCAL value = scale * x[i];
+        const bool same = value == w[i];
+        w[i] = value;
+        return same;
+    }, [](bool a, bool b) { return a && b; }, true);
+    return exact || accepted(work);
+}
+
+/// Whether two vectors of n entries share memory
+template<typename SCAL>
+bool Overlap(const SCAL* a, const SCAL* b, size_t n) {
+    const auto first = reinterpret_cast<std::uintptr_t>(a), second = reinterpret_cast<std::uintptr_t>(b);
+    return first < second + n * sizeof(SCAL) && second < first + n * sizeof(SCAL);
+}
+
 /// Sizes of one Krylov solve, checked when it starts: a preconditioner may
 /// get its matrix only when the form is assembled.
 inline void CheckKrylovSizes(const char* name, const BaseMatrix& mat, const BaseMatrix* pre,
@@ -118,7 +145,7 @@ public:
 
     /// Solve Ax = b, x initialized to zero
     void Mult(const BaseVector& x, BaseVector& y) const override {
-        if (GetVectorData<SCAL>(x) == GetVectorData<SCAL>(y)) {
+        if (Overlap(GetVectorData<SCAL>(x), GetVectorData<SCAL>(y), std::min(x.Size(), y.Size()))) {
             auto rhs = x.CreateVector();
             *rhs = x;
             y = 0.0;
@@ -174,7 +201,7 @@ public:
             });
             b_ptr = b_mod.data();
             x_ptr = x_mod.data();
-        } else if (b == x) {
+        } else if (Overlap(b, static_cast<const SCAL*>(x), height_)) {
             b_mod.assign(b, b + height_);
             b_ptr = b_mod.data();
         }
@@ -412,6 +439,14 @@ public:
         // with the square of the right-hand side.
         double relative = 1.0;
         double confirmed = std::numeric_limits<double>::infinity();
+        bool restored = false;
+        // ||b - A x|| / ||b|| computed with the given matrix; leaves b - A x in r
+        auto true_relative = [&](const BaseVector& x) {
+            mat_->Mult(x, *t);
+            *r = *b - *t;
+            project(r_d, n);
+            return std::sqrt(std::abs(InnerProduct<SCAL>(*r, *r, true))) / rhs_norm;
+        };
         const char* reason = "iteration limit reached";
         for (int j = 0; j < maxiter_; ++j) {
             // qt = M^{-1} * q  (preconditioner apply - dominant cost)
@@ -450,11 +485,16 @@ public:
             iterations_ = j + 1;
             if (!finite(relative)) { reason = "residual is not finite"; break; }
             if (relative <= tol_) {
-                mat_->Mult(sol, *t);
-                *r = *b - *t;
-                project(r_d, n);
-                relative = std::sqrt(std::abs(InnerProduct<SCAL>(*r, *r, true))) / rhs_norm;
-                if (finite(relative) && relative <= tol_) { sol *= unscale; return; }
+                relative = true_relative(sol);
+                if (finite(relative) && relative <= tol_) {
+                    if (RestoreScale<SCAL>(sol, *qt, unscale, [&](const BaseVector& x) {
+                            relative = true_relative(x);
+                            return finite(relative) && relative <= tol_;
+                        })) return;
+                    restored = true;
+                    reason = "solution outside the range of double precision";
+                    break;
+                }
                 if (!finite(relative)) { reason = "residual is not finite"; break; }
                 if (relative > 0.5 * confirmed) { reason = "limit of the accuracy reached"; break; }
                 confirmed = relative;
@@ -476,7 +516,7 @@ public:
                 q_d[i] = t_d[i]  + beta * q_d[i];
             });
         }
-        sol *= unscale;
+        if (!restored) sol *= unscale;
         throw Exception(std::string("COCRSolver did not converge (") + reason + ") after "
                         + std::to_string(iterations_) + " iterations: relative residual "
                         + ToString(relative) + ", requested " + ToString(tol_)
@@ -570,7 +610,13 @@ public:
 
         double beta = rhs_norm;
         double confirmed = std::numeric_limits<double>::infinity();
-        bool claimed = false;
+        bool claimed = false, restored = false;
+        // ||b - A x|| computed with the given matrix; leaves b - A x in r
+        auto true_residual = [&](const BaseVector& x) {
+            *r = *b - *mat_ * x;
+            project(*r);
+            return norm(*r, conjugate);
+        };
         const char* reason = "iteration limit reached";
 
         if (printrates_)
@@ -590,12 +636,18 @@ public:
 
         for (int cycle = 0; ; ++cycle) {
             if (cycle > 0) {
-                *r = *b - *mat_ * sol;
-                project(*r);
-                beta = norm(*r, conjugate);
+                beta = true_residual(sol);
                 iterations_ = total_iter;
                 if (!FiniteValue(beta)) { reason = "residual is not finite"; break; }
-                if (beta / rhs_norm <= tol_) { sol *= unscale; return; }
+                if (beta / rhs_norm <= tol_) {
+                    if (RestoreScale<SCAL>(sol, *w, unscale, [&](const BaseVector& x) {
+                            beta = true_residual(x);
+                            return FiniteValue(beta) && beta / rhs_norm <= tol_;
+                        })) return;
+                    restored = true;
+                    reason = "solution outside the range of double precision";
+                    break;
+                }
                 if (claimed) {
                     if (beta > 0.5 * confirmed) { reason = "limit of the accuracy reached"; break; }
                     confirmed = beta;
@@ -682,7 +734,7 @@ public:
 
             claimed = std::abs(g[dim]) / rhs_norm < tol_;
         }
-        sol *= unscale;
+        if (!restored) sol *= unscale;
         throw Exception(std::string("GMRESSolver did not converge (") + reason + ") after "
                         + std::to_string(iterations_) + " iterations: relative residual "
                         + ToString(beta / rhs_norm) + ", requested " + ToString(tol_)

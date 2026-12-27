@@ -256,9 +256,9 @@ def test_matrix_free_inductance_uses_native_ngsolve_krylov(solver):
 
 
 @pytest.mark.parametrize("solver", ["gmres", "cocr"])
-@pytest.mark.parametrize("scale", [1.0, 1.0e-14])
+@pytest.mark.parametrize("scale", [1.0, 1.0e-14, 1.0e200])
 def test_reduced_solve_accuracy_does_not_depend_on_the_rhs_scale(solver, scale):
-    """Guards: small right-hand sides are solved to the same relative accuracy.
+    """Guards: small and large right-hand sides are solved to the same relative accuracy.
 
     Assumes: one GMRES iteration per pass leaves work for the defect correction.
     """
@@ -276,10 +276,11 @@ def test_reduced_solve_accuracy_does_not_depend_on_the_rhs_scale(solver, scale):
             dimension=3, kernel_epsilon=0.2, cross_only=False, leaf_size=2),
     )
     s = 1j * 7.0
-    rhs = scale * np.arange(1.0, 7.0) * (1.0 + 0.5j)
+    rhs = np.arange(1.0, 7.0) * (1.0 + 0.5j)
     expected = np.linalg.solve(system.resistance + s * system.inductance.to_dense(), rhs)
     with ng.TaskManager():
-        actual = system.solve(s, rhs, solver=solver, max_iterations=3 if solver == "gmres" else None)
+        actual = system.solve(s, scale * rhs, solver=solver,
+                              max_iterations=3 if solver == "gmres" else None) / scale
     error = np.linalg.norm(actual - expected) / np.linalg.norm(expected)
     assert error < 1.0e-8, f"{solver}, scale {scale}: relative error {error}"
 
