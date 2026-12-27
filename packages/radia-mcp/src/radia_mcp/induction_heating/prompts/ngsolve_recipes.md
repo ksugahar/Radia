@@ -42,7 +42,8 @@ source arguments. The implementation owns the geometry, Kelvin mapping,
 source integration and residual checks; do not reconstruct them from the
 removed schematic snippet with undefined `nu_kelvin_cf`/`A`/`prec` objects.
 
-For supported nonperiodic HCurl spaces, `--solver auto` uses AMS at p=1 and
+Surface impedance excludes HDDM. See matrix_solvers_preconditioners('hddm').
+For supported nonperiodic HCurl spaces, `--solver auto` uses AMS at p=1 (`nograds=True`) and
 BDDC+AMS (`bddc_ams`) at p=2/3. The latter explicitly selects an edge-only wirebasket and
 three AMS coarse cycles. Periodic Kelvin and compound-space restrictions
 remain distinct; inspect the current dispatch errors rather than assume a

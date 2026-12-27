@@ -32,6 +32,7 @@ Use explicit headless entry points rather than removed analysis-panel choices:
   prescribed filament source and optional Kelvin exterior.
 - `python -m radia.panels.calc_fem_coilmesh --help`: volume coil A-V formulation.
 
+Surface impedance rules out HDDM. The panel uses `nograds=True`. See matrix_solvers_preconditioners('hddm').
 For nonperiodic HCurl FEM-SIBC, `auto` selects AMS at p=1 and BDDC+AMS
 (`--solver bddc_ams`) at p=2/3. BDDC uses an edge-only wirebasket and three
 AMS coarse cycles per application (`radia._bddc_ams`,

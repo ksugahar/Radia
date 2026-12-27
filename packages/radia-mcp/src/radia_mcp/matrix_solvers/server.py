@@ -108,7 +108,7 @@ def matrix_solvers_preconditioners(topic: str = "catalog") -> str:
             "ams_hiptmair_xu"    - ★ AMS (Hiptmair-Xu 2007) = lab AMSPreconditioner
             "shifted"            - Shifted preconditioner for air+conductor
                                    HCurl (lab production config)
-            "hddm"               - radia.hddm: large 3-D eddy current or
+            "hddm"               - first for higher-order linear current-driven volume eddy currents,
                                    induction heating, sparsecholesky slow or
                                    out of memory (Radia 6.0.0+)
             "all"                - Everything
@@ -158,6 +158,7 @@ def pick_a_solver(problem_class: str) -> str:
         ),
         "magnetostatic_hcurl": (
             "Magnetostatic (HCurl A-formulation):\n"
+            "Higher-order real HCurl is outside HDDM. Use BDDC+AMS where validated. See matrix_solvers_preconditioners('hddm').\n"
             "1. Large real lowest-order: beta-zero AMS-PCG (compatible ungauged load)\n"
             "   → matrix_solvers_em_specific('gauging')\n"
             "2. PCG on the compatible real system with its gradient kernel\n"
@@ -172,6 +173,8 @@ def pick_a_solver(problem_class: str) -> str:
         ),
         "eddy_current_mqs": (
             "Eddy current MQS (complex symmetric HCurl):\n"
+            f"{HDDM_POINTER}\n"
+            "Lowest order (order 0 or order 1 with nograds=True, HDDM for many flattened elements):\n"
             "1. Solver: ★ COCR (Sogabe-Zhang 2007)\n"
             "   → matrix_solvers_krylov('cocg_cocr')\n"
             "2. Preconditioner: ★ ComplexAMSPreconditioner\n"
@@ -181,7 +184,6 @@ def pick_a_solver(problem_class: str) -> str:
             "   → matrix_solvers_em_specific('eddy_current_stab')\n"
             "4. Code recipe via radia.ams\n"
             "   → radia_ngsolve MCP, tool ams('example_complex_ams')\n"
-            f"5. {HDDM_POINTER}\n"
         ),
         "frequency_sweep": (
             "Frequency sweep / multiple right-hand sides:\n"

@@ -5,6 +5,8 @@ Covers the core Radia BEM library API: geometry creation, materials,
 solving, field computation, mesh import, and best practices.
 """
 
+from radia_mcp.matrix_solvers.hddm_knowledge import HDDM_POINTER
+
 RADIA_OVERVIEW = """
 # Radia Library Overview
 
@@ -1732,7 +1734,7 @@ residual on free DOFs and propagate failures without changing the operator.
 gfA.vec.data = a.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky") * f.vec
 ```
 
-For supported HCurl problems, AMS or BDDC+AMS is the iterative route.
+""" + HDDM_POINTER + """
 Measure time and memory for the actual problem; no direct-solver speedup
 is implied here. Dense BLAS/LAPACK may still depend on MKL.
 """

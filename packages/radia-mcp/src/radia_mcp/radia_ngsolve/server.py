@@ -30,6 +30,7 @@ import json
 import sys
 from pathlib import Path
 
+from radia_mcp.matrix_solvers.hddm_knowledge import HDDM_POINTER
 from radia_mcp.common.mcp_sdk import MCPServer
 from radia_mcp.common.lint_report import format_findings as _format_findings
 from radia_mcp.common.mcp_sdk import ToolAnnotations
@@ -1818,7 +1819,8 @@ def ngsolve_solvers_reference() -> str:
         "| sparsecholesky | Radia's direct solver; pass inverse=\"sparsecholesky\" "
         "and accept by true residual <= 1e-6 | symmetric (or complex-symmetric) FE systems |\n"
         "| (none) | Radia does not select PARDISO or another fallback | "
-        "validated HCurl: compatible Krylov + AMS/BDDC+AMS |\n\n"
+        "select the iterative method explicitly |\n\n"
+        f"{HDDM_POINTER}\n\n"
         "## Iterative Solvers\n"
         "| Solver | System Type | Preconditioner |\n"
         "|--------|------------|----------------|\n"

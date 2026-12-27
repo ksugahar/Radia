@@ -1,18 +1,12 @@
 """Executable-manual contracts without loading native solver libraries."""
 import ast
-from pathlib import Path
 import re
 
-
-SOURCE = Path(__file__).resolve().parents[1] / 'src/radia_mcp/matrix_solvers/preconditioners_knowledge.py'
+from radia_mcp.matrix_solvers.server import matrix_solvers_preconditioners
 
 
 def ams_text():
-    tree = ast.parse(SOURCE.read_text(encoding='utf-8'))
-    return next(ast.literal_eval(node.value) for node in tree.body
-                if isinstance(node, ast.Assign)
-                and any(isinstance(t, ast.Name) and t.id == 'AMS_HIPTMAIR_XU'
-                        for t in node.targets))
+    return matrix_solvers_preconditioners("ams")
 
 
 def test_ams_recipe_imports_its_ngsolve_operations():

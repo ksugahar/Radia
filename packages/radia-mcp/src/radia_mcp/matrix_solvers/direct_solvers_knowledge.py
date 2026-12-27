@@ -20,7 +20,7 @@ Report the actual chain: outer solver -> preconditioner -> coarse solver.
 An iterative outer solve with BDDC can still use a direct SparseCholesky coarse
 factorization. Explicit BDDC + AMS coarse selection changes that stage; do not
 infer it from the word BDDC or claim that all auxiliary levels are factor-free.
-For validated HCurl applications select AMS or BDDC+AMS explicitly within their
+For lowest-order HCurl use AMS. For higher-order surface terms use BDDC+AMS within its
 space/order/periodicity restrictions. Maxwell AMS is not an H1 prescription.
 CG needs a positive-definite compatible system, not arbitrary complex matrices.
 CG with conjugate inner products supports Hermitian positive-definite systems,
@@ -70,7 +70,7 @@ OVERVIEW = r"""
 
 For supported real symmetric and complex symmetric FE systems, explicitly select
 `inverse="sparsecholesky"`. Do not select PARDISO or silently switch backends.
-For HCurl applications, prefer the validated AMS or BDDC+AMS iterative path;
+For complex HCurl at order 0 or order 1 with `nograds=True`, start with AMS+COCR.
 SparseCholesky is the direct reference and an explicit user choice, not an
 assumption that direct factorization is always faster.
 

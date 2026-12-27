@@ -457,7 +457,7 @@ Non-obvious features:
 
 3. **Linear solver** per-method:
    - PEEC+BEM: Dense LU (small) / HACApK (large, O(N log N))
-   - HCurl FEM-SIBC: prefer AMS for p=1, BDDC with AMS coarse solve
+   - HCurl FEM-SIBC: prefer AMS for p=1 (`nograds=True`), BDDC with AMS coarse solve
      (`bddc_ams`) for p=2 or p=3 (`calc_fem_kelvin --solver auto`). The edge-only wirebasket
      uses three AMS coarse cycles per BDDC application. Both use COCR. Every
      route, direct included, has a true relative residual gate of 1e-6 on
@@ -469,6 +469,7 @@ Non-obvious features:
    - Scalar thermal H1: `sparsecholesky`; Maxwell AMS is not its solver.
    Direct FE solves use `sparsecholesky`, with no alternative direct fallback.
    The small P1-P3 SIBC parity lane validates accuracy, not a speed advantage.
+   Surface impedance excludes HDDM. See matrix_solvers_preconditioners('hddm').
    AMS and BDDC+AMS are not validated on periodic Kelvin: `auto` selects
    `sparsecholesky` there; explicit `ams` or `bddc_ams` requests fail. Kelvin-interior
    nodal gradient modes are fixed by a boundary-rooted edge forest without

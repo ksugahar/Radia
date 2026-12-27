@@ -2865,7 +2865,7 @@ certainly missing one of the five elements below.
      order-1-only AND incompatible with Periodic Kelvin (DOF
      dimensions don't match the auxiliary H1 space).
    - At p=1 without Periodic: prefer AMSPreconditioner (cheaper).
-   - At p>=2 OR with Periodic Kelvin: BDDC.
+   - For higher-order periodic Kelvin use validated BDDC+AMS. HDDM is outside this periodic recipe. See matrix_solvers_preconditioners('hddm').
    - At p>=2 on a large mesh, the default direct wirebasket inverse runs out
      of memory (one p=2 run with 2.61M DOFs peaked at 14.6 GB). Use
      `VectorPotentialSolver(...).SolveNonlinearNewton(..., solver='bddc_ams')`

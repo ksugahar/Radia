@@ -1,9 +1,10 @@
 """Domain decomposition solver for complex eddy-current systems (radia.hddm)."""
 
 HDDM_POINTER = (
-    "Large complex eddy-current model (sparsecholesky slow or out of memory, "
-    "3-D induction heating with thin skin layers): "
-    "see matrix_solvers_preconditioners('hddm') for radia.hddm and when to prefer ComplexAMSPreconditioner."
+    "For complex symmetric HCurl volume forms with linear material, prescribed current and "
+    "conductor gradients (orders 1–3), try `radia.hddm` first (experimental, Radia 6.0.0+). "
+    "Use BDDC+AMS where validated if memory is tight or HDDM is unsuitable. "
+    "See matrix_solvers_preconditioners('hddm')."
 )
 
 HDDM = r"""
@@ -21,15 +22,25 @@ threads. There is no MPI and no GPU route.
 | Problem | First choice |
 |---|---|
 | Small, or a coarse reference | `sparsecholesky` |
-| `order=0`, mesh of good quality | `radia.ams.ComplexAMSPreconditioner` with `COCRSolver` |
-| `order=2` or `3`, or many flattened elements | HDDM |
-| Surface integrals (impedance or Robin boundary), nonlinear material, voltage drive | not HDDM |
+| Lowest order (order 0 or order 1 with `nograds=True`, one DOF per edge) | `radia.ams.ComplexAMSPreconditioner` with `COCRSolver`, or HDDM for many flattened elements |
+| Orders 1–3 with higher-order gradients kept in the conductor, linear complex symmetric eddy-current volume form with prescribed current | `radia.hddm` |
+| Higher order with real systems, nonlinear material, surface impedance or Robin terms, periodic or Kelvin spaces, limited memory or older Radia | BDDC+AMS where validated for that formulation |
 
 HDDM accepts complex symmetric HCurl volume forms (A formulation) of orders 0 to
 3 with linear materials and a prescribed current, without static condensation.
 Compare one coarser case with `sparsecholesky` before trusting a new kind of
-model. Before Radia 6.0.0 `import radia.hddm` fails: use `sparsecholesky`, or
-the AMS route for order 0.
+model. Before Radia 6.0.0 use AMS at lowest order and validated BDDC+AMS at higher order.
+
+With thin layers resolving the skin depth, HDDM can need far fewer iterations
+than BDDC+AMS at higher order. The gain is smaller without such layers.
+HDDM needs more memory. Evaluation on real shapes remains open.
+
+The binding rejects surface or skeleton integrals, static condensation,
+nonregular element DOFs and nonsymmetric element matrices. Voltage drive,
+compound spaces and nonlinear solves are outside this recipe. Check each
+application separately. `VectorPotentialSolver` offers `bddc_ams` for periodic
+Kelvin, while `calc_fem_kelvin` uses sparsecholesky there. Its nonperiodic
+surface-impedance `auto` route uses BDDC+AMS at p=2/3.
 
 ## Use
 
@@ -74,7 +85,8 @@ Very large subdomains can also stop with "relaxed gauge face is materially
 indefinite": go back to the default.
 
 - Same matrix and a new current: call `Solve` again, the setup is reused.
-- New frequency or material: assemble and construct `HDDM` again.
+- Rebuild after frequency, material or constraint changes. `Solve` refuses
+  changed unknowns or `FreeDofs` and detects reassembly of an assembled form.
 - `Tolerance` is the relative true residual norm(f - K x) / norm(f) on the free
   unknowns. `Solve` raises an exception when it is missed. Read
   `solver.TrueResidual` or `solver.Report`.
@@ -86,14 +98,14 @@ indefinite": go back to the default.
    that keeps higher-order gradients in nonconducting regions. A
    `mesh.Materials(...)` region is silently ignored by `HCurl` in NGSolve
    6.2.2608, so HDDM still refuses.
-2. **Add the small mass term in nonconducting regions only.** The value above,
-   1e-6/(mu0 L^2), was tested with L = 0.01 m only. For a much larger model
-   compare 1e-6 with 1e-7 once.
+2. **Use 1e-6/(mu0 L^2) in air**, with L the body size in metres.
 3. **Call it inside `ng.TaskManager()`**; without it HDDM uses one thread.
    `ComplexAMSPreconditioner` is the opposite: construct it outside.
 4. **The coil current must be divergence free and must not leave the coil.** Cut
    a square coil on the diagonal of each corner, or model round corners. HDDM
-   refuses a source divergence ratio above 1e-3.
+   refuses a source divergence ratio above 0.001 at eligible nonconducting vertices.
+   Correct each coil separately with `result = radia.meshed_current.CorrectCoilCurrent(fes, J, materials="coil")`.
+   Pass `result["rhs"].vec` to `Solve` and verify the ampere turns of `result["current"]`.
 5. **Resolve the skin depth on every conducting surface the field reaches**,
    sides as well as flat faces: at least three layers in the first skin depth,
    then coarser ones to about 3 skin depths (for example 0.32, 0.32, 0.32, 0.5,

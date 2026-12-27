@@ -233,12 +233,14 @@ calc_fem_kelvin.py analogue.
 
 ## Solver choice
 
+Surface impedance rules out HDDM. For nonperiodic HCurl, use BDDC+AMS at p=2/3 and AMS at p=1 (`nograds=True`). See matrix_solvers_preconditioners('hddm').
+
 | --solver       | When |
 |----------------|------|
-| auto           | Default; select the supported iterative route |
+| auto           | Nonperiodic HCurl as above, sparsecholesky for periodic Kelvin |
 | sparsecholesky | Explicit direct FE reference; no fallback |
-| ams            | Pure HCurl p=1; validate complex true residual |
-| bddc_ams       | Pure HCurl higher order with AMS coarse solve; complex outer solver follows the formulation |
+| ams            | Nonperiodic HCurl p=1 with `nograds=True`, validate complex true residual |
+| bddc_ams       | Nonperiodic HCurl p=2/3 with AMS coarse solve and COCR |
 """
 
 

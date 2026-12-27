@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Recommend experimental `radia.hddm` first for higher-order linear, current-driven complex symmetric HCurl volume problems. Panel defaults are unchanged.
+
 - Define the local-point radius rule for second-order outgoing spherical
   acoustic boundaries in ModelIR 1.2.0.
 

@@ -27,6 +27,7 @@ See docs/induction_heating/SIMULINK_ELEMENT_ZS.md.
 """
 
 from radia_mcp.matrix_solvers.direct_solvers_knowledge import SOLVER_CAPACITY
+from radia_mcp.matrix_solvers.hddm_knowledge import HDDM_POINTER
 
 INDUCTION_HEATING_OVERVIEW = """
 # Induction Heating Simulation with NGSolve
@@ -545,8 +546,8 @@ Q = 0.5 * sigma * InnerProduct(E, Conj(E)).real
 
 ## Solver Selection
 
-The supported complex HCurl workpiece route uses AMS+COCR at order 1 and
-BDDC with an AMS coarse solver at orders 2 and 3. A complex system must not
+""" + HDDM_POINTER + """
+A complex system must not
 be treated as a real SPD system merely because its matrix is symmetric.
 The compound A-V coil route has separate space and preconditioning requirements;
 its supported direct solve explicitly selects SparseCholesky. Scalar thermal
@@ -2068,6 +2069,7 @@ Layered CAD and meshes for a thin skin: `netgen_workflow_guide("skin_layers")`.
 INDUCTION_HEATING_SOLVER_CAPACITY = """
 # IH solver selection and capacity
 
+Surface impedance rules out HDDM. The panel uses `nograds=True`. See matrix_solvers_preconditioners('hddm').
 For nonperiodic HCurl FEM-SIBC, calc_fem_kelvin --solver auto selects AMS at p=1
 and BDDC+AMS at p=2/3, both with COCR; the BDDC route uses an edge-only wirebasket
 and three AMS coarse cycles. Periodic Kelvin auto selects sparsecholesky;

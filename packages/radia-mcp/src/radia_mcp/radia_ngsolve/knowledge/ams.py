@@ -1,6 +1,7 @@
 """Radia AMS knowledge and executable examples."""
 
 from radia_mcp.matrix_solvers.direct_solvers_knowledge import SOLVER_CAPACITY
+from radia_mcp.matrix_solvers.hddm_knowledge import HDDM_POINTER
 
 OVERVIEW = r"""# AMS (radia.ams)
 
@@ -179,12 +180,13 @@ BEST_PRACTICES = r"""# Best practices
 
 | Problem type | Method |
 |---|---|
-| Real H(curl) curl-curl | CG with AMSPreconditioner, without a shift |
+| Real lowest-order H(curl) curl-curl | CG with AMSPreconditioner, without a shift |
 | Scalar H1 | CG with AMGPreconditioner |
 | Coupled T–Omega | Block AMS on T and AMG on Omega. Convergence has yet to be verified. |
 | Small systems with a suitable matrix | sparsecholesky |
-| Complex-symmetric eddy currents | COCR with ComplexAMSPreconditioner on supported spaces |
-| Large complex eddy currents of order 2/3, or many flattened elements | `radia.hddm` (Radia 6.0.0+): matrix_solvers_preconditioners('hddm') |
+| Complex symmetric, order 0 or order 1 with `nograds=True` | COCR with ComplexAMSPreconditioner, HDDM for many flattened elements |
+| Linear complex symmetric volume, prescribed current, conductor gradients at orders 1–3 | `radia.hddm` first (experimental, Radia 6.0.0+) |
+| Higher-order real, nonlinear, periodic Kelvin or surface terms | BDDC+AMS where validated |
 | Hermitian positive definite | CG with conjugate=True |
 
 ## Complex-Valued Problems: conjugate Setting
@@ -217,6 +219,8 @@ Using the wrong setting causes divergence or extremely slow convergence
 4. **Eddy current**: The `sigma * u * v * dx` term naturally regularizes
 
 ## BDDC With an AMS Coarse Solver (HCurl, p >= 2)
+
+""" + HDDM_POINTER + r"""
 
 BDDC with its default direct wirebasket inverse is limited by memory: with
 sparse Cholesky as the coarse solver, one measured p=2 run with 2.61M DOFs
@@ -295,9 +299,11 @@ preconditioner for HCurl curl-curl + mass systems. Based on Hiptmair-Xu (2007)
 auxiliary space method, using AMGPreconditioner as subspace solver and l1-Jacobi
 as fine smoother. Fully TaskManager-native, no external library dependencies.
 
-**When to use**: HCurl order=1 problems (any scale)
+**When to use**: lowest-order HCurl (order 1 with `nograds=True`)
 - Real magnetostatics: AMSPreconditioner + CG
 - Complex eddy current: ComplexAMSPreconditioner + COCR
+
+""" + HDDM_POINTER + r"""
 
 ## Theory: Hiptmair-Xu Auxiliary Space
 
@@ -495,7 +501,7 @@ Iron-core eddy current (mu_r=1000, sigma=1e6, 30 kHz):
 
 | Property         | AMS + COCR    | BDDC (NGSolve)  |
 |-----------------|---------------------|-----------------|
-| Target          | HCurl (order=1)     | Any (real only) |
+| Target          | Lowest-order HCurl (order 1 with `nograds=True`) | Any (real only) |
 | Complex support | **Yes**             | No              |
 | Iteration scaling | **h-independent**   | h-independent   |
 | External deps   | **None (header-only)** | NGSolve      |
@@ -600,8 +606,7 @@ coarsened nodal blocks:
 
 ## Limitations
 
-1. **order=1 only**: First-order Nedelec elements required. For high-order, use
-   NGSolve BDDC (real) or direct solver.
+1. This coordinate recipe needs one DOF per edge (order 1 with nograds=True).
 2. **nograds=True required**: Gradient DOFs are handled by AMS G correction.
 3. **TaskManager() required**: Must run inside `with TaskManager():` block.
 

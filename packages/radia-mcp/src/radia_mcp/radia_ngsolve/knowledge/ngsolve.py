@@ -18,6 +18,7 @@ Sources:
 from radia_mcp.fem.fem_reference_topics import CORE_TOPICS, WEAK_FORM_TOPICS
 
 from radia_mcp.matrix_solvers.direct_solvers_knowledge import SOLVER_CAPACITY
+from radia_mcp.matrix_solvers.hddm_knowledge import HDDM_POINTER
 from radia_mcp.matrix_solvers.preconditioners_knowledge import LOWEST_ORDER_HCURL_ROUTING
 
 NGSOLVE_OVERVIEW = """
@@ -236,6 +237,7 @@ a = BilinearForm(fes)
 a += nu * curl(u) * curl(v) * dx
 a += 1e-8 * nu * u * v * dx   # Regularization for well-posedness
 
+# Higher-order real HCurl is outside HDDM. Use BDDC+AMS where validated. See matrix_solvers_preconditioners('hddm').
 # BDDC preconditioner (register BEFORE assembly)
 c = Preconditioner(a, "bddc")
 
@@ -387,7 +389,7 @@ solvers.MinRes(mat=a.mat, rhs=f.vec, sol=gfu.vec,
 | SPD (Poisson, curl-curl) | sparsecholesky | CG + BDDC |
 | Symmetric indefinite (saddle point) | No general direct route; validate formulation | MinRes + block precond |
 | Non-symmetric (Navier-Stokes) | No general direct route; validate formulation | GMRes |
-| Complex symmetric (eddy current) | sparsecholesky, validate residual | COCR/GMRES + suitable preconditioner |
+| Complex symmetric (eddy current) | sparsecholesky, validate residual | AMS+COCR at lowest order, radia.hddm for eligible higher-order volume forms |
 | BEM dense | N/A | GMRes + Calderon precond |
 
 Select by supported matrix/space and measured capacity; no DOF cutoff applies.
@@ -425,7 +427,9 @@ NGSOLVE_PRECONDITIONERS = """
 | BDDC | `"bddc"` | General purpose, parallel, curl-curl |
 | Direct | `"direct"` | Coarse level, small problems |
 
-## BDDC Preconditioner (Recommended for EM)
+## BDDC Preconditioner
+
+""" + HDDM_POINTER + """
 
 ```python
 # CRITICAL: Register BEFORE assembly!
@@ -1516,7 +1520,7 @@ threshold: 1e-4 for engineering, 1e-8 for high accuracy.
 
 ## Newton with BDDC Preconditioner (Large-Scale)
 
-For large nonlinear problems (>100K DOFs), use BDDC + CG per Newton step:
+For nonlinear HCurl, HDDM is outside scope. Use validated BDDC+AMS at higher order with CG for SPD Newton steps. See matrix_solvers_preconditioners('hddm').
 
 ```python
 a = BilinearForm(fes)
@@ -3084,7 +3088,7 @@ but the residual then stalls -- it is the Coulomb gauge convergence that is slow
 
 **CAUTION**: Adding a gauge condition (e.g., penalty on div(A)) and using a direct
 solver can make the system **unstable** (Hiptmair et al., IEEE Access, 2022).
-For real curl-curl use CG with AMS and no shift.
+For real curl-curl use CG with AMS at lowest order and validated BDDC+AMS at higher order. Surface impedance excludes HDDM. See matrix_solvers_preconditioners('hddm').
 
 ## Surface Impedance Method (SIBC in FEM)
 
@@ -3874,6 +3878,8 @@ M = number of subdomains (super-linear reduction for direct solvers).
 | 500K - 5M DOFs | BDDC + AMG coarse + TaskManager |
 | > 5M DOFs | MPI parallel BDDC + METIS partitioning |
 | > 100M DOFs | FETI-DP (external, dedicated solver) |
+
+""" + HDDM_POINTER + """
 
 ## Fast Frequency Sweep (AWE/SSP)
 
@@ -5140,7 +5146,9 @@ This TEAM-7 problem is an ideal test case for the shifted AMS preconditioner:
 - Standard approach uses `gradientdomains` for gauge fixing; shifted AMS
   provides an alternative that regularizes only the preconditioner
 
-To use shifted AMS + COCR instead of BDDC:
+Order 5 above exceeds the HDDM limit. """ + HDDM_POINTER + """
+
+For shifted AMS + COCR rebuild the complex space at lowest order (order 1 with `nograds=True`) before this example.
 
 ```python
 from radia.ams import ComplexAMSPreconditioner, COCRSolver, LowestOrderGradient

@@ -1,6 +1,6 @@
 """Preconditioner catalog: classical, AMG, AMS (Hiptmair-Xu)."""
 
-from radia_mcp.matrix_solvers.hddm_knowledge import HDDM
+from radia_mcp.matrix_solvers.hddm_knowledge import HDDM, HDDM_POINTER
 
 LOWEST_ORDER_HCURL_ROUTING = """
 # Lowest-order H(curl) solver routing
@@ -17,7 +17,7 @@ Use CG with AMS for real curl-curl, without a shift, and CG with AMG
 for scalar H1. For T–Omega use a block preconditioner with AMS on T and
 AMG on Omega. Convergence for that block setup has yet to be verified.
 Reserve sparsecholesky for small problems. Complex-symmetric eddy systems
-use COCR. Check the true residual and measure setup and solve time.
+at lowest order use AMS with COCR. Check the true residual and measure setup and solve time.
 """
 
 CATALOG = r"""
@@ -88,12 +88,12 @@ but more memory and apply cost.
 NGSolve default for non-symmetric problems via:
 ```python
 c = Preconditioner(a, "local")           # block Jacobi
-c = Preconditioner(a, "bddc")            # BDDC (best)
+c = Preconditioner(a, "bddc")            # BDDC
 ```
 
 ## Radia solver choices
 
-Use CG with AMG for scalar Poisson and CG with AMS for H(curl).
+Use CG with AMG for scalar Poisson and CG with AMS for lowest-order real SPD H(curl).
 For 3D anisotropic scalar problems, performance depends on alignment. Consider
 AMG with smoothed aggregation.
 """
@@ -255,16 +255,15 @@ mesh-independent.
 
 ## When to use — MEASURED, and it depends on the ORDER p (2026-09-08)
 
-**Use the current coordinate-based AMSPreconditioner recipe with NGSolve order=1.
-For the measured order=2 workload, prefer NGSolve `bddc`.**
+""" + HDDM_POINTER + r"""
 The following measurements were reported on worker-a (idle, 38 cores), on the hiruma complex eddy-current problem
 (conductor + core + air, σ=0 in air, 30 kHz, `nograds=True` tets, COCR, 1e-8):
 
-| order | use | why (measured) |
+| order | measured method | reported results |
 |-------|-----|----------------|
-| **p=1** | **AMS** | 197k dof: AMS 523 MB / 2.9 s setup + 2.0 s solve, versus a direct factorisation 2029 MB / 6.4 s. Reported finite-range memory-fit exponents 0.81 versus 1.72 are not asymptotic complexity claims. |
+| p=1 with `nograds=True` | **AMS** | 197k dof: AMS 523 MB / 2.9 s setup + 2.0 s solve, versus a direct factorisation 2029 MB / 6.4 s. Reported finite-range memory-fit exponents 0.81 versus 1.72 are not asymptotic complexity claims. |
 | **p=2** | **NGSolve `bddc`** | Reported 1.46M dof / 5.5 s / 4.35 GB; compare exact configurations before combining iteration counts from different runs. |
-| tested p=2 configuration | prefer `bddc` to tested `multigrid` | 865k dof: 205 s versus 7.2 s solve time. This is not a universal exclusion of multigrid. |
+| tested p=2 configuration | `multigrid` vs `bddc` | 865k dof: 205 s versus 7.2 s solve time. This is not a universal exclusion of multigrid. |
 
 These are handoff measurements, not independently certified release evidence.
 Before relying on exact timings, retrieve the input, configuration, source/binary
@@ -305,13 +304,14 @@ No measured BLR/HSS/H-LU result is supplied here. Air with zero
 conductivity alone provides no evidence against low-rank compressibility.
 Assess compression error, ranks, memory and time for the actual operator.
 
-| Problem | Use AMSPreconditioner |
+| Problem | Solver choice |
 |---------|----------------|
-| Real spd HCurl curl-curl + mass, **p=1** | ✓ + CG |
-| Complex sym HCurl (eddy current MQS), **p=1** | ✓ + COCR ★ |
-| Same but **p=2 or p=3** | Use validated BDDC `coarsetype="radia_ams"`; standalone coordinate-based AMS on the full high-order space is not validated |
-| Same but **p>=4**, compound or periodic spaces | Not validated by the BDDC campaigns |
-| HCurl with air region (σ=0) | ✓ + shifted preconditioner (see em_specific) |
+| Real SPD lowest-order HCurl curl-curl + mass | AMS + CG |
+| Complex symmetric, order 0 or order 1 with `nograds=True` | AMS + COCR, HDDM for many flattened elements |
+| Complex linear current-driven volume, orders 1–3 with conductor gradients | `radia.hddm` first |
+| Higher-order real, surface impedance or limited memory | Validated BDDC `coarsetype="radia_ams"` |
+| **p>=4** or compound spaces | Outside these BDDC campaigns. For periodic Kelvin check the application contract |
+| Lowest-order HCurl with air region (σ=0) | ✓ + shifted preconditioner (see em_specific) |
 | HDiv (flux variable) | Use ADS — same paper, dual construction |
 | HCurl helmholtz (high freq) | NOT a lab use case (Laplace kernel only) |
 
@@ -352,7 +352,7 @@ from ngsolve import HCurl, BilinearForm, LinearForm, GridFunction, TaskManager, 
 from radia.ams import ComplexAMSPreconditioner, COCRSolver
 
 # Caller supplies mesh, nu, eps, omega and sigma; labels are "cond" and "dirichlet".
-# order=1: supported coordinate-based recipe. See "When to use".
+# Lowest order with one DOF per edge.
 kw = dict(order=1, nograds=True, dirichlet="dirichlet")
 
 with TaskManager():
@@ -436,6 +436,8 @@ before claiming they are negligible for a particular mesh and parameter set.
 """
 
 
+CATALOG += "\n" + HDDM_POINTER + "\n"
+SHIFTED_PRECONDITIONER += "\n" + HDDM_POINTER + "\n"
 AMS_HIPTMAIR_XU += LOWEST_ORDER_HCURL_ROUTING
 
 

@@ -28,6 +28,7 @@ Section map:
 """
 
 from __future__ import annotations
+from radia_mcp.matrix_solvers.hddm_knowledge import HDDM_POINTER
 from radia_mcp.common.topics import section_text
 
 # -----------------------------------------------------------------
@@ -449,8 +450,9 @@ For an IM at slip `s`:
   same-frequency phasors.
 - σ ∂A/∂t becomes jω σ A, contributing to a complex stiffness.
 
-NGSolve equivalent: complex `HCurl` space, `jω σ` mass term,
-AMS or BDDC+AMS for supported pure-HCurl problems; explicitly select
+The NGSolve equivalent uses complex `HCurl` with a `jω σ` mass term.
+""" + HDDM_POINTER + """
+Explicitly select
 `SparseCholesky` when using a direct FE solve. Circuit coupling requires
 separate validation of the assembled block operator.
 

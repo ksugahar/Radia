@@ -25,10 +25,13 @@ For direct FE solves, Radia explicitly uses SparseCholesky; PARDISO is not selec
 
 | Goal | Choice | Why |
 |------|--------|-----|
-| Real HCurl systems | CG + AMSPreconditioner | Use the validated application setup and check the original residual |
-| Complex symmetric eddy current | COCR + ComplexAMSPreconditioner | Check the complex system, not only the real auxiliary problem |
-| Higher-order HCurl | BDDC + AMS coarse solver | Validated paths include order 2 and 3; do not infer higher-order or mixed-space support |
+| Real lowest-order HCurl | CG + AMSPreconditioner | Check the original residual |
+| Lowest-order complex symmetric eddy current | COCR + ComplexAMSPreconditioner | Order 0 or order 1 with `nograds=True`, HDDM for many flattened elements |
+| Higher-order complex symmetric eddy current | `radia.hddm` first | Linear volume forms, prescribed current, conductor gradients at orders 1–3 |
+| Higher-order real or surface terms, or memory constrained | BDDC + AMS coarse solver | Only within validated spaces |
 | Direct symmetric FE reference | SparseCholesky | Explicit backend, boundary lifting and true-residual validation |
+
+See matrix_solvers_preconditioners('hddm').
 
 ## What `radia.ams` does NOT solve
 
@@ -47,7 +50,7 @@ DECISION_TREE = r"""
 ```
 1. Matrix structure
    ├── Real, symmetric positive definite (HCurl mass, magnetostatic Phi)
-   │   ├── HCurl             → validated CG + AMSPreconditioner path
+   │   ├── HCurl → CG + AMS at lowest order, validated BDDC + AMS at higher order
    │   ├── Other spaces      → validated space-appropriate preconditioner
    │   └── Direct FE choice  → SparseCholesky + true-residual check
    │
@@ -59,9 +62,9 @@ DECISION_TREE = r"""
    │   └── Severe + restart  → GMRES(m) + AMG / SOR
    │
    ├── Complex symmetric (eddy current)
-   │   ├── HCurl, order 1     → validated COCR + ComplexAMSPreconditioner path
-   │   ├── HCurl, order 2/3   → validated BDDC + AMS coarse path
-   │   ├── Large, order 2/3 or flattened elements → radia.hddm (Radia 6.0.0+, experimental)
+   │   ├── Order 0 or order 1 with nograds=True → COCR + ComplexAMSPreconditioner (HDDM for many flattened elements)
+   │   ├── Orders 1–3 with conductor gradients, linear current-driven volume → radia.hddm first
+   │   ├── Surface terms or limited memory → validated BDDC + AMS coarse path
    │   └── Direct FE choice   → SparseCholesky + true-residual check
    │
    └── Complex non-symmetric  → GMRES(m) + ILU(0) (rarely needed for MQS)
