@@ -133,3 +133,54 @@ def test_planar_two_material_cylinder_normal_trace(nonlinear):
         error = np.sqrt(ng.Integrate(difference * difference, mesh, order=8)
                         / ng.Integrate(exact * exact, mesh, order=8))
     assert error < .03, error
+
+
+@pytest.mark.parametrize("stiffness, warm, expected", [
+    (5., False, [1., 10., 100., 100.]), (20., False, [1., 10., 100., 100.]), (60., False, [1., 10., 100., 1e3]),
+    (1000., False, [1., 10., 100., 1e3, 1e4]), (5., True, [1e3, 1e4])])
+def test_the_penalty_grows_only_while_the_magnetization_stays_off_its_proximal_points(stiffness, warm, expected):
+    """Guards: from a cold start the penalty ramps to 100 and is then held while each stage takes off three quarters of the
+    distance; a stiff body still raises it, and a warm start takes the full growth.
+    Assumes: one capped unknown of cap 1 with the linear field ``stiffness`` M, solved by M = 1 with the field 2."""
+    from radia.vim._planar_energy import _PlanarEnergy, _ProximalSites
+
+    penalties = []
+
+    class Energy(_PlanarEnergy):
+        multiplier = [np.array([[1.]])] if warm else None
+        penalty, previous_rhs = 1e3, np.array([stiffness + 1.])
+        mass = mat = property(lambda self: self)
+
+        def __init__(self):
+            pass
+
+        def Assemble(self):
+            pass
+
+        def _stage(self, state, multiplier, penalty, margin):
+            penalties.append(penalty)
+            return [_ProximalSites(state[:, None], np.ones(1), np.ones(1), multiplier and multiplier[0], penalty, margin)]
+
+        def _change(self, direction):
+            return [direction[:, None]]
+
+        def evaluate(self, state, stage=None, change=None, fraction=0.):
+            [(self.tensor, density)] = self._respond(stage, change, fraction)
+            return density.sum(), stage[0].field.ravel()
+
+    class Body:
+        ndof = 1
+        last_solve_timings = {}
+
+        def apply_demag(self, state):
+            return stiffness * state
+
+        def _solve_mass_preconditioned_tangent(self, mass, right):
+            direction = right / (stiffness + energy.tensor[:, 0, 0])
+            return direction, stiffness * direction
+
+    energy = Energy()
+    state, _, _ = energy.solve(Body(), np.array([stiffness + 2.]), 1e-7, 60, initial=np.array([1.]) if warm else None,
+                               input_jump=not warm)
+    assert state[0] == pytest.approx(1., abs=2e-7)
+    assert penalties[:len(expected)] == pytest.approx(expected), penalties

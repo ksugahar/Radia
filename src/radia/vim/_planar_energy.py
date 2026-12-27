@@ -389,7 +389,7 @@ class _PlanarEnergy:
         """Minimize the capped material energy with proximal (augmented Lagrangian) Newton stages.
 
         Each stage is a smooth convex problem without a feasibility limit on the
-        Newton step. Its field becomes the next multiplier and the penalty grows.
+        Newton step. Its field drives the next multiplier and the penalty may grow.
         The result satisfies stationarity, also with H(M) of the law itself, M equals its
         proximal point and H its value at M, to ``tol``, and |M| stays within the cap at every site. The method of multipliers and its
         proximal form: Hestenes (1969), Rockafellar (1976), see references.bib.
@@ -416,7 +416,9 @@ class _PlanarEnergy:
             near = np.linalg.norm(rhs - self.previous_rhs) <= 1e-3 * scale
             multiplier, penalty = self.multiplier, self.penalty if near else min(self.penalty, 1e3)
         iteration = assemblies = 0
-        balance, updates = 1e-2, 0
+        warm = multiplier is not None
+        momentum, previous_field = 0, None
+        balance, updates, distance = 1e-2, 0, np.inf
         demag = body.apply_demag(state)
         armijo = 1e-4
         while True:
@@ -513,7 +515,30 @@ class _PlanarEnergy:
             updates += 1
             if updates == 100:
                 raise RuntimeError(f"Capped material Newton did not settle after {updates} multiplier updates "
-                                   f"(|M|/cap - 1 {ratio - 1.:.3g}, distance {excess:.3g}, law mismatch {mismatch:.3g})")
+                                   f"(|M|/cap - 1 {ratio - 1.:.3g}, distance {excess:.3g}, law mismatch {mismatch:.3g})"
+                                   + ("; in strong saturation use the tolerance 1e-6" if tol < 1e-6 else ""))
+            # A low-weight site can still violate the cap after the RMS gap
+            # has converged. At fixed maximum penalty accelerate the dual
+            # proximal iteration using the last two stage fields. Only the
+            # next input is extrapolated, never the field used for acceptance.
+            if penalty == 1e8 and final and ratio > 1.:
+                momentum += 1
+                beta = (momentum - 1) / (momentum + 2)
+                if previous_field is not None:
+                    multiplier = [s.field + beta * (s.field - old) for s, old in zip(stage, previous_field)]
+                previous_field = [s.field for s in stage]
+            else:
+                momentum, previous_field = 0, None
             balance *= .2
-            # Far from saturation the law is smooth and needs no continuation.
-            penalty = 1e8 if ratio <= .5 else min(1e8, 10. * penalty)
+            # Far from saturation the law is smooth and needs no continuation. A warm start is close to its
+            # solution and takes the full growth. From a cold start the penalty first ramps to 100, then grows
+            # only when the distance of M to the proximal points did not fall to a quarter since the last update:
+            # a large penalty makes the Newton steps harder while many sites still change between free and capped.
+            if ratio <= .5:
+                penalty = 1e8
+            else:
+                remaining = np.sqrt(sum(_weighted_square(sites.weights, (sites.field - sites.multiplier) / sites.penalty)
+                                        for sites in stage))
+                if warm or penalty < 100. or remaining > .25 * distance:
+                    penalty = min(1e8, 10. * penalty)
+                distance = remaining

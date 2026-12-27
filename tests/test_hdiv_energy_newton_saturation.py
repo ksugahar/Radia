@@ -188,3 +188,22 @@ def test_saturated_lattice_adjoint_matches_solves_at_changed_inputs(field):
         by_density = [np.sum((scale * solve(density=scale)[1][0])**2) for scale in (1. + step, 1. - step)]
     np.testing.assert_allclose(np.asarray(result[3]) @ problem.load, np.diff(by_load[::-1])[0] / (2. * step), rtol=5e-6)
     np.testing.assert_allclose(result[1].sum(), np.diff(by_density[::-1])[0] / (2. * step), rtol=5e-6)
+
+
+def test_mixed_saturation_pointwise_cap():
+    """Guards: low-weight sites meet the cap within the multiplier budget.
+
+    Assumes: a transition cube with a pyramid between hex and tet elements.
+    """
+    import ngsolve as ng
+    import radia
+    from validation_test.hmatrix_cuda.hdiv_mixed_meshes import transition_cube
+
+    table = [[0., 0.], [200., .8], [1000., 1.4], [5000., 1.7], [50000., 1.95], [500000., 2.6]]
+    with ng.TaskManager():
+        result = radia.Solve(transition_cube(), order=1, bh_table=table,
+                             H_ext=ng.CF((0., 0., 8e5)), gram_eps=1e-10)
+    stats = result["nonlinear_solve_stats"]
+    assert stats["nonlinear_converged_final_stage"]
+    assert stats["nonlinear_constraint_max_ratio"] <= 1.
+    assert stats["nonlinear_final_relative_residual"] <= 1e-6
