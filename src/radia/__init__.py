@@ -9,7 +9,7 @@
 # Native bindings:
 # All bindings use nanobind and share the runtime of the installed NGSolve.
 
-__version__ = "5.8.1"
+__version__ = "6.0.0"
 
 # DLL loader for Windows
 # MKL DLLs are installed via pip dependency (mkl>=2026,<2027)

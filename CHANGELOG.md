@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased (6.0.0)
+## 6.0.0
+
+Radia 6.0.0 needs the Netgen/NGSolve r24 pair and builds its native bindings with nanobind. The prepared HDiv GPU solves use FP32 matrices with FP64 sums by default, and take hexahedral sectors with rotation images. Lie maps go up to order 6 without the paraxial approximation. This version also corrects results that earlier versions returned without an error: read the next sections before you reuse stored results.
+
+Experimental, with no adopted accuracy criterion yet: `radia.hddm`, and `radia.beam.LieMapFromField`, whose maps depend on the derivatives of the solved field. Check its `compare_steps` and derivative diagnostics.
 
 ### Results to check from versions up to 5.8.1
 
@@ -63,11 +67,10 @@ These results can be wrong, and those versions gave no error or warning. Recalcu
 
 - Experimental HDDM solver for linear, current-driven complex HCurl eddy-current problems. Import it with `from radia.hddm import HDDM`. Supports orders up to 3 in one process on Windows and Linux.
 - Add `radia.meshed_current.CorrectCoilCurrent`. It makes a given coil current density consistent for curl-curl solvers, also in coils cut by symmetry planes, and in curved or mixed elements. It reports the part it removes and raises when this part is large. Coils that the mesh does not follow are accepted when the integration points resolve them, with a warning when a finer rule differs by more than 0.1 %. A layer so thin that it lies between all integration points is not always detected: compare the ampere turns.
-
 - Fix the arc potentials and the beam maps named above.
 - Sampled-field maps use canonical `py`, which includes the normalized axial-gauge vector potential. The fit samples 25 points per plane instead of 9. Reports include `field_taylor_t_per_m_power` and `reference_vertical_force_residual_per_m`. The latter gives the omitted constant vertical force per segment, positive toward increasing mechanical `py`. `FourthOrderLieMapFromTrackedOrbit` clips terms of the new fit below its noise.
 - Add `radia.beam.LieMap`: the transfer map of a static field about a curved design orbit from the transverse Taylor coefficients of B, at a selectable order from 1 to 6. It uses the exact Hamiltonian without the paraxial approximation and no derivative along the orbit. Maps evaluate as polynomials (`Evaluate`), track symplectically (`Track`) and combine with `@`.
-- Build order-one through order-six Lie maps from solved magnets and planar reference orbits with `radia.beam.LieMapFromField`. The result retains the transverse field Taylor coefficients and derivative diagnostics. A supplied orbit is tracked once from its entrance and compared at every station. `compare_steps=True` returns the change of the map with twice the steps.
+- Experimental: build order-one through order-six Lie maps from solved magnets and planar reference orbits with `radia.beam.LieMapFromField`. The result retains the transverse field Taylor coefficients and derivative diagnostics. A supplied orbit is tracked once from its entrance and compared at every station. `compare_steps=True` returns the change of the map with twice the steps.
 - The periodic closed-orbit search tracks its trial orbits together and stops when the orbit cannot reach the exit plane or the residual stops decreasing.
 - `radia.IntegrateField` and `radia.Force` now integrate `radia.Field` adaptively, also through magnets and with solved soft iron. They raise if the integral does not converge, and a line integral raises if the path touches a line current.
 - Add `radia.FieldDerivatives`: the field and its derivatives through a chosen order at points in the air, for example along a reference orbit. For solved iron the kernel of the charges is differentiated, through order 7. The other sources are sampled on a small sphere around each point, and `uncertainty` gives the scatter of the samples in each derivative: enlarge the sphere if it is not small. It does not contain the error of the field calculation itself.
