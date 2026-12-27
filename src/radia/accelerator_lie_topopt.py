@@ -2069,6 +2069,10 @@ def _repeat_map(step, count, identity, compose):
     return result
 
 
+# Coarser RK4 steps can make the propagated tensors fail the Dragt-Finn
+# integrability gate even for a valid Hamiltonian. Third and fourth order
+# share this limit because their consistency check needs equal steps.
+_PROJECTION_STEP_LIMIT_M = 1.0e-3
 _LOWER_ORDER_TOLERANCES = ((2.0e-12, 2.0e-13), (3.0e-11, 3.0e-12), (8.0e-10, 8.0e-11))
 
 
@@ -2143,9 +2147,7 @@ def ThirdOrderLieMapFromMultipoles(
     ):
         raise ValueError("Lie integration/factorization limits are invalid")
 
-    # Coarser RK4 steps can make the propagated tensors fail the
-    # Dragt-Finn integrability gate even for a valid Hamiltonian.
-    step_limit = min(step_limit, 1.0e-3)
+    step_limit = min(step_limit, _PROJECTION_STEP_LIMIT_M)
     parameter_count = coefficients.size
     accumulated = _identity_third_order(parameter_count)
     A_values = np.empty((lengths.size, 6, 6))
@@ -2280,6 +2282,8 @@ def FourthOrderLieMapFromMultipoles(
     nonlinear flow, direct fifth-degree kinematics, optional normal/skew
     decapole, and all lower-order cascades.  Seven field blocks retain the
     octupole-only input contract; nine enable direct decapole control.
+    The RK4 step uses the smaller of ``maximum_step_m`` and the 1 mm
+    projection accuracy ceiling.
     """
     lengths = _finite_array(segment_lengths, name="segment_lengths").reshape(-1)
     if lengths.size == 0 or np.any(lengths <= 0.0):
@@ -2312,6 +2316,7 @@ def FourthOrderLieMapFromMultipoles(
             "fourth-order Lie integration/factorization limits are invalid"
         )
 
+    step_limit = min(step_limit, _PROJECTION_STEP_LIMIT_M)
     # The established native-valued third-order lane remains the independent
     # lower-order oracle.  The new rank-five variational equation is checked
     # against it before f5 projection.
