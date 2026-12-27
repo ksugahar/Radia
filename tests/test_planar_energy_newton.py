@@ -287,3 +287,47 @@ def test_retained_field_requires_local_agreement(kind):
     assert sites.capped[0] == (radial is None)
     sites.at_law()
     assert sites.local_error > 1e-4
+
+
+def test_rotating_cap_normal_reaches_the_disk_projection():
+    """A small load rotation keeps the site capped but changes its normal."""
+    from radia.vim._planar_energy import _PlanarEnergy, _ProximalSites
+
+    class Disk(_PlanarEnergy):
+        ndof = 2
+        last_solve_timings = {}
+        mass = mat = property(lambda self: self)
+
+        def __init__(self):
+            self.penalty = 1e8
+            self.multiplier = [np.array([[1., 0.]])]
+
+        def Assemble(self):
+            self.matrix = np.eye(2) + self.tensor[0]
+
+        def _stage(self, state, multiplier, penalty, margin):
+            return [_ProximalSites(state[None], np.ones(1), np.ones(1), multiplier[0], penalty, margin)]
+
+        def _change(self, direction):
+            return [direction[None]]
+
+        def evaluate(self, state, stage=None, change=None, fraction=0.):
+            [(self.tensor, density)] = self._respond(stage, change, fraction)
+            return density[0], stage[0].field[0]
+
+        def apply_demag(self, state):
+            return state.copy()
+
+        def _solve_mass_preconditioned_tangent(self, mass, right):
+            direction = np.linalg.solve(self.matrix, right)
+            return direction, direction.copy()
+
+    disk = Disk()
+    disk.previous_rhs = np.array([2., 0.])
+    rhs = np.array([2., 1e-3])
+    tol = 1e-8
+    initial = np.array([1. - .25 * tol, 0.])
+    state, _, residual = disk.solve(disk, rhs, tol, 8, initial=initial, input_jump=False)
+    assert residual <= tol
+    assert np.linalg.norm(state) <= 1.
+    np.testing.assert_allclose(state, rhs / np.linalg.norm(rhs), rtol=0., atol=tol)

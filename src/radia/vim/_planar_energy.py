@@ -459,7 +459,10 @@ class _PlanarEnergy:
                     raise RuntimeError(f"Capped material Newton exhausted {maxit} steps "
                                        f"(residual {relative:.3g}, cap excess {excess:.3g})")
                 # The response is smooth only while the same sites stay on the cap.
-                rebuild = (refresh or _refresh_energy_tangent(tangent_reuse, previous, relative)
+                # At maximum penalty even a small rotation of a capped site
+                # changes the stiff normal term while the active set stays fixed.
+                rebuild = (penalty == 1e8 or refresh or
+                           _refresh_energy_tangent(tangent_reuse, previous, relative)
                            or any(not np.array_equal(sites.capped, held) for sites, held in zip(stage, capped)))
                 if rebuild:
                     capped = [sites.capped for sites in stage]
