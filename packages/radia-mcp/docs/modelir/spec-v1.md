@@ -259,7 +259,9 @@ density, `Study.phasor_amplitude` declares whether the numeric amplitude is
 are omitted. Version 1.0.x records can leave the convention unstated.
 
 The corresponding typed fields are `coil:phase` and `study:phasorAmplitude`.
-Use `study:phasorTimeConvention` only when storing complex data. The peak phasor
+Use `study:phasorTimeConvention` when storing complex data and when a law
+depends on the time convention, such as electric currents and electromagnetic
+waves in frequency studies. The peak phasor
 is `Ipeak exp(+j phase_rad)` under `exp(+jwt)` and its conjugate under
 `exp(-jwt)`. Published token fields remain open to legacy spellings in 1.0.x records.
 From 1.1.0, authored tokens with schema allowedTokens must use a listed value.
@@ -2323,13 +2325,13 @@ and total current.
 
 The potential V is a complex phasor. The strong form is −div(y grad V) = 0, and the weak form integrates (y grad V) · grad v over the volume. The law omits induction by assuming curl E = 0.
 
-For exp(+jwt), y = σ + jωε₀εᵣ. For exp(−jwt), y = σ − jωε₀εᵣ. `study:phasorTimeConvention` selects the convention. An unstated convention is unknown. Conductivity and relative permittivity may be tensors in the same material axes as in the stationary records.
+For exp(+jwt), y = σ + jωε₀εᵣ(1 − j tan δ). For exp(−jwt), y = σ − jωε₀εᵣ(1 + j tan δ). `dielectric:lossTangent` supplies tan δ, which multiplies the whole permittivity as in "Material loss factors". A material without `DielectricAPI` has tan δ = 0. An applied `DielectricAPI` without a loss tangent leaves it unknown. `study:phasorTimeConvention` selects the convention. An unstated convention is unknown. Conductivity and relative permittivity may be tensors in the same material axes as in the stationary records.
 
 Zero conductivity is valid at positive frequency with stated permittivity. An omitted conductivity or permittivity is unknown. A reader must refuse or report its chosen value for the missing quantity, and must refuse when both are missing. Total electrode current, the asymptotic open face and four-point quadrature in a frequency study are outside this record.
 
 ### Electromagnetic waves in a three-dimensional frequency study
 
-The electric field E is a complex phasor. The volume equation is curl((1/μᵣ) curl E) − ω²ε₀μ₀εc E = 0. For exp(+jwt), εc = εᵣ − jσ/(ωε₀). For exp(−jwt), εc = εᵣ + jσ/(ωε₀). The coefficients are scalar. Omitted conductivity, relative permittivity and relative permeability are unknown. The two-dimensional wave eigenfrequency study is outside this record.
+The electric field E is a complex phasor. The volume equation is curl((1/μᵣ) curl E) − ω²ε₀μ₀εc E = 0. For exp(+jwt), εc = εᵣ(1 − j tan δ) − jσ/(ωε₀). For exp(−jwt), εc = εᵣ(1 + j tan δ) + jσ/(ωε₀). `dielectric:lossTangent` supplies tan δ, which multiplies the whole permittivity as in "Material loss factors". A material without `DielectricAPI` has tan δ = 0. An applied `DielectricAPI` without a loss tangent leaves it unknown. The coefficients are scalar. Omitted conductivity, relative permittivity and relative permeability are unknown. Magnetic loss is outside this record, and a reader refuses `magnetic:lossTangent` on the medium or on the wall material. The two-dimensional wave eigenfrequency study is outside this record.
 
 The weak form integrates (1/μᵣ) curl E · curl N − ω²ε₀μ₀εc E · N over the volume. With outward normal n, integrating N · curl A adds the surface integral of (n × A) · N, where A = (1/μᵣ) curl E. A perfect electric conductor fixes tangential E to zero. A perfect magnetic conductor is natural and contributes no surface term.
 
@@ -3380,7 +3382,7 @@ Unknown `V` and test `v` have rank 0.
 
 | Coefficient | Rank | Unit | Meaning | Attributes | Relation |
 |---|---|---|---|---|---|
-| `y` | 2 | S/m | Complex conductivity sigma plus j omega eps0 eps_r for exp(+jwt), and sigma minus j omega eps0 eps_r for exp(-jwt). Use common material axes for the tensors. Both quantities and the time convention must be known. | `material:electricConductivity`, `material:electricConductivityTensor`, `material:resistivity`, `material:relativePermittivity`, `material:relativePermittivityTensor`, `study:frequencies`, `study:phasorTimeConvention` | — |
+| `y` | 2 | S/m | Complex conductivity sigma plus j omega eps0 eps_r (1 - j tan_delta) for exp(+jwt), and sigma minus j omega eps0 eps_r (1 + j tan_delta) for exp(-jwt), with tan_delta from dielectric:lossTangent. Use common material axes for the tensors. Both quantities and the time convention must be known. | `material:electricConductivity`, `material:electricConductivityTensor`, `material:resistivity`, `material:relativePermittivity`, `material:relativePermittivityTensor`, `dielectric:lossTangent`, `study:frequencies`, `study:phasorTimeConvention` | — |
 
 
 | Term | Domain | Strong | Weak | Flux | Conormal | Closes | Selection |
@@ -3389,6 +3391,7 @@ Unknown `V` and test `v` have rank 0.
 
 - V is a complex phasor and induction is omitted by assuming curl E = 0.
 - Zero conductivity is allowed at positive frequency with stated permittivity. Missing conductivity or permittivity is unknown. A reader refuses or states its chosen value, and refuses when both are missing.
+- A material without DielectricAPI has no dielectric loss (tan_delta = 0). An applied DielectricAPI without a loss tangent leaves it unknown.
 - Total electrode current, the asymptotic open face and four-point quadrature in a frequency study are outside this record.
 
 ### electromagnetic_waves_frequency
@@ -3400,8 +3403,8 @@ Selection requires `space:kind = three_dimensional`.
 | Coefficient | Rank | Unit | Meaning | Attributes | Relation |
 |---|---|---|---|---|---|
 | `inverse_permeability` | 0 | 1 | Reciprocal of scalar relative permeability. | `material:relativePermeability` | — |
-| `wave_mass` | 0 | 1/m^2 | omega^2 eps0 mu0 eps_c, where eps_c is eps_r minus j sigma/(omega eps0) for exp(+jwt), or eps_r plus j sigma/(omega eps0) for exp(-jwt). | `material:electricConductivity`, `material:relativePermittivity`, `study:frequencies`, `study:phasorTimeConvention` | — |
-| `absorbing` | 0 | 1/m | j k/mu_r for exp(+jwt), conjugated for exp(-jwt). The adjoining medium supplies k = (omega/c0) sqrt(mu_r eps_c), on the branch with positive real part and nonpositive imaginary part for exp(+jwt). | `material:electricConductivity`, `material:relativePermittivity`, `material:relativePermeability`, `study:frequencies`, `study:phasorTimeConvention` | — |
+| `wave_mass` | 0 | 1/m^2 | omega^2 eps0 mu0 eps_c, where eps_c is eps_r (1 - j tan_delta) minus j sigma/(omega eps0) for exp(+jwt), or eps_r (1 + j tan_delta) plus j sigma/(omega eps0) for exp(-jwt), with tan_delta from dielectric:lossTangent. | `material:electricConductivity`, `material:relativePermittivity`, `dielectric:lossTangent`, `study:frequencies`, `study:phasorTimeConvention` | — |
+| `absorbing` | 0 | 1/m | j k/mu_r for exp(+jwt), conjugated for exp(-jwt). The adjoining medium supplies k = (omega/c0) sqrt(mu_r eps_c), on the branch with positive real part and nonpositive imaginary part for exp(+jwt). | `material:electricConductivity`, `material:relativePermittivity`, `material:relativePermeability`, `dielectric:lossTangent`, `study:frequencies`, `study:phasorTimeConvention` | — |
 | `wall` | 0 | 1/m | j omega mu0/Zs for exp(+jwt), conjugated for exp(-jwt). The wall material supplies sigma (or inverse resistivity) and mu = mu0 mu_r for Zs = (1+j)/(sigma delta), delta = sqrt(2/(omega mu sigma)). | `boundary:wallMaterial`, `material:electricConductivity`, `material:resistivity`, `material:relativePermeability`, `study:frequencies`, `study:phasorTimeConvention` | — |
 
 
@@ -3413,6 +3416,8 @@ Selection requires `space:kind = three_dimensional`.
 | `good_conductor_wall` | surface | `wall*(E-dot(E,n)*n)` | `wall*(dot(E,N)-dot(E,n)*dot(N,n))` | — | — | `curl_curl` | `boundary:kind = good_conductor_wall` |
 
 - E is a complex phasor. The scalar conductivity, relative permittivity and relative permeability are each unknown when absent.
+- A material without DielectricAPI has no dielectric loss (tan_delta = 0). An applied DielectricAPI without a loss tangent leaves it unknown.
+- Magnetic loss is outside this record. A reader refuses magnetic:lossTangent on the medium or on the wall material.
 - A perfect electric conductor gives the essential condition of zero tangential E. A perfect magnetic conductor is natural and contributes no term.
 - The absorbing face requires order one and absorbs at normal incidence.
 - The wall thickness and curvature radius must be much larger than the skin depth. The wall is unmeshed and the support is an exterior face of the field region.
@@ -3779,7 +3784,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `field:appliedFieldValue` | double3 | — | Paired with appliedFieldQuantity | — | — | Far field in global axes, in T for magnetic_flux_density or A/m for magnetic_field_strength. |
 | `field:appliedFieldTimeFunction` | relationship | — | Optional | — | — | USD target paths for applied Field Time Function |
 | `field:bodies` | relationship | — | Optional | — | — | USD target paths for bodies |
-| `field:defaultBoundary` | token | — | Optional | — | `free`, `insulation`, `convection`, `sound_hard`, `solid_wall`, `electrically_insulating_free`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `zero_surface_charge`, `slip_wall` | Applies to exterior faces of field bodies or regions unclaimed by a BoundaryConditionAPI for this field. Exclusive with field:defaultBoundaryCondition. Perfect electric conductor sets tangential vector potential (planar A_z) to zero. Perfect magnetic conductor sets tangential H to zero. Zero surface charge sets normal D to zero. Slip wall sets normal velocity and tangential traction to zero. |
+| `field:defaultBoundary` | token | — | Optional | — | `free`, `insulation`, `convection`, `sound_hard`, `solid_wall`, `electrically_insulating_free`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `zero_surface_charge`, `slip_wall` | Applies to exterior faces of field bodies or regions unclaimed by a BoundaryConditionAPI for this field. Exclusive with field:defaultBoundaryCondition. Perfect electric conductor sets tangential vector potential (planar A_z) to zero, or tangential electric field for electromagnetic waves. Perfect magnetic conductor sets tangential H to zero. Zero surface charge sets normal D to zero. Slip wall sets normal velocity and tangential traction to zero. |
 | `field:defaultBoundaryCondition` | relationship | — | Optional, exclusive with default token | — | — | One BoundaryConditionAPI prim with kind and values and no boundary:supports. Applies to the same unclaimed exterior faces as the mutually exclusive default token. |
 | `field:multiphaseModel` | token | — | Optional | — | `volume_of_fluid` | Multiphase model |
 | `field:phases` | relationship | — | Optional | — | — | USD target paths for phases |
@@ -4122,7 +4127,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `study:eigenmodeCount` | int | 1 | Optional | — | — | Eigenmode count |
 | `study:eigenFrequencyTarget` | double | Hz | Optional | — | — | Eigen frequency target |
 | `study:phasorAmplitude` | token | — | Optional | — | `peak`, `rms` | Current and current density amplitude convention: peak or rms. |
-| `study:phasorTimeConvention` | token | — | Optional | — | `exp(+jwt)`, `exp(-jwt)` | Complex data time convention: exp(+jwt) or exp(-jwt). Required only for stored complex data. |
+| `study:phasorTimeConvention` | token | — | Optional | — | `exp(+jwt)`, `exp(-jwt)` | Complex data time convention: exp(+jwt) or exp(-jwt). Required for stored complex data and for laws that depend on the convention. |
 
 ### OutputAPI
 

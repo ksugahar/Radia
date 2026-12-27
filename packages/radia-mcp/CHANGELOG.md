@@ -8,7 +8,8 @@ crystallized as its own package.
 ## Unreleased
 
 - Define frequency-domain electric currents and three-dimensional electromagnetic
-  wave volume, plane absorbing and good conductor wall laws in ModelIR.
+  wave volume, plane absorbing and good conductor wall laws in ModelIR,
+  including the dielectric loss tangent.
 
 - Recommend experimental `radia.hddm` first for higher-order linear, current-driven complex symmetric HCurl volume problems. Panel defaults are unchanged.
 

@@ -15,6 +15,7 @@ from radia_mcp.modelir.electromagnetic_wave_laws import (
     complex_relative_permittivity, plane_absorbing_coefficient,
     validate_good_conductor_walls, wall_coefficient, wall_surface_impedance,
 )
+from radia_mcp.modelir.electric_laws import complex_conductivity
 from radia_mcp.modelir.acoustic_laws import validate_acoustic_laws
 from radia_mcp.modelir.names import require_known_names
 
@@ -57,6 +58,33 @@ def test_absorbing_branch(sign, convention, conductivity, permittivity):
     assert k.real > 0
     assert sign * k.imag <= 0
     assert k**2 == pytest.approx(OMEGA**2 * EPSILON * MU * relative_permeability * expected)
+
+
+@pytest.mark.parametrize("sign,convention", CONVENTIONS)
+def test_dielectric_loss_tangent(sign, convention):
+    conductivity, permittivity, permeability, loss = 0.02, 3.0, 1.6, 0.13
+    # A loss tangent acts as an added conductivity omega*eps0*eps_r*tan_delta.
+    equivalent = conductivity + OMEGA * EPSILON * permittivity * loss
+    for law, extra in ((complex_relative_permittivity, ()), (complex_conductivity, ()),
+                       (plane_absorbing_coefficient, (permeability,))):
+        lossy = law(FREQUENCY, conductivity, permittivity, *extra, convention, loss_tangent=loss)
+        assert lossy == pytest.approx(law(FREQUENCY, equivalent, permittivity, *extra, convention))
+        for invalid in (-0.1, float("nan")):
+            with pytest.raises(ValueError, match="loss tangent"):
+                law(FREQUENCY, conductivity, permittivity, *extra, convention, loss_tangent=invalid)
+    assert complex_relative_permittivity(FREQUENCY, 0, permittivity, convention, loss_tangent=loss) == pytest.approx(
+        complex(permittivity, -sign * permittivity * loss))
+
+
+def test_wave_and_current_records_name_the_loss_tangent():
+    from radia_mcp.modelir.forms import standard_forms
+
+    forms = standard_forms()["forms"]
+    coefficients = [forms["electric_currents_frequency"]["coefficients"]["y"]] + [
+        forms["electromagnetic_waves_frequency"]["coefficients"][name] for name in ("wave_mass", "absorbing")]
+    for coefficient in coefficients:
+        assert {"dielectric:lossTangent", "study:frequencies", "study:phasorTimeConvention"} <= set(
+            coefficient["attributes"])
 
 
 @pytest.mark.parametrize("sign,convention", CONVENTIONS)

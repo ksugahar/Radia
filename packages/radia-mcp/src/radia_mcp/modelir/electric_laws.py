@@ -17,14 +17,22 @@ def _angular_frequency(frequency, convention):
     return omega, 1 if convention == "exp(+jwt)" else -1
 
 
-def complex_conductivity(frequency, conductivity, relative_permittivity, convention="exp(+jwt)"):
+def _lossy_relative_permittivity(relative_permittivity, loss_tangent, sign):
+    if not isfinite(relative_permittivity):
+        raise ValueError("relative permittivity must be finite")
+    if not isfinite(loss_tangent) or loss_tangent < 0:
+        raise ValueError("loss tangent must be finite and nonnegative")
+    return complex(relative_permittivity, -sign * relative_permittivity * loss_tangent)
+
+
+def complex_conductivity(frequency, conductivity, relative_permittivity, convention="exp(+jwt)", *,
+                         loss_tangent=0.0):
     """Return scalar complex conductivity for a frequency in Hz."""
     omega, sign = _angular_frequency(frequency, convention)
     if not isfinite(conductivity) or conductivity < 0:
         raise ValueError("conductivity must be finite and nonnegative")
-    if not isfinite(relative_permittivity):
-        raise ValueError("relative permittivity must be finite")
-    return conductivity + sign * 1j * omega * _EPSILON_0 * relative_permittivity
+    permittivity = _lossy_relative_permittivity(relative_permittivity, loss_tangent, sign)
+    return conductivity + sign * 1j * omega * _EPSILON_0 * permittivity
 
 
 def _hall_vector(resistivity, hall_coefficient, magnetic_flux_density, vector):

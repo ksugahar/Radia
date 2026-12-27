@@ -61,7 +61,7 @@ MEANINGS = {
     "coil:current": "Current carried by the excitation",
     "coil:phase": "Phase in rad of the real cosine winding excitation. Positive phase leads.",
     "study:phasorAmplitude": "Current and current density amplitude convention: peak or rms.",
-    "study:phasorTimeConvention": "Complex data time convention: exp(+jwt) or exp(-jwt). Required only for stored complex data.",
+    "study:phasorTimeConvention": "Complex data time convention: exp(+jwt) or exp(-jwt). Required for stored complex data and for laws that depend on the convention.",
     "coil:azimuthalSense": "Sign of azimuthal circulation in the coil frame",
     "coil:windingDirection": "Vector identifying the winding direction",
     "distributedSource:currentDensity": "Electric current per cross-sectional area",

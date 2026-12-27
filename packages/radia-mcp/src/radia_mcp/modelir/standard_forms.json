@@ -502,13 +502,14 @@
         "y": {
           "rank": 2,
           "unit": "S/m",
-          "meaning": "Complex conductivity sigma plus j omega eps0 eps_r for exp(+jwt), and sigma minus j omega eps0 eps_r for exp(-jwt). Use common material axes for the tensors. Both quantities and the time convention must be known.",
+          "meaning": "Complex conductivity sigma plus j omega eps0 eps_r (1 - j tan_delta) for exp(+jwt), and sigma minus j omega eps0 eps_r (1 + j tan_delta) for exp(-jwt), with tan_delta from dielectric:lossTangent. Use common material axes for the tensors. Both quantities and the time convention must be known.",
           "attributes": [
             "material:electricConductivity",
             "material:electricConductivityTensor",
             "material:resistivity",
             "material:relativePermittivity",
             "material:relativePermittivityTensor",
+            "dielectric:lossTangent",
             "study:frequencies",
             "study:phasorTimeConvention"
           ]
@@ -530,6 +531,7 @@
       "notes": [
         "V is a complex phasor and induction is omitted by assuming curl E = 0.",
         "Zero conductivity is allowed at positive frequency with stated permittivity. Missing conductivity or permittivity is unknown. A reader refuses or states its chosen value, and refuses when both are missing.",
+        "A material without DielectricAPI has no dielectric loss (tan_delta = 0). An applied DielectricAPI without a loss tangent leaves it unknown.",
         "Total electrode current, the asymptotic open face and four-point quadrature in a frequency study are outside this record."
       ],
       "formulations": [
@@ -557,10 +559,11 @@
         "wave_mass": {
           "rank": 0,
           "unit": "1/m^2",
-          "meaning": "omega^2 eps0 mu0 eps_c, where eps_c is eps_r minus j sigma/(omega eps0) for exp(+jwt), or eps_r plus j sigma/(omega eps0) for exp(-jwt).",
+          "meaning": "omega^2 eps0 mu0 eps_c, where eps_c is eps_r (1 - j tan_delta) minus j sigma/(omega eps0) for exp(+jwt), or eps_r (1 + j tan_delta) plus j sigma/(omega eps0) for exp(-jwt), with tan_delta from dielectric:lossTangent.",
           "attributes": [
             "material:electricConductivity",
             "material:relativePermittivity",
+            "dielectric:lossTangent",
             "study:frequencies",
             "study:phasorTimeConvention"
           ]
@@ -573,6 +576,7 @@
             "material:electricConductivity",
             "material:relativePermittivity",
             "material:relativePermeability",
+            "dielectric:lossTangent",
             "study:frequencies",
             "study:phasorTimeConvention"
           ]
@@ -654,6 +658,8 @@
       ],
       "notes": [
         "E is a complex phasor. The scalar conductivity, relative permittivity and relative permeability are each unknown when absent.",
+        "A material without DielectricAPI has no dielectric loss (tan_delta = 0). An applied DielectricAPI without a loss tangent leaves it unknown.",
+        "Magnetic loss is outside this record. A reader refuses magnetic:lossTangent on the medium or on the wall material.",
         "A perfect electric conductor gives the essential condition of zero tangential E. A perfect magnetic conductor is natural and contributes no term.",
         "The absorbing face requires order one and absorbs at normal incidence.",
         "The wall thickness and curvature radius must be much larger than the skin depth. The wall is unmeshed and the support is an exterior face of the field region."

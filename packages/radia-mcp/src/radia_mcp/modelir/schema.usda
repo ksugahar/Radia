@@ -482,7 +482,7 @@ class "FieldAPI" (
     rel field:appliedFieldTimeFunction
     rel field:bodies
     token field:defaultBoundary (
-        doc = "Applies to exterior faces of field bodies or regions unclaimed by a BoundaryConditionAPI for this field. Exclusive with field:defaultBoundaryCondition. Perfect electric conductor sets tangential vector potential (planar A_z) to zero. Perfect magnetic conductor sets tangential H to zero. Zero surface charge sets normal D to zero. Slip wall sets normal velocity and tangential traction to zero."
+        doc = "Applies to exterior faces of field bodies or regions unclaimed by a BoundaryConditionAPI for this field. Exclusive with field:defaultBoundaryCondition. Perfect electric conductor sets tangential vector potential (planar A_z) to zero, or tangential electric field for electromagnetic waves. Perfect magnetic conductor sets tangential H to zero. Zero surface charge sets normal D to zero. Slip wall sets normal velocity and tangential traction to zero."
         allowedTokens = ["free", "insulation", "convection", "sound_hard", "solid_wall", "electrically_insulating_free", "perfect_electric_conductor", "perfect_magnetic_conductor", "zero_surface_charge", "slip_wall"]
     )
     rel field:defaultBoundaryCondition (

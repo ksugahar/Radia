@@ -3,7 +3,7 @@
 from cmath import sqrt as complex_sqrt
 from math import isfinite, sqrt
 
-from .electric_laws import _angular_frequency
+from .electric_laws import _angular_frequency, _lossy_relative_permittivity
 from .laws import _EPSILON_0, _attribute_number, _fail, _model_space, _prim, _require_fields, _targets, _value
 from .machine_laws import _MU0
 
@@ -13,14 +13,14 @@ _WALL = "good_conductor_wall"
 _WALL_MATERIAL = "boundary:wallMaterial"
 
 
-def complex_relative_permittivity(frequency, conductivity, relative_permittivity, convention="exp(+jwt)"):
+def complex_relative_permittivity(frequency, conductivity, relative_permittivity, convention="exp(+jwt)", *,
+                                  loss_tangent=0.0):
     """Return the complex relative permittivity at a frequency in Hz."""
     omega, sign = _angular_frequency(frequency, convention)
     if not isfinite(conductivity) or conductivity < 0:
         raise ValueError("conductivity must be finite and nonnegative")
-    if not isfinite(relative_permittivity):
-        raise ValueError("relative permittivity must be finite")
-    return complex(relative_permittivity, -sign * conductivity / (omega * _EPSILON_0))
+    permittivity = _lossy_relative_permittivity(relative_permittivity, loss_tangent, sign)
+    return complex(permittivity.real, permittivity.imag - sign * conductivity / (omega * _EPSILON_0))
 
 
 def _positive_permeability(relative_permeability):
@@ -29,11 +29,12 @@ def _positive_permeability(relative_permeability):
 
 
 def plane_absorbing_coefficient(frequency, conductivity, relative_permittivity, relative_permeability,
-                                convention="exp(+jwt)"):
+                                convention="exp(+jwt)", *, loss_tangent=0.0):
     """Return the coefficient of the tangential field product on a plane face."""
     omega, sign = _angular_frequency(frequency, convention)
     _positive_permeability(relative_permeability)
-    permittivity = complex_relative_permittivity(frequency, conductivity, relative_permittivity)
+    permittivity = complex_relative_permittivity(frequency, conductivity, relative_permittivity,
+                                                 loss_tangent=loss_tangent)
     wavenumber = omega * sqrt(_EPSILON_0 * _MU0) * sqrt(relative_permeability) * complex_sqrt(permittivity)
     coefficient = 1j * wavenumber / relative_permeability
     return coefficient if sign == 1 else coefficient.conjugate()

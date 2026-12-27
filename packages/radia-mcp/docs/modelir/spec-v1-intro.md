@@ -259,7 +259,9 @@ density, `Study.phasor_amplitude` declares whether the numeric amplitude is
 are omitted. Version 1.0.x records can leave the convention unstated.
 
 The corresponding typed fields are `coil:phase` and `study:phasorAmplitude`.
-Use `study:phasorTimeConvention` only when storing complex data. The peak phasor
+Use `study:phasorTimeConvention` when storing complex data and when a law
+depends on the time convention, such as electric currents and electromagnetic
+waves in frequency studies. The peak phasor
 is `Ipeak exp(+j phase_rad)` under `exp(+jwt)` and its conjugate under
 `exp(-jwt)`. Published token fields remain open to legacy spellings in 1.0.x records.
 From 1.1.0, authored tokens with schema allowedTokens must use a listed value.
@@ -2323,13 +2325,13 @@ and total current.
 
 The potential V is a complex phasor. The strong form is −div(y grad V) = 0, and the weak form integrates (y grad V) · grad v over the volume. The law omits induction by assuming curl E = 0.
 
-For exp(+jwt), y = σ + jωε₀εᵣ. For exp(−jwt), y = σ − jωε₀εᵣ. `study:phasorTimeConvention` selects the convention. An unstated convention is unknown. Conductivity and relative permittivity may be tensors in the same material axes as in the stationary records.
+For exp(+jwt), y = σ + jωε₀εᵣ(1 − j tan δ). For exp(−jwt), y = σ − jωε₀εᵣ(1 + j tan δ). `dielectric:lossTangent` supplies tan δ, which multiplies the whole permittivity as in "Material loss factors". A material without `DielectricAPI` has tan δ = 0. An applied `DielectricAPI` without a loss tangent leaves it unknown. `study:phasorTimeConvention` selects the convention. An unstated convention is unknown. Conductivity and relative permittivity may be tensors in the same material axes as in the stationary records.
 
 Zero conductivity is valid at positive frequency with stated permittivity. An omitted conductivity or permittivity is unknown. A reader must refuse or report its chosen value for the missing quantity, and must refuse when both are missing. Total electrode current, the asymptotic open face and four-point quadrature in a frequency study are outside this record.
 
 ### Electromagnetic waves in a three-dimensional frequency study
 
-The electric field E is a complex phasor. The volume equation is curl((1/μᵣ) curl E) − ω²ε₀μ₀εc E = 0. For exp(+jwt), εc = εᵣ − jσ/(ωε₀). For exp(−jwt), εc = εᵣ + jσ/(ωε₀). The coefficients are scalar. Omitted conductivity, relative permittivity and relative permeability are unknown. The two-dimensional wave eigenfrequency study is outside this record.
+The electric field E is a complex phasor. The volume equation is curl((1/μᵣ) curl E) − ω²ε₀μ₀εc E = 0. For exp(+jwt), εc = εᵣ(1 − j tan δ) − jσ/(ωε₀). For exp(−jwt), εc = εᵣ(1 + j tan δ) + jσ/(ωε₀). `dielectric:lossTangent` supplies tan δ, which multiplies the whole permittivity as in "Material loss factors". A material without `DielectricAPI` has tan δ = 0. An applied `DielectricAPI` without a loss tangent leaves it unknown. The coefficients are scalar. Omitted conductivity, relative permittivity and relative permeability are unknown. Magnetic loss is outside this record, and a reader refuses `magnetic:lossTangent` on the medium or on the wall material. The two-dimensional wave eigenfrequency study is outside this record.
 
 The weak form integrates (1/μᵣ) curl E · curl N − ω²ε₀μ₀εc E · N over the volume. With outward normal n, integrating N · curl A adds the surface integral of (n × A) · N, where A = (1/μᵣ) curl E. A perfect electric conductor fixes tangential E to zero. A perfect magnetic conductor is natural and contributes no surface term.
 
