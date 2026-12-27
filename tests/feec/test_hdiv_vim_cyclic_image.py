@@ -121,7 +121,7 @@ def test_solve_cyclic_alternating_requires_even_pole_count():
         with pytest.raises(ValueError) as excinfo:
             radia.Solve(mesh, mu_r=MU_R, H_ext=HCF, order=1,
                       image_cyclic=5, image_cyclic_alternating=True)
-    assert "EVEN" in str(excinfo.value)
+    assert "even pole count" in str(excinfo.value)
 
 
 def _sector_action(check_spd):
