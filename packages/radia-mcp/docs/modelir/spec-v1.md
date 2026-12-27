@@ -3380,7 +3380,7 @@ Unknown `V` and test `v` have rank 0.
 
 | Coefficient | Rank | Unit | Meaning | Attributes | Relation |
 |---|---|---|---|---|---|
-| `y` | 2 | S/m | Complex conductivity sigma plus j omega eps0 eps_r for exp(+jwt), and sigma minus j omega eps0 eps_r for exp(-jwt). Use common material axes for the tensors. Both quantities and the time convention must be known. | `material:electricConductivity`, `material:electricConductivityTensor`, `material:resistivity`, `material:relativePermittivity`, `study:phasorTimeConvention`, `material:relativePermittivityTensor` | — |
+| `y` | 2 | S/m | Complex conductivity sigma plus j omega eps0 eps_r for exp(+jwt), and sigma minus j omega eps0 eps_r for exp(-jwt). Use common material axes for the tensors. Both quantities and the time convention must be known. | `material:electricConductivity`, `material:electricConductivityTensor`, `material:resistivity`, `material:relativePermittivity`, `material:relativePermittivityTensor`, `study:frequencies`, `study:phasorTimeConvention` | — |
 
 
 | Term | Domain | Strong | Weak | Flux | Conormal | Closes | Selection |

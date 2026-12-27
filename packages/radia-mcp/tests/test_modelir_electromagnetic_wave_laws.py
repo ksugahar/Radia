@@ -266,6 +266,24 @@ def test_solver_refuses_frequency_wave_features(tmp_path, feature):
         SolveModelIR(path)
 
 
+def test_solver_refuses_an_additional_wave_field(tmp_path):
+    from radia_mcp.modelir import ModelIR, Study
+    from radia_mcp.modelir.solve import SolveModelIR
+
+    path = tmp_path / "two_fields.usda"
+    usd_io.write_model(path, ModelIR(name="Slab", formulation="magnetostatic", study=Study(kind="stationary")))
+    stage = Usd.Stage.Open(str(path))
+    field = stage.DefinePrim("/Model/Fields/Wave")
+    field.ApplyAPI("FieldAPI")
+    field.GetAttribute("field:formulation").Set("electromagnetic_waves")
+    study = stage.DefinePrim("/Model/WaveStudy")
+    study.ApplyAPI("StudyAPI")
+    study.GetAttribute("study:kind").Set("frequency")
+    study.CreateRelationship("study:fields").SetTargets([field.GetPath()])
+    stage.Save()
+    with pytest.raises(ValueError, match="does not support ModelIR features: electromagnetic_waves"):
+        SolveModelIR(path)
+
 
 @pytest.mark.parametrize(("frequency", "conductivity", "permeability", "convention"), [
     (0, 1, 1, "exp(+jwt)"), (float("inf"), 1, 1, "exp(+jwt)"),

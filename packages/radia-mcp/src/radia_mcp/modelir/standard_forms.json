@@ -508,8 +508,9 @@
             "material:electricConductivityTensor",
             "material:resistivity",
             "material:relativePermittivity",
-            "study:phasorTimeConvention",
-            "material:relativePermittivityTensor"
+            "material:relativePermittivityTensor",
+            "study:frequencies",
+            "study:phasorTimeConvention"
           ]
         }
       },
