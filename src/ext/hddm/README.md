@@ -29,7 +29,7 @@ ratio of the magnitude of signed edge-source sums to the corresponding
 sum of magnitudes. An element counts as conducting when the imaginary part of
 its matrix acts on gradients, so a complex reluctivity alone does not make it
 a conductor. `source_checked_vertices` in the report gives the number of
-vertices checked. A ratio above 0.001 raises an error with the measured
+nonconducting vertices that the check covers, with or without source. A ratio above 0.001 raises an error with the measured
 ratio. The source is used as supplied. When a coil current is refused, for
 example in a round coil with flat elements, correct it:
 

@@ -466,6 +466,56 @@ def test_unresolved_current_and_locally_raised_order_are_refused():
                 CorrectCoilCurrent(raised, ng.CF((0, 0, 1)), materials="default")
 
 
+def three_parts(names, hexes=False):
+    from ngsolve.meshes import MakeStructured3DMesh
+    mesh = MakeStructured3DMesh(hexes=hexes, nx=6)
+    native = mesh.ngmesh
+    for k, name in enumerate(dict.fromkeys(names), 1):
+        native.SetMaterial(k, name)
+    index = {name: k for k, name in enumerate(dict.fromkeys(names), 1)}
+    for element in native.Elements3D():
+        x = np.mean([native[v].p[0] for v in element.vertices])
+        element.index = index[names[int(3*x)]]
+    native.Update()
+    return ng.Mesh(native)
+
+
+@pytest.mark.parametrize("names", [("a", "b", "a"), ("a", "b", "c")])
+def test_windings_joined_only_through_another_material_are_judged_separately(names):
+    from radia.meshed_current import CorrectCoilCurrent
+    mesh = three_parts(names)
+    current = ng.IfPos(ng.x - 2/3, ng.CF((0, 1e-3, 0)), ng.CF((0, 0, 1)))
+    space = ng.HCurl(mesh, order=0, dirichlet="bottom|top|front|back")
+    with pytest.raises(ValueError, match="centred near .0[.]8"):
+        CorrectCoilCurrent(space, current, materials=set(names))
+    assert CorrectCoilCurrent(space, ng.CF((0, 0, 1)), materials=set(names))["stats"]["coil_pieces"] == 3
+
+
+def test_current_undefined_outside_the_coil_is_returned_as_zero():
+    from radia.meshed_current import CorrectCoilCurrent
+    mesh = three_parts(("a", "b", "c"))
+    space = ng.HCurl(mesh, order=0, complex=True, dirichlet="bottom|top|left|right|front|back")
+    for unit in (1, 1j):
+        current = unit*ng.CF((0, 0, 1))*ng.IfPos(ng.x - 1/3, float("nan"), 1)
+        assert np.isnan(current(mesh(.9, .5, .5))[2])
+        result = CorrectCoilCurrent(space, current, materials="a")
+        values = [result["current"](mesh(x, .5, .5))[2] for x in (.1, .5, .9)]
+        print(values, "expected", [unit, 0, 0])
+        assert values == pytest.approx([unit, 0, 0], abs=1e-12)
+        total = ng.Integrate(result["current"][2], mesh)
+        assert total == pytest.approx(unit/3, rel=1e-12)
+
+
+def test_winding_seen_only_by_the_finer_rule_is_refused():
+    from ngsolve.meshes import MakeStructured3DMesh
+    from radia.meshed_current import CorrectCoilCurrent
+    mesh = MakeStructured3DMesh(hexes=True, nx=3)
+    space = ng.HCurl(mesh, order=0, dirichlet="bottom|top|left|right|front|back")
+    thin = ng.CF((0, 0, 1))*(.01*ng.IfPos(.01 - ng.x, 1, 0) + ng.IfPos(ng.x - 2/3, 1, 0))
+    with pytest.raises(ValueError, match="lies between them"):
+        CorrectCoilCurrent(space, thin, materials="default")
+
+
 def test_touching_windings_of_different_material_are_judged_separately():
     from netgen.occ import Box, Glue, OCCGeometry, Pnt
     from radia.meshed_current import CorrectCoilCurrent

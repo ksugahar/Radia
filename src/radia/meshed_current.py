@@ -438,7 +438,24 @@ def CorrectCoilCurrent(space, current, *, materials=("coil",), max_change=0.1,
         faces.append([f.nr for f in element.faces])
         for dof in scalar.GetDofNrs(element):
             active.Set(dof)
-    nodes, faces = _table(nodes), _table(faces)
+    # A winding that only the finer rule sees. An element that shares a vertex with a seen one is
+    # a cut edge of that coil and is counted there.
+    extra = [mesh[ng.ElementId(ng.VOL, int(number))]
+             for number in np.flatnonzero((strength == 0) & (check > 0))]
+    if extra:
+        corners = _table(nodes + [[v.nr for v in element.vertices] for element in extra])
+        materials_of = np.array(kinds + [element.index for element in extra])
+        _, label = np.unique(corners + mesh.nv*materials_of[:, None], return_inverse=True)
+        label = label.reshape(corners.shape)
+        group = _connected_pieces(label, label.max() + 1)[label[:, 0]]
+        unseen = ~np.isin(group[len(nodes):], group[:len(nodes)])
+        if unseen.any():
+            point = mesh[extra[int(np.argmax(unseen))].vertices[0]].point
+            raise ValueError(
+                "the integration points do not resolve the coil: a part near "
+                f"({point[0]:.4g}, {point[1]:.4g}, {point[2]:.4g}) lies between them. "
+                "Refine the mesh or make it follow the coil")
+    nodes, faces, kinds = _table(nodes), _table(faces), np.array(kinds)
     used = np.unique(nodes)
     pieces = _connected_pieces(nodes, mesh.nv)[used]
 
@@ -495,8 +512,9 @@ def CorrectCoilCurrent(space, current, *, materials=("coil",), max_change=0.1,
 
     # Judged for each coil (elements joined by faces, one material): a large coil must not hide a
     # wrong small one.
-    joined = _connected_pieces(faces, mesh.nface)[faces[:, 0]]
-    _, owner = np.unique(joined*len(mesh.GetMaterials()) + np.array(kinds), return_inverse=True)
+    _, sides = np.unique(faces + mesh.nface*kinds[:, None], return_inverse=True)
+    sides = sides.reshape(faces.shape)
+    _, owner = np.unique(_connected_pieces(sides, sides.max() + 1)[sides[:, 0]], return_inverse=True)
     if not np.bincount(owner, driven).all():
         raise ValueError("the space has no free unknown in a coil, so its current would have no effect")
     known = np.bincount(owner, strength[chosen])
@@ -523,7 +541,8 @@ def CorrectCoilCurrent(space, current, *, materials=("coil",), max_change=0.1,
     if unresolved > 1e-3:
         warnings.warn(
             f"the current ends or changes inside elements (|J|^2 differs by {unresolved:.3g} with a finer rule). "
-            "Compare the ampere turns of the returned current with the wanted value", stacklevel=2)
+            "Make the mesh follow the coil, refine it or raise integration_order, and compare the ampere turns "
+            "of the returned current with the wanted value", stacklevel=2)
     net = []
     if walls:
         wall = _connected_pieces(_table(walls), mesh.nv)
@@ -537,14 +556,15 @@ def CorrectCoilCurrent(space, current, *, materials=("coil",), max_change=0.1,
                 "constrain tangential A also on the outer boundary that joins them", stacklevel=2)
     inside = ng.GridFunction(constants)
     inside.vec.FV().NumPy()[chosen] = 1
-    corrected = inside*(current - gradient)
+    # A branch, not a product: J may be undefined outside the coil.
+    corrected = ng.IfPos(inside - .5, current - gradient, ng.CF((0, 0, 0)))
     rhs = ng.LinearForm(space)
     rhs += corrected*space.TestFunction()*dx
     rhs.Assemble()
     return {"rhs": rhs, "current": corrected,
             "stats": {"removed_part": change, "removed_parts": removed.tolist(),
                       "unresolved_part": unresolved, "net_boundary_currents": net,
-                      "coil_elements": int(len(chosen)), "coil_pieces": len(np.unique(joined)),
+                      "coil_elements": int(len(chosen)), "coil_pieces": len(removed),
                       "through_boundaries": sorted(touched),
                       "potential_unknowns": active.NumSet(), "linear_relative_residual": residual,
                       "integration_order": order}}
