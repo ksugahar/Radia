@@ -184,3 +184,87 @@ def test_the_penalty_grows_only_while_the_magnetization_stays_off_its_proximal_p
                                input_jump=not warm)
     assert state[0] == pytest.approx(1., abs=2e-7)
     assert penalties[:len(expected)] == pytest.approx(expected), penalties
+
+
+@pytest.mark.parametrize("weight", [1., 1e-4, 1e-6, 1e-7, 1e-8])
+@pytest.mark.parametrize("warm", [False, True])
+def test_light_site_cannot_hide_inward_overshoot(weight, warm):
+    """Diagonal stiffness gives the exact constrained minimum by clipping each coordinate."""
+    from radia.vim._planar_energy import _PlanarEnergy, _ProximalSites
+
+    stiffness = np.array([2., 10.])
+    rhs = np.array([3., 20.])
+    weights = np.array([1., weight])
+    tol = 1e-6
+
+    class Energy(_PlanarEnergy):
+        ndof = 2
+        last_solve_timings = {}
+        mass = mat = property(lambda self: self)
+
+        def __init__(self):
+            self.multiplier = None
+
+        def Assemble(self):
+            pass
+
+        def _stage(self, state, multiplier, penalty, margin):
+            return [_ProximalSites(state[:, None], np.ones(2), weights, multiplier and multiplier[0], penalty, margin)]
+
+        def _change(self, direction):
+            return [direction[:, None]]
+
+        def evaluate(self, state, stage=None, change=None, fraction=0.):
+            [(self.tensor, density)] = self._respond(stage, change, fraction)
+            return weights @ density, weights * stage[0].field.ravel()
+
+        def apply_demag(self, state):
+            return stiffness * state
+
+        def _solve_mass_preconditioned_tangent(self, mass, right):
+            direction = right / (stiffness + weights * self.tensor[:, 0, 0])
+            return direction, stiffness * direction
+
+    energy = Energy()
+    initial = None
+    if warm:
+        # Restart independently of whether the cold solve can finish.
+        initial = np.array([1. - .25 * tol, .999702227417])
+        energy.previous_rhs, energy.penalty = rhs, 1e8
+        energy.multiplier = [((rhs - stiffness * initial) / weights)[:, None]]
+    try:
+        state, _, _ = energy.solve(energy, rhs, tol, 300, initial=initial, input_jump=not warm)
+    except RuntimeError as error:
+        assert weight < 1e-4
+        assert "did not settle after 99 multiplier updates" in str(error)
+        assert "Newton steps" in str(error) and "law mismatch inf" not in str(error)
+    else:
+        np.testing.assert_allclose(state, np.clip(rhs / stiffness, -1., 1.), atol=tol, rtol=0.)
+
+
+@pytest.mark.parametrize("kind", ["jump", "steep", "tangential", "inward"])
+def test_retained_field_requires_local_agreement(kind):
+    """A tiny weight cannot excuse a displaced proximal point or a misdirected cap reaction."""
+    from radia.vim._planar_energy import _ProximalSites
+
+    def radial(size, points):
+        if kind == "jump":
+            return np.where(size < .9999, 0., 1e6), np.zeros_like(size), 1e6 * np.maximum(size - .9999, 0.)
+        return 2e8 * size, np.full_like(size, 2e8), 1e8 * size**2
+
+    penalty = 1e8
+    if kind in ("jump", "steep"):
+        state = np.array([[.9996]])
+        field = 5e5 if kind == "jump" else 2e8 * .9999
+        multiplier = np.array([[field + penalty * (.9999 - .9996)]])
+    else:
+        radial = None
+        state = np.array([[1., 0.]])
+        shifted = np.array([[0., 2.]]) if kind == "tangential" else np.array([[-2., 0.]])
+        multiplier = penalty * (shifted - state)
+    sites = _ProximalSites(state, np.ones(1), np.array([1e-8]), multiplier, penalty, 2.5e-7, radial)
+    sites.evaluate(sites.offset)
+    assert sites.jump[0] == (kind == "jump")
+    assert sites.capped[0] == (radial is None)
+    sites.at_law()
+    assert sites.local_error > 1e-4

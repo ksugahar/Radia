@@ -230,13 +230,25 @@ class _ProximalSites:
         A (nearly) vertical part of the law leaves H open there and keeps the stage field.
         """
         state, field = self.sites + self.offset, self.field.copy()
+        vertical = self.jump.copy()
         inside = np.flatnonzero(~(self.capped | self.jump))
         if self.radial is not None and inside.size:
             size = np.linalg.norm(state[inside], axis=1)
             law, slope, _ = self.radial(np.minimum(size, self.limit[inside]), inside)
             secant = np.divide(law, size, out=np.zeros_like(size), where=size > 0.)
             regular = slope <= 1e8
+            vertical[inside] = ~regular
             field[inside[regular]] = (secant[:, None] * state[inside])[regular]
+        # Where we keep the stage field, a weighted average can hide a
+        # displaced site. At a jump or steep segment compare M with its
+        # proximal point. On the cap compare with the point in the field
+        # direction on the original sphere, charging the margin to tol.
+        gap = (field[vertical] - self.multiplier[vertical]) / self.penalty
+        active = self.capped & np.any(field != 0., axis=1)
+        normal = field[active] / np.linalg.norm(field[active], axis=1)[:, None]
+        error = state[active] / self.caps[active, None] - normal
+        self.local_error = np.maximum(np.linalg.norm(error, axis=1).max(initial=0.),
+                                      (np.linalg.norm(gap, axis=1) / self.caps[vertical]).max(initial=0.))
         # M + H/penalty has M as its proximal point; a small penalty keeps rounding of M out of the field.
         return self._moved(state, field, 1e-6)
 
@@ -493,30 +505,33 @@ class _PlanarEnergy:
                 demag += step * change_demag
                 iteration += 1
             multiplier = [sites.field for sites in stage]
-            # Every site has to respect the cap. The multiplier of a few corner sites can move
-            # slowly, and the magnetization still changes until they are inside. Below the cap
-            # the stage field has to be that of the law at M itself, point by point and in the
-            # assembled equation.
-            mismatch = np.inf
-            if final and ratio <= 1.:
+            if not final:
+                condition, value = "RMS proximal distance", excess
+            elif ratio > 1.:
+                condition, value = "|M|/cap - 1", ratio - 1.
+            else:
                 laws = [sites.at_law() for sites in stage]
-                difference = sum(_weighted_square(law.weights, law.multiplier - held)
-                                 for law, held in zip(laws, multiplier))
-                square = sum(_weighted_square(sites.weights, sites.field) for sites in stage)
-                mismatch = np.sqrt(difference / square) if square > 0. else 0.
-                if mismatch <= tol:
-                    _, force = self.evaluate(state, laws)
-                    mismatch = max(mismatch, np.linalg.norm(rhs - demag - force) / scale)
-            if mismatch <= tol:
-                self.multiplier, self.penalty, self.previous_rhs = multiplier, penalty, rhs.copy()
-                self.accepted = stage
-                timings.update(tangent_assemblies=assemblies, stationarity=relative, cap_excess=excess)
-                return state, iteration, max(relative, excess, mismatch)
-            updates += 1
-            if updates == 100:
+                condition, value = "local cap or vertical law distance", np.max([s.local_error for s in stage])
+                if value <= tol:
+                    difference = sum(_weighted_square(law.weights, law.multiplier - held)
+                                     for law, held in zip(laws, multiplier))
+                    square = sum(_weighted_square(sites.weights, sites.field) for sites in stage)
+                    mismatch = np.sqrt(difference / square) if square > 0. else 0.
+                    condition, value = "law mismatch", np.maximum(value, mismatch)
+                    if value <= tol:
+                        _, force = self.evaluate(state, laws)
+                        condition = "law residual"
+                        value = np.maximum(value, np.linalg.norm(rhs - demag - force) / scale)
+                if value <= tol:
+                    self.multiplier, self.penalty, self.previous_rhs = multiplier, penalty, rhs.copy()
+                    self.accepted = stage
+                    timings.update(tangent_assemblies=assemblies, stationarity=relative, cap_excess=excess)
+                    return state, iteration, max(relative, excess, value)
+            if updates == 99:
                 raise RuntimeError(f"Capped material Newton did not settle after {updates} multiplier updates "
-                                   f"(|M|/cap - 1 {ratio - 1.:.3g}, distance {excess:.3g}, law mismatch {mismatch:.3g})"
+                                   f"and {iteration} Newton steps ({condition} {value:.3g})"
                                    + ("; in strong saturation use the tolerance 1e-6" if tol < 1e-6 else ""))
+            updates += 1
             # A low-weight site can still violate the cap after the RMS gap
             # has converged. At fixed maximum penalty accelerate the dual
             # proximal iteration using the last two stage fields. Only the
