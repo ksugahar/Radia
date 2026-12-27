@@ -108,7 +108,8 @@ def test_convergence():
     ("shape", "shape"), ("nonfinite", "finite"), ("index", "indices"),
     ("direction", "nonzero"), ("degenerate", "Degenerate"),
     ("nonmanifold", "more than two"), ("disconnected", "connected through faces"),
-    ("touch", "touches or encloses"), ("beside", "winding 0"), ("twice", "winding 2"),
+    ("touch", "touches or encloses"), ("enclose", "touches or encloses"),
+    ("beside", "winding 0"), ("twice", "winding 2"),
 ])
 def test_invalid_mesh(case, message):
     points, cells = ring(9)
@@ -130,6 +131,8 @@ def test_invalid_mesh(case, message):
         points = np.vstack((points, points + [0, 0, 1]))
     elif case == "touch":
         points[0, :2] = 0
+    elif case == "enclose":
+        points[:, :2] -= points[cells[0], :2].mean(axis=0)
     elif case == "beside":
         points += [5, 0, 0]
     elif case == "twice":
