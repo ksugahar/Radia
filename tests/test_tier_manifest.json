@@ -1168,6 +1168,7 @@
         "tests/test_hdiv_response_contract.py",
         "tests/feec/test_hdiv_vim_cyclic_periodic_hex.py",
         "tests/test_hdiv_chargegram_build_safety.py",
+        "tests/test_hdiv_linear_mass_rule.py",
         "tests/test_hdiv_same_process_determinism.py",
         "tests/feec/test_hdiv_hex_nonconforming_touching_pair.py",
         "tests/test_bh_law.py",
