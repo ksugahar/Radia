@@ -421,3 +421,25 @@ def test_the_default_precision_matches_the_explicit_copies(meshes, request, prep
     assert pairs["fp32_pairs"] > 0, pairs
     assert spread <= 0.1*limit, f"{name} order={order} {images} reference spread={spread:.3e} limit={limit:.0e}"
     assert relative <= limit, f"{name} order={order} {images} nonlinear={nonlinear} relative={relative:.3e} limit={limit:.0e}"
+
+
+def test_the_field_of_a_saturating_touching_sector_matches_the_cpu(meshes, request, prepared, cuda):
+    """Guards: B of a nonlinear order 2 solve at the default precision and the default quadrature, limit 1e-5 relative.
+
+    Assumes: the CPU solve of the explicit copies. The state of its copies differs more than the limits for M, but the field at
+    these points does not. Both routes take the same counts and place their points in another order, so too few points for
+    touching pairs show as a difference: with the counts 8, 10 and 8 it was 1.9e-5.
+    """
+    import ngsolve as ng
+    import radia
+    applied, points = np.array([0.0, 0.0, 1e5]), np.array([[0.0483, 0.003, 0.002], [0.02, 0.03, 0.014], [0.03, -0.02, 0.021], [0.001, 0.002, 0.03], [0.0633, 0.001, 0.0]])
+    with prepared.PreparedHDivNonlinear.FromBHTable(meshes["sector"], _BH, backend="gpu", order=2, image_cyclic=8, **_RECEIPT) as device:
+        solved = device.Solve(tuple(applied), tolerance=1e-9, linear_tolerance=1e-10)
+        actual = np.asarray(device.Field(solved["x"], points, algorithm="direct")["field"])
+    radia._test_reset_registry()
+    with ng.TaskManager():
+        result = radia.Solve(ng.Mesh(str(meshes["sector_copies"])), H_ext=ng.CF(tuple(applied)), bh_table=_BH, order=2, gram_eps=1e-10, tol=1e-11, nl_tol=1e-11)
+        expected = np.asarray(radia.Field(result, "h", points, algorithm="direct"))
+    relative = float(np.linalg.norm(actual - expected)/np.linalg.norm(expected + applied))
+    request.node.user_properties.append(("field_relative", relative))
+    assert relative <= 1e-5, f"B relative={relative:.3e} limit=1e-05"

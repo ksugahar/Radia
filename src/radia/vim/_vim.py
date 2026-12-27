@@ -2521,12 +2521,10 @@ def _charge_basis_mixed(fes, *, materialize_mass=True):
                 face_nodes=_f64_buffer(np.concatenate([n.ravel() for n in face_nodes])))
 
 
-_MIXED_GLNEAR_N = 10
-_MIXED_GLNEAR_CELL_N = 8
+_MIXED_NEAR_COUNTS = {1: (8, 10, 8), 2: (11, 13, 11)}   # pyramid and quad remainder, graded near, plain near
 _MIXED_INNER_SWITCH = 0.25
 _MIXED_NEAR_BAND = 0.5
 _MIXED_FAR_LEVELS = {1: ((4, 1.1), (3, 1.7)), 2: ((5, 1.1), (4, 1.6), (3, 3.4))}
-_MIXED_PYRAMID_N = 8
 
 
 def _mixed_gram_rules(p):
@@ -2542,9 +2540,11 @@ def _mixed_gram_rules(p):
     0 keeps the radial, fan and level rules on the pyramid count. These are proposed values, from convergence on small
     meshes and on cells of aspect 10.
     A fixed count is a relative error per touching cell pair, so it stays a floor under mesh refinement.
+    The touching and near pairs carry nearly all of it: order 2 takes 11, 13 and 11 points for the pyramid and quad
+    remainder, the graded near rule and the plain near rule, where order 1 takes 8, 10 and 8.
     """
-    return ((5 if p == 1 else 6), _MIXED_PYRAMID_N, _MIXED_GLNEAR_N, _MIXED_GLNEAR_CELL_N, _MIXED_INNER_SWITCH,
-            _MIXED_FAR_LEVELS[p], (8 if p == 1 else 12))
+    return ((5 if p == 1 else 6), *_MIXED_NEAR_COUNTS[p], _MIXED_INNER_SWITCH, _MIXED_FAR_LEVELS[p],
+            (8 if p == 1 else 12))
 
 
 def _mixed_far_level_rows(far_levels):

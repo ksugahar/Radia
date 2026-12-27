@@ -632,6 +632,15 @@
       "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
     },
     {
+      "route": "hdiv-mixed-sector-field",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivNonlinear.Solve",
+      "cpu_oracle": "radia.Solve and radia.Field on the explicit copies",
+      "pytest_node": "tests/test_hdiv_gpu_images_mixed_device.py::test_the_field_of_a_saturating_touching_sector_matches_the_cpu",
+      "criterion": "B <= 1e-5 relative",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
       "route": "hdiv-default-precision-mixed-mirror",
       "module": "_hdiv_cuda",
       "entry": "hdiv_gpu.PreparedHDivLinear.Solve",

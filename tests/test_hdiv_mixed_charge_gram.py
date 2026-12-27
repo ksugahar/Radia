@@ -13,8 +13,10 @@ whose map changes sign, the bound behind that refusal holds against the element 
 family of the record stays one-signed. On warped cells the tangent closed form with its bounded remainder stays
 near the radial, fan and level rules at count 0, which integrate the same entries with no closed form of the source;
 dropping the remainder or the rational Taylor term moves the operator beyond WARPED_INNER_REL.
+The order 2 rule stays within FINER_RULE_REL of a finer one; the earlier counts 8, 10 and 8 for touching pairs do not.
+That limit finds a return to fewer points (2.6e-5 now, 1.3e-4 with the earlier counts). It is no accuracy criterion.
 Assumes: NGSolve owns the HDiv basis, orientation and Piola maps; the values guard code, not the accuracy of a
-physical model, and DEMAG_REL, RATIONAL_REL, SOLVE_REL and WARPED_INNER_REL are PROPOSED detectors.
+physical model, and DEMAG_REL, RATIONAL_REL, SOLVE_REL, WARPED_INNER_REL and FINER_RULE_REL are PROPOSED detectors.
 """
 import numpy as np
 import pytest
@@ -32,6 +34,7 @@ EIG_ROUNDOFF = 1e-12
 SOLVE_REL = 1e-7
 MASS_REL = 1e-5
 WARPED_INNER_REL = 1e-2
+FINER_RULE_REL = 5e-5
 _CUBES = dict(pyramids=pyramid_cube, transition=transition_cube, grid=lambda: mixed_grid((2, 2, 2)))
 
 
@@ -94,6 +97,18 @@ def test_tangent_rule_stays_near_the_rules_without_a_closed_form(monkeypatch, na
     difference = B.T @ (G - G0) @ B
     distance = float(np.abs(np.linalg.eigvals(np.linalg.solve(M, .5*(difference + difference.T)))).max())
     assert distance <= WARPED_INNER_REL, f"{name} order={order} operator distance {distance:.3e}, limit {WARPED_INNER_REL:.0e}"
+
+
+def test_order_two_rule_is_close_to_a_finer_one(monkeypatch):
+    assert V._mixed_gram_rules(1)[1:4] == (8, 10, 8) and V._mixed_gram_rules(2)[1:4] == (11, 13, 11), "approved near counts"
+    mesh = pyramid_cube(.3)
+    _, B, G, _ = _assemble(mesh, 2)
+    monkeypatch.setattr(V, "_mixed_gram_rules", lambda p: (9, 16, 16, 16, .25, ((8, 1.1),), 15))
+    _, B0, G0, _ = _assemble(mesh, 2)
+    assert np.array_equal(B, B0)
+    finer = B.T @ G0 @ B
+    distance = float(np.linalg.norm(B.T @ G @ B - finer)/np.linalg.norm(finer))
+    assert distance <= FINER_RULE_REL, f"operator distance {distance:.3e}, limit {FINER_RULE_REL:.0e}"
 
 
 def test_rational_charge_energies_match_their_reduction():
