@@ -9,6 +9,7 @@ These results can be wrong, and those versions gave no error or warning. Recalcu
 - **Line integrals** (`radia.IntegrateField`): B was returned as the integral of H, without the factor mu0. With coils, H was wrong too.
 - **Forces** (`radia.Force` on a `radia.ForceSurface`): the integration stopped too early. With a coil the force could be off by tens of percent or more. Between magnets it could be off by more than 10 % on a surface close to a magnet.
 - **B inside mirror or rotation images** of solved soft iron (`image`, `image_cyclic`): the magnetization was missing. H was right. B just outside the iron surface, within about 1e-4 element lengths, wrongly included the magnetization.
+- **Vector potential of soft iron solved with mirror or rotation images:** `radia.FieldCoefficient(solution, "a")`, for the result of `radia.Solve` with `image` or `image_cyclic`, left out the iron of the images. In two compared cases A was off by 74 % and 114 %. Beam tracking and other results that use this A are affected. H and B are not.
 - **Solved soft iron that was moved, changed, copied or placed in another Compound**: `radia.Field` returned the field of the old state, or a coarser field from one constant magnetization per element. A source added to the Compound after the solve was missing.
 - **`CanonicalHCurlElement` and `CanonicalHCurlChain` with a reference curvature that changes along the orbit:** the vacuum equations lacked the terms with the slope of the curvature, so an exact vacuum field could not be represented exactly. In a test with a strong slope the fit error of a uniform field of 0.375 T was 3e-3 T; it is now below 1e-12 T. A constant curvature is not affected.
 - **Scalar potential of some sources** (confirmed in 5.8.1): racetrack coils, straight `CoilBuilder` segments, box currents and filament currents gave an incomplete or incorrect scalar potential. Cylindrical and other round magnets built from extruded polygons, and `BackgroundField`, gave zero. These requests now raise. Recompute the results from the magnetic field strength or the vector potential.
@@ -44,6 +45,12 @@ These results can be wrong, and those versions gave no error or warning. Recalcu
 - Complex input to `radia.Field` raises an error instead of discarding the imaginary part with a warning.
 - `DesignOrbit`, `PeriodicDesignOrbit` and the FFAG closed-orbit functions record the charge sign in `PlanarDesignOrbit.charge_sign`. The transfer-map, Lie-map and tracking functions now raise `ValueError` when this sign and their `curvature_sign` or particle charge disagree. An orbit recovered with the FFAG default sign needs `curvature_sign=-1` there; the default of `+1` was accepted before and bent the particle the wrong way. Orbits built without `charge_sign` work as before.
 - The beam, accelerator and FFAG functions accept only `curvature_sign` +1 or -1 and raise `ValueError` for any other value. A larger value scaled the solved orbit without changing the recorded magnetic rigidity.
+- The prepared HDiv GPU solves and the GPU lattice charge Gram now use `Precision="fp32"` by default. The CPU stays in FP64.
+  - HEX meshes: the pair products and the matrix are FP32. Meshes with tetrahedra: the products of touching and near tetrahedral pairs are FP32, the matrix is FP64. Sums and inner products are always FP64. `Field` and `FieldGradient` stay in FP64 by default.
+  - Results without the option can change slightly. In the tested cases, FP32 and FP64 on the GPU differed by less than 1e-4 (linear) and 1e-3 (nonlinear) in the magnetization and by less than 1e-5 in B, relative.
+  - To keep the earlier computation, pass `Precision="fp64"`.
+  - These inputs worked without the option and now raise until `Precision="fp64"` is given: order 1 HEX meshes with flat elements, gaps beyond a length ratio of 5 or contacts over a part of a face; pure HEX meshes with `gram_compression="dense"`; mixed meshes without tetrahedra; `gram_compression="hca"`.
+- Strongly saturated meshes with order 2 tetrahedra take long on the GPU, because the preconditioner for saturated iron (`preconditioner="patch"`) is not available for them there yet. Use the CPU `radia.Solve` for such cases.
 - The licence expression now lists LGPL-2.1-only for the Cubit-to-Netgen conversion, which earlier wheels already contained, and LGPL-2.1-or-later for sorting code in the new HDDM extension.
 
 ### Changes
@@ -72,6 +79,8 @@ These results can be wrong, and those versions gave no error or warning. Recalcu
 - Add the field gradient inside the iron for HEX, prism and mixed meshes. It raises on the surface of the iron and on a face where the charge density jumps by more than the tolerance of 1e-7.
 - Targets nearer to a charged face than about 1e-12 of the size of the element, or about 2e-15 of their distance from the origin, raise. The limit was about 1e-9.
 - Add `FieldGradient` to the prepared GPU solves, for HEX and mixed meshes in FP64.
+- `image_cyclic` also combines with a `+x` or `+y` mirror that halves the sector, alone or with `-z`, on the CPU and the GPU. A quarter of one magnet then represents a ring of separate magnets. Iron that reaches the next mirror plane of the ring raises.
+- Add `FieldSource` to the prepared GPU solves. It turns a solved state into a source for the CPU field functions, such as `radia.FieldDerivatives` and beam tracking.
 - Order 1 HEX meshes take `Precision="fp32"` on the GPU. Flat elements, gaps beyond a length ratio of 5 and contacts over a part of a face raise: use FP64 or order 2 there.
 - Build the matrix of order 1 HEX meshes with flat elements about 1.5 to 2.5 times faster on the CPU, with the same rule and the same values to rounding.
 - Build the matrix of distorted HEX meshes faster on the CPU, with the same rules: about 18 times at order 1 (216 elements) and 1.4 times at order 2 (125 elements) in the compared cases.
