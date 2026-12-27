@@ -191,17 +191,19 @@ def LieMapFromField(obj, orbit, order=6, radius=None, breaks=(), *,
     source-free neighborhoods. Shared endpoint jets cannot model hard edges.
     For sampled sources, radius is the derivative sphere radius in metres.
 
-    The orbit check evaluates the field at one point per call, at least
-    twelve calls per station interval. An array of points takes several times
+    The orbit check evaluates the field at one point per call, about twelve
+    calls per interval of equally spaced stations. An array of points takes several times
     more calls than a PlanarDesignOrbit because its entrance tangent is fitted.
     In a long, strongly unstable field, amplified rounding can exceed
     orbit_tolerance for a correct orbit computed elsewhere. DesignOrbit from
-    the same entrance is tracked in the same way and is accepted; compare its
-    exit with yours, because the same rounding limits both.
+    the same entrance is tracked in the same way and normally passes; compare
+    its exit with yours, because the same rounding limits both.
 
     Set compare_steps=True for differences computed with twice the map steps
     per interval and half the tracking step bound. These differences show
-    step sensitivity. The comparison applies no acceptance threshold.
+    step sensitivity. The comparison applies no acceptance threshold. A
+    small difference does not prove convergence: a field gradient that
+    vanishes at the stations of both maps stays unseen.
     """
     from .accelerator_magnet_topopt import PlanarDesignOrbit
     from .beam import _positive_integer, _real_finite_array
