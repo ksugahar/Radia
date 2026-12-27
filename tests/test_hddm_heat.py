@@ -148,6 +148,37 @@ def check_heat_and_partition(order, *, hddm_first=False):
         ng.SetNumThreads(2)
 
 
+@pytest.mark.parametrize("frequency", [7e3, 283e3])
+def test_small_air_mass_keeps_the_gauge_faces_positive(frequency):
+    """The face energies are positive for any positive air mass; roundoff must not hide it."""
+    mesh = layered(10, outer=True)
+    space = ng.HCurl(mesh, order=0, type1=True, complex=True, dirichlet="outer")
+    u, v = space.TnT()
+    nu = 1 / (4e-7 * math.pi)
+    omega = 2 * math.pi * frequency
+    rhs = ng.LinearForm(space)
+    rhs += ng.CF((ng.y - .005, .005 - ng.x, 0)) * 1e8 * v * ng.dx("cond")
+    ng.SetNumThreads(2)
+    with ng.TaskManager():
+        rhs.Assemble()
+        for mass in (1e-2, 1e-6):
+            form = ng.BilinearForm(space)
+            form += nu * ng.curl(u) * ng.curl(v) * ng.dx
+            form += 1j * omega * 5e6 * u * v * ng.dx("cond")
+            form += mass * nu * u * v * ng.dx("air")
+            form.Assemble()
+            direct = ng.GridFunction(space)
+            direct.vec.data = form.mat.Inverse(space.FreeDofs(), inverse="sparsecholesky") * rhs.vec
+            solver = HDDM(form, EdgesPerSubdomain=500)
+            actual = ng.GridFunction(space)
+            actual.vec.data = solver.Solve(rhs.vec)
+            assert solver.Report["subdomains_per_level"][0] > 1, solver.Report
+            assert solver.TrueResidual <= 1e-8, solver.Report
+            heats = [ng.Integrate(ng.InnerProduct(g, g).real * ng.dx("cond"), mesh)
+                     for g in (actual, direct)]
+            assert abs(heats[0] - heats[1]) <= 1e-5 * abs(heats[1]), (mass, heats)
+
+
 def test_hddm_partitions_before_netgen():
     subprocess.run([sys.executable, str(Path(__file__).resolve())], check=True, timeout=900)
 

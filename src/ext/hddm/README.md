@@ -17,6 +17,9 @@ with TaskManager():
     print(solver.Report)
 ```
 
+Write the eddy-current term with a positive imaginary part, `1j*omega*sigma`.
+Setup can stop for the opposite time convention.
+
 Construction caches element matrices. The first nonzero solve prepares
 factors and subsequent solves reuse them. If material coefficients change,
 assemble the form and construct a fresh solver. After a change of the space

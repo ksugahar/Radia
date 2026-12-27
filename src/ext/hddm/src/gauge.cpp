@@ -57,17 +57,6 @@ std::vector<GaugeFace> gauge_faces(const Subdomain& sub)
             block[std::size_t(j) * dual + i] = value.real() + value.imag();
         }
     }
-    Matrix inverse;
-    if (sub.faces.size() > 1) {
-        inverse = block;
-        std::vector<MKL_INT> pivots(dual);
-        if (LAPACKE_dgetrf(LAPACK_COL_MAJOR, dual, dual, inverse.data(), dual,
-                         pivots.data()) != 0 ||
-            LAPACKE_dgetri(LAPACK_COL_MAJOR, dual, inverse.data(), dual,
-                         pivots.data()) != 0) {
-            throw std::runtime_error("singular gauge dual system");
-        }
-    }
     std::vector<GaugeFace> results;
     for (const auto& face : sub.faces) {
         const int n = face.size;
@@ -78,15 +67,28 @@ std::vector<GaugeFace> gauge_faces(const Subdomain& sub)
             std::copy_n(block.data() + offset, n, result.fixed.data() + std::size_t(j) * n);
         }
         result.relaxed = result.fixed;
-        if (!inverse.empty()) {
-            // The inverse of this principal inverse block is the face Schur complement.
-            Matrix principal(std::size_t(n) * n), identity(principal.size());
-            for (int j = 0; j < n; ++j) {
-                const auto offset = std::size_t(face.begin + j) * dual + face.begin;
-                std::copy_n(inverse.data() + offset, n, principal.data() + std::size_t(j) * n);
-                identity[std::size_t(j) * n + j] = 1;
+        if (n < dual) {
+            // Eliminate the other dual unknowns directly. Inverting the whole block
+            // and then its face block loses the weak directions of a small air mass.
+            const int rest = dual - n;
+            const auto other = [&](int i) { return i < face.begin ? i : i + n; };
+            Matrix inner(std::size_t(rest) * rest), coupling(std::size_t(rest) * n);
+            for (int j = 0; j < rest; ++j) {
+                for (int i = 0; i < rest; ++i) {
+                    inner[std::size_t(j) * rest + i] =
+                        block[std::size_t(other(j)) * dual + other(i)];
+                }
             }
-            result.relaxed = solve(std::move(principal), std::move(identity), n, n);
+            for (int j = 0; j < n; ++j) {
+                for (int i = 0; i < rest; ++i) {
+                    coupling[std::size_t(j) * rest + i] =
+                        block[std::size_t(face.begin + j) * dual + other(i)];
+                }
+            }
+            const auto extension = solve(std::move(inner), coupling, rest, n);
+            cblas_dgemm(CblasColMajor, CblasTrans, CblasNoTrans, n, n, rest,
+                        -1, coupling.data(), rest, extension.data(), rest,
+                        1, result.relaxed.data(), n);
             symmetrize(result.relaxed, n);
         }
         results.push_back(std::move(result));
