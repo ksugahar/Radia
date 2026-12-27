@@ -2,10 +2,29 @@
 
 from .registration import require_schema_registration
 
-from math import hypot, isfinite
+from math import hypot, isfinite, tau
 
-from .laws import _attribute_number, _cross, _fail, _model_space, _plane_unit_normal, _value, _vector
+from .laws import _EPSILON_0, _attribute_number, _cross, _fail, _model_space, _plane_unit_normal, _value, _vector
 from .materials import FORMULATIONS_BY_PHYSICS
+
+
+def _angular_frequency(frequency, convention):
+    if convention not in ("exp(+jwt)", "exp(-jwt)"):
+        raise ValueError("unknown phasor time convention")
+    omega = tau * frequency
+    if not isfinite(omega) or omega <= 0:
+        raise ValueError("frequency must be finite and positive")
+    return omega, 1 if convention == "exp(+jwt)" else -1
+
+
+def complex_conductivity(frequency, conductivity, relative_permittivity, convention="exp(+jwt)"):
+    """Return scalar complex conductivity for a frequency in Hz."""
+    omega, sign = _angular_frequency(frequency, convention)
+    if not isfinite(conductivity) or conductivity < 0:
+        raise ValueError("conductivity must be finite and nonnegative")
+    if not isfinite(relative_permittivity):
+        raise ValueError("relative permittivity must be finite")
+    return conductivity + sign * 1j * omega * _EPSILON_0 * relative_permittivity
 
 
 def _hall_vector(resistivity, hall_coefficient, magnetic_flux_density, vector):

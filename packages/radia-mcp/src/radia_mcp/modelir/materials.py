@@ -26,6 +26,7 @@ REQUIRED_QUANTITIES = {
     ("magnetodynamic", "frequency"): (MAGNETIC, CONDUCTION),
     ("magnetodynamic", "transient"): (MAGNETIC, CONDUCTION),
     ("electrostatic", "stationary"): (("relativePermittivity",),),
+    ("electric_currents", "frequency"): (CONDUCTION, ("relativePermittivity",)),
     ("electric_currents", "stationary"): (CONDUCTION,),
     ("electromagnetic_waves", "frequency"): (
         ("relativePermittivity",), ("relativePermeability",), ("electricConductivity",),

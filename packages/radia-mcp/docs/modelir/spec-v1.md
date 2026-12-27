@@ -2319,6 +2319,14 @@ for other field physics is unspecified here. The Python
 `value` in amperes. Readers must preserve the equipotential constraint
 and total current.
 
+### Electric currents in a frequency study
+
+The potential V is a complex phasor. The strong form is −div(y grad V) = 0, and the weak form integrates (y grad V) · grad v over the volume. The law omits induction by assuming curl E = 0.
+
+For exp(+jwt), y = σ + jωε₀εᵣ. For exp(−jwt), y = σ − jωε₀εᵣ. `study:phasorTimeConvention` selects the convention. An unstated convention is unknown. Conductivity and relative permittivity may be tensors in the same material axes as in the stationary records.
+
+Zero conductivity is valid at positive frequency with stated permittivity. An omitted conductivity or permittivity is unknown. A reader must refuse or report its chosen value for the missing quantity, and must refuse when both are missing. Total electrode current, the asymptotic open face and four-point quadrature in a frequency study are outside this record.
+
 ### Acoustic absorbing boundaries
 
 From ModelIR 1.1.0, an absorbing boundary on an acoustic field may state
@@ -3350,6 +3358,24 @@ Unknown `V` and test `v` have rank 0.
 - No net current may enter a body whose potential is nowhere given.
 - The current_in term needs a known local density. prescribed_current gives only the total and is a constraint.
 - In a transient study the same equation holds at each time with the values of that time. Charge accumulation is outside this record.
+
+### electric_currents_frequency
+
+Formulations `electric_currents`. Studies `frequency`.
+Unknown `V` and test `v` have rank 0.
+
+| Coefficient | Rank | Unit | Meaning | Attributes | Relation |
+|---|---|---|---|---|---|
+| `y` | 2 | S/m | Complex conductivity sigma plus j omega eps0 eps_r for exp(+jwt), and sigma minus j omega eps0 eps_r for exp(-jwt). Use common material axes for the tensors. Both quantities and the time convention must be known. | `material:electricConductivity`, `material:electricConductivityTensor`, `material:resistivity`, `material:relativePermittivity`, `study:phasorTimeConvention`, `material:relativePermittivityTensor` | — |
+
+
+| Term | Domain | Strong | Weak | Flux | Conormal | Closes | Selection |
+|---|---|---|---|---|---|---|---|
+| `conduction` | volume | `-div(matmul(y,grad(V)))` | `dot(matmul(y,grad(V)),grad(v))` | `matmul(y,grad(V))*v` | `dot(matmul(y,grad(V)),n)` | — | — |
+
+- V is a complex phasor and induction is omitted by assuming curl E = 0.
+- Zero conductivity is allowed at positive frequency with stated permittivity. Missing conductivity or permittivity is unknown. A reader refuses or states its chosen value, and refuses when both are missing.
+- Total electrode current, the asymptotic open face and four-point quadrature in a frequency study are outside this record.
 
 ### acoustic_frequency
 

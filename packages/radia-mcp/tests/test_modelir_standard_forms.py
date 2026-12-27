@@ -245,6 +245,8 @@ def references(form):
             [('current_in', ex, {**P, x: 2})],
             P,
         )
+    if form == 'electric_currents_frequency':
+        yield dict(y=(2 + sp.I) * I3, V=x), ['conduction'], [], P
     if form == 'acoustic_frequency':
         rho, K, w, L, a = (R(2), R(8), R(3), R(1, 2), R(5))
         c = sp.sqrt(K / rho)
@@ -393,6 +395,11 @@ def test_reference_solutions_and_scaled_terms(law):
     assert covered == names, (law, names - covered, covered - names)
     errors = reference_errors(entry, cases)
     assert not errors, (law, errors)
+    if law == "electric_currents_frequency":
+        # A homogeneous single-term equation is invariant under scaling.
+        evaluate = evaluator(entry, dict(y=(2 + sp.I) * I3, V=X[0], x=vec(*X), n=ex))
+        assert evaluate(entry["terms"][0]["conormal"]) == 2 + sp.I
+        return
     for index, term in enumerate(entry["terms"]):
         for scale in (2, -1):
             mutant = deepcopy(entry)

@@ -2319,6 +2319,14 @@ for other field physics is unspecified here. The Python
 `value` in amperes. Readers must preserve the equipotential constraint
 and total current.
 
+### Electric currents in a frequency study
+
+The potential V is a complex phasor. The strong form is −div(y grad V) = 0, and the weak form integrates (y grad V) · grad v over the volume. The law omits induction by assuming curl E = 0.
+
+For exp(+jwt), y = σ + jωε₀εᵣ. For exp(−jwt), y = σ − jωε₀εᵣ. `study:phasorTimeConvention` selects the convention. An unstated convention is unknown. Conductivity and relative permittivity may be tensors in the same material axes as in the stationary records.
+
+Zero conductivity is valid at positive frequency with stated permittivity. An omitted conductivity or permittivity is unknown. A reader must refuse or report its chosen value for the missing quantity, and must refuse when both are missing. Total electrode current, the asymptotic open face and four-point quadrature in a frequency study are outside this record.
+
 ### Acoustic absorbing boundaries
 
 From ModelIR 1.1.0, an absorbing boundary on an acoustic field may state

@@ -494,6 +494,52 @@
         }
       ]
     },
+    "electric_currents_frequency": {
+      "unknown": "V",
+      "test": "v",
+      "rank": 0,
+      "coefficients": {
+        "y": {
+          "rank": 2,
+          "unit": "S/m",
+          "meaning": "Complex conductivity sigma plus j omega eps0 eps_r for exp(+jwt), and sigma minus j omega eps0 eps_r for exp(-jwt). Use common material axes for the tensors. Both quantities and the time convention must be known.",
+          "attributes": [
+            "material:electricConductivity",
+            "material:electricConductivityTensor",
+            "material:resistivity",
+            "material:relativePermittivity",
+            "study:phasorTimeConvention",
+            "material:relativePermittivityTensor"
+          ]
+        }
+      },
+      "terms": [
+        {
+          "name": "conduction",
+          "domain": "volume",
+          "strong": "-div(matmul(y,grad(V)))",
+          "weak": "dot(matmul(y,grad(V)),grad(v))",
+          "flux": "matmul(y,grad(V))*v",
+          "conormal": "dot(matmul(y,grad(V)),n)",
+          "closes": [],
+          "words": {},
+          "quadrature": []
+        }
+      ],
+      "notes": [
+        "V is a complex phasor and induction is omitted by assuming curl E = 0.",
+        "Zero conductivity is allowed at positive frequency with stated permittivity. Missing conductivity or permittivity is unknown. A reader refuses or states its chosen value, and refuses when both are missing.",
+        "Total electrode current, the asymptotic open face and four-point quadrature in a frequency study are outside this record."
+      ],
+      "formulations": [
+        "electric_currents"
+      ],
+      "study_kinds": [
+        "frequency"
+      ],
+      "definitions": [],
+      "constraints": []
+    },
     "acoustic_frequency": {
       "unknown": "p",
       "test": "v",
