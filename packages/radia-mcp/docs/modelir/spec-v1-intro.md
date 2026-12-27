@@ -3107,6 +3107,12 @@ with `field:inertia = neglected`. Initial acceleration from equilibrium
 uses the same measure. In plane stress, only `reference` is allowed.
 Without the token, the reader states its choice within these restrictions.
 
+With geometric nonlinearity, the body load of `frame:acceleration` g is
+\(\int\rho_0 g\cdot v\,dV_0\): the density and the volume are those of the
+undeformed body, so the load keeps the weight of the body. This holds for
+every elastic law and for stationary studies. `study:inertiaDensityMeasure`
+governs only the inertia term and leaves this load unchanged.
+
 From ModelIR 1.2.0, a transient elastic study can state
 `study:prescribedNodeInertia` as `consistent` or `omitted`. Let f be the free
 displacement components and p the components with prescribed motion. In the
