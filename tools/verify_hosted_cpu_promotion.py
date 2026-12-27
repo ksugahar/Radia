@@ -15,6 +15,15 @@ from verify_adopted_cpu_wheel import adopted_records
 from verify_cpu_wheel import verify as verify_cpu_wheel
 from verify_radia_promotion import GitHub, HASH, SHA, native_bundle, publication_identity, require, strict_json
 
+
+def same_run(receipt, identity):
+    """Accept an earlier attempt of the same run: only failed jobs are repeated,
+    and the source, the wheel hash and the run ID still have to be equal."""
+    attempt = str(receipt.get("run_attempt"))
+    return (attempt.isdecimal() and 1 <= int(attempt) <= int(identity["run_attempt"])
+            and {**receipt, "run_attempt": identity["run_attempt"]} == identity)
+
+
 LANES = {
     "windows": ("build-test.yml", "radia-cpu-check-wheel", "test-results", {"win_amd64"}),
     "linux": ("linux-cpu-wheel.yml", "radia-linux-cpu-wheel", "radia-linux-cpu-evidence",
@@ -60,7 +69,7 @@ def verify_lane(api, lane, run_id, source, version, expected_hash, candidate, ca
             "Adoption gate did not pass")
     identity = {"wheel": wheel.name, "sha256": expected_hash, "source_sha": source,
                 "run_id": str(run_id), "run_attempt": str(run["run_attempt"])}
-    require(all(report.get(key) == value for key, value in identity.items()), "Adoption receipt identity mismatch")
+    require(same_run({key: report.get(key) for key in identity}, identity), "Adoption receipt identity mismatch")
     require(cases and set(report["cases"]) == cases
             and all(case.get("status") == "passed" for case in report["cases"].values())
             and report.get("counts") == {"passed": len(cases), "failed": 0, "blocked": 0},
@@ -147,7 +156,7 @@ def combine_release_results(inputs, output, identity, adopted_required):
     for part, profiles in PARTS.items():
         folder = inputs / f"windows-release-part-{part}"
         require(folder.is_dir(), f"Missing Windows release part: {part}")
-        require(strict_json((folder / "part.json").read_bytes()) == {**identity, "part": part},
+        require(same_run(strict_json((folder / "part.json").read_bytes()), {**identity, "part": part}),
                 f"Release part identity mismatch: {part}")
         contents = strict_json((folder / "suite-wheel-contents.json").read_bytes())
         require(contents.get("runtime_qualified") is True
@@ -182,7 +191,9 @@ def combine_release_results(inputs, output, identity, adopted_required):
     if adopted_required:
         report = strict_json((output / "adopted-cases.json").read_bytes())
         require(report.get("passed") is True and report.get("sha256") == identity["wheel_sha256"]
-                and all(report.get(key) == identity[key] for key in ("source_sha", "run_id", "run_attempt")),
+                and same_run({"wheel_sha256": report.get("sha256"),
+                              **{key: report.get(key) for key in ("source_sha", "run_id", "run_attempt")}},
+                             identity),
                 "Adopted cases receipt missing or mismatched")
     write_json(output / "windows-release-parts.json", {**identity, "parts": list(PARTS)})
 

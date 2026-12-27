@@ -107,7 +107,8 @@ def test_native_release_uses_the_recorded_handoff_on_both_sides():
     assert upload["with"]["path"] == "${{ env.RADIA_CPU_NATIVES_DIR }}"
 
 
-@pytest.mark.parametrize("mutation", [None, "lost-module", "duplicate-module", "wheel", "missing-part"])
+@pytest.mark.parametrize("mutation", [None, "repeated-part", "lost-module", "duplicate-module", "wheel",
+                                      "run", "later-attempt", "missing-part"])
 def test_windows_release_part_evidence(tmp_path, mutation, monkeypatch):
     import xml.etree.ElementTree as ET
 
@@ -115,7 +116,7 @@ def test_windows_release_part_evidence(tmp_path, mutation, monkeypatch):
     from verify_hosted_cpu_promotion import PARTS, REPORTS, combine_release_results, write_json
 
     identity = {"source_sha": "a" * 40, "wheel_sha256": "b" * 64,
-                "run_id": "123", "run_attempt": "1"}
+                "run_id": "123", "run_attempt": "2"}
     inputs = tmp_path / "inputs"
     inventory = inputs / "windows-release-build-evidence" / "release-inventory"
     inventory.mkdir(parents=True)
@@ -128,6 +129,9 @@ def test_windows_release_part_evidence(tmp_path, mutation, monkeypatch):
         receipt = {**identity, "part": part}
         if mutation == "wheel" and part == "numerics-a":
             receipt["wheel_sha256"] = "c" * 64
+        elif part == "numerics-a":
+            receipt.update({"repeated-part": {"run_attempt": "1"}, "run": {"run_id": "124"},
+                            "later-attempt": {"run_attempt": "3"}}.get(mutation, {}))
         write_json(folder / "part.json", receipt)
         write_json(folder / "suite-wheel-contents.json",
                    {**identity, "runtime_qualified": True})
@@ -151,8 +155,10 @@ def test_windows_release_part_evidence(tmp_path, mutation, monkeypatch):
     for profile, cases in expected.items():
         write_json(inventory / f"{profile}-expected.json", cases)
     output = tmp_path / "combined"
-    if mutation:
+    if mutation not in {None, "repeated-part"}:
         with pytest.raises((RuntimeError, ValueError), match={
+            "run": "identity mismatch",
+            "later-attempt": "identity mismatch",
             "lost-module": "missing .*test_another_module",
             "duplicate-module": "unexpected/repeated",
             "wheel": "identity mismatch",
