@@ -577,3 +577,37 @@ def test_motor_load_table_and_frame(machine):
     frame.GetRelationship("frame:regions").SetTargets([region.GetPath()])
     with pytest.raises(ValueError, match="frame:angularVelocity"):
         validate_laws(stage)
+
+
+@pytest.mark.parametrize("rule", ["step_midpoint", "step_end", "step_mean"])
+def test_circuit_source_time_rules(machine, rule):
+    stage, make = machine
+    version = stage.GetDefaultPrim().GetAttribute("model:irVersion")
+    version.Set("1.2.0")
+    make("Voltage", "CircuitBranch", circuit_kind="voltage_source", circuit_sourceTimeEvaluation=rule)
+    make("Current", "CircuitBranch", circuit_kind="current_source", circuit_sourceTimeEvaluation=rule)
+    other = "step_end" if rule == "step_midpoint" else "step_midpoint"
+    make("Custom", "CircuitBranch", circuit_kind="custom_source", circuit_sourceTimeEvaluation=other)
+    require_known_names(stage)
+    validate_laws(stage)
+    version.Set("1.1.0")
+    with pytest.raises(ValueError, match=r"circuit:sourceTimeEvaluation.*1\.2\.0"):
+        require_known_names(stage)
+
+
+@pytest.mark.parametrize("kind,rule,error", [
+    *((kind, "step_end", "independent source") for kind in
+      ("winding", "resistor", "inductor", "capacitor", "diode", "switch")),
+    ("voltage_source", "unknown", "expected one of"),
+    (None, "step_end", "CircuitBranchAPI"),
+])
+def test_circuit_source_time_rejections(machine, kind, rule, error):
+    stage, make = machine
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.2.0")
+    if kind is None:
+        prim = stage.DefinePrim("/Model/Branch")
+        prim.CreateAttribute("circuit:sourceTimeEvaluation", Sdf.ValueTypeNames.Token).Set(rule)
+    else:
+        make("Branch", "CircuitBranch", circuit_kind=kind, circuit_sourceTimeEvaluation=rule)
+    with pytest.raises(ValueError, match=f"circuit:sourceTimeEvaluation.*{error}"):
+        validate_laws(stage)

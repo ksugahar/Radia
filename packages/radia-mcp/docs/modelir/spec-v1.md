@@ -1019,6 +1019,22 @@ node and initial voltage zero when omitted. For a `current_source`, a
 positive amplitude flows through the source from the positive node to the
 negative node, where it enters the rest of the circuit.
 
+From ModelIR 1.2.0, `circuit:sourceTimeEvaluation` selects one independent
+voltage or current per step when the transient scheme evaluates the source
+once per step. It applies to voltage, current and custom source branches.
+The time law is `circuit:timeFunction` multiplied by the amplitude, or the
+time law of the linked voltage or source description. Constant sources
+retain their value.
+
+- `step_midpoint` uses the law at t_(n-1) + dt_n / 2. A reader refuses a
+  jump exactly at that midpoint.
+- `step_end` uses the law at t_n, taking the left limit at a switch.
+- `step_mean` divides the exact integral of the law over the step by dt_n.
+
+Different source branches may select different rules. The branch rule alone
+controls the value placed into the circuit. When it is absent, the reader
+states its choice even when `study:sourceTimeEvaluation` is authored.
+
 With `magnetic:initialState = stationary_solution`, the start state solves
 the stationary fields and circuit with each source evaluated at the start
 of the study and zero voltage across inductances. Each capacitor is held
@@ -1773,7 +1789,9 @@ switches do not affect the mean. The spatial distribution is unchanged.
 For a load quadratic in current, average the square of the current.
 When the token is absent the reader states its choice.
 
-The rule covers `source:timeFunction`. Python `time_multiplier` maps to
+The rule covers `source:timeFunction` loads entering a field directly.
+Sources entering a circuit follow `circuit:sourceTimeEvaluation` on their
+branch. When that branch rule is absent, the reader states its choice. Python `time_multiplier` maps to
 this source relationship. Python records have no study option for selecting
 the rule. Boundary time functions, prescribed values and coupled loads
 are outside its scope. See `coupling:sourceTimeEvaluation` for coupled Joule
@@ -4167,6 +4185,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `circuit:initialVoltage` | double | V | Optional | — | — | Capacitor voltage, positive node minus negative node, held in the stationary start solution. Defaults to zero; current may be nonzero. |
 | `circuit:voltageAmplitude` | double | V | Optional | — | — | Voltage amplitude |
 | `circuit:currentAmplitude` | double | A | Optional | — | — | Positive current crosses a current_source from its positive node to its negative node, where it enters the rest of the circuit. |
+| `circuit:sourceTimeEvaluation` | token | — | Optional | — | `step_midpoint`, `step_end`, `step_mean` | Per-step evaluation of an independent circuit source. |
 | `circuit:timeFunction` | relationship | — | Optional | — | — | Time function multiplying the source amplitude |
 | `circuit:winding` | relationship | — | Optional | — | — | Winding connected in this branch |
 | `circuit:saturationCurrent` | double | A | Optional | — | — | Saturation current |

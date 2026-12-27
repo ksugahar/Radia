@@ -623,6 +623,7 @@ CircuitBranchAPI.circuit:capacitance
 CircuitBranchAPI.circuit:initialVoltage
 CircuitBranchAPI.circuit:voltageAmplitude
 CircuitBranchAPI.circuit:currentAmplitude
+CircuitBranchAPI.circuit:sourceTimeEvaluation
 CircuitBranchAPI.circuit:timeFunction
 CircuitBranchAPI.circuit:winding
 CircuitBranchAPI.circuit:saturationCurrent

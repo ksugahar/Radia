@@ -120,8 +120,16 @@ def switch_state(angle, angles, states, period):
     return states[bisect_right(angles, angle, key=lambda row: origin + row) - 1]
 
 
-def _validate_diode_switch(stage, prim):
-    kind = _value(prim, "circuit:kind") if prim.HasAPI("CircuitBranchAPI") else None
+def _validate_circuit_options(stage, prim):
+    branch = prim.HasAPI("CircuitBranchAPI")
+    kind = _value(prim, "circuit:kind") if branch else None
+    source_time = "circuit:sourceTimeEvaluation"
+    if _value(prim, source_time) is not None:
+        if not branch:
+            _fail(prim, source_time, "requires CircuitBranchAPI")
+        _token(prim, source_time, ("step_midpoint", "step_end", "step_mean"))
+        if kind not in (None, "voltage_source", "current_source", "custom_source"):
+            _fail(prim, source_time, "requires an independent source branch kind")
     for names, expected in ((_DIODE, "diode"), (_SWITCH, "switch")):
         if kind != expected:
             for name in names:
@@ -417,7 +425,7 @@ def validate_machine_laws(stage):
             _validate_winding(prim)
             if _value(prim, "winding:drawnGroupCount") is not None:
                 _attribute_number(prim, "winding:drawnGroupCount", positive=True)
-        _validate_diode_switch(stage, prim)
+        _validate_circuit_options(stage, prim)
         if "CircuitBranchAPI" in schemas:
             _validate_circuit(stage, prim)
         envelope = prim.GetRelationship("source:amplitudeEnvelope")
