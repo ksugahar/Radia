@@ -23,7 +23,8 @@ one slab, so compare inner products again for a different problem.
 
 The discrete dissipation inequality cannot rank the inner products. It holds
 for every one of them when the stored energy is convex, the projection is
-Galerkin and the previous state lies in the same trial space.
+Galerkin and the previous state lies in the same trial space. A control with
+concave stored energy violated it.
 
 ### Choice of training points
 
@@ -82,6 +83,6 @@ new operator and projection, and old snapshots may miss new directions. On a
 fixed regular lattice where an FFT applies the operator, the projection saves
 less. The reduced model also inherits the quadrature error of the full model.
 
-Records: https://github.com/ksugahar/CLN-mcp/tree/0bc49e2
-(`docs/ENERGY_POD_KH_ESRF.md` and the `research/energy_pod_nonlinear_*` folders).
+Records, reports and scripts:
+https://github.com/ksugahar/Radia/tree/main/packages/radia-mcp/validation/energy_pod_nonlinear
 """

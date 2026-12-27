@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Add the records, reports and scripts behind the nonlinear magnetostatics POD
+  topic under `validation/energy_pod_nonlinear`.
 - Define magnetic and circuit backward Euler steps, per-branch circuit source
   evaluation, and a start-torque motor motion step with mean-speed angle.
 - Add optional odd-reflection start slopes for Akima B-H curves.
