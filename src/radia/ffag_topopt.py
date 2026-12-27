@@ -19,6 +19,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from ._beam_charge import _check_curvature_sign
 from .accelerator_magnet_topopt import (
     _check_orbit_charge,
     CoilBuilderHDivSource,
@@ -938,6 +939,7 @@ def BuildFFAGFixedDesignOrbitTargetFamily(
     entries independent.  By default each complete target map must satisfy the
     static-magnet symplectic condition before any material optimization starts.
     """
+    curvature_sign = _check_curvature_sign(curvature_sign)
     orbits = tuple(design_orbits)
     if response_entries is not None and controlled_components is not None:
         raise ValueError(
@@ -1103,7 +1105,7 @@ def DifferentiateRecoveredPlanarOrbitShapeNative(
     station_count = int(integration_stations)
     rigidity = float(recovered.magnetic_rigidity_tm)
     iron_scale = float(iron_scale)
-    curvature_sign = float(curvature_sign)
+    curvature_sign = _check_curvature_sign(curvature_sign)
     _check_orbit_charge(recovered.orbit, curvature_sign)
     segment_count = len(recovered.orbit.segment_lengths)
     if (modes < 1 or state_jacobian.shape[1:] != state.shape
@@ -1404,7 +1406,7 @@ def RecoverPeriodicPlanarClosedOrbit(
     alpha_guess = float(initial_incidence_angle_rad)
     segments = int(n_segments)
     gradient_offset = float(gradient_offset)
-    curvature_sign = float(curvature_sign)
+    curvature_sign = _check_curvature_sign(curvature_sign)
     position_tolerance = float(position_tolerance)
     tangent_tolerance = float(tangent_tolerance)
     max_evaluations = int(root_max_evaluations)
@@ -1608,7 +1610,7 @@ def RecoverPeriodicPlanarClosedOrbitNative(
     gradient_offset = float(gradient_offset)
     step = float(tracking_step_m)
     planarity_tolerance = float(planarity_tolerance_m)
-    curvature_sign = float(curvature_sign)
+    curvature_sign = _check_curvature_sign(curvature_sign)
     position_tolerance = float(position_tolerance)
     tangent_tolerance = float(tangent_tolerance)
     max_evaluations = int(root_max_evaluations)
@@ -2519,6 +2521,7 @@ def OptimizeFFAGHDivMMMFromDesignOrbits(
     analytic field-to-map AD, ACA--QR--TSVD material inverse, exact active-set
     re-solves, and caller-owned ``ngsolve.TaskManager`` contract.
     """
+    curvature_sign = _check_curvature_sign(curvature_sign)
     target_family = BuildFFAGFixedDesignOrbitTargetFamily(
         design_orbits, target_transfer_matrices,
         transfer_matrix_band=transfer_matrix_band,

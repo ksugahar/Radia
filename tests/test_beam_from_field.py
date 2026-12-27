@@ -155,3 +155,15 @@ def test_point_fit_resolves_short_magnet_after_straight():
     length, curve = _fit_points(
         radia.BackgroundField(field), points, np.array([0., 0., 1.]), 1., 1e-7)
     np.testing.assert_allclose(curve(length)[:3], points[-1], atol=1e-9)
+
+def test_periodic_recovery_rejects_nonunit_charge():
+    from radia.ffag_topopt import RecoverPeriodicPlanarClosedOrbit
+
+    def field(points):
+        return np.tile([0., 0., 1.], (len(points), 1))
+
+    with pytest.raises(ValueError, match="curvature_sign"):
+        RecoverPeriodicPlanarClosedOrbit(
+            field, magnetic_rigidity=2., cell_angle_rad=np.pi / 4,
+            initial_radius_m=1., curvature_sign=-2., n_segments=16,
+            compute_transfer=False)

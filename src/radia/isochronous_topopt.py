@@ -48,6 +48,7 @@ import numpy as np
 import ngsolve as ng
 from ngsolve.krylovspace import CGSolver
 
+from ._beam_charge import _check_curvature_sign
 from .vim import DemagOperator
 
 from radia import MU0 as _MU0
@@ -835,7 +836,7 @@ def CombinedFunctionTransferMapFromFieldResponse(
     values = np.asarray(field_response, dtype=float).reshape(-1)
     lengths = np.asarray(segment_lengths, dtype=float).reshape(-1)
     rigidity = float(magnetic_rigidity)
-    curvature_sign = float(curvature_sign)
+    curvature_sign = _check_curvature_sign(curvature_sign)
     if (lengths.size == 0 or values.shape != (2 * lengths.size,)
             or not np.isfinite(rigidity) or rigidity == 0.0
             or not np.all(np.isfinite(
@@ -1280,7 +1281,7 @@ def CombinedFunctionExitMetricsFromFieldResponse(
     values = np.asarray(field_response, dtype=float).reshape(-1)
     lengths = np.asarray(segment_lengths, dtype=float).reshape(-1)
     rigidity = float(magnetic_rigidity)
-    curvature_sign = float(curvature_sign)
+    curvature_sign = _check_curvature_sign(curvature_sign)
     if (lengths.size == 0 or values.shape != (2 * lengths.size,)
             or not np.isfinite(rigidity) or rigidity == 0.0
             or not np.all(np.isfinite(

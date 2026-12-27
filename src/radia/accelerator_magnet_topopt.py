@@ -21,6 +21,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from radia import MU0
+from ._beam_charge import _check_curvature_sign
 from .isochronous_topopt import (
     CombinedFunctionTransferMap,
     CombinedFunctionTransferMapFromFieldResponse,
@@ -97,8 +98,9 @@ def _finite_array(value, *, shape=None, name):
 
 
 def _check_orbit_charge(orbit, curvature_sign):
+    curvature_sign = _check_curvature_sign(curvature_sign)
     if (orbit.charge_sign is not None
-            and orbit.charge_sign != np.sign(curvature_sign)):
+            and orbit.charge_sign != curvature_sign):
         raise ValueError("orbit charge_sign conflicts with curvature_sign")
 
 
@@ -620,7 +622,7 @@ class PlanarTransferMatrixObjective:
             ) from exc
         entries = tuple(tuple(int(value) for value in pair)
                         for pair in self.response_entries)
-        curvature_sign = float(self.curvature_sign)
+        curvature_sign = _check_curvature_sign(self.curvature_sign)
         _check_orbit_charge(self.orbit, curvature_sign)
         if (not entries or len(set(entries)) != len(entries)
                 or any(len(pair) != 2 for pair in entries)
@@ -1769,6 +1771,7 @@ def OptimizeHDivMMMMagnetFromTransferMatrix(
     material optimization, returning the active HEX/TET/WEDGE elements that
     constitute the PoC magnet.
     """
+    curvature_sign = _check_curvature_sign(curvature_sign)
     entries = (_ALL_TRANSFER_ENTRIES if response_entries is None else
                tuple(response_entries))
     objective = PlanarTransferMatrixObjective(
@@ -1875,6 +1878,7 @@ def OptimizeHDivMMMMagnetFromTransferMatrices(
     before the existing batched adjoint contraction and ACA--QR--TSVD master
     step.
     """
+    curvature_sign = _check_curvature_sign(curvature_sign)
     entries = (_ALL_TRANSFER_ENTRIES if response_entries is None else
                tuple(response_entries))
     objective = MultiMomentumTransferMatrixObjective(

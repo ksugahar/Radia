@@ -19,6 +19,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from ._beam_charge import _check_curvature_sign
 from .accelerator_magnet_topopt import (
     _check_orbit_charge,
     PlanarDesignOrbit,
@@ -591,6 +592,7 @@ def SecondOrderTaylorMapFromMultipoles(
     maximum_steps=1_000_000,
 ) -> SecondOrderTaylorMap:
     """Return the second-order truncation of the exact magnetic map."""
+    curvature_sign = _check_curvature_sign(curvature_sign)
     from .accelerator_lie_topopt import ThirdOrderLieMapFromMultipoles
 
     lengths = _finite_array(segment_lengths, name="segment_lengths").reshape(-1)
@@ -633,6 +635,7 @@ def ThirdOrderTaylorMapFromMultipoles(
     maximum_steps=1_000_000,
 ) -> ThirdOrderTaylorMap:
     """Return exact canonical Taylor tensors and their multipole tangents."""
+    curvature_sign = _check_curvature_sign(curvature_sign)
     from .accelerator_lie_topopt import ThirdOrderLieMapFromMultipoles
 
     transfer = ThirdOrderLieMapFromMultipoles(

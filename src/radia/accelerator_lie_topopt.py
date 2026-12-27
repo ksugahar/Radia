@@ -33,6 +33,7 @@ from math import factorial
 import numpy as np
 from scipy.linalg import expm, expm_frechet
 
+from ._beam_charge import _check_curvature_sign
 from . import _radia_pybind as _native
 from .accelerator_magnet_topopt import (
     _check_orbit_charge,
@@ -242,6 +243,7 @@ def _canonical_vector_potential_hamiltonian_jet(
     nonconstant triangular ``A_y``/``A_s`` coefficient are returned in the
     embedded :class:`CanonicalHamiltonianJet`.
     """
+    curvature_sign = _check_curvature_sign(curvature_sign)
     Ay_values = _finite_array(Ay_coefficients_t_m, name="Ay coefficients")
     As_values = _finite_array(As_coefficients_t_m, name="As coefficients")
     if (
@@ -555,7 +557,7 @@ def CanonicalBodyHamiltonianJet(
     if values.shape not in ((7,), (9,)):
         raise ValueError("segment multipoles must have shape (7,) or (9,)")
     rigidity = float(magnetic_rigidity)
-    curvature_sign = float(curvature_sign)
+    curvature_sign = _check_curvature_sign(curvature_sign)
     beta = float(reference_beta)
     if (
         not np.isfinite(rigidity)
@@ -802,6 +804,7 @@ def CanonicalBodyHamiltonianRightHandSide(
     of the covariant vector potential about the reference orbit. Normal and
     skew inputs are the Taylor coefficients in x at y=0 of local By and Bx.
     """
+    curvature_sign = _check_curvature_sign(curvature_sign)
     z = _finite_array(state, shape=(6,), name="state")
     values = _finite_array(coefficients, name="segment multipoles").reshape(-1)
     if values.shape not in ((7,), (9,)):
@@ -2121,6 +2124,7 @@ def ThirdOrderLieMapFromMultipoles(
     By and Bx fields, respectively. Integration steps are bounded by both
     ``maximum_step_m`` and the 1 mm projection accuracy ceiling.
     """
+    curvature_sign = _check_curvature_sign(curvature_sign)
     lengths = _finite_array(segment_lengths, name="segment_lengths").reshape(-1)
     if lengths.size == 0 or np.any(lengths <= 0.0):
         raise ValueError("segment_lengths must be non-empty and positive")
@@ -2285,6 +2289,7 @@ def FourthOrderLieMapFromMultipoles(
     The RK4 step uses the smaller of ``maximum_step_m`` and the 1 mm
     projection accuracy ceiling.
     """
+    curvature_sign = _check_curvature_sign(curvature_sign)
     lengths = _finite_array(segment_lengths, name="segment_lengths").reshape(-1)
     if lengths.size == 0 or np.any(lengths <= 0.0):
         raise ValueError("segment_lengths must be non-empty and positive")
@@ -2566,6 +2571,7 @@ def _fourth_order_lie_map_from_vector_potential_polynomials(
     The reference-orbit gate is enforced at every evaluated stage.  This
     mode requires ``parameter_jacobians=False``.
     """
+    curvature_sign = _check_curvature_sign(curvature_sign)
     lengths = _finite_array(segment_lengths, name="segment_lengths").reshape(-1)
     if lengths.size == 0 or np.any(lengths <= 0.0):
         raise ValueError("segment_lengths must be non-empty and positive")
@@ -2873,6 +2879,7 @@ def FourthOrderLieMapFromHCurlTransverse(
     The map generator uses ``A`` itself.  NGSolve ``curl(A)`` is not used here;
     it belongs only to the independent A/B Runge--Kutta verification route.
     """
+    curvature_sign = _check_curvature_sign(curvature_sign)
     if not isinstance(orbit, PlanarDesignOrbit):
         raise TypeError("orbit must be a PlanarDesignOrbit")
     _check_orbit_charge(orbit, curvature_sign)
@@ -3959,6 +3966,7 @@ def TrackHCurlVectorPotentialCanonicalArcLength(
 
     The caller owns the surrounding ``ngsolve.TaskManager``.
     """
+    curvature_sign = _check_curvature_sign(curvature_sign)
     if not isinstance(orbit, PlanarDesignOrbit):
         raise TypeError("orbit must be a PlanarDesignOrbit")
     _check_orbit_charge(orbit, curvature_sign)
@@ -4264,6 +4272,7 @@ def TrackFluxDensityCoefficientCartesianArcLength(
     generic coefficient route is retained for source-to-HDiv diagnostics.  The
     production B-map entry point is :func:`TrackHDivFluxDensityMapCartesianArcLength`.
     """
+    curvature_sign = _check_curvature_sign(curvature_sign)
     if not isinstance(orbit, PlanarDesignOrbit):
         raise TypeError("orbit must be a PlanarDesignOrbit")
     _check_orbit_charge(orbit, curvature_sign)
@@ -4803,6 +4812,7 @@ def TrackCanonicalHamiltonianArcLength(
     fixed-step classical fourth-order method.  Integration is restarted at
     every field/curvature segment boundary so no RK stage straddles a jump.
     """
+    curvature_sign = _check_curvature_sign(curvature_sign)
     if not isinstance(orbit, PlanarDesignOrbit):
         raise TypeError("orbit must be a PlanarDesignOrbit")
     _check_orbit_charge(orbit, curvature_sign)
@@ -5188,6 +5198,7 @@ def FourthOrderLieMapFromTrackedOrbit(
     loop; a symmetry-reduced cell needs its symmetry rotation applied before
     requesting periodic holonomy correction.
     """
+    curvature_sign = _check_curvature_sign(curvature_sign)
     if not isinstance(orbit, PlanarDesignOrbit):
         raise TypeError("orbit must be an RK-tracked PlanarDesignOrbit")
     _check_orbit_charge(orbit, curvature_sign)

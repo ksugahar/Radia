@@ -10,6 +10,7 @@ from collections.abc import Sequence
 
 import numpy as np
 
+from ._beam_charge import _check_curvature_sign
 from . import _radia_pybind as _native
 from .beam_from_field import (
     DesignOrbit, FieldLieMapResult, LieMapFromField, PeriodicDesignOrbit,
@@ -104,7 +105,7 @@ def CanonicalBodyHamiltonianJet(
     if values.shape not in ((7,), (9,)):
         raise ValueError("coefficients must have shape (7,) or (9,)")
     rigidity = float(magnetic_rigidity_t_m)
-    curvature = float(curvature_sign)
+    curvature = _check_curvature_sign(curvature_sign)
     beta = float(reference_beta)
     if not np.isfinite(rigidity) or rigidity == 0.0:
         raise ValueError("magnetic_rigidity_t_m must be finite and nonzero")
@@ -257,7 +258,7 @@ def PropagateGridFunctionLinearMap(
 
     rigidity = float(magnetic_rigidity_t_m)
     radius = float(sample_radius_m)
-    curvature = float(curvature_sign)
+    curvature = _check_curvature_sign(curvature_sign)
     step = float(maximum_step_m)
     if not np.isfinite(rigidity) or rigidity == 0.0:
         raise ValueError("magnetic_rigidity_t_m must be finite and nonzero")
@@ -325,6 +326,7 @@ def PropagateGridFunctionMultipoleMap(
     coefficients throughout its length. On a closed loop ``periodic_frame=True``
     distributes the Bishop holonomy along the orbit.
     """
+    curvature_sign = _check_curvature_sign(curvature_sign)
     lengths = _real_finite_array(lengths_m, "lengths_m")
     if lengths.ndim != 1 or lengths.size == 0:
         raise ValueError("lengths_m must have shape (n_segment,)")
