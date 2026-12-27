@@ -1,8 +1,18 @@
 """Build exact-Hamiltonian maps from a solved magnet field."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import factorial
 
 import numpy as np
+
+
+@dataclass(frozen=True)
+class FieldLieMapStepDifference:
+    """Refined minus nominal map and Cartesian exit state."""
+
+    matrix: np.ndarray
+    nonlinear_coefficients: np.ndarray
+    exit_position: np.ndarray
+    exit_tangent: np.ndarray
 
 
 @dataclass(frozen=True)
@@ -15,6 +25,7 @@ class FieldLieMapResult:
     field_taylor: np.ndarray
     residual: np.ndarray
     uncertainty: tuple
+    step_difference: FieldLieMapStepDifference | None = None
 
 
 def _field(obj):
@@ -23,13 +34,13 @@ def _field(obj):
     return lambda points: radia.Field(obj, "b", points)
 
 
-def _track_curve(obj, position, tangent, rigidity, stations):
+def _track_curve(obj, position, tangent, rigidity, length, max_step):
     from .ffag_topopt import _integrate_cartesian_orbit
 
     state = np.r_[position, tangent / np.linalg.norm(tangent)]
     result = _integrate_cartesian_orbit(
-        _field(obj), state, stations[-1], rigidity, dense_output=True,
-        max_step=float(np.max(np.diff(stations))), rtol=1e-11, atol=1e-13)
+        _field(obj), state, length, rigidity, dense_output=True,
+        max_step=max_step, rtol=1e-11, atol=1e-13)
     if not result.success:
         raise RuntimeError(f"design orbit tracking failed: {result.message}")
     return result.sol
@@ -125,7 +136,7 @@ def DesignOrbit(obj, position, tangent, magnetic_rigidity, length, steps,
     if position.shape != (3,) or tangent.shape != (3,) or not np.any(tangent):
         raise ValueError("position and nonzero tangent must be 3-vectors")
     stations = np.linspace(0, length, 2 * steps + 1)
-    curve = _track_curve(obj, position, tangent, rigidity, stations)
+    curve = _track_curve(obj, position, tangent, rigidity, length, length / (2 * steps))
     positions, tangents = np.split(curve(stations).T, 2, axis=1)
     return PlanarDesignOrbit(
         positions, tangents, abs(rigidity), normal, stations,
@@ -164,7 +175,7 @@ def _check_break_fields(obj, positions, tangents, widths):
 def LieMapFromField(obj, orbit, order=6, radius=None, breaks=(), *,
                     magnetic_rigidity=None, normal=(0, 0, 1),
                     orbit_tolerance=1e-7, reference_beta=1.0,
-                    orbit_tolerance_per_m=1e-9):
+                    orbit_tolerance_per_m=1e-9, compare_steps=False):
     """Build a Lie map about a planar orbit in the air.
 
     For an array of points, supply signed magnetic rigidity. Distances along
@@ -175,9 +186,8 @@ def LieMapFromField(obj, orbit, order=6, radius=None, breaks=(), *,
     and share the magnetic Taylor data at their endpoints. For sampled
     sources, radius is the derivative sampling sphere radius in metres.
     """
-    import radia
     from .accelerator_magnet_topopt import PlanarDesignOrbit
-    from .beam import LieMap, _positive_integer, _real_finite_array
+    from .beam import _positive_integer, _real_finite_array
 
     order = _positive_integer(order, "order")
     if order > 6:
@@ -193,10 +203,11 @@ def LieMapFromField(obj, orbit, order=6, radius=None, breaks=(), *,
         rigidity = orbit.magnetic_rigidity * orbit.charge_sign
         supplied = (orbit.path_length_stations if orbit.path_length_stations is not None
                     else np.r_[0.0, np.cumsum(orbit.segment_lengths)])
-        curve = _track_curve(obj, orbit.positions[0], orbit.tangents[0],
-                             rigidity, supplied)
-        _check_orbit(orbit, supplied, curve(supplied), orbit_tolerance)
         length = float(supplied[-1])
+        tracking_step = float(np.max(np.diff(supplied)))
+        curve = _track_curve(obj, orbit.positions[0], orbit.tangents[0],
+                             rigidity, length, tracking_step)
+        _check_orbit(orbit, supplied, curve(supplied), orbit_tolerance)
         normal = orbit.bend_axis
         count = len(supplied)
     else:
@@ -212,6 +223,7 @@ def LieMapFromField(obj, orbit, order=6, radius=None, breaks=(), *,
         normal = normal / np.linalg.norm(normal)
         length, curve = _fit_points(obj, points, normal, rigidity, orbit_tolerance)
         count = len(points)
+        tracking_step = float(np.min(np.linalg.norm(np.diff(points, axis=0), axis=1)))
 
     interior = _real_finite_array(breaks, "breaks")
     if interior.ndim != 1:
@@ -221,6 +233,31 @@ def LieMapFromField(obj, orbit, order=6, radius=None, breaks=(), *,
     if np.any(widths <= 0):
         raise ValueError("breaks must be strictly increasing inside the path")
     steps = np.maximum(1, np.rint(widths / length * (count - 1) / 2)).astype(int)
+    settings = (obj, edges, widths, normal, rigidity, order, radius,
+                reference_beta, orbit_tolerance_per_m)
+    result, tracked = _build_map(*settings, steps, curve)
+    if not compare_steps:
+        return result
+
+    refined_curve = _track_curve(
+        obj, tracked.positions[0], tracked.tangents[0], rigidity,
+        length, tracking_step / 2)
+    refined, refined_orbit = _build_map(*settings, 2 * steps, refined_curve)
+    nonlinear = result.map.exponents.sum(axis=1) >= 2
+    difference = FieldLieMapStepDifference(
+        refined.map.matrix - result.map.matrix,
+        (refined.map.coefficients - result.map.coefficients)[:, nonlinear],
+        refined_orbit.positions[-1] - tracked.positions[-1],
+        refined_orbit.tangents[-1] - tracked.tangents[-1])
+    return replace(result, step_difference=difference)
+
+
+def _build_map(obj, edges, widths, normal, rigidity, order, radius,
+               reference_beta, orbit_tolerance_per_m, steps, curve):
+    import radia
+    from .accelerator_magnet_topopt import PlanarDesignOrbit
+    from .beam import LieMap
+
     ends = np.r_[0, np.cumsum(2 * steps)]
     stations = np.concatenate([
         np.linspace(start, stop, 2 * count, endpoint=False)
@@ -231,7 +268,7 @@ def LieMapFromField(obj, orbit, order=6, radius=None, breaks=(), *,
         positions, tangents, abs(rigidity), normal, stations,
         charge_sign=float(np.sign(rigidity)))
     tangent = tracked.tangents
-    if len(interior):
+    if len(edges) > 2:
         indices = ends[1:-1]
         _check_break_fields(obj, tracked.positions[indices], tangent[indices], widths)
     horizontal = np.cross(tracked.bend_axis, tangent)
@@ -253,5 +290,5 @@ def LieMapFromField(obj, orbit, order=6, radius=None, breaks=(), *,
         segment = LieMap(taylor[left:right + 1], width, rigidity, order,
                          reference_beta, orbit_tolerance_per_m)
         result = segment if result is None else segment @ result
-    return FieldLieMapResult(result, length, stations, taylor,
-                             diagnostics["residual"], tuple(diagnostics["uncertainty"]))
+    return (FieldLieMapResult(result, float(edges[-1]), stations, taylor,
+                             diagnostics["residual"], tuple(diagnostics["uncertainty"])), tracked)

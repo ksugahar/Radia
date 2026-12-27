@@ -167,3 +167,23 @@ def test_periodic_recovery_rejects_nonunit_charge():
             field, magnetic_rigidity=2., cell_angle_rad=np.pi / 4,
             initial_radius_m=1., curvature_sign=-2., n_segments=16,
             compute_transfer=False)
+
+def test_step_comparison_detects_aliased_gradient():
+    k = 2 * np.pi
+
+    def field(point):
+        s, x, y = point
+        return (np.cos(k*s)*np.sinh(k*x)*y,
+                np.sin(k*s)*np.cosh(k*x)*y,
+                np.sin(k*s)*np.sinh(k*x)/k)
+
+    obj = radia.BackgroundField(field)
+    orbit = beam.DesignOrbit(obj, [0, 0, 0], [1, 0, 0], 1., 1., 1)
+    result = beam.LieMapFromField(obj, orbit, order=2, radius=.005,
+                                  compare_steps=True)
+    assert result.map.matrix[0, 0] == pytest.approx(1.)
+    comparison = result.step_difference
+    assert abs(comparison.matrix[0, 0]) > .01
+    assert comparison.nonlinear_coefficients.shape[0] == 5
+    np.testing.assert_allclose(comparison.exit_position, 0., atol=1e-12)
+    np.testing.assert_allclose(comparison.exit_tangent, 0., atol=1e-12)
