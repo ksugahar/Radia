@@ -633,6 +633,6 @@ def test_worktree_eol_repair_refuses_to_discard_an_edit(tmp_path):
 def test_hdiv_pair_precision_policy_is_identical_in_both_root_files():
     for name in ("AGENTS.md", "CLAUDE.md"):
         policy = (ROOT / name).read_text(encoding="utf-8")
-        assert 'FP64 default; `Precision="fp32"` opts the whole matrix into FP32' in policy
+        assert 'FP32 with FP64 sums by default from 6.0.0, `Precision="fp64"` selectable' in policy
         assert "sums and inner products stay FP64" in policy
         assert "linear M <= 1e-4, nonlinear M <= 1e-3, B <= 1e-5 relative" in policy
