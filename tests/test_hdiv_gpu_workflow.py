@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import sys
 import threading
+import types
 
 import numpy as np
 import pytest
@@ -22,6 +23,15 @@ def load(relative):
 
 
 API = "packages/radia-gpu/src/radia_gpu/hdiv_gpu.py"
+
+
+@pytest.fixture(autouse=True)
+def image_rules(monkeypatch):
+    """Serve the image rules from their source file: these checks run without NGSolve."""
+    package, vim = types.ModuleType("radia"), types.ModuleType("radia.vim")
+    package.vim, vim._image = vim, load("src/radia/vim/_image.py")
+    for module, name in ((package, "radia"), (vim, "radia.vim"), (vim._image, "radia.vim._image")):
+        monkeypatch.setitem(sys.modules, name, module)
 
 
 def test_explicit_backend_before_native_import():
