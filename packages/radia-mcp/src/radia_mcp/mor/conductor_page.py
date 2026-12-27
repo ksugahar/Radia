@@ -116,5 +116,47 @@ Surface enrichment can use fewer unknowns and is optional. These
 results give no speed recommendation. These tests did not include coupling to iron. See
 `saturating_iron_pod` for coupled eddy currents and saturating iron.
 
-The executable NumPy and SciPy example is in `radia_mcp.mor.conductor_ring`.
+### Bulk Krylov and surface-envelope snapshots over a wide band
+
+This variant solves the linear diffusion problem (K + sM)x = b with a unit
+field on the conductor surface. K is the gradient matrix, M the mass matrix
+times mu sigma, and the field is 1 - s mu sigma x. The bulk columns B come
+from repeated application of K^-1 M to K^-1 b, orthogonalized twice in the K
+inner product. They keep the leading moments at zero frequency.
+The surface column follows from s itself. For a slab of width L it is
+cosh(k(x-L/2))/cosh(kL/2) - 1 with k = sqrt(s mu sigma), and a box uses the
+product over its directions. With A = K + sM, replace the surface columns W by
+W - B(B^T A B)^-1 B^T A W before the small solve.
+
+Largest admittance error (%) for skin ratios from 0.03 to 300, by number of
+columns. Greedy adds real snapshots, each at the frequency of the largest
+residual, to a few bulk columns. Its last column gives the number of columns
+for an error below 1%.
+
+| Shape | Bulk only, 4 | Bulk + 1 surface | 3 bulk + 1 surface | Greedy, 4 | Greedy, columns for 1% |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Cylinder | 781 | 0.060 | 0.003 | 77.0 | 11 |
+| Sphere | 705 | 0.137 | 0.011 | 65.4 | 11 |
+| Square | 927 | 0.301 | 0.086 | 83.1 | 11 |
+| Cube | 909 | 0.531 | 0.139 | 76.0 | 11 |
+| L-shape | 1073 | 7.19 | 3.49 | 66.2 | not reached |
+
+- A small admittance error can hide a local field error. On a
+  0.8 x 0.5 rectangle, three columns gave 0.86% in admittance and 11.5% in
+  the field within two skin depths of a corner. More bulk columns did not
+  reduce the corner error.
+- The surface column depends on s. This gives a harmonic sweep, not a fixed
+  passive model for time integration. A fixed real basis with 12 poles for the
+  cube was passive and differed by 10.9% in the sweep. A rational fit with 18
+  poles matched the sweep within 0.01% and had an unstable pole.
+- For a fixed basis, choose snapshots by the largest residual. On a slab and a
+  cylinder with moderate bands, residual greedy reached 1e-6 with 6 and 9
+  snapshots. Sampling evenly in log frequency took 9 for the slab and missed
+  the target with 10 for the cylinder. Gaussian-process acquisition took 8 or
+  9 for the slab and also missed it for the cylinder.
+
+Records, reports and scripts:
+https://github.com/ksugahar/Radia/tree/main/packages/radia-mcp/validation/energy_pod_linear
+
+The executable NumPy and SciPy example for the ring is in `radia_mcp.mor.conductor_ring`.
 """

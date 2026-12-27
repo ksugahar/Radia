@@ -15,6 +15,8 @@ crystallized as its own package.
 - Add `precision` to `hdiv_nonlinear_gpu_run`: `"fp32"` (default, as in Radia
   6.0.0) or `"fp64"`. The record keeps it, the precision of pair products and
   matrix, and the assembly pair counts.
+- Describe bulk Krylov and surface-envelope snapshots for conductors over a
+  wide band, and add their records under `validation/energy_pod_linear`.
 - Define magnetic and circuit backward Euler steps, per-branch circuit source
   evaluation, and a start-torque motor motion step with mean-speed angle.
 - Add optional odd-reflection start slopes for Akima B-H curves.

@@ -73,6 +73,8 @@ under these conditions:
 Check separately that the weighted reduced operators remain definite, since
 many zero weights can make them singular. Dissipation of the right sign does
 not by itself prove passivity at the ports or a solvable reduced problem.
+See Farhat, Chapman and Avery, Int. J. Numer. Meth. Eng. 102 (2015),
+1077-1110, https://doi.org/10.1002/nme.4820.
 
 ### Where this reduction applies
 
