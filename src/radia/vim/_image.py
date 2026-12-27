@@ -94,26 +94,31 @@ def _bernstein_rule(degree, triangle, cells):
     return points, np.linalg.inv(np.asarray(basis, dtype=float)), len(parts)
 
 
-def boundary_points(mesh, cells=4):
-    """Points whose convex hull holds the boundary: the vertices, and Bernstein points of curved or deformed faces."""
+def boundary_faces(mesh):
+    """The boundary as functions of the subdivision, and their face counts.
+
+    Each returns two arrays (face, point, xyz): points of the faces, and points whose convex hull holds each face.
+    """
     import ngsolve as ng
     import numpy as np
-    points = [np.asarray([vertex.point for vertex in mesh.vertices], dtype=float)]
     deformation = mesh.deformation
     degree = max(mesh.GetCurveOrder(), 0 if deformation is None else deformation.space.globalorder)
-    if degree > 1 or deformation is not None:
-        position, rules = ng.CoefficientFunction((ng.x, ng.y, ng.z)), {}
-        if deformation is not None:
-            points = []   # the undeformed vertices are not on the body
-        for face in mesh.Elements(ng.BND):
-            if face.type not in rules:
-                grid, inverse, parts = _bernstein_rule(max(degree, 1), face.type == ng.ET.TRIG, cells)
-                rules[face.type] = ng.IntegrationRule(grid, [1.0]*len(grid)), inverse, parts
-            rule, inverse, parts = rules[face.type]
-            values = np.asarray(position(mesh.GetTrafo(face)(rule)), dtype=float)
-            values = values.T if values.shape == (3, len(rule)) else values
-            points.append((inverse @ values.reshape(parts, -1, 3)).reshape(-1, 3))
-    return np.concatenate(points)
+    if degree <= 1 and deformation is None:
+        points = np.asarray([vertex.point for vertex in mesh.vertices], dtype=float)
+        return [lambda cells, keep: (points[keep, None],)*2], [len(points)]
+    position, groups = ng.CoefficientFunction((ng.x, ng.y, ng.z)), {}
+    for face in mesh.Elements(ng.BND):
+        groups.setdefault(face.type == ng.ET.TRIG, []).append(mesh.GetTrafo(face))
+
+    def bounds(triangle, faces):
+        def hull(cells, keep):
+            grid, inverse, parts = _bernstein_rule(max(degree, 1), triangle, cells)
+            rule = ng.IntegrationRule(grid, [1.0]*len(grid))
+            values = [np.asarray(position(faces[k](rule)), dtype=float) for k in keep]
+            values = np.stack([v.T if v.shape == (3, len(rule)) else v for v in values])
+            return values, (inverse @ values.reshape(len(keep), parts, -1, 3)).reshape(len(keep), -1, 3)
+        return hull
+    return [bounds(*group) for group in groups.items()], [len(faces) for faces in groups.values()]
 
 
 def check_half_sector(mesh, planes, n_fold):
@@ -122,17 +127,30 @@ def check_half_sector(mesh, planes, n_fold):
     The rotations repeat the mirror plane every pi/N. The normal trace is removed on the coordinate
     plane only, so iron must end before the next one.
     """
+    import numpy as np
     axes = [axis for axis, _ in planes if axis != 2]
     if not axes:
         return
+    # Without the axis, a sector within pi/N of the plane is the wedge |normal| < slope*side on one side.
     slope = math.tan(math.pi/n_fold)*(1 - 1e-9)
+    hulls, counts = boundary_faces(mesh)
+    keep = [np.arange(count) for count in counts]
+    sides = np.concatenate([hull(1, faces)[0][..., 1 - axes[0]].ravel() for hull, faces in zip(hulls, keep)])
+    sign = 1.0 if sides[np.argmax(abs(sides))] > 0 else -1.0
 
-    def reaches(points):
-        normal, side, rounding = abs(points[:, axes[0]]), points[:, 1 - axes[0]], 1e-12*abs(points).max()
-        return side.min() < -rounding and side.max() > rounding or (normal >= slope*abs(side)).any()
+    def inside(points):
+        side = sign*points[..., 1 - axes[0]]
+        return ((side > 0) & ((n_fold == 2) | (abs(points[..., axes[0]]) < slope*side))).all(axis=1)
 
-    # The bound lies a little outside a curved face; a finer subdivision settles a close case.
-    if reaches(boundary_points(mesh)) and reaches(boundary_points(mesh, 16)):
+    # The hull lies a little outside a curved face: subdivide the faces that it leaves open.
+    crossing = False
+    for cells in (1, 4, 16, 64):
+        for k, hull in enumerate(hulls):
+            if keep[k].size and not crossing:
+                on_face, around = hull(cells, keep[k])
+                crossing = not inside(on_face).all()
+                keep[k] = keep[k][~inside(around)]
+    if crossing or any(faces.size for faces in keep):
         raise ValueError("image_cyclic=%d with a '+%s' mirror needs iron within %g degrees of the plane %s=0, on one side of "
-                         "the axis: the next mirror plane of the ring is there"
+                         "the axis: the next mirror plane of the ring is there, or too close to a curved face to tell"
                          % (n_fold, "xyz"[axes[0]], 180.0/n_fold, "xyz"[axes[0]]))

@@ -172,15 +172,15 @@ def test_a_deformed_face_that_reaches_the_next_mirror_plane_raises(tmp_path):
 
 
 @pytest.mark.parametrize("axis", [0, 1])
-@pytest.mark.parametrize("top, inside", [(0.201, False), (0.199, True)])
-def test_a_face_that_crosses_the_next_mirror_plane_between_sampled_points_raises(axis, top, inside):
+@pytest.mark.parametrize("top, inside, peak", [(0.201, False, 0.4375), (0.199, True, 0.4375), (0.2, False, 0.46875), (0.1999, True, 0.46875)])
+def test_a_face_that_crosses_the_next_mirror_plane_between_sampled_points_raises(axis, top, inside, peak):
     """Guards: the check bounds the whole curved face. The highest point of this one lies between the points of a regular grid.
     Assumes: a hex [1, 2] x [0, 0.8] x [0, 1] with four poles, whose side rises to 0.8 + top - 1 over the 45 degree plane."""
     from ngsolve.meshes import MakeStructured3DMesh
     swap = (lambda x, y, z: (0.8*(1 - y), 1 + x, z)) if axis == 0 else (lambda x, y, z: (1 + x, 0.8*y, z))
     mesh = MakeStructured3DMesh(hexes=True, nx=1, ny=1, nz=1, mapping=swap)
     shape = ng.GridFunction(ng.VectorH1(mesh, order=2))
-    rise = (ng.x, ng.y)[axis]/0.8*(top - 0.5*(ng.z - 0.4375)**2)
+    rise = (ng.x, ng.y)[axis]/0.8*(top - 0.5*(ng.z - peak)**2)
     shape.Set(ng.CoefficientFunction((rise, 0, 0) if axis == 0 else (0, rise, 0)), definedon=mesh.Materials(".*"))
     mesh.SetDeformation(shape)
     planes = [(axis, 1)]
@@ -189,6 +189,20 @@ def test_a_face_that_crosses_the_next_mirror_plane_between_sampled_points_raises
     else:
         with pytest.raises(ValueError, match="next mirror plane"):
             _image.check_half_sector(mesh, planes, 4)
+
+
+@pytest.mark.parametrize("axis", [0, 1])
+@pytest.mark.parametrize("n_fold, start, height", [(2, -5e-13, 0.0), (4, -1.0, 0.0), (4, -1.0, 2e12)])
+def test_a_body_on_both_sides_of_the_axis_raises(axis, n_fold, start, height):
+    """Guards: every point is held to the wedge on one side, whatever the size of z."""
+    from ngsolve.meshes import MakeStructured3DMesh
+    def body(low):
+        along = lambda x: low + (1 - low if low < -0.5 else 1)*x
+        return MakeStructured3DMesh(hexes=True, nx=1, ny=1, nz=1, mapping=lambda x, y, z: (
+            (0.5*(1 - y), along(x), z + height) if axis == 0 else (along(x), 0.5*y, z + height)))
+    _image.check_half_sector(body(0.6 if n_fold == 4 else 1e-5), [(axis, 1)], n_fold)
+    with pytest.raises(ValueError, match="next mirror plane"):
+        _image.check_half_sector(body(start), [(axis, 1)], n_fold)
 
 
 @pytest.mark.parametrize("arguments", [dict(image_cyclic=4.9), dict(image_cyclic=True), dict(image_cyclic_alternating=True),

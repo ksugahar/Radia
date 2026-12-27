@@ -81,7 +81,7 @@ These results can be wrong, and those versions gave no error or warning. Recalcu
 - Add the field gradient inside the iron for HEX, prism and mixed meshes. It raises on the surface of the iron and on a face where the charge density jumps by more than the tolerance of 1e-7.
 - Targets nearer to a charged face than about 1e-12 of the size of the element, or about 2e-15 of their distance from the origin, raise. The limit was about 1e-9.
 - Add `FieldGradient` to the prepared GPU solves, for HEX and mixed meshes in FP64.
-- `image_cyclic` also combines with a `+x` or `+y` mirror that halves the sector, alone or with `-z`, on the CPU and the GPU. A quarter of one magnet then represents a ring of separate magnets. Iron that reaches the next mirror plane of the ring raises.
+- `image_cyclic` also combines with a `+x` or `+y` mirror that halves the sector, alone or with `-z`, on the CPU and the GPU. A quarter of one magnet then represents a ring of separate magnets. Iron that reaches the next mirror plane of the ring raises, and so does a curved face too close to that plane to tell.
 - Add `FieldSource` to the prepared GPU solves. It turns a solved state into a source for the CPU field functions, such as `radia.FieldDerivatives` and beam tracking.
 - Order 1 HEX meshes take `Precision="fp32"` on the GPU. Flat elements, gaps beyond a length ratio of 5 and contacts over a part of a face raise: use FP64 or order 2 there.
 - Build the matrix of order 1 HEX meshes with flat elements about 1.5 to 2.5 times faster on the CPU, with the same rule and the same values to rounding.

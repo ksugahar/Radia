@@ -26,8 +26,10 @@ The mixed and FP32 field qualification bound is 1e-5 times the sum of the CPU
 source field norms at each point. The relative error can be larger near a
 field null.
 
-Resident HDiv solves support lattice FFT with opt-in FP32 charge actions and
-experimental FP32 touching and near tetrahedral pair products with FP64
+Resident HDiv solves use `Precision="fp32"` by default: the lattice FFT charge
+action, the pair products and the matrix of HEX meshes, and the touching and
+near tetrahedral pair products of meshes with tetrahedra, whose matrix stays
+FP64. `Precision="fp64"` selects FP64 throughout. Sums always have FP64
 accumulation. The pair-product qualification limits against CPU FP64 are 1e-4
 relative for linear magnetization, 1e-3 for nonlinear magnetization and 1e-5
 for B on the adopted cases.
