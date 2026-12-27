@@ -138,7 +138,7 @@ class NativePCG {
 public:
   NativePCG(shared_ptr<BaseMatrix> mat, shared_ptr<BaseMatrix> pre, shared_ptr<BitArray> freedofs)
       : mat_(mat), pre_(pre), free_(freedofs), r_(mat ? mat->CreateColVector() : throw py::type_error("mat must be an NGSolve BaseMatrix")), z_(mat->CreateColVector()),
-        p_(mat->CreateColVector()), q_(mat->CreateColVector())
+        p_(mat->CreateColVector()), q_(mat->CreateColVector()), b_(mat->CreateColVector())
   {
     if (!pre_) throw py::type_error("pre must be an NGSolve BaseMatrix");
     n_ = mat_->Height();
@@ -150,11 +150,13 @@ public:
   py::tuple Solve(const BaseVector& b, BaseVector& x, double tolerance, int maxiter) {
     if (!(tolerance > 0.0 && tolerance < 1.0) || maxiter < 1)
       throw py::value_error("NativePCG.Solve: tolerance in (0, 1) and maxiter >= 1 required");
-    auto fb = b.FVDouble(), fx = x.FVDouble();
+    if (b.Size() != n_ || x.Size() != n_) throw py::value_error("NativePCG.Solve: vector size mismatch");
+    auto fb = b_.FV<double>(), fx = x.FVDouble();
+    const double unscale = CopyScaledRhs(b.FVDouble().Data(), fb.Data(), n_, free_.get(), "NativePCG");
     auto r = r_.FV<double>(), z = z_.FV<double>(), p = p_.FV<double>(), q = q_.FV<double>();
     const bool masked = bool(free_);
     auto is_free = [&](size_t i) { return !masked || free_->Test(i); };
-    ParallelFor(n_, [&](size_t i) { fx[i] = 0.0; r[i] = is_free(i) ? fb[i] : 0.0; });
+    ParallelFor(n_, [&](size_t i) { fx[i] = 0.0; r[i] = fb[i]; });
     const double bnorm = std::sqrt(Dot(r, r));
     if (bnorm == 0.0) return py::make_tuple(0, 0.0, true);
     pre_->Mult(r_, z_);
@@ -177,7 +179,7 @@ public:
         mat_->Mult(x, q_);
         ParallelFor(n_, [&](size_t i) { r[i] = is_free(i) ? fb[i] - q[i] : 0.0; });
         true_relative = std::sqrt(Dot(r, r)) / bnorm;
-        if (true_relative <= tolerance) return py::make_tuple(it, true_relative, true);
+        if (true_relative <= tolerance) { x *= unscale; return py::make_tuple(it, true_relative, true); }
       }
       pre_->Mult(r_, z_);
       const double rz_new = Dot(r, z);
@@ -189,6 +191,7 @@ public:
     }
     mat_->Mult(x, q_);
     ParallelFor(n_, [&](size_t i) { r[i] = is_free(i) ? fb[i] - q[i] : 0.0; });
+    x *= unscale;
     return py::make_tuple(maxiter, std::sqrt(Dot(r, r)) / bnorm, false);
   }
 
@@ -209,7 +212,7 @@ private:
   shared_ptr<BaseMatrix> mat_, pre_;
   shared_ptr<BitArray> free_;
   size_t n_ = 0;
-  AutoVector r_, z_, p_, q_;
+  AutoVector r_, z_, p_, q_, b_;
 };
 
 /// A-phi DC current of a closed conductor with one thick cut (see
@@ -873,7 +876,8 @@ method : str
   COCR: Conjugate Orthogonal Conjugate Residual for complex-symmetric A^T=A.
   For non-symmetric systems, use GMRESSolver instead.
 freedofs : BitArray, optional
-  Free DOFs.
+  Free DOFs. Solve keeps the constrained entries of sol as given values and
+  moves their columns to the right-hand side.
 tol : float
   Verify ||b - A x|| / ||b|| on the original system before reporting convergence (default tol 1e-8).
   With diagonal_scaling the test uses the scaled system.
@@ -1539,11 +1543,10 @@ mixed_precision : bool
     py::arg("line_max_length") = 256,
     py::arg("line_min_length") = 16,
     R"raw_string(
-Complex AMS preconditioner with TaskManager Re/Im parallelism.
+Complex AMS preconditioner for eddy current problems (A = K + jw*sigma*M).
 
-For complex eddy current problems (A = K + jw*sigma*M). Creates TWO
-independent AMSPreconditioner solver instances and applies them to the real
-and imaginary parts in parallel via NGSolve TaskManager.
+One real hierarchy of a_real_mat serves the real and imaginary parts, which
+are processed together in each sweep, parallel under NGSolve's TaskManager.
 
 No external dependency (pure C++ header-only).
 Use with COCRSolver (complex symmetric) or GMRESSolver (general).
@@ -1565,7 +1568,8 @@ freedofs : BitArray, optional
 coord_x, coord_y, coord_z : list of float
   Vertex coordinates (length = number of H1 DOFs).
 ndof_complex : int
-  Number of complex DOFs (= fes.ndof for complex HCurl space).
+  Number of complex DOFs; 0 takes the height of a_real_mat, any other value
+  must equal it (default 0).
 cycle_type : int
   AMS cycle type (1=01210, 7=0201020, default=1).
 print_level : int
@@ -1711,7 +1715,6 @@ inline void ExportCOCRSolver(py::module_& m) {
 COCR (Conjugate Orthogonal Conjugate Residual) solver for complex-symmetric systems.
 
 For A^T = A (NOT Hermitian). Uses unconjugated inner products (x^T y).
-Minimizes ||A r~||_2 for smoother convergence than COCG/CG.
 
 When to use COCRSolver vs AMSSolver(method="COCR"):
   - COCRSolver(mat, pre): accepts any external BaseMatrix preconditioner
@@ -1723,8 +1726,10 @@ Usage (same as NGSolve CGSolver):
   inv = COCRSolver(mat, pre, maxiter=500, tol=1e-8)
   gfu.vec.data = inv * rhs.vec
 
-Raises when the tolerance is not reached within maxiter or the recurrence
-breaks down. The result does not depend on the scale of the right-hand side.
+Returns only when ||rhs - A x|| / ||rhs||, computed with mat on the free
+unknowns, meets tol. Raises when that is not reached within maxiter, the
+recurrence breaks down or rounding keeps the residual above tol; the output
+vector then holds the last iterate. The result does not depend on the scale of the right-hand side.
 Pass freedofs for a space with constrained DOFs: the residual on constrained
 rows cannot be reduced.
 
@@ -1791,10 +1796,13 @@ inline void ExportGMRESSolver(py::module_& m) {
     py::arg("restart") = 0,
     py::arg("printrates") = false,
     R"raw_string(
-Left-preconditioned GMRES solver for non-symmetric linear systems.
+Right-preconditioned GMRES solver for non-symmetric linear systems.
 
 1 SpMV + 1 preconditioner application per iteration.
-Optimal for AMS preconditioned eddy current problems.
+Returns only when ||rhs - A x|| / ||rhs||, computed with mat on the free
+unknowns, meets tol. Raises when that is not reached within maxiter or
+rounding keeps the residual above tol; the output vector then holds the last
+iterate.
 
 Parameters:
 

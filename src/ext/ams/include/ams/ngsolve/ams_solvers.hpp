@@ -12,11 +12,59 @@
 #ifndef NGSOLVE_RADIA_AMS_SOLVERS_HPP
 #define NGSOLVE_RADIA_AMS_SOLVERS_HPP
 
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include "ams_precond.hpp"  // for GetVectorData, BuildSparseMatrixView
 
 namespace ngla {
+
+/// Exponent test on the bits: /fp:fast may remove std::isfinite.
+inline bool FiniteValue(double value) {
+    std::uint64_t bits;
+    std::memcpy(&bits, &value, sizeof bits);
+    return (bits & 0x7ff0000000000000ull) != 0x7ff0000000000000ull;
+}
+
+/// Free part of a right-hand side times a power of two, so that its largest
+/// component is near one and no square under- or overflows. The factor only
+/// moves exponents: iterates of a linear method are the same bits up to it.
+/// The caller multiplies the solution by the returned factor.
+template<typename SCAL>
+double CopyScaledRhs(const SCAL* rhs, SCAL* copy, size_t n, const BitArray* free, const char* name) {
+    const double infinity = std::numeric_limits<double>::infinity();
+    const double largest = ParallelReduce(n, [&](size_t i) {
+        if (free && !free->Test(i)) return 0.0;
+        double size;
+        if constexpr (std::is_same_v<SCAL, double>) size = std::abs(rhs[i]);
+        else {
+            if (!FiniteValue(rhs[i].real()) || !FiniteValue(rhs[i].imag())) return infinity;
+            size = std::max(std::abs(rhs[i].real()), std::abs(rhs[i].imag()));
+        }
+        return FiniteValue(size) ? size : infinity;
+    }, [](double a, double b) { return a > b ? a : b; }, 0.0);
+    if (!FiniteValue(largest))
+        throw Exception(std::string(name) + ": the right-hand side is not finite");
+    const int exponent = largest > 0.0 ? std::clamp(std::ilogb(largest), -1000, 1000) : 0;
+    const double factor = std::ldexp(1.0, -exponent);
+    ParallelFor(n, [&](size_t i) { copy[i] = free && !free->Test(i) ? SCAL(0) : factor * rhs[i]; });
+    return std::ldexp(1.0, exponent);
+}
+
+/// Sizes of one Krylov solve, checked when it starts: a preconditioner may
+/// get its matrix only when the form is assembled.
+inline void CheckKrylovSizes(const char* name, const BaseMatrix& mat, const BaseMatrix* pre,
+                             const BitArray* free, const BaseVector& rhs, const BaseVector& sol) {
+    const size_t n = mat.Height();
+    if (mat.Width() != n || (pre && (pre->Height() != n || pre->Width() != n)))
+        throw Exception(std::string(name) + ": square matrix and preconditioner of one size required");
+    if (rhs.Size() != n || sol.Size() != n)
+        throw Exception(std::string(name) + ": vector size does not match the matrix");
+    if (free && free->Size() != n)
+        throw Exception(std::string(name) + ": freedofs size does not match the matrix");
+}
 
 // ============================================================================
 // Solver Result (alias for ams::SolverResult)
@@ -55,6 +103,8 @@ public:
                 "AMSSolver: symmetric-storage matrices are not supported; "
                 "assemble with symmetric=False");
         }
+        if (height_ != width_)
+            throw std::invalid_argument("AMSSolver: square matrix required");
         if (freedofs_ && freedofs_->Size() != static_cast<size_t>(height_)) {
             throw std::invalid_argument("AMSSolver: freedofs size does not match the matrix");
         }
@@ -68,6 +118,13 @@ public:
 
     /// Solve Ax = b, x initialized to zero
     void Mult(const BaseVector& x, BaseVector& y) const override {
+        if (GetVectorData<SCAL>(x) == GetVectorData<SCAL>(y)) {
+            auto rhs = x.CreateVector();
+            *rhs = x;
+            y = 0.0;
+            Solve(*rhs, y);
+            return;
+        }
         y = 0.0;
         Solve(x, y);
     }
@@ -79,8 +136,12 @@ public:
         y += s * *temp;
     }
 
-    /// Solve Ax = b with initial guess, returns AMSSolverResult
+    /// Solve Ax = b on the free unknowns with initial guess sol. Constrained
+    /// entries of sol are kept as given values: their columns go to the
+    /// right-hand side, which is also the reference of the relative residual.
     AMSSolverResult Solve(const BaseVector& rhs, BaseVector& sol) const {
+        if (rhs.Size() != static_cast<size_t>(height_) || sol.Size() != static_cast<size_t>(height_))
+            throw std::invalid_argument("AMSSolver: vector size does not match the matrix");
         // Prepare matrix view (with FreeDofs handling)
         auto view = prepare_matrix();
 
@@ -99,7 +160,12 @@ public:
             x_mod.resize(height_);
             ams::parallel_for(height_, [&](ams::index_t i) {
                 if (freedofs_->Test(i)) {
-                    b_mod[i] = b[i];
+                    SCAL value = b[i];
+                    auto columns = mat_->GetRowIndices(i);
+                    auto values = mat_->GetRowValues(i);
+                    for (size_t k = 0; k < columns.Size(); ++k)
+                        if (!freedofs_->Test(columns[k])) value -= values[k] * x[columns[k]];
+                    b_mod[i] = value;
                     x_mod[i] = x[i];
                 } else {
                     b_mod[i] = SCAL(0);
@@ -108,6 +174,9 @@ public:
             });
             b_ptr = b_mod.data();
             x_ptr = x_mod.data();
+        } else if (b == x) {
+            b_mod.assign(b, b + height_);
+            b_ptr = b_mod.data();
         }
 
         // Configure solver
@@ -240,9 +309,9 @@ private:
 ///
 /// Use this when you have a custom preconditioner (any BaseMatrix).
 ///
-/// Note on convergence criterion: uses true residual norm ||r|| / ||rhs||.
-/// This differs from the raw COCRSolver<SCAL> which uses the same criterion
-/// but via the iterative_solver framework.
+/// Returns only when ||rhs - A x|| / ||rhs||, computed with the given matrix
+/// on the free unknowns, meets tol. When the recurrence residual meets it and
+/// the computed one does not, the recurrence restarts from the computed one.
 ///
 /// Usage: inv = COCRSolverNGS(mat, pre, maxiter, tol); gfu.vec = inv * rhs;
 template<typename SCAL>
@@ -263,9 +332,14 @@ public:
     /// COCR is optimal for complex symmetric systems (A^T = A).
     /// Uses unconjugated inner products throughout.
     void Mult(const BaseVector& rhs, BaseVector& sol) const override {
-        sol = 0.0;
+        CheckKrylovSizes("COCRSolver", *mat_, pre_.get(), freedofs_.get(), rhs, sol);
         size_t n = rhs.Size();
 
+        auto b = rhs.CreateVector();
+        iterations_ = 0;
+        const double unscale = CopyScaledRhs(GetVectorData<SCAL>(rhs), GetVectorData<SCAL>(*b), n,
+                                             freedofs_.get(), "COCRSolver");
+        sol = 0.0;
         auto r = rhs.CreateVector();
         auto rt = rhs.CreateVector();
         auto p = rhs.CreateVector();
@@ -282,22 +356,9 @@ public:
         SCAL* qt_d  = GetVectorData<SCAL>(*qt);
         SCAL* t_d   = GetVectorData<SCAL>(*t);
 
-        // r = rhs (projected to free DOFs)
-        *r = rhs;
-        project(r_d, n);
-
-        // Compute true RHS norm for relative residual
-        double rhs_norm = std::sqrt(std::abs(InnerProduct<SCAL>(*r, *r, true)));
-        iterations_ = 0;
-        if (!finite(rhs_norm))
-            throw Exception("COCRSolver: the right-hand side is not finite");
+        *r = *b;
+        const double rhs_norm = std::sqrt(std::abs(InnerProduct<SCAL>(*r, *r, true)));
         if (rhs_norm == 0.0) return;
-
-        // rt = M^{-1} * r
-        *rt = *pre_ * *r;
-
-        // p = rt
-        *p = *rt;
 
         // Only a plain scalar CSR matrix can use the fused row kernel.
         // Other operators retain their virtual Mult implementation.
@@ -335,9 +396,14 @@ public:
             }
         };
 
-        // q = A * p
-        // rho = rt^T * q (unconjugated: complex symmetric inner product)
-        SCAL rho = multiply_and_dot(*p, p_d, *q, q_d);
+        // rt = M^{-1} r, p = rt, q = A p,
+        // rho = rt^T q (unconjugated: complex symmetric inner product)
+        auto start_recurrence = [&] {
+            *rt = *pre_ * *r;
+            *p = *rt;
+            return multiply_and_dot(*p, p_d, *q, q_d);
+        };
+        SCAL rho = start_recurrence();
 
         if (printrates_)
             std::cout << "COCR iter 0: res = 1" << std::endl;
@@ -345,6 +411,7 @@ public:
         // Breakdown is tested without an absolute threshold: rho and mu scale
         // with the square of the right-hand side.
         double relative = 1.0;
+        double confirmed = std::numeric_limits<double>::infinity();
         const char* reason = "iteration limit reached";
         for (int j = 0; j < maxiter_; ++j) {
             // qt = M^{-1} * q  (preconditioner apply - dominant cost)
@@ -382,7 +449,18 @@ public:
             relative = res / rhs_norm;
             iterations_ = j + 1;
             if (!finite(relative)) { reason = "residual is not finite"; break; }
-            if (relative <= tol_) return;
+            if (relative <= tol_) {
+                mat_->Mult(sol, *t);
+                *r = *b - *t;
+                project(r_d, n);
+                relative = std::sqrt(std::abs(InnerProduct<SCAL>(*r, *r, true))) / rhs_norm;
+                if (finite(relative) && relative <= tol_) { sol *= unscale; return; }
+                if (!finite(relative)) { reason = "residual is not finite"; break; }
+                if (relative > 0.5 * confirmed) { reason = "limit of the accuracy reached"; break; }
+                confirmed = relative;
+                rho = start_recurrence();
+                continue;
+            }
 
             // t = A * rt; rho_new = rt^T * t (unconjugated).
             // beta depends on the completed reduction before updating p and q.
@@ -398,6 +476,7 @@ public:
                 q_d[i] = t_d[i]  + beta * q_d[i];
             });
         }
+        sol *= unscale;
         throw Exception(std::string("COCRSolver did not converge (") + reason + ") after "
                         + std::to_string(iterations_) + " iterations: relative residual "
                         + ToString(relative) + ", requested " + ToString(tol_)
@@ -420,12 +499,7 @@ private:
         return finite(size) && size > 0.0;
     }
 
-    /// Exponent test on the bits: /fp:fast may remove std::isfinite.
-    static bool finite(double value) {
-        std::uint64_t bits;
-        std::memcpy(&bits, &value, sizeof bits);
-        return (bits & 0x7ff0000000000000ull) != 0x7ff0000000000000ull;
-    }
+    static bool finite(double value) { return FiniteValue(value); }
 
     /// Zero constrained DOFs (parallel)
     void project(SCAL* data, size_t n) const {
@@ -453,7 +527,8 @@ private:
 ///
 /// For non-symmetric systems with AMS preconditioner.
 /// 1 SpMV + 1 preconditioner application per iteration.
-/// Monitors true residual ||b - Ax|| (not preconditioned residual).
+/// Returns only when ||rhs - A x|| / ||rhs||, computed with the given matrix
+/// on the free unknowns, meets tol; raises otherwise.
 ///
 /// Usage: inv = GMRESSolverNGS(mat, pre, freedofs, maxiter, tol); gfu.vec = inv * rhs;
 template<typename SCAL>
@@ -479,20 +554,24 @@ public:
           printrates_(printrates), iterations_(0) {}
 
     void Mult(const BaseVector& rhs, BaseVector& sol) const override {
-        sol = 0.0;
         static constexpr bool conjugate = !std::is_same_v<SCAL, double>;
+        CheckKrylovSizes("GMRESSolver", *mat_, pre_.get(), freedofs_.get(), rhs, sol);
 
+        auto b = rhs.CreateVector();
+        iterations_ = 0;
+        const double unscale = CopyScaledRhs(GetVectorData<SCAL>(rhs), GetVectorData<SCAL>(*b), rhs.Size(),
+                                             freedofs_.get(), "GMRESSolver");
+        sol = 0.0;
         auto w = rhs.CreateVector();
         auto r = rhs.CreateVector();
-
-        // Initial residual: r = rhs (since sol=0), projected
-        *r = rhs;
-        project(*r);
-
-        double rhs_norm = norm(*r, conjugate);
-        if (rhs_norm < 1e-30) { iterations_ = 0; return; }
+        *r = *b;
+        const double rhs_norm = norm(*r, conjugate);
+        if (rhs_norm == 0.0) return;
 
         double beta = rhs_norm;
+        double confirmed = std::numeric_limits<double>::infinity();
+        bool claimed = false;
+        const char* reason = "iteration limit reached";
 
         if (printrates_)
             std::cout << "GMRES iter 0: res = 1" << std::endl;
@@ -509,16 +588,21 @@ public:
         for (int i = 0; i < m; ++i)
             Z.push_back(std::move(rhs.CreateVector()));
 
-        for (int cycle = 0; total_iter < maxiter_; ++cycle) {
+        for (int cycle = 0; ; ++cycle) {
             if (cycle > 0) {
-                // Recompute true residual: r = rhs - A*sol
-                *r = rhs;
-                project(*r);
-                *r -= *mat_ * sol;
+                *r = *b - *mat_ * sol;
                 project(*r);
                 beta = norm(*r, conjugate);
-                if (beta / rhs_norm < tol_) break;
+                iterations_ = total_iter;
+                if (!FiniteValue(beta)) { reason = "residual is not finite"; break; }
+                if (beta / rhs_norm <= tol_) { sol *= unscale; return; }
+                if (claimed) {
+                    if (beta > 0.5 * confirmed) { reason = "limit of the accuracy reached"; break; }
+                    confirmed = beta;
+                }
             }
+            if (total_iter >= maxiter_) break;
+            claimed = false;
 
             *V[0] = (1.0 / beta) * *r;
 
@@ -596,11 +680,13 @@ public:
             for (int i = 0; i < dim; ++i)
                 sol += y[i] * *Z[i];
 
-            double res = std::abs(g[dim]) / rhs_norm;
-            if (res < tol_) break;
+            claimed = std::abs(g[dim]) / rhs_norm < tol_;
         }
-
-        iterations_ = total_iter;
+        sol *= unscale;
+        throw Exception(std::string("GMRESSolver did not converge (") + reason + ") after "
+                        + std::to_string(iterations_) + " iterations: relative residual "
+                        + ToString(beta / rhs_norm) + ", requested " + ToString(tol_)
+                        + (freedofs_ ? "" : "; pass freedofs when the space has constrained degrees of freedom"));
     }
 
     int VHeight() const override { return mat_->VHeight(); }

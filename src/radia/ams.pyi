@@ -200,7 +200,12 @@ def COCRSolver(
     """COCR (Conjugate Orthogonal Conjugate Residual) solver.
 
     For complex-symmetric systems (A^T = A, NOT Hermitian).
-    Uses unconjugated inner products. Minimizes ||A r~||_2.
+    Uses unconjugated inner products.
+
+    Returns only when ||rhs - A x|| / ||rhs||, computed with ``mat`` on the free
+    unknowns, meets ``tol``. Raises when that is not reached within ``maxiter``
+    or rounding keeps the residual above ``tol``; the output vector then holds
+    the last iterate.
 
     Auto-dispatches to real/complex based on ``mat.IsComplex()``.
 
@@ -248,7 +253,12 @@ def GMRESSolver(
     restart: int = 0,
     printrates: bool = False,
 ) -> GMRESSolverD | GMRESSolverC:
-    """Left-preconditioned GMRES solver for non-symmetric linear systems.
+    """Right-preconditioned GMRES solver for non-symmetric linear systems.
+
+    Returns only when ||rhs - A x|| / ||rhs||, computed with ``mat`` on the free
+    unknowns, meets ``tol``. Raises when that is not reached within ``maxiter``
+    or rounding keeps the residual above ``tol``; the output vector then holds
+    the last iterate.
 
     Optimal for AMS-preconditioned eddy current problems where COCR
     cannot be used (non-symmetric preconditioner).
@@ -533,7 +543,7 @@ def ComplexAMSPreconditioner(
         coord_x: Vertex x-coordinates.
         coord_y: Vertex y-coordinates.
         coord_z: Vertex z-coordinates.
-        ndof_complex: Complex DOF count (0 = auto-derive from matrix).
+        ndof_complex: Complex DOF count (0 = height of a_real_mat; any other value must equal it).
         cycle_type: AMS cycle type (default: 1).
         print_level: Verbosity (default: 0).
         correction_weight: Correction weight (default: 1.0).

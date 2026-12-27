@@ -2237,7 +2237,7 @@ def test_cg_contract_initial_guess_and_zero_rhs(poisson_2d):
     assert result.converged and result.iterations == 0 and result.best_iteration == 0
     zero = rhs.CreateVector()
     zero[:] = 0.0
-    sol.FV().NumPy()[:] = 3.0
+    sol.FV().NumPy()[:] = np.where(free, 3.0, 0.0)
     result = solver.Solve(zero, sol)
     assert result.converged and result.iterations == 0
     assert np.all(sol.FV().NumPy()[free] == 0.0)

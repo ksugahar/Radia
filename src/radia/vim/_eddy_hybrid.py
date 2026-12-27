@@ -6480,7 +6480,14 @@ def _solve_native_reduced_operator(
         correction_rhs = source
         for refinement_count in range(8):
             correction = native.CreateColVector()
-            correction.data = inverse * correction_rhs
+            try:
+                inverse.Mult(correction_rhs, correction)
+            except Exception as error:
+                # The last iterate is a valid correction: the residual of the
+                # sum is computed below and decides.
+                if not any(reason in str(error) for reason in
+                           ("(iteration limit reached)", "(limit of the accuracy reached)")):
+                    raise
             solution.data += correction
             solver_iterations = int(getattr(inverse, "iterations", -1))
             if solver_iterations >= 0:

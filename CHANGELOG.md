@@ -14,6 +14,10 @@ These results can be wrong, and those versions gave no error or warning. Recalcu
 - **Scalar potential of some sources** (confirmed in 5.8.1): racetrack coils, straight `CoilBuilder` segments, box currents and filament currents gave an incomplete or incorrect scalar potential. Cylindrical and other round magnets built from extruded polygons, and `BackgroundField`, gave zero. These requests now raise. Recompute the results from the magnetic field strength or the vector potential.
 - **Callable background fields** (confirmed in 5.8.1): a callback that raised or returned an array or the wrong number of values counted as zero applied field. Field evaluations and solves only printed a message to standard error. Check the callback return value and rerun affected fields and solves.
 
+- **`radia.ams.GMRESSolver`:** a solve that reached `maxiter` returned its last iterate without an error. The requested tolerance was not checked with the matrix. It now raises.
+- **`radia.ams.COCRSolver`:** the stop used the updated residual only. For nearly singular matrices the residual of the returned solution could be far above the tolerance. It is now computed with the matrix, and the solver raises when it misses the tolerance.
+- **`radia.ams.AMSSolver.Solve` with nonzero values in constrained entries of the solution vector:** the solution ignored these values but the vector kept them, so the two did not belong together. The values now enter the right-hand side.
+
 ### Results to check from 5.5.0 to 5.8.1
 
 - **Potentials of rectangular-section arc currents:** the vector potential in `radia.Field` and `radia.FieldCoefficient` and the scalar potential in `radia.Field` were inaccurate without an error or a warning. In the compared partial arcs the error was up to about 3 % for the vector potential and up to about 11 % for the scalar potential, and 0.34 % for the scalar potential near the tested full ring.

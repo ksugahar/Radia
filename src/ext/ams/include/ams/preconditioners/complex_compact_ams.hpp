@@ -52,6 +52,9 @@ public:
         int line_min_length = 16)
         : ndof_complex_(ndof_complex > 0 ? ndof_complex : CheckedAMSHeight(a_real_mat->Height()))
     {
+        if (size_t(ndof_complex_) != a_real_mat->Height())
+            throw std::invalid_argument("ComplexAMSPreconditioner: ndof_complex is " + std::to_string(ndof_complex_)
+                + " but the matrix has " + std::to_string(a_real_mat->Height()) + " rows");
         // The wirebasket flags select their existing lean or sparse policy.
 #ifdef RADIA_BLAS_MKL
         const int paired_dense_coarse_maximum = lean_coarse.has_value() ? 0 : 384;

@@ -19,7 +19,7 @@ from radia.ams import (
     AMSSolver,      # Unified iterative solver (CG/COCR)
     AMSSolverResult,      # Solve result
     COCRSolver,            # COCR (complex symmetric systems, native C++)
-    GMRESSolver,           # GMRES (non-symmetric systems, left-preconditioned)
+    GMRESSolver,           # GMRES (non-symmetric systems, right-preconditioned)
 )
 ```
 
@@ -40,7 +40,8 @@ solution.data = solver * rhs
 `method` は必須です。対称正定値系では `"CG"`、複素対称系では
 `"COCR"` を指定します。エルミート正定値系の CG には
 `conjugate=True` を指定します。`Solve(rhs, solution)` は初期値として
-`solution` を使い、収束情報を返します。前処理付きの HCurl 系には
+`solution` を使い、収束情報を返します。拘束された自由度の値は与えられた値として
+保たれ、その寄与は右辺へ移されます。前処理付きの HCurl 系には
 `AMSPreconditioner` と CG、スカラー H1 系には `AMGPreconditioner` と CG を使います。
 
 ## AMSSolverResult
@@ -175,7 +176,7 @@ pre = ComplexAMSPreconditioner(
 | `coord_x` | `list[float]` | `[]` | 頂点のx座標 |
 | `coord_y` | `list[float]` | `[]` | 頂点のy座標 |
 | `coord_z` | `list[float]` | `[]` | 頂点のz座標 |
-| `ndof_complex` | `int` | `0` | 複素自由度数（0=行列から自動検出） |
+| `ndof_complex` | `int` | `0` | 複素自由度数（0=行列の行数。他の値は行数と一致が必要） |
 | `cycle_type` | `int` | `1` | AMSサイクル型（1="01210", 7="0201020"） |
 | `print_level` | `int` | `0` | 出力の詳細レベル |
 | `correction_weight` | `float` | `1.0` | 補正重み |
@@ -240,7 +241,7 @@ ams.HasAMS()  # -> True if AMG/AMS support is available
 COCR（Conjugate Orthogonal Conjugate Residual）ソルバー。ネイティブC++実装。
 複素対称系（A^T=A、エルミートではない）に最適な短漸化式Krylovソルバー。
 
-非共役内積（x^T y）を使用。||A*r~||_2 を最小化し、COCGよりも滑らかな収束を実現する。
+非共役内積（x^T y）を使用。
 1反復あたりのコスト: 1回のMatVec + 1回の前処理適用（CGと同等）。
 
 **参考文献**: Sogabe & Zhang (2007), J. Comput. Appl. Math., 199(2), 297-303.
@@ -269,7 +270,7 @@ print(f"COCR converged in {inv.iterations} iterations")
 
 ### 使用法2: AMSSolver(method="COCR")
 
-AMSSolver統合インタフェース経由。内部IC前処理を使用する。
+AMSSolver統合インタフェース経由。外部前処理は使わず、対角スケーリングを行う。
 
 ```python
 solver = ams.AMSSolver(mat, method="COCR",
@@ -287,10 +288,11 @@ result = solver.last_result
 ### 収束判定基準
 
 ```
-sqrt(|rt^T * r|) / sqrt(|rt0^T * r0|) < tol
+||rhs - A x|| / ||rhs|| <= tol
 ```
-ここで `rt = M^{-1} * r`（前処理付き残差）。
-NGSolveの `CGSolver(conjugate=False)` と同等の収束判定基準。
+拘束されていない自由度について、渡された行列で計算した残差で判定する。
+`maxiter` 以内に満たさない場合、漸化式が破綻した場合、丸め誤差のため `tol` に
+届かない場合は例外を送出し、出力ベクトルには最後の反復解が残る。
 
 ### COCGについて
 
@@ -306,8 +308,9 @@ inv = CGSolver(a.mat, pre, conjugate=False, maxiter=500, tol=1e-8)
 
 ## GMRESSolver
 
-左前処理付きGMRES（Generalized Minimal Residual）ソルバー。ネイティブC++実装。
+右前処理付きGMRES（Generalized Minimal Residual）ソルバー。ネイティブC++実装。
 非対称行列に対応。前処理が非対称な場合に使用する。
+収束判定と、届かない場合の例外は COCRSolver と同じ。
 
 **注意**: 対称前処理（IC、AMS）の場合はCGまたはCOCRを推奨する。
 GMRESは前処理が非対称な場合にのみ使用すること。
@@ -325,7 +328,7 @@ print(f"GMRES converged in {inv.iterations} iterations")
 | パラメータ | 型 | デフォルト | 説明 |
 |-----------|------|---------|-------------|
 | `mat` | `BaseMatrix` | - | 係数行列（対称/非対称） |
-| `pre` | `BaseMatrix` | - | 左前処理行列 |
+| `pre` | `BaseMatrix` | - | 右前処理行列 |
 | `freedofs` | `BitArray` or `None` | `None` | 自由度。`None` の場合は全自由度を対象とする |
 | `maxiter` | `int` | `500` | 最大反復回数 |
 | `tol` | `float` | `1e-8` | 収束判定閾値（相対残差） |

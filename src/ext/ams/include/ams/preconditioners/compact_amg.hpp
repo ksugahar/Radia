@@ -52,6 +52,14 @@ inline int CheckedAMSHeight(size_t height) {
     return static_cast<int>(height);
 }
 
+inline void CheckAMSShape(const char* name, const BaseMatrix& matrix, const BitArray* free) {
+    if (matrix.Width() != matrix.Height())
+        throw std::invalid_argument(std::string(name) + ": square matrix required");
+    if (free && free->Size() != matrix.Height())
+        throw std::invalid_argument(std::string(name) + ": freedofs has " + std::to_string(free->Size())
+            + " entries but the matrix has " + std::to_string(matrix.Height()) + " rows");
+}
+
 inline void ValidateAMSMatrix(const SparseMatrix<double>& A, const BitArray* free = nullptr,
                               bool check_diagonal = false) {
     const size_t end = A.Height();
@@ -537,6 +545,7 @@ private:
 
     void BuildBegin() {
         CheckedAMSHeight(mat_->Height());
+        CheckAMSShape("AMGPreconditioner", *mat_, freedofs_.get());
         ValidateAMSMatrix(*mat_, freedofs_.get());
         levels_.clear();
         setup_workers_ = 0;

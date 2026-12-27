@@ -118,6 +118,7 @@ public:
           paired_dense_coarse_max_(paired_dense_coarse_max)
     {
         RequireSerialSetup();
+        CheckAMSShape("AMSPreconditioner", *mat_, freedofs_.get());
         if (!pmis_rank_.empty()) {
             if (int(pmis_rank_.size())!=ndof_h1_)
                 throw std::invalid_argument("PMIS rank size does not match H1");
