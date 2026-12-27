@@ -651,3 +651,35 @@ def test_motor_motion_step():
     assert motor_motion_step(0, 1, 1, 0.5, **dynamics) == (0, 1)
     with pytest.raises(ValueError, match="sign change"):
         motor_motion_step(1, 0, -4.5, 0.5, **dynamics)
+
+
+@pytest.mark.parametrize("groups,previous_flux,flux", [(1, 0.5, 1.25), (2, 1, 2.5)])
+def test_winding_backward_euler_voltage(groups, previous_flux, flux):
+    """Guards terminal linkage scaling and end-of-step resistive voltage."""
+    from radia_mcp.modelir.machine_laws import winding_backward_euler_voltage
+
+    # Four sectors with one drawn group give two series by two parallel groups.
+    # Each series group contributes 3 V. The complete R and L add 8 V and 1 V.
+    assert winding_backward_euler_voltage(
+        previous_flux, flux, 2, 4, 0.25, 2, 0.125,
+        drawn_group_count=groups, series_count=2, parallel_count=2,
+    ) == pytest.approx(15)
+
+
+def test_circuit_time_function_rejects_load_stage(machine):
+    stage, make = machine
+    branch = make("Branch", "CircuitBranch", circuit_kind="voltage_source", circuit_voltageAmplitude=1.)
+    function = make("Function", "TimeFunction", function_abscissa="load_stage")
+    branch.GetRelationship("circuit:timeFunction").SetTargets([function.GetPath()])
+    with pytest.raises(ValueError, match="circuit:timeFunction.*load_stage"):
+        validate_laws(stage)
+
+
+def test_circuit_source_time_rejects_two_linked_laws(machine):
+    stage, make = machine
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.2.0")
+    branch = make("Branch", "CircuitBranch", circuit_kind="custom_source", circuit_sourceTimeEvaluation="step_end")
+    branch.GetRelationship("circuit:source").SetTargets(["/Model/Source"])
+    branch.GetRelationship("circuit:voltage").SetTargets(["/Model/Voltage"])
+    with pytest.raises(ValueError, match="circuit:sourceTimeEvaluation.*both linked"):
+        validate_laws(stage)

@@ -426,9 +426,14 @@ def test_power_law_film_step_end_root():
     assert temperature != pytest.approx(one_correction)
 
 
-def test_backward_euler_rl_step():
-    """Guards the end-of-step current convention in the winding equation."""
-    previous, dt, voltage, resistance, inductance = 2, 0.25, 12, 3, 0.5
-    current = (previous + dt * voltage / inductance) / (1 + dt * resistance / inductance)
-    assert current == pytest.approx(3.2)
-    assert resistance * current + inductance * (current - previous) / dt == pytest.approx(voltage)
+@pytest.mark.parametrize("name,value", [
+    ("study:timeIntegrationScheme", "backward_euler"),
+    ("study:sourceTimeEvaluation", "step_end"),
+])
+def test_time_options_refuse_usd_samples(name, value):
+    stage = Usd.Stage.CreateInMemory()
+    study = stage.DefinePrim("/Study")
+    study.ApplyAPI("StudyAPI")
+    assert study.GetAttribute(name).Set(value, 1.0)
+    with pytest.raises(ValueError, match=f"{name}.*time samples"):
+        validate_laws(stage)

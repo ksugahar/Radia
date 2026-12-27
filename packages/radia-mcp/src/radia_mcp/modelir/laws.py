@@ -779,9 +779,20 @@ def validate_boundary_laws(stage):
                     _fail(prim, current, "current sign must match the Tafel branch")
 
 
+def _validate_constant_options(stage):
+    from .names import _INTRODUCED_IN
+
+    for prim in stage.Traverse():
+        for attribute in prim.GetAuthoredAttributes():
+            name = attribute.GetName()
+            if (name in _INTRODUCED_IN or name == "study:timeIntegrationScheme") and attribute.GetNumTimeSamples():
+                _fail(prim, name, "requires a constant USD value without time samples")
+
+
 def validate_laws(stage):
     """Validate optional material laws and boundary descriptions in the stage."""
     require_schema_registration()
+    _validate_constant_options(stage)
     validate_spatial_material_axes(stage)
     validate_interpolation_and_magnets(stage)
     from .load_configuration import validate_load_configuration

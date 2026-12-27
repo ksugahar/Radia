@@ -128,6 +128,8 @@ def _validate_circuit_options(stage, prim):
         if not branch:
             _fail(prim, source_time, "requires CircuitBranchAPI")
         _token(prim, source_time, ("step_midpoint", "step_end", "step_mean"))
+        if _targets(prim, "circuit:voltage") and _targets(prim, "circuit:source"):
+            _fail(prim, source_time, "requires one source description; circuit:voltage and circuit:source are both linked")
         if kind not in (None, "voltage_source", "current_source", "custom_source"):
             _fail(prim, source_time, "requires an independent source branch kind")
     for names, expected in ((_DIODE, "diode"), (_SWITCH, "switch")):
@@ -174,6 +176,11 @@ def _validate_circuit(stage, prim):
             _fail(prim, name, "incompatible with circuit:kind")
     elif _targets(prim, "circuit:timeFunction"):
         _fail(prim, "circuit:timeFunction", "requires one source amplitude")
+    time_targets = _targets(prim, "circuit:timeFunction")
+    if len(time_targets) == 1 and time_targets[0].IsPrimPath():
+        function = stage.GetPrimAtPath(time_targets[0])
+        if function and _value(function, "function:abscissa") == "load_stage":
+            _fail(prim, "circuit:timeFunction", "load_stage is reserved for boundary time laws")
     if _value(prim, "circuit:capacitance") is not None:
         _attribute_number(prim, "circuit:capacitance", positive=True)
     if _value(prim, "circuit:initialVoltage") is not None:
@@ -258,6 +265,17 @@ def motor_angular_acceleration(omega, electromagnetic_torque, *, inertia,
     sectors = 1 if sector_angle is None else 2 * pi / sector_angle
     driving = sectors * electromagnetic_torque
     return (driving - motor_load_torque(omega, driving_torque=driving, **load)) / (inertia + load_inertia)
+
+
+def winding_backward_euler_voltage(previous_drawn_flux, drawn_flux, previous_current, current,
+                                   dt, resistance, inductance, *, drawn_group_count=1,
+                                   series_count=1, parallel_count=1):
+    """Return the complete winding voltage from drawn linkage and terminal current."""
+    if min(drawn_group_count, series_count, parallel_count) <= 0:
+        raise ValueError("Winding counts must be positive")
+    flux_rate = (drawn_flux - previous_drawn_flux) / dt
+    linkage_rate = flux_rate * series_count / drawn_group_count
+    return linkage_rate + resistance * current + inductance * (current - previous_current) / dt
 
 
 def motor_motion_step(omega, angle, electromagnetic_torque, dt, **dynamics):

@@ -90,6 +90,21 @@ def test_solve_refuses_authored_feature(tmp_path, feature):
         SolveModelIR(path)
 
 
+def test_solve_refuses_sampled_backward_euler(tmp_path):
+    from radia_mcp.modelir.solve import SolveModelIR
+
+    path = tmp_path / "record.usda"
+    path.write_bytes(RECORD.read_bytes())
+    stage = Usd.Stage.Open(str(path))
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.2.0")
+    study = stage.DefinePrim("/Model/Extra")
+    study.ApplyAPI("StudyAPI")
+    assert study.GetAttribute("study:timeIntegrationScheme").Set("backward_euler", 1.0)
+    stage.GetRootLayer().Save()
+    with pytest.raises(ValueError, match="study:timeIntegrationScheme=backward_euler"):
+        SolveModelIR(path)
+
+
 def vocabulary(layer):
     """List every schema property with its allowed words."""
     entries = set()

@@ -15,6 +15,8 @@ conditions, study settings and output requests.
 ModelIR versions use semantic versioning. Within v1, extensions may only add
 optional fields or new allowed tokens. Readers reject unknown tokens without
 substitution. Writers emit 1.2.0. New optional words raise the minor version.
+Attributes introduced in 1.2.0 and `study:timeIntegrationScheme` are
+constant in USD time. Author values without time samples.
 A word is valid from the version that introduces it. Removing or renaming a field, or changing its meaning, requires
 v2. A record declares its version in the string attribute `model:irVersion`.
 Readers reject an unknown major version before interpreting the record. Schema
@@ -1018,7 +1020,9 @@ the existing source or voltage relationship. A branch time function requires
 one such amplitude and multiplies it. Without a time function the amplitude
 is constant. Recommended element kinds are `resistor`, `inductor`,
 `capacitor`, `winding`, `voltage_source`, and `current_source`. A winding branch's resistance and inductance describe the
-complete branch as connected, including sector contributions. Positive current
+complete branch as connected, including sector contributions. The branch
+resistance includes the linked winding. If it is omitted, use the assembled
+resistance of the linked winding. Positive current
 flows from the positive node through the element to the negative node. A
 capacitor obeys i = C dv/dt, with voltage measured positive node minus negative
 node and initial voltage zero when omitted. For a `current_source`, a
@@ -1029,15 +1033,19 @@ From ModelIR 1.2.0, `circuit:sourceTimeEvaluation` selects one independent
 voltage or current per step when the transient scheme evaluates the source
 once per step. It applies to voltage, current and custom source branches.
 The time law is `circuit:timeFunction` multiplied by the amplitude, or the
-time law of the linked voltage or source description. Constant sources
+time law of the linked voltage or source description. With this rule, link
+at most one of `circuit:voltage` and `circuit:source`. Circuit time functions
+use time as their axis. Constant sources
 retain their value.
 
 - `step_midpoint` uses the law at t_(n-1) + dt_n / 2. A reader refuses a
   jump exactly at that midpoint.
-- `step_end` uses the law at t_n, taking the left limit at a switch.
+- `step_end` places a step boundary at each switch and uses the left limit
+  at the end of the step.
 - `step_mean` divides the exact integral of the law over the step by dt_n.
 
-Different source branches may select different rules. The branch rule alone
+With `step_midpoint` or `step_mean`, keep the authored steps even if a
+step contains a switch. Different source branches may select different rules. The branch rule alone
 controls the value placed into the circuit. When it is absent, the reader
 states its choice even when `study:sourceTimeEvaluation` is authored.
 
@@ -1061,7 +1069,8 @@ counts. An omitted drawn group count or sector count is one.
 Geometry already shows the rotor at time zero. The rotor reference axis marks
 a north-pole magnetization centre or a salient pole in a machine without
 magnets. The angle from the stator reference axis to the rotor reference axis
-is right-handed about the turning frame's angular velocity or the model plane
+is right-handed about `motor:rotationAxis` for `equation_of_motion`,
+or otherwise about the turning frame's angular velocity or the model plane
 normal, and is compared modulo one revolution. Readers use the drawn position
 directly.
 
@@ -1208,8 +1217,8 @@ Coulomb and quadratic terms remain unspecified.
 From ModelIR 1.2.0, `motor:motionIntegration = start_torque_mean_speed`
 for the equation of motion advances angular speed by
 (J + J_L) (ω_n - ω_(n-1)) / dt_n = N T_em(t_(n-1)) - T_load(ω_(n-1)).
-The electromagnetic torque and load use the start of the step, with the
-load law above. The first step uses the electromagnetic torque of the
+Use the converged electromagnetic torque from the preceding step with
+that step's source values, and evaluate the load law above at the start speed. The first step uses the electromagnetic torque of the
 start state. Advance the angle by
 θ_n = θ_(n-1) + dt_n (ω_(n-1) + ω_n) / 2. The field at t_n uses θ_n.
 The reader advances motion first and solves the field next, without
@@ -1703,9 +1712,10 @@ fixed during a load ramp.
 
 Use time in seconds and dimensionless multipliers. Linear interpolation is
 the default. With previous interpolation, row i holds from its time up to
-the next row's time. At a switch the right limit is the new value. A reader
-places a step boundary at each switch and uses the left limit for the step
-ending there, including implicit endpoint evaluation. States such as
+the next row's time. At a switch the right limit is the new value. With no
+source time rule or with `step_end`, place a step boundary at each switch
+and use the left limit for the step ending there, including implicit endpoint
+evaluation. States such as
 temperature stay continuous. A periodic previous table holds its last row
 until the next period starts. Load-stage tables use linear interpolation.
 Outside a nonperiodic table, constant extrapolation holds the nearest end
@@ -1736,20 +1746,28 @@ law and constraints hold at t_n. Evaluate B-H curves at the field at t_n and
 solve to convergence. The induced current density is
 J_n = -sigma (A_n - A_(n-1)) / dt_n plus the electric scalar potential or
 imposed voltage contribution at t_n where the formulation has one. With
-motion, both vector potentials belong to the same material point. A static
+motion, take the difference at the same material point with components in
+axes that rotate with the material, and use the scalar potential of that
+frame. For the out-of-plane component of a planar model, use the plain
+difference. A static
 magnetic formulation in a transient study gives a sequence without induced
 current.
 
 For [windings and circuits](#windings-and-circuits), a winding satisfies
 v_n = (Psi_n - Psi_(n-1)) / dt_n + R i_n + L (i_n - i_(n-1)) / dt_n,
-where Psi is the winding flux linkage and R and L are the authored branch
-resistance and inductance. The winding current is evaluated at the end of
-the step. A resistor satisfies v_n = R i_n, an inductor satisfies
+where v_n and i_n are terminal voltage and current of the complete winding,
+and R and L describe the complete branch. Each group's current is
+i_n / parallelCount. Terminal linkage Psi is the signed sum of the drawn
+source linkages, counting every drawn group once, times seriesCount /
+drawnGroupCount. Omitted counts are one. A resistor satisfies v_n = R i_n, an inductor satisfies
 v_n = L (i_n - i_(n-1)) / dt_n, and a capacitor satisfies
 i_n = C (v_n - v_(n-1)) / dt_n. Node and loop equations hold at t_n.
 Source values follow their source time rules as a separate choice.
-The start state comes from `magnetic:initialState` and the initial
-conditions. For a diode or switch, a reader refuses the branch or states
+With `magnetic:initialState = stationary_solution`, take A, Psi and all
+winding and inductor currents from that solution. A reader refuses a
+required current that is nonunique. With `zero_field`, those quantities
+are zero. Capacitor voltages follow the capacitor initial conditions.
+When the state word is absent, the reader states its choice. For a diode or switch, a reader refuses the branch or states
 how it evaluates it within a step.
 
 From ModelIR 1.2.0, `study:boundaryCoefficientTime = step_end` with
@@ -1803,7 +1821,8 @@ Quadrature remains a separate choice.
 From ModelIR 1.2.0, `study:sourceTimeEvaluation` selects one source load
 value per step in a transient scheme for fields first order in time.
 A reader refuses schemes that evaluate loads several times per step.
-`step_end` uses the value at the step end with the left limit at a switch.
+`step_end` places a step boundary at each switch and uses the left limit
+at the step end.
 With `step_mean`, a step may contain a switch. The load value is the exact
 integral of the stated time law over the step divided by the step length,
 including kinks, periodic repetitions and extrapolation. Values at isolated

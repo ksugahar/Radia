@@ -197,7 +197,8 @@ def _solve_modelir(path, out_path, handles):
         ):
             unsupported.add("coil:currentDistribution=stationary_conduction_by_material")
         scheme = prim.GetAttribute("study:timeIntegrationScheme")
-        if scheme and scheme.Get() == "backward_euler":
+        if scheme and any(scheme.Get(time) == "backward_euler"
+                          for time in [Usd.TimeCode.Default(), *scheme.GetTimeSamples()]):
             unsupported.add("study:timeIntegrationScheme=backward_euler")
         stress = prim.GetAttribute("coupling:forceStress")
         if current_rules and stress and stress.Get() == "maxwell_de":
