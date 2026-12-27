@@ -158,3 +158,32 @@ def test_unconverged_solve_raises():
     assert report["status"] == "not_converged", report
     assert "did not converge" in report["reason"], report
     assert solver.TrueResidual > 1e-18
+
+
+def test_corrected_coil_current_is_accepted():
+    from netgen.occ import Box, Cylinder, Glue, OCCGeometry, Z
+    from netgen.occ import Pnt as Corner
+    from radia.meshed_current import CorrectCoilCurrent
+    coil = Cylinder(Corner(0,0,-.5), Z, r=2, h=1) - Cylinder(Corner(0,0,-.5), Z, r=1, h=1)
+    air = Box(Corner(-4,-4,-4), Corner(4,4,4))
+    air.faces.name = "outer"
+    air -= coil
+    coil.mat("coil")
+    air.mat("air")
+    mesh = ng.Mesh(OCCGeometry(Glue([coil, air])).GenerateMesh(maxh=1))
+    space = ng.HCurl(mesh, order=0, complex=True, dirichlet="outer")
+    u, v = space.TnT()
+    form = ng.BilinearForm(space)
+    form += (ng.curl(u)*ng.curl(v) + 1e-6*u*v)*ng.dx
+    current = ng.CF((-ng.y, ng.x, 0))/ng.sqrt(ng.x**2 + ng.y**2)
+    plain = ng.LinearForm(space)
+    plain += current*v*ng.dx("coil")
+    plain.Assemble()
+    solver = HDDM(form)
+    reject(lambda: solver.Solve(plain.vec), "radia.meshed_current.CorrectCoilCurrent")
+    corrected = CorrectCoilCurrent(space, current)
+    solver.Solve(corrected["rhs"].vec)
+    print("source divergence", solver.SourceDivergence, "expected <=1e-12; residual", solver.TrueResidual,
+          "expected <=1e-8;", corrected["stats"], flush=True)
+    assert solver.SourceDivergence <= 1e-12
+    assert solver.TrueResidual <= 1e-8

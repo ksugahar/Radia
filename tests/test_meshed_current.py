@@ -184,3 +184,198 @@ def test_phi_cut_must_cross_and_span_the_conductor(ring):
         solve_phi(ring, 1, origin=(1.5, 0.0, 5.0), radius=0.5)
     with pytest.raises(ValueError, match="positive cut radius"):
         solve_phi(ring, 1, radius=0.0)
+
+
+def round_coil(maxh=.5, quarter=False, order=1):
+    from netgen.occ import Box, Cylinder, OCCGeometry, Pnt, Z
+    coil = Cylinder(Pnt(0,0,0), Z, r=2, h=1) - Cylinder(Pnt(0,0,0), Z, r=1, h=1)
+    if quarter:
+        coil = coil*Box(Pnt(0,0,-1), Pnt(3,3,2))
+        for face in coil.faces:
+            face.name = "cut" if min(abs(face.center.x), abs(face.center.y)) < 1e-9 else "wall"
+    coil.mat("coil")
+    mesh = ng.Mesh(OCCGeometry(coil).GenerateMesh(maxh=maxh))
+    if order > 1:
+        mesh.Curve(order)
+    return mesh
+
+
+def prism_coil():
+    """Ring of prisms with uneven angles, so a circular current leaves its flat walls."""
+    from netgen.meshing import Element3D, Mesh, MeshPoint, Pnt
+    angles = 2*np.pi*np.cumsum([0, .1, .16, .09, .14, .11, .17, .13])
+    native = Mesh(dim=3)
+    native.SetMaterial(1, "coil")
+    point = [[[native.Add(MeshPoint(Pnt(r*np.cos(a), r*np.sin(a), z))) for z in (0, .5, 1)]
+              for a in angles] for r in (1, 1.5, 2)]
+    for i in range(2):
+        for j in range(len(angles)):
+            k = (j + 1) % len(angles)
+            for z in range(2):
+                for tri in (((i,j),(i+1,j),(i+1,k)), ((i,j),(i+1,k),(i,k))):
+                    native.Add(Element3D(1, [point[a][b][z + up] for up in (0, 1) for a, b in tri]))
+    return ng.Mesh(native)
+
+
+def circular():
+    radius = ng.sqrt(ng.x**2 + ng.y**2)
+    return ng.CF((-ng.y, ng.x, 0))/radius, 1/(2*np.pi*radius)
+
+
+def divergence_share(space, rhs):
+    """Signed edge sums at the free vertices against the sums of magnitudes."""
+    mesh, free = space.mesh, space.FreeDofs()
+    total, size = np.zeros(mesh.nv, dtype=complex), np.zeros(mesh.nv)
+    skip = np.zeros(mesh.nv, dtype=bool)
+    for edge in mesh.edges:
+        dof = space.GetDofNrs(edge)[0]
+        a, b = sorted(v.nr for v in edge.vertices)
+        if not free[dof]:
+            skip[[a, b]] = True
+        total[a] -= rhs.vec[dof]
+        total[b] += rhs.vec[dof]
+        size[[a, b]] += abs(rhs.vec[dof])
+    use = ~skip & (size > 0)
+    return float(np.max(np.abs(total[use])/size[use]))
+
+
+@pytest.mark.parametrize("shape, order", [("tet", 0), ("curved", 2), ("prism", 0), ("prism", 1)])
+def test_corrected_coil_current_is_consistent_and_keeps_the_ampere_turns(shape, order):
+    from radia.meshed_current import CorrectCoilCurrent
+    mesh = prism_coil() if shape == "prism" else round_coil(order=3 if shape == "curved" else 1)
+    space = ng.HCurl(mesh, order=order, type1=True, complex=True, gradientdomains=[0])
+    along, turns = circular()
+    current = (3 + 4j)*along
+    with ng.TaskManager():
+        plain = ng.LinearForm(space)
+        plain += current*space.TestFunction()*ng.dx
+        plain.Assemble()
+        result = CorrectCoilCurrent(space, current)
+        before, after = divergence_share(space, plain), divergence_share(space, result["rhs"])
+        given = ng.Integrate(current*along*turns, mesh, order=8)
+        kept = ng.Integrate(result["current"]*along*turns, mesh, order=8)
+    stats = result["stats"]
+    print(shape, order, "divergence", before, after, "expected <=1e-12; ampere turns", given, kept, stats)
+    assert after <= 1e-12 and before >= 100*after, (before, after)
+    assert abs(kept - given) <= .02*abs(given), (kept, given)
+    assert 0 < stats["removed_part"] <= .1
+    assert stats["coil_pieces"] == 1 and stats["through_boundaries"] == []
+
+
+def test_current_passes_a_coil_cut_only_where_a_is_constrained():
+    from radia.meshed_current import CorrectCoilCurrent
+    mesh = round_coil(.4, quarter=True)
+    along, turns = circular()
+    with ng.TaskManager():
+        result = CorrectCoilCurrent(ng.HCurl(mesh, order=0, dirichlet="cut"), along)
+        given = ng.Integrate(along*along*turns, mesh, order=8)
+        kept = ng.Integrate(result["current"]*along*turns, mesh, order=8)
+        print("ampere turns", given, kept, "expected relative <=0.01", result["stats"])
+        assert abs(kept/given - 1) <= .01
+        assert result["stats"]["through_boundaries"] == ["cut"]
+        # Without the condition the cut acts as a wall and almost no current is left.
+        with pytest.raises(ValueError, match="would remove 0.9"):
+            CorrectCoilCurrent(ng.HCurl(mesh, order=0), along)
+
+
+def test_correction_refuses_currents_it_would_change(ring):
+    from radia.meshed_current import CorrectCoilCurrent
+    space = ng.HCurl(ring, order=0)
+    circular_current = ng.CF((-ng.y, ng.x, 0))/ng.sqrt(ng.x**2 + ng.y**2)
+    names = ("drive", "return")
+    with ng.TaskManager():
+        with pytest.raises(ValueError, match="would remove"):
+            CorrectCoilCurrent(space, ng.CF((0, 1, 0)), materials=names)   # no closed path
+        with pytest.raises(ValueError, match="would remove"):
+            CorrectCoilCurrent(space, circular_current, materials=names, max_change=1e-3)
+        with pytest.raises(ValueError, match="carries no current"):
+            CorrectCoilCurrent(space, ng.CF((0, 0, 0)), materials=names)
+        with pytest.raises(ValueError, match="labels are missing"):
+            CorrectCoilCurrent(space, circular_current)
+        with pytest.raises(ValueError, match="complex space"):
+            CorrectCoilCurrent(space, 1j*circular_current, materials=names)
+
+
+def test_correction_covers_the_gradients_of_a_high_order_space():
+    from netgen.csg import unit_cube
+    from radia.meshed_current import CorrectCoilCurrent
+    mesh = ng.Mesh(unit_cube.GenerateMesh(maxh=.6))
+    mesh.ngmesh.SetMaterial(1, "coil")
+    space = ng.HCurl(mesh, order=2)
+    swirl = ng.CF((ng.y**2 - ng.y, ng.x*ng.z, 0))
+    potential = ng.GridFunction(ng.H1(mesh, order=3))
+    potential.Set(ng.x**2*ng.y + ng.x*ng.y*ng.z)
+    gradient = ng.GridFunction(space)
+    gradient.Set(ng.grad(potential))
+    with ng.TaskManager():
+        rhs = CorrectCoilCurrent(space, swirl, max_change=.99)["rhs"]
+        plain = ng.LinearForm(space)
+        plain += swirl*space.TestFunction()*ng.dx
+        plain.Assemble()
+        work, before = (abs(ng.InnerProduct(load.vec, gradient.vec)) for load in (rhs, plain))
+        print("work on a gradient", before, work, "expected <=1e-12")
+        assert before > 1e-3 and work <= 1e-12
+        # Exactly the gradient of a quadratic function: nothing may be left of it.
+        with pytest.raises(ValueError, match="would remove 1 "):
+            CorrectCoilCurrent(space, ng.CF((ng.y, ng.x, 0)))
+
+
+def test_coil_outside_the_space_is_refused():
+    from netgen.occ import Box, Glue, OCCGeometry, Pnt
+    from radia.meshed_current import CorrectCoilCurrent
+    coil, steel = Box(Pnt(0,0,0), Pnt(1,1,1)), Box(Pnt(0,1,0), Pnt(1,2,1))
+    coil.mat("coil")
+    steel.mat("steel")
+    mesh = ng.Mesh(OCCGeometry(Glue([coil, steel])).GenerateMesh(maxh=1))
+    space = ng.HCurl(mesh, order=0, definedon=mesh.Materials("steel"))
+    for each in (space, ng.Compress(space)):
+        with pytest.raises(ValueError, match="not defined on the coil"):
+            CorrectCoilCurrent(each, ng.CF((1, 0, 0)))
+    walled = ng.HCurl(mesh, order=0, dirichlet=".*")
+    only_constrained = ng.Compress(walled, active_dofs=~walled.FreeDofs())
+    with pytest.raises(ValueError, match="no free unknown in a coil"):
+        CorrectCoilCurrent(only_constrained, ng.CF((1, 0, 0)))
+
+
+def test_pieces_that_share_only_an_edge_are_judged_separately():
+    from netgen.occ import Box, Glue, OCCGeometry, Pnt
+    from radia.meshed_current import CorrectCoilCurrent
+    first, second = Box(Pnt(0,0,0), Pnt(1,1,1)), Box(Pnt(1,1,0), Pnt(2,2,1))
+    for part in (first, second):
+        part.mat("coil")
+        for face in part.faces:
+            face.name = "ends" if abs(face.center.z - .5) > .4 else "wall"
+    mesh = ng.Mesh(OCCGeometry(Glue([first, second])).GenerateMesh(maxh=.6))
+    space = ng.HCurl(mesh, order=0, dirichlet="ends")
+    along = ng.CF((0, 0, 1))
+    assert CorrectCoilCurrent(space, along)["stats"]["coil_pieces"] == 2
+    with pytest.raises(ValueError, match="centred near .1[.]5, 1[.]"):
+        CorrectCoilCurrent(space, ng.IfPos(ng.x + ng.y - 2, 1e-3*ng.CF((1, 0, 0)), along))
+
+
+def test_separate_coils_and_a_coil_inside_a_coarser_region():
+    from netgen.occ import Box, Glue, OCCGeometry, Pnt
+    from radia.meshed_current import CorrectCoilCurrent
+    boxes = [Box(Pnt(-2.2,-2.2,3*k), Pnt(2.2,2.2,3*k+1)) for k in range(2)]
+    for box in boxes:
+        box.mat("around")
+    mesh = ng.Mesh(OCCGeometry(Glue(boxes)).GenerateMesh(maxh=.5))
+    along, _ = circular()
+    radius = ng.sqrt(ng.x**2 + ng.y**2)
+    current = along*ng.IfPos(radius - 1, 1, 0)*ng.IfPos(2 - radius, 1, 0)
+    space = ng.HCurl(mesh, order=0)
+    with ng.TaskManager():
+        result = CorrectCoilCurrent(space, current, materials="around", max_change=.3)
+        filled = CorrectCoilCurrent(space, along, materials="around", max_change=.9)
+    share = divergence_share(space, result["rhs"])
+    print("divergence", share, "expected <=1e-12", result["stats"])
+    assert share <= 1e-12
+    assert result["stats"]["coil_pieces"] == 2
+    assert result["stats"]["coil_elements"] < mesh.ne
+    # A weak coil without a closed path must not hide behind a strong correct one.
+    weak = ng.IfPos(ng.z - 2, 1e-3*ng.CF((1, 0, 0)), current)
+    with ng.TaskManager(), pytest.raises(ValueError, match="would remove 1 .*centred near .*3.5"):
+        CorrectCoilCurrent(space, weak, materials="around", max_change=.3)
+    # Each separate coil needs its own fixed vertex.
+    assert filled["stats"]["coil_elements"] == mesh.ne
+    assert filled["stats"]["potential_unknowns"] == mesh.nv - 2

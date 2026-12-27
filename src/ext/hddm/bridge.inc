@@ -145,7 +145,8 @@ public:
             }
             if (space->GetOrder() >= 1 && !no_gradients && !imaginary && (gradients.Size() == 0 ||
                 gradients.Test(mesh->GetElIndex(ElementId(VOL, int(e))))))
-                throw std::invalid_argument("Expected gradientdomains to disable higher-order gradients in nonconducting element " + std::to_string(e));
+                throw std::invalid_argument("Expected gradientdomains to disable higher-order gradients in nonconducting element " + std::to_string(e) +
+                    " (give one 0 or 1 per material, 0 where the conductivity is zero)");
             offset += width * width;
         }
         for (size_t v = 0; v < points.size(); ++v)
@@ -214,7 +215,8 @@ public:
             message << "RHS has a gradient component at nonconducting vertex " << peak_vertex
                     << "; source divergence ratio " << peak << " exceeds limit "
                     << SourceDivergenceLimit
-                    << ". Make the mesh follow the coil, or raise the integration order of the source.";
+                    << ". Correct the coil current with radia.meshed_current.CorrectCoilCurrent, "
+                       "make the mesh follow the coil, or raise the integration order of the source.";
             throw std::invalid_argument(message.str());
         }
         radia::hddm::ElementProblem problem{

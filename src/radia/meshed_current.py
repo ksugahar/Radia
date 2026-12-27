@@ -1,6 +1,10 @@
-"""Impressed DC current in a connected closed conductor.
+"""Impressed coil currents that fit a curl-curl right-hand side.
 
-Two discretisations of the same resistive (minimum-dissipation) current:
+:func:`CorrectCoilCurrent` corrects a given current density, also in a coil cut
+by symmetry planes, in curved or mixed elements, or not resolved by the mesh.
+
+Two discretisations give the resistive (minimum-dissipation) current of a
+connected closed conductor:
 
 * :func:`SolveClosedCoilCurrent` -- mixed RT0/P0, exactly divergence-free.
 * :func:`SolveClosedCoilCurrentPhi` -- A-phi primal form: an electric scalar
@@ -295,3 +299,193 @@ def SolveClosedCoilCurrentPhi(mesh, *, current_A, cut_origin, cut_normal,
                                                        if current_A else abs(face_flux)),
                       "inverse": inverse, "native_timing_s": dict(native["timing"]),
                       "runtime_s": time.perf_counter() - started}})
+
+
+def _table(rows):
+    """Rows of different lengths as one array, filled up with their first entry."""
+    widest = max(map(len, rows))
+    return np.array([row + row[:1]*(widest - len(row)) for row in rows])
+
+
+def _connected_pieces(nodes, count):
+    """Smallest number in the connected piece of each vertex or face."""
+    label = np.arange(count)
+    first, second = np.repeat(nodes[:, 0], nodes.shape[1] - 1), nodes[:, 1:].ravel()
+    while True:
+        low = np.minimum(label[first], label[second])
+        updated = label.copy()
+        np.minimum.at(updated, label[first], low)
+        np.minimum.at(updated, label[second], low)
+        updated = updated[updated]
+        if np.array_equal(updated, label):
+            return label
+        label = updated
+
+
+def CorrectCoilCurrent(space, current, *, materials=("coil",), max_change=0.1,
+                       integration_order=None):
+    """Remove the gradient part of a given coil current density.
+
+    A current density J that does not follow the mesh has a small discrete
+    divergence, and a curl-curl system with such a right-hand side is
+    inconsistent in the air. This solves (grad phi, grad q) = (J, grad q) on
+    the elements that carry current, for all scalar functions q whose gradients
+    ``space`` can represent, and uses J - grad phi. No current leaves through
+    the free surface of the coil. On boundaries where ``space`` constrains
+    tangential A (``dirichlet``), phi is zero and the current passes through,
+    as in a coil cut by symmetry planes.
+
+    ``space`` is the HCurl space of the analysis and ``current`` the vector
+    coefficient function J in A/m^2, real or complex. Only ``materials`` are
+    used, and there only the elements where J is not zero, so J may also
+    describe a coil inside a coarser material region.
+
+    The part removed, |grad phi| / |J| in the L2 norm of each separate coil,
+    must not exceed ``max_change``. A larger part means that J does not flow
+    along the coil, that the coil ends at a boundary without a condition on A,
+    or that the mesh of the coil is very coarse.
+
+    Returns ``rhs``, the assembled LinearForm of J - grad phi on ``space``;
+    ``current``, the corrected coefficient function; and ``stats``. Use
+    ``rhs``: another integration rule for ``current`` brings back a small
+    divergence. A load added to ``rhs`` must be consistent by itself. Assembly
+    is parallel under a caller-owned TaskManager.
+    """
+    from radia._residual_gate import RELATIVE_LIMIT
+
+    mesh = space.mesh
+    if mesh.dim != 3 or current.dim != 3:
+        raise ValueError("a three-dimensional mesh and a three-component current are required")
+    if current.is_complex and not space.is_complex:
+        raise ValueError("a complex current requires a complex space")
+    max_change = float(max_change)
+    if not 0 < max_change < 1:
+        raise ValueError("max_change must lie between 0 and 1")
+    names = {materials} if isinstance(materials, str) else set(materials)
+    if not names or not names <= set(mesh.GetMaterials()):
+        raise ValueError("coil material labels are missing")
+    order = 2*space.globalorder + 4 if integration_order is None else int(integration_order)
+    if order < 2:
+        raise ValueError("integration_order must be at least 2")
+    # One rule for every integral: the two sides then cancel to rounding.
+    rules = {kind: ng.IntegrationRule(kind, order)
+             for kind in (ng.ET.TET, ng.ET.PRISM, ng.ET.PYRAMID, ng.ET.HEX)}
+    region = mesh.Materials("|".join(re.escape(name) for name in names))
+
+    parts = [(1, current.real), (1j, current.imag)] if current.is_complex else [(1, current)]
+    carried = ng.LinearForm(ng.L2(mesh, order=0))
+    for _, part in parts:
+        carried += part*part*carried.space.TestFunction()*ng.dx(definedon=region, intrules=rules)
+    carried.Assemble()
+    strength = carried.vec.FV().NumPy()
+    if not np.all(np.isfinite(strength)):
+        raise ValueError("the current density must be finite")
+    chosen = np.flatnonzero(strength)
+    if not len(chosen):
+        raise ValueError("the coil carries no current")
+
+    def present(dof):
+        return dof >= 0 and space.CouplingType(dof) != ng.COUPLING_TYPE.UNUSED_DOF
+
+    elements = ng.BitArray(mesh.ne)
+    elements.Clear()
+    for number in chosen:
+        elements.Set(int(number))
+    dx = ng.dx(definedonelements=elements, intrules=rules)
+
+    # One order above the edge space: its gradients include all that the space can hold.
+    scalar = ng.H1(mesh, order=space.globalorder + 1)
+    active = ng.BitArray(scalar.ndof)
+    active.Clear()
+    free = space.FreeDofs()
+    nodes, faces, driven = [], [], []
+    for number in chosen:
+        element = mesh[ng.ElementId(ng.VOL, int(number))]
+        dofs = [d for d in space.GetDofNrs(element) if present(d)]
+        if not dofs:
+            raise ValueError(f"the space is not defined on the coil material {element.mat!r}")
+        driven.append(any(free[d] for d in dofs))
+        nodes.append([v.nr for v in element.vertices])
+        faces.append([f.nr for f in element.faces])
+        for dof in scalar.GetDofNrs(element):
+            active.Set(dof)
+    nodes, faces = _table(nodes), _table(faces)
+    used = np.unique(nodes)
+    pieces = _connected_pieces(nodes, mesh.nv)[used]
+
+    # Boundary regions whose elements have only constrained unknowns.
+    constrained = [True]*len(mesh.GetBoundaries())
+    for element in mesh.Elements(ng.BND):
+        if constrained[element.index]:
+            dofs = [d for d in space.GetDofNrs(element) if present(d)]
+            constrained[element.index] = bool(dofs) and not any(free[d] for d in dofs)
+    in_coil = np.zeros(mesh.nv, dtype=bool)
+    in_coil[used] = True
+    held = np.zeros(mesh.nv, dtype=bool)
+    touched = set()
+    for element in mesh.Elements(ng.BND):
+        if constrained[element.index]:
+            corners = [v.nr for v in element.vertices]
+            held[corners] = True
+            for dof in scalar.GetDofNrs(element):
+                active.Clear(dof)
+            if in_coil[corners].all():
+                touched.add(element.mat)
+    loose = np.setdiff1d(pieces, pieces[held[used]])
+    for vertex in loose:  # the constant of a piece that touches no constrained boundary
+        active.Clear(int(vertex))
+
+    p, q = scalar.TnT()
+    laplace = ng.BilinearForm(scalar, symmetric=True)
+    laplace += ng.grad(p)*ng.grad(q)*dx
+    laplace.Assemble()
+    inverse = laplace.mat.Inverse(active, inverse="sparsecholesky")
+    projector = ng.Projector(active, True)
+    gradient, residual = None, 0.0
+    for unit, part in parts:
+        load = ng.LinearForm(scalar)
+        load += part*ng.grad(q)*dx
+        load.Assemble()
+        phi = ng.GridFunction(scalar)
+        phi.vec.data = inverse*load.vec
+        rest = load.vec.CreateVector()
+        rest.data = projector*(load.vec - laplace.mat*phi.vec)
+        load.vec.data = projector*load.vec
+        scale = ng.Norm(load.vec)
+        if scale > 0:
+            residual = max(residual, ng.Norm(rest)/scale)
+        term = unit*ng.grad(phi)
+        gradient = term if gradient is None else gradient + term
+    if not np.isfinite(residual) or residual > RELATIVE_LIMIT:
+        raise RuntimeError(f"coil current correction residual {residual:.3e} exceeds {RELATIVE_LIMIT:g}")
+
+    # Judged for each coil (elements joined by faces): a large coil must not hide a wrong small one.
+    _, owner = np.unique(_connected_pieces(faces, mesh.nface)[faces[:, 0]], return_inverse=True)
+    if not np.bincount(owner, driven).all():
+        raise ValueError("the space has no free unknown in a coil, so its current would have no effect")
+    lost = ng.LinearForm(carried.space)
+    for part in (gradient.real, gradient.imag) if current.is_complex else (gradient,):
+        lost += part*part*carried.space.TestFunction()*dx
+    lost.Assemble()
+    removed = np.sqrt(np.bincount(owner, lost.vec.FV().NumPy()[chosen])
+                      / np.bincount(owner, strength[chosen]))
+    worst = int(np.argmax(removed))
+    change = float(removed[worst])
+    if not change <= max_change:
+        place = np.mean([mesh[ng.NodeId(ng.VERTEX, int(v))].point
+                         for v in np.unique(nodes[owner == worst])], axis=0)
+        raise ValueError(
+            f"the correction would remove {change:.3g} of the current density, more than max_change={max_change:g}, "
+            f"in the coil centred near ({place[0]:.4g}, {place[1]:.4g}, {place[2]:.4g}). "
+            "Check that the current flows along the coil and that a coil cut by a boundary ends where "
+            "the space constrains tangential A")
+    corrected = current - gradient
+    rhs = ng.LinearForm(space)
+    rhs += corrected*space.TestFunction()*dx
+    rhs.Assemble()
+    return {"rhs": rhs, "current": corrected,
+            "stats": {"removed_part": change, "removed_parts": removed.tolist(),
+                      "coil_elements": int(len(chosen)), "coil_pieces": len(removed),
+                      "through_boundaries": sorted(touched),
+                      "potential_unknowns": active.NumSet(), "linear_relative_residual": residual,
+                      "integration_order": order}}

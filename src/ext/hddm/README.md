@@ -26,8 +26,14 @@ The module checks the relative true residual on free unknowns. It checks
 source divergence at eligible nonconducting vertices using the maximum
 ratio of the magnitude of signed edge-source sums to the corresponding
 sum of magnitudes. A ratio above 0.001 raises an error with the measured
-ratio. The source is used as supplied. For higher-order spaces, set
-`gradientdomains` to disable high-order gradients in nonconducting domains.
+ratio. The source is used as supplied. When a coil current is refused, for
+example in a round coil with flat elements or a coil that the mesh does not
+follow, use `radia.meshed_current.CorrectCoilCurrent(space, current)["rhs"]`
+as the source. It removes the inconsistent part and reports its size. Correct
+each part of a source that consists of several loads. For
+higher-order spaces, set `gradientdomains` to disable high-order gradients in
+nonconducting domains: a list with one 0 or 1 per material, for example
+`[int(m == "steel") for m in mesh.GetMaterials()]`.
 HDDM refuses a space that keeps those gradients there.
 
 For an unassembled form, the matrices computed at construction define the
