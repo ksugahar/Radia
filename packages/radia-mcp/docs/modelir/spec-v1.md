@@ -2342,11 +2342,13 @@ for order 1 is the following coefficient times p_s.
 Order 2 applies only to `outgoing_spherical` in frequency studies. From
 ModelIR 1.2.0, the same prim may state `boundary:absorbingRadiusRule` as
 `sphere` or `local_point` when it explicitly states that law and order.
-The default is `sphere`. It requires a true sphere of radius R centred at O.
+The default is `sphere`. It requires a true sphere of radius R centred at O,
+and a reader refuses it on any other surface.
 The normal derivative is -(jk + 1/R) p_s plus the surface Laplacian of p_s
 divided by 2 (jk + 1/R). The weak form uses the product of tangential
 gradients. The helper requires |n dot r_hat - 1| <= 1e-3, using the same
-numerical tolerance as the relative geometry check for this rule.
+numerical tolerance as the relative geometry check for the second-order
+asymptotic boundary.
 
 The `local_point` rule is defined by the following contribution to the
 left side of the weak equation for a test function q, with exp(+jwt):

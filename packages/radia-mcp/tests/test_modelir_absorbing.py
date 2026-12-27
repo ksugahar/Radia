@@ -48,7 +48,7 @@ def test_absorbing_usd(changes, error):
 
     Assumes: the axis runs through (1, 2, 3) along model z.
     """
-    words = dict(version="1.2.0", rule=None, kind="absorbing", field="acoustic",
+    words = dict(version="1.2.0" if "rule" in changes else "1.1.0", rule=None, kind="absorbing", field="acoustic",
                  space="three_dimensional", study="frequency", law="outgoing_spherical",
                  order=2, origin=(0, 0, 0))
     words.update(changes)
