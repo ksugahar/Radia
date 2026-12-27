@@ -501,6 +501,14 @@ def test_periodic_switch_time_is_recognized(time, period, switch, width):
     assert evaluate_time_function(time, side="right", **options) == 1
 
 
+def test_periodic_first_period_end_is_recognized():
+    """Guards the computed end 0.7 + 0.1 against the decimal time 0.8."""
+    options = dict(times=[0.7, 0.75], multipliers=[2, 5], period=0.1, interpolation="previous")
+    assert 0.7 + 0.1 != 0.8
+    assert evaluate_time_function(0.8, side="left", **options) == 5
+    assert evaluate_time_function(0.8, side="right", **options) == 2
+
+
 def test_periodic_first_cycle_preserves_time():
     from radia_mcp.modelir.time_tables import mean_time_function
 
