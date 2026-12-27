@@ -11,8 +11,7 @@ These results can be wrong, and those versions gave no error or warning. Recalcu
 - **B inside mirror or rotation images** of solved soft iron (`image`, `image_cyclic`): the magnetization was missing. H was right. B just outside the iron surface, within about 1e-4 element lengths, wrongly included the magnetization.
 - **Solved soft iron that was moved, changed, copied or placed in another Compound**: `radia.Field` returned the field of the old state, or a coarser field from one constant magnetization per element. A source added to the Compound after the solve was missing.
 - **`CanonicalHCurlElement` and `CanonicalHCurlChain` with a reference curvature that changes along the orbit:** the vacuum equations lacked the terms with the slope of the curvature, so an exact vacuum field could not be represented exactly. In a test with a strong slope the fit error of a uniform field of 0.375 T was 3e-3 T; it is now below 1e-12 T. A constant curvature is not affected.
-
-- **Scalar potential of coils with straight conductors** (confirmed in 5.8.1): racetrack coils, straight `CoilBuilder` segments, box currents and filament currents gave an incomplete or incorrect scalar potential. Recompute affected results from the magnetic field strength or the vector potential.
+- **Scalar potential of some sources** (confirmed in 5.8.1): racetrack coils, straight `CoilBuilder` segments, box currents and filament currents gave an incomplete or incorrect scalar potential. Cylindrical and other round magnets built from extruded polygons, and `BackgroundField`, gave zero. These requests now raise. Recompute the results from the magnetic field strength or the vector potential.
 - **Callable background fields** (confirmed in 5.8.1): a callback that raised or returned an array or the wrong number of values counted as zero applied field. Field evaluations and solves only printed a message to standard error. Check the callback return value and rerun affected fields and solves.
 
 ### Results to check from 5.5.0 to 5.8.1
@@ -33,9 +32,7 @@ These results can be wrong, and those versions gave no error or warning. Recalcu
 ### Upgrading
 
 - `BackgroundField` raises on callback errors and invalid return values. Three-component arrays are accepted. Requests for vector potential require an `"A"` entry. Requests for scalar potential from a callable background field or an analytic extrusion raise.
-
 - Scalar-potential requests for straight current conductors, including racetrack coils and compounds containing straight conductors, now raise an error. Use `'h'` for the magnetic field strength or `'a'` for the vector potential.
-
 - Require the Netgen/NGSolve r24 pair (6.2.2608.post2005) and use nanobind for the native Python bindings. Pickles from older Radia releases cannot be read. Native bindings reject None and incompatible objects where an NGSolve or Netgen object is required.
 - Complex input to `radia.Field` raises an error instead of discarding the imaginary part with a warning.
 - `DesignOrbit`, `PeriodicDesignOrbit` and the FFAG closed-orbit functions record the charge sign in `PlanarDesignOrbit.charge_sign`. The transfer-map, Lie-map and tracking functions now raise `ValueError` when this sign and their `curvature_sign` or particle charge disagree. An orbit recovered with the FFAG default sign needs `curvature_sign=-1` there; the default of `+1` was accepted before and bent the particle the wrong way. Orbits built without `charge_sign` work as before.
