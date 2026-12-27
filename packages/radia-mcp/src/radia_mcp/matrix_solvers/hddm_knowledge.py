@@ -83,8 +83,9 @@ threads, one run each) gave the same heat with
 | about 10,000 | 16 | 21 | 56.9 | 2.3 |
 | 1000 (default) | 161 | 49 | 1.9 | 2.1 |
 
-Very large subdomains can also stop with "relaxed gauge face is materially
-indefinite": go back to the default.
+Very large subdomains make setup slow (minutes instead of seconds). If setup
+stops with "relaxed gauge face is materially indefinite", check the air mass
+first (item 2 below), then go back to the default size.
 
 - Same matrix and a new current: call `Solve` again, the setup is reused.
 - Rebuild after frequency, material or constraint changes. `Solve` refuses
@@ -100,7 +101,9 @@ indefinite": go back to the default.
    that keeps higher-order gradients in nonconducting regions. A
    `mesh.Materials(...)` region is silently ignored by `HCurl` in NGSolve
    6.2.2608, so HDDM still refuses.
-2. **Use 1e-6/(mu0 L^2) in air**, with L the body size in metres.
+2. **Use 1e-6/(mu0 L^2) in air**, with L the body size in metres. A much
+   smaller mass can stop setup with "pivot lost in dense LDL transpose
+   factorization": raise it to this value.
 3. **Call it inside `ng.TaskManager()`**; without it HDDM uses one thread.
    `ComplexAMSPreconditioner` is the opposite: construct it outside.
 4. **The coil current must be divergence free and must not leave the coil.** Cut
@@ -114,7 +117,9 @@ indefinite": go back to the default.
    0.8, 1.2 skin depths). In a steel cylinder at 150 kHz, layers in the first
    depth only gave about 20 % too little heat although the solver converged and
    agreed with the direct solver. Always compare two meshes.
-6. **A stop is a finding.** Keep `solver.Report` and the exception text. Do not
+6. **Write the eddy-current term with a positive imaginary part**,
+   `1j*omega*sigma`, as above. Setup can stop for the opposite time convention.
+7. **A stop is a finding.** Keep `solver.Report` and the exception text. Do not
    change the mesh only until it passes. Go to `sparsecholesky` on a coarser
    mesh, then to the AMS route for order 0.
 
@@ -142,7 +147,8 @@ setup + solve, Linux:
 HDDM and BDDC+AMS at higher order, `docs/ih_ring.py` geometry (synthetic steel
 cylinder in a square coil, linear relative permeability 100, 5e6 S/m, six prism
 layers at the steel surface), higher-order gradients in the steel only, true
-residual 1e-8, 8 threads, a development version of Radia 6.0.0 on Windows.
+residual 1e-8, 8 threads, a development version of Radia 6.0.0 on Windows,
+before its last accuracy fix for small air masses.
 Setup + solve of the two runs; the workstation was busy, so the times are rough.
 
 | order | frequency | unknowns | iterations HDDM / BDDC+AMS | HDDM s | BDDC+AMS s | peak GB HDDM / BDDC+AMS |
