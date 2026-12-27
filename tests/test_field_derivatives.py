@@ -266,3 +266,5 @@ def test_a_radius_lost_in_the_rounding_of_the_coordinates_raises():
     for radius in (1e-12, 1e-17):
         with pytest.raises(ValueError, match="too small for the coordinates"):
             rad.FieldDerivatives(_magnet(), "b", [_POINT], 1, radius=radius)
+    with pytest.raises(ValueError, match="too small for the coordinates"):
+        rad.FieldDerivatives(rad.MagnetBox([0, 0, -0.04], _SIZE, [0, 0, 1e6]), "b", [[0, 0, 0]], 1, radius=1e-320)
