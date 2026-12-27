@@ -123,6 +123,7 @@ def _unchecked_snapshot(path, *_):
 
 _RECEIPT = dict(label_contract="unused.json", mesh_check_receipt="unused.receipt", mesh_check_receipt_sha256="0"*64,
                 mesh_check_provenance={})
+_FP64 = dict(**_RECEIPT, Precision="fp64")   # the tests against the CPU at its own precision
 
 
 @pytest.fixture
@@ -245,7 +246,7 @@ _SOLVE_CASES = [("disjoint", 1, "dense", dict(image_cyclic=6), (0.0, 0.0, 1e5)),
 
 @pytest.mark.parametrize("name,order,compression,images,applied", _SOLVE_CASES)
 def test_linear_solve_matches_the_explicit_copies(meshes, request, prepared, cuda, name, order, compression, images, applied):
-    with prepared.PreparedHDivLinear(meshes[name], backend="gpu", order=order, gram_compression=compression, **_RECEIPT, **images) as device:
+    with prepared.PreparedHDivLinear(meshes[name], backend="gpu", order=order, gram_compression=compression, **_FP64, **images) as device:
         solved = device.Solve(applied, INV_CHI, tolerance=1e-10, max_iterations=4000)
         means = _device_means(device, solved["x"])
         rows = {(row["payload"], row["direction"]): row["bytes"] for row in device.GetStatistics()["assembly"]["transfer_ledger"]}
@@ -307,17 +308,24 @@ def test_operator_and_solve_equal_the_folded_cpu_equation(meshes, request, prepa
         operator.close()
     reference = np.linalg.solve((B.T @ (folded @ B.toarray())) + INV_CHI*csr_matrix(M).toarray(), base["rhs_operator"] @ np.array(applied))
     with prepared.PreparedHDivLinear(meshes["sector"], backend="gpu", order=order, gram_compression="dense", image_cyclic=fold,
-                                     image_cyclic_alternating=alternating, **_RECEIPT) as device:
+                                     image_cyclic_alternating=alternating, **_FP64) as device:
         solved = device.Solve(applied, INV_CHI, tolerance=1e-10, max_iterations=4000)
+    with prepared.PreparedHDivLinear(meshes["sector"], backend="gpu", order=order, image_cyclic=fold,
+                                     image_cyclic_alternating=alternating, **_RECEIPT) as device:
+        single = device.Solve(applied, INV_CHI, tolerance=1e-10, max_iterations=4000)["x"]
+        pairs = device.assembly["pair_precision_counts"]
+    default = float(np.linalg.norm(single - reference)/np.linalg.norm(reference))
     relative = float(np.linalg.norm(solved["x"] - reference)/np.linalg.norm(reference))
-    request.node.user_properties += [("dofs", nd), ("operator_relative", worst), ("solve_relative", relative), ("iterations", int(solved["iterations"]))]
+    request.node.user_properties += [("dofs", nd), ("operator_relative", worst), ("solve_relative", relative), ("default_relative", default), ("iterations", int(solved["iterations"]))]
     assert worst <= OPERATOR_REL, f"order={order} alternating={alternating} operator relative={worst:.3e} limit={OPERATOR_REL:.0e}"
     assert relative <= SOLVE_REL, f"order={order} alternating={alternating} solve relative={relative:.3e} limit={SOLVE_REL:.0e}"
+    assert pairs["fp32_pairs"] > 0, pairs
+    assert default <= 1e-4, f"order={order} alternating={alternating} default precision relative={default:.3e} limit=1e-04"
 
 
 @pytest.mark.parametrize("name,order,images,applied", [("sector", 1, dict(image_cyclic=8), (0.0, 0.0, 1e5)), ("cut", 2, dict(image="-x"), (1e5, 0.0, 0.0))])
 def test_nonlinear_solve_matches_the_explicit_copies(meshes, request, prepared, cuda, name, order, images, applied):
-    with prepared.PreparedHDivNonlinear.FromBHTable(meshes[name], _BH, backend="gpu", order=order, **_RECEIPT, **images) as device:
+    with prepared.PreparedHDivNonlinear.FromBHTable(meshes[name], _BH, backend="gpu", order=order, **_FP64, **images) as device:
         solved = device.Solve(applied, tolerance=1e-9, linear_tolerance=1e-10)
         means = _device_means(device, solved["x"])
     reference, spread = _cpu_means(meshes[name + "_copies"], len(means), order, applied, images, bh_table=_BH, nl_tol=1e-11)
@@ -345,7 +353,7 @@ def test_the_kernel_expansion_refuses_images(meshes, cuda):
 
 def test_a_compressed_trace_and_a_periodic_sector_refuse(meshes, prepared, cuda):
     with pytest.raises(NotImplementedError, match="pure HEX family"):
-        prepared.PreparedHDivLinear(meshes["cut"], backend="gpu", order=1, gram_compression="dense", **_RECEIPT, image="+x")
+        prepared.PreparedHDivLinear(meshes["cut"], backend="gpu", order=1, gram_compression="dense", **_FP64, image="+x")
     with pytest.raises(NotImplementedError, match="pure HEX"):
         prepared._DeviceImages(None, 6, False, ("periodic_min", "periodic_max")).checked_terms(None, 1, prepared._MIXED)
 
@@ -375,10 +383,33 @@ def test_field_and_gradient_equal_the_cpu_sum_over_the_images(meshes, prepared, 
             field += sign*np.asarray(evaluator.field(points @ turn, algorithm="direct")) @ turn.T/(4.0*np.pi)
             gradient += sign*turn @ np.asarray(evaluator.field_gradient(points @ turn)) @ turn.T/(4.0*np.pi)
     state = np.asarray(cpu["_m_coefficients"], dtype=np.float64)
-    with prepared.PreparedHDivLinear(meshes[name], backend="gpu", order=order, gram_compression="dense", **_RECEIPT, **images) as device:
+    with prepared.PreparedHDivLinear(meshes[name], backend="gpu", order=order, gram_compression="dense", **_FP64, **images) as device:
         pairs = (("field", device.Field(state, points, algorithm="direct")["field"], field),
                  ("gradient", device.FieldGradient(state, points)["gradient"], gradient))
     for what, actual, expected in pairs:
         axes = tuple(range(1, expected.ndim))
         relative = np.sqrt(((actual - expected)**2).sum(axis=axes)/(expected**2).sum(axis=axes))
         assert relative.max() <= FIELD_REL, f"{images} order={order} {what} relative={relative.tolist()} limit={FIELD_REL:.0e}"
+
+
+@pytest.mark.parametrize("name,order,images,applied,nonlinear", [
+    ("disjoint", 2, dict(image_cyclic=6), (0.0, 0.0, 1e5), False), ("cut", 2, dict(image="-x"), (1e5, 0.0, 0.0), False),
+    ("cut", 2, dict(image="-x"), (1e5, 0.0, 0.0), True), ("disjoint", 1, dict(image_cyclic=6), (0.0, 0.0, 1e5), True)])
+def test_the_default_precision_matches_the_explicit_copies(meshes, request, prepared, cuda, name, order, images, applied, nonlinear):
+    """Guards: solves without `Precision` on mixed meshes, which take FP32 for the pairs of tetrahedra. Limits: linear 1e-4, nonlinear 1e-3.
+
+    Assumes: the copies of the CPU solve agree with each other far below the limit. In the touching sector they do not, so the folded
+    CPU equation above holds the default precision there.
+    """
+    options, material = dict(backend="gpu", order=order, **_RECEIPT, **images), dict(bh_table=_BH, nl_tol=1e-11) if nonlinear else dict(mu_r=500.0)
+    with (prepared.PreparedHDivNonlinear.FromBHTable(meshes[name], _BH, **options) if nonlinear
+          else prepared.PreparedHDivLinear(meshes[name], **options)) as device:
+        solved = (device.Solve(applied, tolerance=1e-9, linear_tolerance=1e-10) if nonlinear
+                  else device.Solve(applied, INV_CHI, tolerance=1e-10, max_iterations=4000))
+        means, pairs = _device_means(device, solved["x"]), device.assembly["pair_precision_counts"]
+    reference, spread = _cpu_means(meshes[name + "_copies"], len(means), order, applied, images, **material)
+    relative, limit = float(np.linalg.norm(means - reference)/np.linalg.norm(reference)), 1e-3 if nonlinear else 1e-4
+    request.node.user_properties += [("solve_relative", relative), ("reference_spread", spread)]
+    assert pairs["fp32_pairs"] > 0, pairs
+    assert spread <= 0.1*limit, f"{name} order={order} {images} reference spread={spread:.3e} limit={limit:.0e}"
+    assert relative <= limit, f"{name} order={order} {images} nonlinear={nonlinear} relative={relative:.3e} limit={limit:.0e}"

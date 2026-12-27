@@ -9,6 +9,7 @@ import pytest
 pytestmark = pytest.mark.gpu_device
 _RECEIPT = dict(label_contract="unused.json", mesh_check_receipt="unused.receipt", mesh_check_receipt_sha256="0"*64,
                 mesh_check_provenance={})
+_FP64 = dict(**_RECEIPT, Precision="fp64")   # the tests against the CPU at its own precision
 
 
 @contextlib.contextmanager
@@ -89,7 +90,7 @@ def test_tree_field_and_gradient_match_the_direct_cpu_sum(tmp_path, request, pre
             if family != "tet":   # a TET mesh has no gradient route on the device
                 gradient += sign*turn @ np.asarray(cpu["_field_evaluator"].field_gradient(points @ turn, "direct")).reshape(
                     -1, 3, 3) @ turn.T/(4*np.pi)
-    with prepared.PreparedHDivLinear(path, backend="gpu", order=1, gram_compression="dense", **_RECEIPT, **options) as device:
+    with prepared.PreparedHDivLinear(path, backend="gpu", order=1, gram_compression="dense", **_FP64, **options) as device:
         tree = device.Field(state, points)
         far = device.Field(state, distant)   # no host is left to integrate
         found = [("field", tree["field"], field, 1e-7)]

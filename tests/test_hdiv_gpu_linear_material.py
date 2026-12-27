@@ -163,7 +163,7 @@ def test_cuda_lattice_matches_native_cpu_entries(request):
     limit = 1e-12  # Existing lattice M6 operator parity criterion.
     fes = ng.HDiv(_mesh(2, masked=False), order=1)
     with ng.TaskManager():
-        device_mapping, device_action, _ = LatticeChargeGram(fes, ByteLimit=1024**3)
+        device_mapping, device_action, _ = LatticeChargeGram(fes, ByteLimit=1024**3, Precision="fp64")
         cpu_mapping, cpu_gram, _ = radia.vim.ChargeGram(
             fes, _build_hmatrix=False, _materialize_mass=False
         )
@@ -215,7 +215,7 @@ def test_resident_lattice_newton_satisfies_cpu_aca_equation(tmp_path, request, c
     with ng.TaskManager():
         cpu = hdiv_demag_solve(mesh, H_ext=applied, bh_table=table, order=1, tol=1e-9, nl_tol=limit)
         with PreparedHDivNonlinear.FromBHTable(
-            path, table, backend="gpu", order=1, lattice_byte_limit=1 << 30,
+            path, table, backend="gpu", order=1, lattice_byte_limit=1 << 30, Precision="fp64",
             label_contract=contract, mesh_check_receipt=receipt_path,
             mesh_check_receipt_sha256=receipt["receipt_sha256"],
             mesh_check_provenance=receipt["provenance"],

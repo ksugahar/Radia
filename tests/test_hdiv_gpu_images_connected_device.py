@@ -217,6 +217,7 @@ def _unchecked_snapshot(path, *_):
 
 _RECEIPT = dict(label_contract="unused.json", mesh_check_receipt="unused.receipt", mesh_check_receipt_sha256="0"*64,
                 mesh_check_provenance={})
+_FP64 = dict(**_RECEIPT, Precision="fp64")   # the tests against the CPU at its own precision
 
 
 @pytest.fixture
@@ -238,7 +239,7 @@ def _mean_tangential(device, x):
 @pytest.mark.parametrize("order,deform", [(1, None), (2, _radial_q2)])
 def test_a_two_cell_sector_reproduces_the_ring(meshes, request, prepared, cuda, order, deform):
     probes = np.array([[0.024, 0.0, 0.006], [0.04, 0.0, 0.006], [0.06, 0.0, 0.006]])
-    kw = dict(backend="gpu", order=order, gram_compression="dense", curve_order=2 if deform else 1, q2_deformation=deform, **_RECEIPT)
+    kw = dict(backend="gpu", order=order, gram_compression="dense", curve_order=2 if deform else 1, q2_deformation=deform, **_FP64)
     source = _applied()
     with prepared.PreparedHDivLinear(meshes["ring2"], **kw) as device:
         ring = device.Solve(source, INV_CHI, tolerance=1e-10, max_iterations=4000)
@@ -260,7 +261,7 @@ def test_a_two_cell_sector_reproduces_the_ring(meshes, request, prepared, cuda, 
 
 
 def test_a_seam_without_a_pair_or_identification_refuses(meshes, prepared, cuda):
-    kw = dict(backend="gpu", order=1, gram_compression="dense", **_RECEIPT)
+    kw = dict(backend="gpu", order=1, gram_compression="dense", **_FP64)
     with pytest.raises(NotImplementedError, match="azimuthal"):
         prepared.PreparedHDivLinear(meshes["sector"], image_cyclic=12, **kw)
     with pytest.raises(ValueError, match="PERIODIC|periodic"):
@@ -279,4 +280,4 @@ def test_a_seam_without_a_pair_or_identification_refuses(meshes, prepared, cuda)
 
 def test_a_deformation_requires_the_hex_family_and_q2(meshes, prepared, cuda):
     with pytest.raises(NotImplementedError, match="curve_order=2"):
-        prepared.PreparedHDivLinear(meshes["ring2"], backend="gpu", order=1, gram_compression="dense", q2_deformation=_radial_q2, **_RECEIPT)
+        prepared.PreparedHDivLinear(meshes["ring2"], backend="gpu", order=1, gram_compression="dense", q2_deformation=_radial_q2, **_FP64)

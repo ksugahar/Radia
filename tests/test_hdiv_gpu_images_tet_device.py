@@ -481,6 +481,7 @@ def _unchecked_snapshot(path, *_):
 
 _RECEIPT = dict(label_contract="unused.json", mesh_check_receipt="unused.receipt", mesh_check_receipt_sha256="0"*64,
                 mesh_check_provenance={})
+_FP64 = dict(**_RECEIPT, Precision="fp64")   # the tests against the CPU at its own precision
 
 
 @pytest.fixture
@@ -592,7 +593,7 @@ def _cpu_solve(path, order, curve_order, **kw):
 def test_linear_solve_matches_cpu(meshes, request, prepared, cuda, name, order, curve_order, compression, images):
     import ngsolve as ng
     with prepared.PreparedHDivLinear(meshes[name], backend="gpu", order=order, gram_compression=compression, curve_order=curve_order,
-                                     **_RECEIPT, **images) as device:
+                                     **_FP64, **images) as device:
         solved = device.Solve((0.0, 0.0, 1e5), INV_CHI, tolerance=1e-10, max_iterations=4000)
     if curve_order == 2:
         # On a curved host the two routes integrate the mass on different rules: the CPU equation of the device's.
@@ -644,7 +645,7 @@ def _ring_means(path, count, order, **kw):
 @pytest.mark.parametrize("cells,order,compression", [(1, 2, "dense"), (2, 2, "dense"), (2, 1, "aca")])
 def test_sector_linear_solve_matches_the_explicit_ring(meshes, request, prepared, cuda, cells, order, compression):
     sector, ring = meshes["sector2" if cells == 2 else "sector"], meshes["ring2" if cells == 2 else "ring"]
-    with prepared.PreparedHDivLinear(sector, backend="gpu", order=order, gram_compression=compression, **_RECEIPT, image_cyclic=FOLD) as device:
+    with prepared.PreparedHDivLinear(sector, backend="gpu", order=order, gram_compression=compression, **_FP64, image_cyclic=FOLD) as device:
         solved = device.Solve((0.0, 0.0, 1e5), INV_CHI, tolerance=1e-10, max_iterations=4000)
         means = _device_means(device, solved["x"])
     reference, spread = _ring_means(ring, len(means), order, mu_r=500.0)
@@ -655,7 +656,7 @@ def test_sector_linear_solve_matches_the_explicit_ring(meshes, request, prepared
 
 
 def test_sector_nonlinear_solve_matches_the_explicit_ring(meshes, request, prepared, cuda):
-    with prepared.PreparedHDivNonlinear.FromBHTable(meshes["sector2"], _BH, backend="gpu", order=1, **_RECEIPT, image_cyclic=FOLD) as device:
+    with prepared.PreparedHDivNonlinear.FromBHTable(meshes["sector2"], _BH, backend="gpu", order=1, **_FP64, image_cyclic=FOLD) as device:
         solved = device.Solve((0.0, 0.0, 1e5), tolerance=1e-9, linear_tolerance=1e-10)
         means = _device_means(device, solved["x"])
     reference, spread = _ring_means(meshes["ring2"], len(means), 1, bh_table=_BH, nl_tol=REFERENCE_NL_TOL)
@@ -667,7 +668,7 @@ def test_sector_nonlinear_solve_matches_the_explicit_ring(meshes, request, prepa
 @pytest.mark.parametrize("name,order,images", [("cut", 2, dict(image="-x"))])
 def test_nonlinear_solve_matches_cpu(meshes, request, prepared, cuda, name, order, images):
     x_cpu, _ = _cpu_solve(meshes[name], order, 1, bh_table=_BH, nl_tol=REFERENCE_NL_TOL, **images)
-    with prepared.PreparedHDivNonlinear.FromBHTable(meshes[name], _BH, backend="gpu", order=order, **_RECEIPT, **images) as device:
+    with prepared.PreparedHDivNonlinear.FromBHTable(meshes[name], _BH, backend="gpu", order=order, **_FP64, **images) as device:
         solved = device.Solve((0.0, 0.0, 1e5), tolerance=1e-9, linear_tolerance=1e-10)
     relative = np.linalg.norm(solved["x"] - x_cpu)/np.linalg.norm(x_cpu)
     request.node.user_properties += [("solve_relative", float(relative)), ("newton", int(solved["newton_iterations"]))]
@@ -685,7 +686,7 @@ def test_field_of_the_cpu_state_matches_cpu(meshes, request, prepared, cuda, nam
     probes = np.vstack((_PROBES, [[0.0147, 0.0091, 0.0104]])) if curve_order == 2 else _PROBES
     field_cpu = np.asarray(radia.Field(cpu, "h", probes, algorithm="direct"), float)
     with prepared.PreparedHDivLinear(meshes[name], backend="gpu", order=order, gram_compression="dense", curve_order=curve_order,
-                                     **_RECEIPT, **images) as device:
+                                     **_FP64, **images) as device:
         same_state = device.Field(x_cpu, probes, algorithm="direct")
     relative = np.linalg.norm(same_state["field"] - field_cpu)/np.linalg.norm(field_cpu)
     request.node.user_properties += [("field_relative", float(relative)), ("field_route", same_state["route"])]
@@ -709,7 +710,7 @@ def test_device_affine_field_mixes_exact_and_far_pairs(tmp_path, request, cuda, 
     mesh.Save(str(path))
 
     with prepared.PreparedHDivLinear(path, backend="gpu", order=1, gram_compression="dense",
-                                     **_RECEIPT) as device:
+                                     **_FP64) as device:
         state = np.linspace(0.1, 0.9, device.dofs)
         direct = device.Field(state, _PROBES, algorithm="direct")
         default = device.Field(state, _PROBES)
@@ -747,7 +748,7 @@ def test_fp32_field_refuses_unsupported_routes(tmp_path, meshes, prepared, cuda,
         path = meshes["half_ball" if geometry == "curved" else "gap"]
     curve_order = 2 if geometry == "curved" else 1
     with prepared.PreparedHDivLinear(path, backend="gpu", order=1, gram_compression="dense",
-                                     curve_order=curve_order, **_RECEIPT) as device:
+                                     curve_order=curve_order, **_FP64) as device:
         with pytest.raises(ValueError, match=message):
             device.Field(np.ones(device.dofs), _PROBES[:1], algorithm=algorithm, Precision="fp32")
 
@@ -761,7 +762,7 @@ def test_fp32_sector_pair_products_match_cpu_m_and_b(meshes, request, prepared, 
     x_cpu, cpu = _cpu_solve(path, 1, 1, image_cyclic=FOLD, **material)
     applied = np.array([0., 0., 1e5])
     h_cpu = np.asarray(radia.Field(cpu, "h", _PROBES, algorithm="direct"), dtype=float)
-    options = dict(backend="gpu", order=1, image_cyclic=FOLD, Precision="fp32", **_RECEIPT)
+    options = dict(backend="gpu", order=1, image_cyclic=FOLD, **_RECEIPT)
     if nonlinear:
         context = prepared.PreparedHDivNonlinear.FromBHTable(path, _BH, **options)
     else:
@@ -788,3 +789,44 @@ def test_fp32_sector_pair_products_match_cpu_m_and_b(meshes, request, prepared, 
         assert relative <= limit, f"FP32 {name} {quantity} relative error {relative:.9g}, limit {limit:.9g}"
         comparisons.append({"quantity": quantity, "relative": relative, "limit": limit})
     request.node.user_properties.append(("agreement_comparisons", json.dumps(comparisons)))
+
+
+@pytest.mark.parametrize("name,order,curve_order,images,nonlinear", [
+    ("cut", 2, 1, dict(image="-x"), False), ("gap", 2, 1, {}, True), ("half_ball", 2, 2, dict(image="-x"), False),
+    ("half_ball", 2, 2, dict(image="-x"), True), ("curved_apart", 1, 2, dict(image_cyclic=FOLD), True)])
+def test_the_default_precision_matches_cpu_magnetization(meshes, request, prepared, cuda, name, order, curve_order, images, nonlinear):
+    """Guards: solves without `Precision` on affine and curved TET, which take FP32 for the pair products. Limits: linear 1e-4, nonlinear 1e-3."""
+    options = dict(backend="gpu", order=order, curve_order=curve_order, **_RECEIPT, **images)
+    material = dict(bh_table=_BH, nl_tol=REFERENCE_NL_TOL) if nonlinear else dict(mu_r=500.0)
+    x_cpu, _ = _cpu_solve(meshes[name], order, curve_order, **material, **images)
+    with (prepared.PreparedHDivNonlinear.FromBHTable(meshes[name], _BH, **options) if nonlinear
+          else prepared.PreparedHDivLinear(meshes[name], **options)) as device:
+        solved = (device.Solve((0.0, 0.0, 1e5), tolerance=1e-9, linear_tolerance=1e-10) if nonlinear
+                  else device.Solve((0.0, 0.0, 1e5), INV_CHI, tolerance=1e-10, max_iterations=4000))
+        expected, pairs = device._mean @ x_cpu, device.assembly["pair_precision_counts"]
+    assert pairs["fp32_pairs"] > 0, pairs
+    relative, limit = float(np.linalg.norm(solved["mean_magnetization"] - expected)/np.linalg.norm(expected)), 1e-3 if nonlinear else 1e-4
+    request.node.user_properties.append(("mean_relative", relative))
+    assert relative <= limit, f"{name} order={order} curve={curve_order} {images} M {solved['mean_magnetization']} CPU {expected} relative={relative:.3e}"
+
+
+def test_the_default_precision_of_order_zero_matches_the_cpu_equation(meshes, request, prepared):
+    """`radia.Solve` has no order 0, so the reference is the dense CPU equation in FP64. Limit: linear 1e-4."""
+    with prepared.PreparedHDivLinear(meshes["gap"], backend="gpu", order=0, image="-x", **_RECEIPT) as device:
+        solved = device.Solve((0.0, 0.0, 1e5), INV_CHI, tolerance=1e-10, max_iterations=4000)
+        expected = device._mean @ _cpu_equation(meshes["gap"], 0, 1, _terms("-x"), _cpu_load(meshes["gap"], 0))
+        pairs = device.assembly["pair_precision_counts"]
+    assert pairs["fp32_pairs"] > 0, pairs
+    relative = float(np.linalg.norm(solved["mean_magnetization"] - expected)/np.linalg.norm(expected))
+    request.node.user_properties.append(("mean_relative", relative))
+    assert relative <= 1e-4, f"M {solved['mean_magnetization']} CPU {expected} relative={relative:.3e}"
+
+
+def _cpu_load(path, order):
+    """The moments of the shape functions in the uniform field (0, 0, 1e5)."""
+    import ngsolve as ng
+    from radia.mesh_curve import LoadNetgenVolumeMesh
+    with ng.TaskManager():
+        fes = ng.HDiv(LoadNetgenVolumeMesh(path), order=order)
+        load = ng.LinearForm(1e5*fes.TestFunction()[2]*ng.dx).Assemble()
+    return load.vec.FV().NumPy().copy()

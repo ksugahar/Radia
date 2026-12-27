@@ -105,6 +105,30 @@ Record transfer bytes/counts, live/peak/closed owned device bytes and device-wid
 free-memory observations separately. Do not sum overlapping intervals or
 attribute another process's allocations to this owner.
 
+## Precision
+
+`Precision="fp32"` is the default of `PreparedHDivLinear`, `PreparedHDivNonlinear` and the
+GPU `LatticeChargeGram`; `Precision="fp64"` computes everything in FP64. The CPU route is FP64.
+
+| Mesh | FP32 | FP64 |
+| --- | --- | --- |
+| Pure HEX | pair products, matrix coefficients | sums, inner products, right-hand side, material state |
+| With tetrahedra | products of touching and near tetrahedral pairs | the matrix and everything else |
+| Lattice FFT | charge action inside CG | true-residual correction |
+
+FP32 does not take pure HEX with `gram_compression="dense"`, mixed meshes without
+tetrahedra, `gram_compression="hca"`, or order 1 HEX with flat elements, gaps beyond a
+length ratio of 5 or contacts over a part of a face. These raise and name
+`Precision="fp64"`; the precision never changes by itself. `Field` has its own
+`Precision` with default `"fp64"`, and `FieldGradient` is always FP64.
+
+The preconditioner for saturated iron (`preconditioner="patch"`) is not available on the GPU for meshes
+with tetrahedra yet. Strongly saturated order 2 tetrahedra therefore take long there: use the CPU
+`radia.Solve` for them.
+
+`FieldSource(x)` returns a solved state for the CPU field functions, such as
+`radia.FieldDerivatives` and beam tracking.
+
 ## Images
 
 `PreparedHDivLinear` and `PreparedHDivNonlinear` take `image`, `image_cyclic`,

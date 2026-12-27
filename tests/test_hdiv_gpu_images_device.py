@@ -339,6 +339,7 @@ def _unchecked_snapshot(path, *_):
 
 _RECEIPT = dict(label_contract="unused.json", mesh_check_receipt="unused.receipt", mesh_check_receipt_sha256="0"*64,
                 mesh_check_provenance={})
+_FP64 = dict(**_RECEIPT, Precision="fp64")   # the tests against the CPU at its own precision
 
 
 @pytest.fixture
@@ -433,7 +434,7 @@ def test_linear_solve_and_field_match_cpu(meshes, request, prepared, cuda, name,
     cpu, x_cpu = _cpu_solve(meshes[name], order, mu_r=500.0, **images)
     field_cpu = np.asarray(radia.Field(cpu, "h", _PROBES, algorithm="direct"), float)
     with prepared.PreparedHDivLinear(meshes[name], backend="gpu", order=order, gram_compression=compression,
-                                     **_RECEIPT, **images) as device:
+                                     **_FP64, **images) as device:
         solved = device.Solve((0.0, 0.0, 1e5), INV_CHI, tolerance=1e-10, max_iterations=4000)
         same_state = device.Field(x_cpu, _PROBES, algorithm="direct")
         rows = {(row["payload"], row["direction"]): row["bytes"] for row in device.GetStatistics()["assembly"]["transfer_ledger"]}
@@ -473,7 +474,7 @@ def test_nonlinear_solve_matches_cpu(meshes, request, prepared, cuda, name, orde
     from radia.vim._field_batch import _materialize_field_evaluator
     field_cpu = np.asarray(radia.Field(cpu, "h", _PROBES, algorithm="direct"), dtype=float)
     gradient_cpu = np.asarray(_materialize_field_evaluator(cpu).field_gradient(_PROBES))/(4.0*np.pi)
-    with prepared.PreparedHDivNonlinear.FromBHTable(meshes[name], table, backend="gpu", order=order, **_RECEIPT, **images) as device:
+    with prepared.PreparedHDivNonlinear.FromBHTable(meshes[name], table, backend="gpu", order=order, **_FP64, **images) as device:
         solved = device.Solve((0.0, 0.0, 1e5), tolerance=1e-9, linear_tolerance=1e-10)
         field_gpu = device.Field(x_cpu, _PROBES, algorithm="direct")["field"]
         gradient_gpu = device.FieldGradient(x_cpu, _PROBES)["gradient"]
@@ -502,7 +503,7 @@ _FP32_CASES = [("distorted", 1, {}, False), ("cut", 1, dict(image="-x"), False),
 @pytest.mark.filterwarnings("ignore:.*closer than 1/[0-9]+ of their size:RuntimeWarning")
 @pytest.mark.gpu_device
 def test_fp32_hex_matches_cpu_m_and_b(meshes, request, prepared, name, order, images, nonlinear):
-    """Guards: Precision="fp32" on pure HEX meshes, BDM1 and BDM2, against the FP64 CPU solve: mean M and B.
+    """Guards: the default precision, FP32, on pure HEX meshes, BDM1 and BDM2, against the FP64 CPU solve: mean M and B.
 
     Assumes: ACA Gram; "bar" is long enough for low-rank leaves; "thin" takes the closed form of BDM2.
     """
@@ -512,7 +513,7 @@ def test_fp32_hex_matches_cpu_m_and_b(meshes, request, prepared, name, order, im
     applied = np.array([0.0, 0.0, 1e5])
     cpu, x_cpu = _cpu_solve(path, order, **material, **images)
     b_cpu = np.asarray(radia.Field(cpu, "h", _PROBES, algorithm="direct"), dtype=float) + applied
-    options = dict(backend="gpu", order=order, Precision="fp32", **_RECEIPT, **images)
+    options = dict(backend="gpu", order=order, **_RECEIPT, **images)
     context = (prepared.PreparedHDivNonlinear.FromBHTable(path, _BH, **options) if nonlinear
                else prepared.PreparedHDivLinear(path, gram_compression="aca", **options))
     with context as device:
@@ -583,7 +584,7 @@ def test_cyclic_hex_field_on_source_face_matches_cpu(meshes, prepared):
     points = np.array([[0.02, 0.03, 0.01]])
     cpu, _ = _cpu_solve(meshes["poles"], 1, mu_r=500.0, image_cyclic=6)
     with prepared.PreparedHDivLinear(meshes["poles"], backend="gpu", order=1,
-                                     gram_compression="dense", **_RECEIPT, image_cyclic=6) as device:
+                                     gram_compression="dense", **_FP64, image_cyclic=6) as device:
         state = np.ones(device.fespace.ndof)
         cpu["_m_coefficients"] = state
         cpu.pop("_field_evaluator", None)
@@ -609,7 +610,7 @@ def test_mapped_hex_field_and_gradient_match_cpu(meshes, prepared, name, order):
     points = np.vstack((_PROBES, [[0.005, -0.004, 0.006], [0.0, 0.002, 0.05], [0.004, 0.003, corner[2] + 1e-6]]))
     cpu, _ = _cpu_solve(meshes[name], order, mu_r=500.0, image="-x")
     with prepared.PreparedHDivLinear(meshes[name], backend="gpu", order=order,
-                                     gram_compression="dense", **_RECEIPT, image="-x") as device:
+                                     gram_compression="dense", **_FP64, image="-x") as device:
         state = np.asarray(cpu["_m_coefficients"], dtype=np.float64)
         pairs = [("field", device.Field(state, points, algorithm="direct")["field"], np.asarray(radia.Field(cpu, "h", points, algorithm="direct"))),
                  ("gradient", device.FieldGradient(state, points)["gradient"],
@@ -637,7 +638,7 @@ def test_thin_and_narrow_flat_hex_match_cpu(tmp_path, prepared, aspect, start, i
         start + 0.02*x + 0.002*x*x, 0.02*y + 0.0014*y*y, 0.01*z/aspect)).ngmesh.Save(str(path))
     points = np.array([[0.02, 0.011, 0.0123], [0.041, 0.008, 0.003], [0.013, -0.007, 0.002]])
     cpu, x_cpu = _cpu_solve(path, 2, mu_r=500.0, **images)
-    with prepared.PreparedHDivLinear(path, backend="gpu", order=2, gram_compression="dense", **_RECEIPT, **images) as device:
+    with prepared.PreparedHDivLinear(path, backend="gpu", order=2, gram_compression="dense", **_FP64, **images) as device:
         solved = device.Solve((0.0, 0.0, 1e5), INV_CHI, tolerance=1e-10, max_iterations=4000)["x"]
         field = device.Field(x_cpu, points, algorithm="direct")["field"]
     expected = np.asarray(radia.Field(cpu, "h", points, algorithm="direct"), dtype=float)
@@ -650,7 +651,7 @@ def test_thin_and_narrow_flat_hex_match_cpu(tmp_path, prepared, aspect, start, i
 @pytest.mark.gpu_device
 def test_a_labeled_seam_refuses(meshes, prepared):
     with pytest.raises(NotImplementedError, match="azimuthal"):
-        prepared.PreparedHDivLinear(meshes["sector"], backend="gpu", order=1, gram_compression="dense", **_RECEIPT, image_cyclic=8)
+        prepared.PreparedHDivLinear(meshes["sector"], backend="gpu", order=1, gram_compression="dense", **_FP64, image_cyclic=8)
 
 
 def test_mirror_and_cyclic_together_refuse():

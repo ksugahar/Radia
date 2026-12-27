@@ -89,7 +89,7 @@ def test_valid_receipt_relocates_and_preserves_compressed_snapshot(tmp_path,monk
     module=api(monkeypatch);mesh,contract,receipt,value,report=fixture(tmp_path,compressed);options=pins(receipt,value,report)
     monkeypatch.setattr(module.metadata,'version',lambda name:'6.2.2608')
     expected=mesh.read_bytes()
-    def initialize(self,snapshot,law,order,aca,curve_order,images,q2_deformation,lattice_byte_limit):
+    def initialize(self,snapshot,law,order,aca,curve_order,images,q2_deformation,lattice_byte_limit,precision):
         assert snapshot.name==('mesh.vol.gz' if compressed else 'mesh.vol')
         assert snapshot.read_bytes()==expected
     monkeypatch.setattr(module.PreparedHDivNonlinear,'_initialize',initialize)
@@ -195,5 +195,5 @@ def test_fp32_pair_products_reject_a_hex_only_mesh(monkeypatch):
     import ngsolve
     module = api(monkeypatch)
     mesh = ROOT / "tests/fixtures/hdiv/hex_pair.vol"
-    with pytest.raises(ValueError, match="tetrahedral touching/near blocks"):
+    with pytest.raises(ValueError, match="use Precision='fp64'"):
         module._prepare_device_components(mesh, 1, None, aca=None, compression="dense", precision="fp32")

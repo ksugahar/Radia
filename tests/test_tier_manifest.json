@@ -1316,6 +1316,7 @@
         "tests/test_hdiv_gpu_linear_material.py",
         "tests/test_hdiv_gpu_mixed_device.py",
         "tests/test_hdiv_gpu_p1_touching_parity.py",
+        "tests/test_hdiv_gpu_quarter_sector_device.py",
         "tests/test_hdiv_pyramid_material.py",
         "tests/test_ih_f1_device_surrogate.py",
         "tests/test_mixed_omega_newton_device.py",

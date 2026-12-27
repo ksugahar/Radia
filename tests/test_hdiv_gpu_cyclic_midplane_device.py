@@ -26,6 +26,7 @@ INV_CHI = 1.0/9.0
 FOLD = 8
 _RECEIPT = dict(label_contract="unused.json", mesh_check_receipt="unused.receipt", mesh_check_receipt_sha256="0"*64,
                 mesh_check_provenance={})
+_FP64 = dict(**_RECEIPT, Precision="fp64")   # the tests against the CPU at its own precision
 
 
 def _cpu_test():
@@ -66,7 +67,7 @@ def _mean_z(device, x):
 def _device_mean(prepared, path, order, **images):
     import ngsolve as ng
     source = ng.CF((0.0, 0.0, 1e5))
-    with prepared.PreparedHDivLinear(path, backend="gpu", order=order, gram_compression="dense", **_RECEIPT, **images) as device:
+    with prepared.PreparedHDivLinear(path, backend="gpu", order=order, gram_compression="dense", **_FP64, **images) as device:
         result = device.Solve(source, INV_CHI, tolerance=1e-10, max_iterations=4000)
         return _mean_z(device, result["x"]), device.dofs
 

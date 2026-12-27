@@ -47,7 +47,7 @@ def core_error(mesh, order, coefficients, expected):
 def device_level(path, order, args, checked, table, linear_expected, nonlinear_expected, mesh):
     from radia_gpu.hdiv_gpu import PreparedHDivLinear, PreparedHDivNonlinear
     start = time.perf_counter()
-    with PreparedHDivLinear(path, backend="gpu", order=order, gram_compression="aca", **checked) as prepared:
+    with PreparedHDivLinear(path, backend="gpu", Precision="fp64", order=order, gram_compression="aca", **checked) as prepared:
         setup = time.perf_counter() - start
         start = time.perf_counter()
         linear = prepared.Solve((0., 0., args.field), 1/args.chi, tolerance=1e-10, max_iterations=args.max_iterations,
@@ -55,7 +55,7 @@ def device_level(path, order, args, checked, table, linear_expected, nonlinear_e
         solve = time.perf_counter() - start
         stats = prepared.GetStatistics()
     start = time.perf_counter()
-    with PreparedHDivNonlinear.FromBHTable(path, table, backend="gpu", order=order, **checked) as prepared:
+    with PreparedHDivNonlinear.FromBHTable(path, table, backend="gpu", Precision="fp64", order=order, **checked) as prepared:
         nonlinear_setup = time.perf_counter() - start
         start = time.perf_counter()
         nonlinear = prepared.Solve((0., 0., args.field), tolerance=1e-10, max_iterations=args.max_newton, linear_tolerance=args.linear_tolerance,

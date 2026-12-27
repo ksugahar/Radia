@@ -197,17 +197,19 @@ class PreparedHDivNonlinear:
     - Python material tables are read through borrowed contiguous arrays and uploaded in
       bounded chunks. The charge-map binding retains its snapshot checks.
 
-    For the dense/ACA Gram route, ``Precision="fp32"`` selects FP32 products
-    with FP64 accumulation for direct touching and near tetrahedral pairs.
-    On a pure HEX mesh (order 1 or 2, ACA) it selects FP32 pair products and
-    FP32 matrix coefficients. The default is ``"fp64"``.
+    ``Precision="fp32"`` is the default. On a pure HEX mesh (order 1 or 2) the
+    pair products and the matrix coefficients are FP32. On a mesh with
+    tetrahedra the products of direct touching and near tetrahedral pairs are
+    FP32. Sums and inner products are always FP64. A mesh that FP32 does not
+    take raises and is never computed in FP64 instead: select
+    ``Precision="fp64"``.
     """
 
     @classmethod
     def FromBHTable(cls, mesh_path, bh_table, *, backend, label_contract, mesh_check_receipt,
                       mesh_check_receipt_sha256, mesh_check_provenance, order=1, gram_aca=None, curve_order=1,
                       image=None, image_cyclic=None, image_cyclic_alternating=False, cyclic_periodic_boundaries=(),
-                      q2_deformation=None, lattice_byte_limit=None, Precision="fp64"):
+                      q2_deformation=None, lattice_byte_limit=None, Precision="fp32"):
         """Use the existing Radia CPU polynomial construction, without a CPU solve.
 
         Rows are [H in A/m, B in tesla]; one uniform soft-iron law is supported.
@@ -237,14 +239,13 @@ class PreparedHDivNonlinear:
             prepared.label_contract_sha256 = contract_hash
             prepared._initialize(snapshot, law, order, aca, curve_order,
                                  _DeviceImages(image, image_cyclic, image_cyclic_alternating, cyclic_periodic_boundaries),
-                                 q2_deformation, lattice_byte_limit,
-                                 **({"precision": Precision} if Precision == "fp32" else {}))
+                                 q2_deformation, lattice_byte_limit, Precision)
             return prepared
 
     def __init__(self, mesh_path, law, *, backend, label_contract, mesh_check_receipt,
                  mesh_check_receipt_sha256, mesh_check_provenance, order=1, gram_aca=None, curve_order=1,
                  image=None, image_cyclic=None, image_cyclic_alternating=False, cyclic_periodic_boundaries=(),
-                 q2_deformation=None, lattice_byte_limit=None, Precision="fp64"):
+                 q2_deformation=None, lattice_byte_limit=None, Precision="fp32"):
         if backend != "gpu":
             raise ValueError("This workflow requires explicit backend='gpu'; CPU uses radia.vim")
         if isinstance(order, bool) or order not in (1, 2):
@@ -261,8 +262,7 @@ class PreparedHDivNonlinear:
             self.label_contract_sha256 = contract_hash
             self._initialize(snapshot, law, order, aca, curve_order,
                              _DeviceImages(image, image_cyclic, image_cyclic_alternating, cyclic_periodic_boundaries),
-                             q2_deformation, lattice_byte_limit,
-                             **({"precision": Precision} if Precision == "fp32" else {}))
+                             q2_deformation, lattice_byte_limit, Precision)
 
     def _initialize(self, path, law, order, aca, curve_order, images=None, q2_deformation=None,
                     lattice_byte_limit=None, precision="fp64"):
@@ -281,6 +281,7 @@ class PreparedHDivNonlinear:
         self._operator = self._material = None
         self._closed = False
         self.order = order
+        self._images = images
         self.family = None
         self.gram_aca = None if aca is None else dict(aca)
         self.gram_compression = "lattice-fft" if lattice_byte_limit is not None else _GRAM_COMPRESSION
@@ -419,6 +420,14 @@ class PreparedHDivNonlinear:
             state, probes = _field_arguments(self, x, points)
             return _checked_device_field(self._operator.field_gradient(state, probes), self._gram_arguments, state, probes)
 
+    def FieldSource(self, x):
+        """A solved state as a ``radia.Solve`` result for the CPU field functions, such as ``radia.FieldDerivatives``,
+        ``radia.FieldCoefficient`` and beam tracking. Images are included; no charge matrix is built.
+        Order 1 or 2. It stays usable after ``Close``."""
+        with self._lock:
+            state, _ = _field_arguments(self, x, [[0.0, 0.0, 0.0]])
+            return _cpu_field_source(self.fespace, self._images, state)
+
     def SolveAdjoint(self, state, rhs, *, tolerance=1e-10, max_iterations=30000):
         """Solve the resident symmetric material tangent at a supplied state."""
         from . import _require_release_route
@@ -486,16 +495,15 @@ class PreparedHDivLinear:
     the inverse-BH law, plus conforming RT0 (``order=0``) and an explicit
     exact ``gram_compression="dense"``. RT0 is affine TET only. ``inv_chi`` is
     per solve, so one prepared operator serves several susceptibilities.
-    ``Precision="fp32"`` selects FP32 products with FP64 accumulation for
-    direct touching and near tetrahedral pairs. On a pure HEX mesh (order 1
-    or 2, ACA) it selects FP32 pair products and FP32 matrix coefficients.
-    The default is ``"fp64"``.
+    ``Precision`` is that of ``PreparedHDivNonlinear``: ``"fp32"`` by default.
+    FP32 takes ``gram_compression="aca"``, and ``"dense"`` on a mesh with
+    tetrahedra; the other cases need ``Precision="fp64"``.
     """
 
     def __init__(self, mesh_path, *, backend, label_contract, mesh_check_receipt,
                  mesh_check_receipt_sha256, mesh_check_provenance, order=1, gram_aca=None,
                  gram_compression="aca", curve_order=1, image=None, image_cyclic=None,
-                 image_cyclic_alternating=False, cyclic_periodic_boundaries=(), q2_deformation=None, Precision="fp64"):
+                 image_cyclic_alternating=False, cyclic_periodic_boundaries=(), q2_deformation=None, Precision="fp32"):
         if backend != "gpu":
             raise ValueError("This workflow requires explicit backend='gpu'; CPU uses radia.vim")
         if isinstance(order, bool) or order not in (0, 1, 2):
@@ -510,6 +518,7 @@ class PreparedHDivLinear:
         self._operator = self._mass = None
         self._closed = False
         self.order = order
+        self._images = _DeviceImages(image, image_cyclic, image_cyclic_alternating, cyclic_periodic_boundaries)
         self.family = None
         self.gram_compression = gram_compression
         self.gram_aca = None if aca is None else dict(aca)
@@ -520,8 +529,7 @@ class PreparedHDivLinear:
             try:
                 setup = _prepare_device_components(path, order, _hdiv_cuda, aca=aca, compression=gram_compression,
                                                    curve_order=curve_order, q2_deformation=q2_deformation,
-                                                   precision=Precision, images=_DeviceImages(image, image_cyclic, image_cyclic_alternating,
-                                                                        cyclic_periodic_boundaries))
+                                                   precision=Precision, images=self._images)
                 self._gram_arguments = setup["charge_gram"]
                 self.family = setup["family"]
                 self.dofs = setup["dofs"]
@@ -589,6 +597,14 @@ class PreparedHDivLinear:
         with self._lock:
             state, probes = _field_arguments(self, x, points)
             return _checked_device_field(self._operator.field_gradient(state, probes), self._gram_arguments, state, probes)
+
+    def FieldSource(self, x):
+        """A solved state as a ``radia.Solve`` result for the CPU field functions, such as ``radia.FieldDerivatives``,
+        ``radia.FieldCoefficient`` and beam tracking. Images are included; no charge matrix is built.
+        Order 1 or 2. It stays usable after ``Close``."""
+        with self._lock:
+            state, _ = _field_arguments(self, x, [[0.0, 0.0, 0.0]])
+            return _cpu_field_source(self.fespace, self._images, state)
 
     def GetStatistics(self):
         with self._lock:
@@ -1107,6 +1123,27 @@ def _expected_hex_field_ledger(result, arguments):
     return expected
 
 
+def _cpu_field_source(space, images, state):
+    """The ``radia.Solve`` result fields that the CPU evaluators read, for coefficients solved on the device."""
+    import ngsolve as ng
+    import numpy as np
+    from radia.vim._vim import build_charge_gram
+
+    if space.globalorder not in (1, 2):
+        raise NotImplementedError("FieldSource takes order 1 or 2, like the CPU field functions, not order %d" % space.globalorder)
+    terms = images.terms if images is not None and images.terms is not None else {}
+    masks, signs = (np.asarray(terms.get(name, ())).tolist() for name in ("image_masks", "image_signs"))
+    angles = np.asarray(terms.get("image_rotations", ())).tolist()
+    _, gram, _ = build_charge_gram(space, image_masks=masks, image_signs=signs, image_rot_angle=angles,
+                                   excluded_boundaries=images.periodic if images is not None else (),
+                                   _materialize_mass=False, _build_hmatrix=False)
+    magnetization = ng.GridFunction(space)
+    magnetization.vec.FV().NumPy()[:] = state
+    return dict(gfM=magnetization, order=int(space.globalorder), ndof=space.ndof, _charge_gram=gram,
+                _m_coefficients=np.array(state, dtype=np.float64),
+                _images=tuple(zip(masks, signs, angles or [0.0]*len(masks), strict=True)), _magnetization_sources=())
+
+
 def _evaluate_device_field(operator, state, probes, algorithm, backend, precision):
     if backend != "gpu":
         raise ValueError("Prepared HDiv Field requires Backend='gpu'")
@@ -1237,6 +1274,11 @@ class _DeviceImages:
         from radia.vim import _image
         return list(_image.parse_image_string(self.image)) if self.image is not None else []
 
+    def check_sector(self, mesh):
+        if self.cyclic is not None:
+            from radia.vim._image import check_half_sector
+            check_half_sector(mesh, self.planes(), int(self.cyclic))
+
     def checked_terms(self, mesh, order, family):
         """Native Gram terms, or ``None``, after the ``radia.Solve`` mesh checks. Sets ``removed``: whether a '+' mirror
         plane cuts the iron, so that its normal trace leaves the unknowns."""
@@ -1246,6 +1288,7 @@ class _DeviceImages:
         if self.periodic and family != _HEX:
             raise NotImplementedError("A connected periodic sector needs the pure HEX family, not %r" % (family,))
         from radia.vim._solve import _hdiv_space_with_image_constraints
+        self.check_sector(mesh)
         if self.cyclic is not None and not self.periodic:
             labels = [name for name in mesh.GetBoundaries() if "periodic" in name.lower() or "cyclic" in name.lower()]
             if labels:
@@ -1263,8 +1306,8 @@ def _device_image_terms(image=None, image_cyclic=None, image_cyclic_alternating=
     """Mirror and cyclic terms of the device Gram, in the ``radia.Solve`` order and semantics.
 
     Returns ``None`` without images, else the int32 masks (bits 1 x, 2 y, 4 z), float64 signs
-    and, for a cyclic list, the float64 rotation angles about +z. A mirror and a cyclic list
-    together are refused as on the CPU route; the native binding repeats the closure checks.
+    and, for a cyclic list, the float64 rotation angles about +z. A cyclic list combines with the
+    same mirrors as on the CPU route; the native binding repeats the closure checks.
     """
     if image_cyclic_alternating and image_cyclic is None:
         raise ValueError("image_cyclic_alternating requires image_cyclic")
@@ -1452,7 +1495,8 @@ def _prepare_device_components(path, order, native, *, aca, compression=_GRAM_CO
         has_tets = family in ("affine-tet", "curved-tet") or (
             family == "mixed" and any(element.type == ng.TET for element in mesh.Elements()))
         if not (has_tets and compression in ("dense", "aca") or family == _HEX and compression == "aca"):
-            raise ValueError("FP32 requires tetrahedral touching/near blocks in a dense or ACA Gram, or a pure HEX ACA Gram")
+            raise ValueError("Precision='fp32' takes meshes with tetrahedra (gram_compression 'aca' or 'dense') and pure HEX meshes ('aca'), "
+                             "not family %r%s with %r: use Precision='fp64'" % (family, "" if has_tets or family == _HEX else " without tetrahedra", compression))
     image_terms = None if images is None else images.checked_terms(mesh, order, family)
     periodic = () if images is None else images.periodic
     if q2_deformation is not None and (family != _HEX or curve_order != 2):
@@ -1497,6 +1541,8 @@ def _prepare_device_components(path, order, native, *, aca, compression=_GRAM_CO
             keys = [host + suffix for suffix in ("_class", "_dofs", "_tables")]
             arguments.update(zip(keys, _without_removed_dofs(*(arguments[key] for key in keys), numbering)))
     deformation = None if q2_deformation is None else _deformed_lattices(mesh, order, periodic, q2_deformation, arguments, evaluation)
+    if deformation is not None and images is not None:
+        images.check_sector(mesh)
     space = images.reduced_space(mesh, order) if periodic or removed else (fes if deformation is None else ng.HDiv(mesh, order=order))
     if _two_stage_gram(arguments):
         arguments["patch_dofs"] = _preconditioner_patches(mesh, space, periodic)
@@ -1991,7 +2037,7 @@ def _build_cuda_lattice(pitch, padded, charge_count, byte_limit, quadrature, ind
     )
 
 
-def LatticeChargeGram(fes, *, ByteLimit, Precision="fp64"):
+def LatticeChargeGram(fes, *, ByteLimit, Precision="fp32"):
     """Prepare the CUDA Cartesian HEX Gram from Radia charge coordinates."""
     _validate_lattice_precision(Precision, ByteLimit)
     return _lattice_charge_gram(fes, ByteLimit, Precision)

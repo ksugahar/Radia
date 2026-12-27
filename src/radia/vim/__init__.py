@@ -218,11 +218,12 @@ def ChargeGram(*args, **kwargs):
     return _charge_gram_impl(*args, **kwargs)
 
 
-def LatticeChargeGram(fes, *, Backend, ByteLimit):
+def LatticeChargeGram(fes, *, Backend, ByteLimit, Precision=None):
     """Prepare the symmetric order-one Cartesian HEX charge Gram.
 
     The caller owns the NGSolve TaskManager. The result is (B, G, M_mass).
     G applies the physical charge operator through matvec_sym.
+    ``Precision`` is "fp32" (default) or "fp64" on the GPU. The CPU is always FP64.
     """
     import operator
 
@@ -236,7 +237,10 @@ def LatticeChargeGram(fes, *, Backend, ByteLimit):
     if Backend == "gpu":
         from radia.backends import LoadGPUBackend
 
-        return LoadGPUBackend("hdiv_gpu").LatticeChargeGram(fes, ByteLimit=bytes_available)
+        return LoadGPUBackend("hdiv_gpu").LatticeChargeGram(
+            fes, ByteLimit=bytes_available, Precision="fp32" if Precision is None else Precision)
+    if Precision not in (None, "fp64"):
+        raise ValueError("LatticeChargeGram Backend='cpu' supports Precision='fp64' only")
     return _build_lattice_charge_gram(fes, bytes_available)
 
 

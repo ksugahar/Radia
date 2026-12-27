@@ -100,7 +100,7 @@ def _device_solve(path, checked, probes, args, compression, reference_state=None
     from validation_ffag_connected_cyclic_yoke import _mean_tangential_magnetization, apply_cyclic_q2_geometry
 
     started = time.perf_counter()
-    with PreparedHDivLinear(path, backend="gpu", order=args.hdiv_order, gram_compression=compression, curve_order=2,
+    with PreparedHDivLinear(path, backend="gpu", Precision="fp64", order=args.hdiv_order, gram_compression=compression, curve_order=2,
                             q2_deformation=lambda mesh: apply_cyclic_q2_geometry(mesh, args), **checked, **images) as device:
         setup_s = time.perf_counter() - started
         started = time.perf_counter()
@@ -125,7 +125,7 @@ def _device_nonlinear(path, checked, probes, args, **images):
     from validation_ffag_connected_cyclic_yoke import _mean_tangential_magnetization, apply_cyclic_q2_geometry
 
     started = time.perf_counter()
-    with PreparedHDivNonlinear.FromBHTable(path, np.array(BH_TABLE), backend="gpu", order=args.hdiv_order, curve_order=2,
+    with PreparedHDivNonlinear.FromBHTable(path, np.array(BH_TABLE), backend="gpu", Precision="fp64", order=args.hdiv_order, curve_order=2,
                                              q2_deformation=lambda mesh: apply_cyclic_q2_geometry(mesh, args), **checked, **images) as device:
         setup_s = time.perf_counter() - started
         started = time.perf_counter()

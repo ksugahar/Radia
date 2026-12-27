@@ -52,7 +52,7 @@ def run_case(path, args, checked):
     from radia_gpu.hdiv_gpu import PreparedHDivLinear
     with ProcessMemory(os.getpid()) as memory:
         start = time.perf_counter()
-        with PreparedHDivLinear(path, backend="gpu", order=args.order, gram_compression="aca",
+        with PreparedHDivLinear(path, backend="gpu", Precision="fp64", order=args.order, gram_compression="aca",
                                 curve_order=args.curve_order, **checked) as prepared:
             setup_seconds = time.perf_counter() - start
             start = time.perf_counter()
@@ -78,7 +78,7 @@ def run_nonlinear(path, args, checked):
     from validate_device_nonlinear import bh_table
     tolerance = 1e-11
     start = time.perf_counter()
-    with PreparedHDivNonlinear.FromBHTable(path, bh_table(), backend="gpu", order=args.order,
+    with PreparedHDivNonlinear.FromBHTable(path, bh_table(), backend="gpu", Precision="fp64", order=args.order,
                                              curve_order=args.curve_order, **checked) as prepared:
         setup_seconds = time.perf_counter() - start
         start = time.perf_counter()
