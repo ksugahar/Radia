@@ -83,7 +83,7 @@ def run(args):
     t_start = time.perf_counter()
     with TaskManager():
         mesh = Mesh(str(mesh_file))
-    nu = 1.0 / (mu0 * IfPos(mesh.MaterialCF({"core": 1}), mu_r_core, 1.0))
+    nu = 1.0 / (mu0 * IfPos(mesh.MaterialCF({"core": 1}, default=0), mu_r_core, 1.0))
     sigma = mesh.MaterialCF({"cond": sigma_cu}, default=0)
 
     fes = HCurl(mesh, order=args.order, nograds=True,

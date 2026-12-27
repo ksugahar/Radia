@@ -72,7 +72,7 @@ def setup_problem(mesh_name):
     nv = mesh.nv
     print(f"  ne={ne:,}, nv={nv:,}", flush=True)
 
-    nu_cf = 1.0 / (mu0 * IfPos(mesh.MaterialCF({"core": 1}), mu_r_core, 1.0))
+    nu_cf = 1.0 / (mu0 * IfPos(mesh.MaterialCF({"core": 1}, default=0), mu_r_core, 1.0))
     sigma_cf = mesh.MaterialCF({"cond": sigma_cu}, default=0)
 
     fes = HCurl(mesh, order=1, nograds=True,

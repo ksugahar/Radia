@@ -36,7 +36,7 @@ def setup_problem(mesh_name):
         mesh = load_hiruma_mesh(mesh_name)
     print(f"  ne={mesh.ne:,}, nv={mesh.nv:,}", flush=True)
 
-    nu_cf = 1.0 / (mu0 * IfPos(mesh.MaterialCF({"core": 1}), mu_r_core, 1.0))
+    nu_cf = 1.0 / (mu0 * IfPos(mesh.MaterialCF({"core": 1}, default=0), mu_r_core, 1.0))
     sigma_cf = mesh.MaterialCF({"cond": sigma_cu}, default=0)
 
     fes = HCurl(mesh, order=1, nograds=True,
@@ -148,6 +148,7 @@ def main():
         "t_solve": round(t_solve1, 3),
         "t_total": round(t_setup + t_solve1, 3),
         "true_residual": res1,
+        "converged": True,
     })
 
     # Case 2: GMRES(40)
@@ -158,13 +159,23 @@ def main():
         inv2 = ams.GMRESSolver(
             p["a"].mat, pre, freedofs=p["fes"].FreeDofs(),
             maxiter=maxiter, tol=tol, restart=40)
-        gfu2.vec.data = inv2 * p["f"].vec
+        # At this tolerance rounding can stop GMRES(40) just above the target.
+        # The comparison then keeps its last iterate and reports the miss.
+        missed = None
+        try:
+            inv2.Mult(p["f"].vec, gfu2.vec)
+        except Exception as error:
+            if "GMRESSolver did not converge" not in str(error):
+                raise
+            missed = str(error)
         t_solve2 = time.perf_counter() - t0
 
     iters2 = inv2.iterations
     res2 = true_residual(p, gfu2)
     print(f"  Solve: {t_solve2:.3f}s, Iters: {iters2}, "
           f"true ||b-Ax||/||b||: {res2:.2e}", flush=True)
+    if missed:
+        print(f"  Tolerance not met: {missed}", flush=True)
     results.append({
         "method": "GMRES(40) + Compact AMS",
         "iterations": iters2,
@@ -172,6 +183,7 @@ def main():
         "t_solve": round(t_solve2, 3),
         "t_total": round(t_setup + t_solve2, 3),
         "true_residual": res2,
+        "converged": missed is None,
     })
 
     # Solution comparison
