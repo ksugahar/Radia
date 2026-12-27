@@ -20,7 +20,8 @@ except ModuleNotFoundError as exc:
 
 # Per-command budgets in seconds.  The shared precheck measured 255.76 s for the
 # policy tests alone, so the former fixed 180 s limit failed healthy pushes.
-COMMAND_BUDGETS_S = {'policy_lint': 600, 'compact_tests': 1500}
+# With every CPU busy, passing checks of a CI change took 1500 s together.
+COMMAND_BUDGETS_S = {'policy_lint': 900, 'compact_tests': 3600}
 POLICY_LINT_NAMES = {'policy_lint', 'policy lint'}
 
 COMPACT_TESTS = ['tests/policy', 'tests/test_ci_execution_policy.py', 'tests/test_ams_ci_contract.py']

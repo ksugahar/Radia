@@ -29,7 +29,7 @@ ZERO = "0" * 40
 # Overall budget for the local candidate checks (policy lint + compact contract
 # tests).  The shared precheck measured 255.76 s for the policy tests alone;
 # the budget leaves headroom for slower runs and still ends a hung check.
-LOCAL_CANDIDATE_BUDGET_S = 2400
+LOCAL_CANDIDATE_BUDGET_S = 4800
 
 
 def child_env():

@@ -221,7 +221,7 @@ def test_full_policy_has_separate_lint_budget(monkeypatch):
     monkeypatch.setattr(m, "time", SimpleNamespace(monotonic=lambda: clock))
     monkeypatch.setattr(m, "run_process_tree", run)
     assert m.run(root, "base", "candidate") == 0
-    assert budgets == approx([1500, 600, 1500, 996.7, *([314.5] * (len(commands) - 3))])
+    assert budgets == approx([3600, 900, 3600, 3096.7, *([2414.5] * (len(commands) - 3))])
 
 
 def test_mcp_import_scan_distinguishes_renamed_and_new_lines(tmp_path):
