@@ -301,11 +301,11 @@ def _material_rule_space(fes):
     return IntegrationRuleSpace(fes.mesh, order=max(6, 2 * int(fes.globalorder) + 2))
 
 
-def _rule_integrator(form, space):
+def _rule_integrator(form, space, definedon=None):
     # Bilinear forms on tensor IntegrationRuleSpace rules (3D,
     # order >= 5) need the scalar evaluator. The NGSolve 6.2.2608 SIMD
     # path pairs point values with the wrong points and raises no error.
-    integrator = ng.SymbolicBFI(form, simd_evaluate=False)
+    integrator = ng.SymbolicBFI(form, definedon=definedon, simd_evaluate=False)
     for element_type, rule in space.GetIntegrationRules().items():
         integrator.SetIntegrationRule(element_type, rule)
     return integrator

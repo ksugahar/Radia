@@ -95,6 +95,10 @@ the top container sums all persistent C++ BDM1/BDM2 fields plus ordinary Radia
 source objects.  A single registered iron retains the ordinary `radia.Solve`
 result shape.
 
+The applied field is integrated on each element with the default quadrature
+points.  Close to a coil or another source, refine the elements and check that
+the result converges.
+
 ## Permanent-magnet model ladder
 
 Radia deliberately exposes four permanent-magnet levels.  Select the least

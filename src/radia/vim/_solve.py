@@ -117,7 +117,8 @@ from ._vim import (
     _volume_vertex_counts,
 )
 from ._capabilities import validate_hdiv_configuration
-from ._nonlinear import (_bh_table_funcs, _table_tensor_tangent, _table_tensor_tangent_multi,
+from ._nonlinear import (_bh_table_funcs, _material_rule_space, _rule_integrator,
+                         _table_tensor_tangent, _table_tensor_tangent_multi,
                          _bh_inverse_funcs, _reluctivity_tangent, _reluctivity_tangent_multi,
                          _validate_bh_table, _bh_table_falling_magnetization)
 
@@ -1241,7 +1242,7 @@ def _build_invchi_mass(mesh, fes, mu_r, n_face):
         raise ValueError("radia.Solve: every region mu_r must be > 1 (got %s)" % bad)
     invchi_cf = mesh.MaterialCF({r: 1.0 / (float(mu_r[r]) - 1.0) for r in mats})
     u, v = fes.TnT()
-    a = ng.BilinearForm(fes); a += invchi_cf * u * v * ng.dx; a.Assemble()
+    a = ng.BilinearForm(fes); a += _rule_integrator(invchi_cf * (u * v), _material_rule_space(fes)); a.Assemble()
     return a.mat
 
 
@@ -1309,7 +1310,7 @@ def _solve_nonlinear_picard_mass_riesz_cpp(mesh, fes, bh_table, H, n_face, h_ext
     def _W_matrix(nu_vals):
         gfNu.vec.FV().NumPy()[:] = np.maximum(np.asarray(nu_vals, float), 1e-30)
         a = ng.BilinearForm(fes)
-        a += gfNu * uf * vf * ng.dx
+        a += _rule_integrator(gfNu * (uf * vf), _material_rule_space(fes))
         a.Assemble()
         return a.mat
 

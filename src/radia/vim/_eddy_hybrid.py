@@ -2793,6 +2793,15 @@ def _hdiv_reduction_vectors(fes, vectors) -> np.ndarray:
     return np.array(arr, copy=True)
 
 
+def _material_mass_integrator(fes, form, materials):
+    """The HDiv mass on the material rule: the default rule is too coarse where the element map is not affine."""
+    from ._nonlinear import _material_rule_space, _rule_integrator
+
+    labels = _label_tuple(materials, "materials")
+    region = fes.mesh.Materials("|".join(labels)) if labels else None
+    return _rule_integrator(form, _material_rule_space(fes), region)
+
+
 def _ngsolve_material_dx(mesh, materials):
     import ngsolve as ng
 
@@ -3567,7 +3576,7 @@ def NgsolveHDivMMMReduction(
     if mass is None:
         trial, test = fes.TnT()
         mass = ng.BilinearForm(fes)
-        mass += trial * test * _ngsolve_material_dx(mesh, materials)
+        mass += _material_mass_integrator(fes, trial * test, materials)
         mass.Assemble()
     mass_matrix = _ngsolve_matrix_object(mass)
 
@@ -3988,7 +3997,7 @@ def _solid_hdiv_response_reduction(
     if mass is None:
         trial, test = fes.TnT()
         mass = ng.BilinearForm(fes)
-        mass += trial * test * _ngsolve_material_dx(mesh, materials)
+        mass += _material_mass_integrator(fes, trial * test, materials)
         mass.Assemble()
     mass_matrix = _ngsolve_matrix_object(mass)
     if demag_operator is None:

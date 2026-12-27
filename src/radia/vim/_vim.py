@@ -840,7 +840,7 @@ def _charge_basis_curved(fes, quad, *, materialize_mass=True):
     bb = ng.BilinearForm(trialspace=fes, testspace=L2b); bb += (u.Trace() * nn) * L2b.TestFunction() * ng.ds; bb.Assemble()
     mv = ng.BilinearForm(L2v); mv += L2v.TrialFunction() * L2v.TestFunction() * ng.dx; mv.Assemble()
     mb = ng.BilinearForm(L2b); mb += L2b.TrialFunction() * L2b.TestFunction() * ng.ds; mb.Assemble()
-    mh = ng.BilinearForm(fes); mh += u * fes.TestFunction() * ng.dx; mh.Assemble()
+    mh = ng.BilinearForm(fes); mh += _rule_integrator(u * fes.TestFunction(), _material_rule_space(fes)); mh.Assemble()
     volume_weak, boundary_weak = _csr(bv), _csr(bb)
     Bv_d = _blockdiag_density_map(_csr(mv), volume_weak, L2v, ng.VOL, mesh)
     Bb_d = _blockdiag_density_map(_csr(mb), boundary_weak, L2b, ng.BND, mesh)
@@ -1504,7 +1504,7 @@ def _charge_basis_hex(fes, cob_quad=3, *, materialize_mass=True,
     u = fes.TrialFunction()
     bv = ng.BilinearForm(trialspace=fes, testspace=L2v); bv += (-ng.div(u)) * L2v.TestFunction() * ng.dx; bv.Assemble()
     bb = ng.BilinearForm(trialspace=fes, testspace=L2b); bb += (u.Trace() * nn) * L2b.TestFunction() * ng.ds; bb.Assemble()
-    mh = ng.BilinearForm(fes); mh += u * fes.TestFunction() * ng.dx; mh.Assemble()
+    mh = ng.BilinearForm(fes); mh += _rule_integrator(u * fes.TestFunction(), _material_rule_space(fes)); mh.Assemble()
     Bv = _csr(bv)                            # REF-measure moments of q_ref (the physical J cancels)
     Bb = _csr(bb)
     M_mass = _csr(mh) if materialize_mass else None
@@ -2177,7 +2177,7 @@ def _charge_basis_wedge(fes, *, materialize_mass=True):
     u = fes.TrialFunction()
     bv = ng.BilinearForm(trialspace=fes, testspace=L2v); bv += (-ng.div(u)) * L2v.TestFunction() * ng.dx; bv.Assemble()
     bb = ng.BilinearForm(trialspace=fes, testspace=L2b); bb += (u.Trace() * nn) * L2b.TestFunction() * ng.ds; bb.Assemble()
-    mh = ng.BilinearForm(fes); mh += u * fes.TestFunction() * ng.dx; mh.Assemble()
+    mh = ng.BilinearForm(fes); mh += _rule_integrator(u * fes.TestFunction(), _material_rule_space(fes)); mh.Assemble()
     Bv = _csr(bv); Bb = _csr(bb)
     M_mass = _csr(mh) if materialize_mass else None
     t_forms = time.perf_counter()
