@@ -1,7 +1,9 @@
 """Check the curved body map against Cartesian Lorentz tracking."""
+from dataclasses import replace
 from math import comb, factorial
 
 import numpy as np
+import pytest
 from scipy.integrate import solve_ivp
 
 from radia.accelerator_lie_topopt import FourthOrderLieMapFromMultipoles
@@ -102,3 +104,54 @@ def test_curved_body_hamiltonian_tangents():
                     analytical, numerical, atol=2e-9, rtol=2e-8,
                     err_msg=f"{name}, parameter {index}, reference {reference}",
                 )
+
+@pytest.mark.parametrize("order", [3, 4])
+def test_curved_body_order_disagreement_diagnostics(monkeypatch, order):
+    """Guards: both map consistency failures report numerical diagnostics."""
+    import radia.accelerator_lie_topopt as lie
+    import radia.beam as beam
+
+    if order == 3:
+        original = beam.PropagateVariationalMap
+
+        def perturb(*args, **kwargs):
+            result = original(*args, **kwargs)
+            result["R"] = np.array(result["R"], copy=True)
+            result["R"][0, 0] += 1
+            result["T"] = np.array(result["T"], copy=True)
+            result["T"][0, 0, 0] = np.nan
+            return result
+
+        monkeypatch.setattr(beam, "PropagateVariationalMap", perturb)
+        calculate = lie.ThirdOrderLieMapFromMultipoles
+        coefficients = [0.0] * 7
+        prefix = "forward-AD Hamiltonian propagation"
+    else:
+        original = lie.ThirdOrderLieMapFromMultipoles
+
+        def perturb(*args, **kwargs):
+            result = original(*args, **kwargs)
+            raw_R, raw_T = result.raw_R.copy(), result.raw_T.copy()
+            raw_R[0, 0] += 1
+            raw_T[0, 0, 0] = np.nan
+            return replace(result, raw_R=raw_R, raw_T=raw_T)
+
+        monkeypatch.setattr(lie, "ThirdOrderLieMapFromMultipoles", perturb)
+        calculate = lie.FourthOrderLieMapFromMultipoles
+        coefficients = [0.0] * 9
+        prefix = "fourth-order forward AD"
+
+    with pytest.raises(RuntimeError, match=prefix) as failure:
+        calculate(coefficients, [0.001], 3.0)
+
+    fields = {}
+    for section in str(failure.value).split(": ", 1)[1].split("; "):
+        tensor, metrics = section.split(": ")
+        fields[tensor] = dict(metric.split("=") for metric in metrics.split(", "))
+    tolerance = 4.2e-12
+    assert float(fields["R"]["max_abs"]) == pytest.approx(1)
+    assert float(fields["R"]["tolerance"]) == pytest.approx(tolerance, abs=0)
+    assert float(fields["R"]["max_ratio"]) == pytest.approx(1 / tolerance)
+    assert fields["T"]["nonfinite_reference"] == "1"
+    assert fields["T"]["nonfinite_actual"] == "0"
+    assert float(fields["U"]["max_ratio"]) < 1

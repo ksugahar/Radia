@@ -2069,6 +2069,36 @@ def _repeat_map(step, count, identity, compose):
     return result
 
 
+_LOWER_ORDER_TOLERANCES = ((2.0e-12, 2.0e-13), (3.0e-11, 3.0e-12), (8.0e-10, 8.0e-11))
+
+
+def _lower_order_disagreement(actual, reference):
+    comparisons = tuple(zip("RTU", actual, reference, _LOWER_ORDER_TOLERANCES))
+    if all(np.allclose(a, b, rtol=rtol, atol=atol)
+           for _, a, b, (rtol, atol) in comparisons):
+        return None
+
+    details = []
+    for name, a, b, (rtol, atol) in comparisons:
+        finite = np.isfinite(a) & np.isfinite(b)
+        nonfinite = (
+            f"nonfinite_actual={np.count_nonzero(~np.isfinite(a))}, "
+            f"nonfinite_reference={np.count_nonzero(~np.isfinite(b))}"
+        )
+        if not np.any(finite):
+            details.append(f"{name}: max_abs=n/a, tolerance=n/a, max_ratio=n/a, {nonfinite}")
+            continue
+        difference = np.abs(a[finite] - b[finite])
+        tolerance = atol + rtol * np.abs(b[finite])
+        worst = np.argmax(difference)
+        details.append(
+            f"{name}: max_abs={difference[worst]:.17g}, "
+            f"tolerance={tolerance[worst]:.17g}, "
+            f"max_ratio={np.max(difference / tolerance):.17g}, {nonfinite}"
+        )
+    return "; ".join(details)
+
+
 def ThirdOrderLieMapFromMultipoles(
     multipole_response,
     segment_lengths,
@@ -2186,14 +2216,11 @@ def ThirdOrderLieMapFromMultipoles(
     native_R = np.asarray(native["R"], dtype=float)
     native_T = np.asarray(native["T"], dtype=float)
     native_U = np.asarray(native["U"], dtype=float)
-    if (
-        not np.allclose(accumulated[0], native_R, rtol=2.0e-12, atol=2.0e-13)
-        or not np.allclose(accumulated[1], native_T, rtol=3.0e-11, atol=3.0e-12)
-        or not np.allclose(accumulated[2], native_U, rtol=8.0e-10, atol=8.0e-11)
-    ):
-        raise RuntimeError(
-            "forward-AD Hamiltonian propagation disagrees with the native value"
-        )
+    disagreement = _lower_order_disagreement(
+        accumulated[:3], (native_R, native_T, native_U)
+    )
+    if disagreement is not None:
+        raise RuntimeError(f"forward-AD Hamiltonian propagation disagrees with the native value: {disagreement}")
 
     exact_R, exact_dR = _exact_linear_map_with_tangent(A_values, dA_values, lengths)
     factorization = DragtFinnFactorizeThirdOrder(
@@ -2345,18 +2372,11 @@ def FourthOrderLieMapFromMultipoles(
             embedded[4 + derivative_index][indexes] = local[4 + derivative_index]
         accumulated = _compose_fourth_order(tuple(embedded), accumulated)
 
-    if (
-        not np.allclose(accumulated[0], lower.raw_R, rtol=2.0e-12, atol=2.0e-13)
-        or not np.allclose(
-            accumulated[1], lower.raw_T, rtol=3.0e-11, atol=3.0e-12
-        )
-        or not np.allclose(
-            accumulated[2], lower.raw_U, rtol=8.0e-10, atol=8.0e-11
-        )
-    ):
-        raise RuntimeError(
-            "fourth-order forward AD disagrees with the native lower-order map"
-        )
+    disagreement = _lower_order_disagreement(
+        accumulated[:3], (lower.raw_R, lower.raw_T, lower.raw_U)
+    )
+    if disagreement is not None:
+        raise RuntimeError(f"fourth-order forward AD disagrees with the native lower-order map: {disagreement}")
     exact_dR = np.zeros((parameter_count, 6, 6), dtype=float)
     exact_dR[: 7 * lengths.size] = lower.R_jacobian
     factorization = DragtFinnFactorizeFourthOrder(
