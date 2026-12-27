@@ -317,6 +317,19 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(pytest.mark.ngsolve)
 
 
+@pytest.fixture(scope="module", autouse=True)
+def restore_ngsolve_threads():
+    """Give the next test file on this worker its thread count back.
+
+    Two busy threads on one processor made later files up to 24 times slower.
+    """
+    yield
+    threads = os.environ.get("RADIA_TEST_NGSOLVE_THREADS")
+    ng = sys.modules.get("ngsolve")
+    if threads is not None and hasattr(ng, "SetNumThreads"):
+        ng.SetNumThreads(int(threads))
+
+
 @pytest.fixture(scope="module")
 def ngsolve_taskmanager():
     """Caller-owned context for a numerical test module and its fixtures."""
