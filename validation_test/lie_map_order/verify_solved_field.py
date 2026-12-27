@@ -77,6 +77,8 @@ def verify(steps, reference_steps):
                   amplitudes=amplitudes.tolist(), states=states.tolist(),
                   reference=reference.tolist(),
                   tracker_floor=np.max(abs(reference-coarse), axis=1).tolist())
+    report["diagnostics"] = "Slopes and symplectic defects are measured and not judged."
+    print(report["diagnostics"], flush=True)
     print("tracker floor", report["tracker_floor"], flush=True)
     start = perf_counter()
     fine = beam.LieMapFromField(obj, orbit, order=6, radius=.008)
@@ -120,7 +122,7 @@ def verify(steps, reference_steps):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--steps", type=int, default=64)
+    parser.add_argument("--steps", type=int, default=128)
     parser.add_argument("--reference-steps", type=int, default=256)
     parser.add_argument("--output", type=Path, required=True)
     arguments = parser.parse_args()
