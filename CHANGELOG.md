@@ -15,7 +15,7 @@ These results can be wrong, and those versions gave no error or warning. Recalcu
 ### Results to check from 5.5.0 to 5.8.1
 
 - **Potentials of rectangular-section arc currents:** the vector potential in `radia.Field` and `radia.FieldCoefficient` and the scalar potential in `radia.Field` were inaccurate without an error or a warning. In the compared partial arcs the error was up to about 3 % for the vector potential and up to about 11 % for the scalar potential, and 0.34 % for the scalar potential near the tested full ring.
-  - Affected: these potentials, also of coils assembled from arcs, and what is computed from them. In one compared case with a coil inside a Kelvin sphere the energy changed by 5 %.
+  - Affected: the vector potential of arc currents and the swept-sector solid-angle contribution to the scalar potential. The scalar potential is available for full rings and for arcs that close into a ring around one axis. In one compared case with a coil inside a Kelvin sphere the energy changed by 5 %.
   - Not affected: the magnetic field B of the arcs.
   - Recalculate results that use these potentials of arc coils.
 
@@ -28,6 +28,8 @@ These results can be wrong, and those versions gave no error or warning. Recalcu
   - Affected: `PropagateGridFunctionMultipoleMap`, `PropagateHCurlGridFunctionMultipoleMap`, `FourthOrderLieMapFromTrackedOrbit` and its convergence and tracking helpers, and `SecondOrderTaylorMapFromMultipoles` and `ThirdOrderTaylorMapFromMultipoles` with their objectives, reachability certificates, section optics and FFAG optimization pipelines.
 
 ### Upgrading
+
+- Scalar-potential requests for straight current conductors, including racetrack coils and compounds containing straight conductors, now raise an error. Use `'h'` for the magnetic field strength or `'a'` for the vector potential.
 
 - Require the Netgen/NGSolve r24 pair (6.2.2608.post2005) and use nanobind for the native Python bindings. Pickles from older Radia releases cannot be read. Native bindings reject None and incompatible objects where an NGSolve or Netgen object is required.
 - Complex input to `radia.Field` raises an error instead of discarding the imaginary part with a warning.

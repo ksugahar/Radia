@@ -82,6 +82,11 @@ public:
 		return RemoveDecorFromErrWarnStr(DecoratedStr);
 	}
 
+	const char* GetError(const char* title)
+	{
+		return GetError(DecodeErrorIndex(title));
+	}
+
 	int GetErrorSize(int e)
 	{
 		const char* ErrStr = GetError(e);

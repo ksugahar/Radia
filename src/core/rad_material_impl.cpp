@@ -2085,6 +2085,12 @@ void radTApplication::ComputeScalarPotentialBatch(double* phi_out, int n_points,
 			return;
 		}
 
+		if(!g3dPtr->SupportsScalarPotential())
+		{
+			Send.ErrorMessage("Radia::Error207");
+			return;
+		}
+
 		// Setup IMA context if IMA was used in the last solve AND we're computing field for that model
 		// CRITICAL: Only set IMA context if container_handle matches the cached source
 		// Otherwise, we'd incorrectly add mirror contributions for models that weren't solved with IMA

@@ -260,8 +260,22 @@ int CoefficientSource::VectorPotential(double* output, int count, double* points
     return ioBuffer.OutErrorStatus();
 }
 
+void CoefficientSource::RequireScalarPotential() const
+{
+    radThg handle;
+    if (!owner_ && !::rad.ValidateElemKey(key_, handle))
+    {
+        ioBuffer.OutErrorStatus();
+        throw std::invalid_argument("Radia coefficient source key does not exist");
+    }
+    const auto* geometry = dynamic_cast<const radTg3d*>((owner_ ? *owner_ : handle).rep);
+    if (geometry && !geometry->SupportsScalarPotential())
+        throw std::runtime_error(ioBuffer.GetError("Radia::Error207"));
+}
+
 int CoefficientSource::ScalarPotential(double* output, int count, double* points, bool parallel) const
 {
+    RequireScalarPotential();
     ::rad.ComputeScalarPotentialBatch(output, count, points, key_, parallel, owner_.get());
     return ioBuffer.OutErrorStatus();
 }

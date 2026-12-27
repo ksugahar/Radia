@@ -408,9 +408,8 @@ class ScalarPotentialSolver:
         # Source field (set by set_source_*)
         self._H_source_cf = None
         self._radia_obj = None
-        # Precomputed source CFs for total+reduced solver (built eagerly
-        # in SetSourceFromRadia while the Radia handle is alive)
-        self._Omega_s_cf = None   # scalar VoxelCoefficient
+        # Source coefficients for the total/reduced solver.
+        self._Omega_s_cf = None   # lazy scalar GridFunction
         self._Bs_cf = None        # vector CF = MU_0 * H_source_cf
 
         # Solution storage
@@ -425,16 +424,10 @@ class ScalarPotentialSolver:
     def SetSourceFromRadia(self, radia_obj, resolution=None):
         """Set source field from a Radia object.
 
-        Evaluates ``radia.Field('h')`` and ``radia.Field('phi')`` at mesh DoF
-        locations and projects them into H1 GridFunctions for smooth
-        FEM integration.  This is the NGSolve-native approach (no
-        VoxelCoefficient): the source fields are C0-continuous FE
-        functions with polynomial gradients within each element,
-        compatible with any FE order including order >= 3.
-
-        After this call returns, the Radia object handle is no longer
-        needed — all subsequent solve methods work from stored
-        GridFunctions.
+        Sample ``radia.Field(radia_obj, 'h', points)`` on a voxel grid and
+        project it into an H1 GridFunction. Keep the source available if
+        calling SolveTotalReducedPotential, which samples its scalar
+        potential on demand.
 
         Parameters
         ----------
@@ -445,33 +438,7 @@ class ScalarPotentialSolver:
             are used directly — no intermediate voxel grid.
         """
         import radia
-        from ngsolve import H1, GridFunction, CF, VOL, BND
-
-        self._radia_obj = radia_obj
-
-        # --- Collect DoF locations for the H1 space ---
-        fes_scalar = H1(self.mesh, order=self.order)
-        ndof = fes_scalar.ndof
-        dof_pts = np.zeros((ndof, 3))
-        for i in range(ndof):
-            gf_tmp = GridFunction(fes_scalar)
-            # Cannot iterate DoFs easily; use mesh vertices + edges.
-            # Instead: evaluate radia.Field at mesh vertices, then Set()
-            # with the analytical CF at quadrature points.
-            pass
-
-        # Simpler approach: evaluate radia.Field at all mesh vertices,
-        # then use GridFunction.Set() which evaluates the CF at internal
-        # quadrature points. Since we can't pass radia.Field as a CF,
-        # we build a VoxelCoefficient for the Set() projection only,
-        # but the RESULT is a smooth H1 GridFunction.
-        #
-        # This is a TWO-STEP process:
-        #   Step 1: Build a temporary VoxelCoefficient from radia.Field
-        #   Step 2: Project it into H1 GridFunctions (smooth)
-        # After Step 2, the VoxelCoefficient is discarded.
-
-        from ngsolve import VoxelCoefficient
+        from ngsolve import H1, GridFunction, CF, VoxelCoefficient
 
         # Physical bbox (excludes Kelvin)
         if self._kelvin_region:
@@ -486,20 +453,9 @@ class ScalarPotentialSolver:
         # Dense voxel grid for accurate projection
         res = max(61, 2 * self.order * 20 + 1)
         nx = ny = nz = res
-        xs = np.linspace(bbox[0][0], bbox[0][1], nx)
-        ys = np.linspace(bbox[1][0], bbox[1][1], ny)
-        zs = np.linspace(bbox[2][0], bbox[2][1], nz)
-        xx, yy, zz = np.meshgrid(xs, ys, zs, indexing='ij')
-        pts = np.column_stack([xx.ravel(), yy.ravel(), zz.ravel()])
-
-        # Evaluate H and Phi from Radia.
-        # Convention: radia.Field('phi') returns Phi where H = -grad(Phi).
-        # EMPY uses Omega_s where H = +grad(Omega_s), so Omega_s = -Phi.
+        start, end = zip(*bbox)
+        pts = self._source_grid_points(start, end, res)
         H_vals = np.asarray(radia.Field(radia_obj, 'h', pts))
-        Phi_vals = -np.asarray(radia.Field(radia_obj, 'phi', pts))
-
-        start = (bbox[0][0], bbox[1][0], bbox[2][0])
-        end = (bbox[0][1], bbox[1][1], bbox[2][1])
 
         # Temporary VoxelCoefficients (for projection only)
         H_voxel_cfs = []
@@ -508,10 +464,6 @@ class ScalarPotentialSolver:
             d = np.ascontiguousarray(d.transpose(2, 1, 0))
             H_voxel_cfs.append(VoxelCoefficient(start, end, d, linear=True))
         H_voxel = CF(tuple(H_voxel_cfs))
-        Phi_data = Phi_vals.reshape(nx, ny, nz)
-        Phi_data = np.ascontiguousarray(Phi_data.transpose(2, 1, 0))
-        Phi_voxel = VoxelCoefficient(start, end, Phi_data, linear=True)
-
         # Project into H1 GridFunctions (smooth, C0-continuous)
         # Exclude Kelvin region from projection (source = 0 there)
         phys_region = '|'.join(
@@ -523,15 +475,31 @@ class ScalarPotentialSolver:
         self._H_source_gf.Set(H_voxel, definedon=self.mesh.Materials(
             phys_region))
 
-        fes_sc = H1(self.mesh, order=self.order)
-        self._Omega_s_gf = GridFunction(fes_sc, name='Omega_s')
-        self._Omega_s_gf.Set(Phi_voxel, definedon=self.mesh.Materials(
-            phys_region))
-
-        # Store as CFs (GridFunction IS a CoefficientFunction)
         self._H_source_cf = self._H_source_gf
         self._Bs_cf = MU_0 * self._H_source_gf
-        self._Omega_s_cf = self._Omega_s_gf
+        self._radia_obj = radia_obj
+        self._radia_source_grid = start, end, res, phys_region
+        self._Omega_s_cf = None
+
+    @staticmethod
+    def _source_grid_points(start, end, res):
+        axes = [np.linspace(lo, hi, res) for lo, hi in zip(start, end)]
+        return np.column_stack([grid.ravel() for grid in
+                                np.meshgrid(*axes, indexing='ij')])
+
+    def _build_source_potential(self):
+        import radia
+        from ngsolve import H1, GridFunction, VoxelCoefficient
+
+        start, end, res, phys_region = self._radia_source_grid
+        points = self._source_grid_points(start, end, res)
+        # Omega_s uses the opposite sign from Radia's Phi.
+        values = -np.asarray(radia.Field(self._radia_obj, 'phi', points))
+        data = np.ascontiguousarray(values.reshape(res, res, res).transpose(2, 1, 0))
+        voxel = VoxelCoefficient(start, end, data, linear=True)
+        potential = GridFunction(H1(self.mesh, order=self.order), name='Omega_s')
+        potential.Set(voxel, definedon=self.mesh.Materials(phys_region))
+        return potential
 
     def SetSourceFromCallback(self, h_func, resolution=41):
         """Set source field H_s from a Python callback.
@@ -607,7 +575,7 @@ class ScalarPotentialSolver:
             data = np.ascontiguousarray(data.transpose(2, 1, 0))
             cfs.append(VoxelCoefficient(start, end, data, linear=True))
 
-        self._H_source_cf = CF(tuple(cfs))
+        self.SetSourceCoefficientFunction(CF(tuple(cfs)))
 
     def SetSourceCoefficientFunction(self, H_source_cf):
         """Set source field H_s directly from an NGSolve CoefficientFunction.
@@ -618,6 +586,9 @@ class ScalarPotentialSolver:
             Vector CF of dimension 3 giving H_s in A/m.
         """
         self._H_source_cf = H_source_cf
+        self._radia_obj = None
+        self._Omega_s_cf = None
+        self._Bs_cf = None
 
     # ------------------------------------------------------------------
     # Single-potential solver (reduced potential)
@@ -814,9 +785,8 @@ class ScalarPotentialSolver:
 
         Kelvin region receives NO source term.
 
-        All source CFs (Omega_s, B_s) are pre-built by
-        ``SetSourceFromRadia`` — this method uses only NGSolve CFs,
-        no Radia calls.
+        SetSourceFromRadia builds B_s. This method samples the Radia
+        source scalar potential to build Omega_s on first use.
 
         Parameters
         ----------
@@ -846,12 +816,11 @@ class ScalarPotentialSolver:
                 "SolveTotalReducedPotential requires Kelvin "
                 "configuration (kelvin_region, kelvin_radius, "
                 "kelvin_center)")
+        if self._radia_obj is None:
+            raise RuntimeError("Set source first via SetSourceFromRadia()")
         if self._Omega_s_cf is None:
-            raise RuntimeError(
-                "Omega_s not built — SetSourceFromRadia must be "
-                "called with Kelvin configured")
+            self._Omega_s_cf = self._build_source_potential()
 
-        # Use pre-built CFs from SetSourceFromRadia
         Omega_s_cf = self._Omega_s_cf
         Bs_cf = self._Bs_cf
 

@@ -164,6 +164,8 @@ public:
             throw std::invalid_argument(
                 "RadiaField requires units='m'. Radia always uses meters.");
 
+        if (field_type_ == "phi") object_.RequireScalarPotential();
+
         ApplyVector(origin, origin_, false);
         ApplyVector(u_axis, u_axis_, true);
         ApplyVector(v_axis, v_axis_, true);
@@ -1021,6 +1023,7 @@ public:
             if (!std::isfinite(value))
                 throw std::invalid_argument(
                     "KelvinRadiaScalarPotential physical_center must be finite");
+        object_.RequireScalarPotential();
     }
 
     double Evaluate(

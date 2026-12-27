@@ -2204,18 +2204,17 @@ factored into BCs.
 ## Radia API cheat-sheet for source evaluation
 
 ```python
-radia.Field(obj, 'phi', pt)   # scalar magnetic potential — **MAGNETIZED BODIES ONLY**
+radia.Field(obj, 'phi', pt)   # scalar magnetic potential for supported sources
 radia.Field(obj, 'b',   pt)   # magnetic flux density (any source)
 radia.Field(obj, 'h',   pt)   # H field               (any source)
 radia.Field(obj, 'a',   pt)   # vector potential      (any source)
 ```
 
-**!! CRITICAL GOTCHA: radia.Field(..., 'phi', pt) does NOT return the
-magnetic scalar potential for current-driven coils (ArcCurrent).** The
-C++ `rad_arc_current.cpp` uses an incorrect solid-angle integrand for
-arc coils (not full-loop); the returned phi has `grad(phi) != H`
-(ratio 19-32x empirically at multiple probe points). For magnetized
-bodies (Hexahedron or mesh elements with M), `H = -grad(phi)` holds.
+Straight current conductors, including racetrack coils, raise for `'phi'`.
+An open circular arc contributes its swept-sector solid angle. Those
+contributions define a ring potential when the arcs close around one axis.
+Use the H field for coupling general coil sources to the reduced-potential
+formulation.
 
 Workarounds for a current-driven coil source:
 

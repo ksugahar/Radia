@@ -17,6 +17,7 @@ public:
 
     int Field(double* flux, double* strength, int count, double* points, bool parallel = false) const;
     int VectorPotential(double* output, int count, double* points, bool parallel = false) const;
+    void RequireScalarPotential() const;
     int ScalarPotential(double* output, int count, double* points, bool parallel = false) const;
 
 private:

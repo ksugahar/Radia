@@ -739,6 +739,7 @@
         "tests/test_solved_iron_field.py",
         "tests/test_field_integral.py",
         "tests/test_field_derivatives.py",
+        "tests/test_straight_current_phi.py",
         "tests/test_hdiv_vim_multiregion_interface.py",
         "tests/feec/test_hdiv_vim_charge_sigma.py",
         "tests/test_accelerator_section_optics.py",

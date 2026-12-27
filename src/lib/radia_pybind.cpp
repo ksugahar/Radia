@@ -5578,6 +5578,14 @@ NB_MODULE(_radia_pybind, m) {
               - Shape (3,): single point evaluation
               - Shape (N, 3): batch evaluation (TaskManager-parallelized)
 
+              Straight current conductors raise for "phi" and "p". Use "h"
+              or "a". Open arcs return their swept-sector solid-angle
+              contributions, which form a ring potential when the arcs close
+              around one axis. Within a full ring's axial bounds and outer
+              radius, -grad(phi) is H minus the axial equivalent
+              magnetization J * (ro - max(ri, r)). Elsewhere away from the
+              boundaries, -grad(phi) is H.
+
               Distant B/H pairs for uniformly magnetized polyhedra use fixed
               Gauss equivalent sources. Rectangular current blocks use the
               equivalent-source rule where the point count is economical.

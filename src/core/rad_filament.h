@@ -36,6 +36,7 @@ public:
 	radTFlmLinCur() {}
 
 	int Type_g3d() { return 4;}
+	bool SupportsScalarPotential() const override { return I == 0.; }
 
 	const radTrans& FieldFrame() const { return NativeRotation; }
 	double FieldLength() const { return Length; }

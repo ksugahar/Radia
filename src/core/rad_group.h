@@ -46,6 +46,16 @@ public:
 		return false;
 	}
 
+	bool SupportsScalarPotential() const override
+	{
+		for(const auto& element : GroupMapOfHandlers)
+		{
+			const auto* geometry = dynamic_cast<const radTg3d*>(element.second.rep);
+			if(geometry && !geometry->SupportsScalarPotential()) return false;
+		}
+		return true;
+	}
+
 	inline void AddElement(int, const radThg&);
 
 	inline void B_comp(radTField*) override;  // Modified by P. Elleaume 8 Nov 96

@@ -627,11 +627,19 @@ A = radia.Field(magnet, 'a', [0, 0, 0.1])    # Vector potential A
 Phi = radia.Field(magnet, 'p', [0, 0, 0.1])  # Scalar potential Phi
 ```
 
-**Potential Field Notes (v1.4.2+)**:
-- **A (Vector Potential)**: Uses face-based integration `A = (1/4pi) * M x BufVect`
-- **Phi (Scalar Potential)**: Uses face-based integration `Phi = (1/4pi) * M . BufVect`
-- Both A and Phi are computed accurately for Hexahedron/Tetrahedron
-- Maxwell relations verified: `curl(A) ∝ B`, `-grad(Phi) ∝ H`
+Straight current conductors, including those in racetrack coils and compounds,
+raise an error for `'p'` and `'phi'`. Use `'h'` or `'a'` for these sources.
+
+An open circular arc returns the swept-sector solid-angle contribution. The
+contributions define a ring potential when the arcs close into a full ring
+around one axis.
+
+For a full ring with inner and outer radii `ri` and `ro`, azimuthal
+current density `J`, and axial bounds `z1` and `z2`, the scalar potential
+uses an equivalent axial magnetization. At points with `z1 < z < z2`
+and radius `r < ro`, subtract `J * (ro - max(ri, r))` in the axial
+direction from H to obtain `-grad(Phi)`. Away from the ring's boundaries,
+`-grad(Phi) = H` elsewhere.
 
 ### Field - Unified Field Computation (Batch)
 

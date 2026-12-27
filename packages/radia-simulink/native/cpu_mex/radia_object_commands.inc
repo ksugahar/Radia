@@ -305,11 +305,15 @@ void RadiaObjectField(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
             std::array<double, 6> value{};
             int count = 0;
             status = RadFld(value.data(), &count, object.key, field.data(), points.data() + 3*i, 1);
+            if (status > 0 && (selector == "phi" || selector == "p"))
+                BadArgument(RadErrGet(status));
             if (status > 0 || count != width || object.epoch != RadObjectRegistryEpoch())
                 BadArgument("Radia returned an invalid object field result");
             std::copy_n(value.begin(), width, values.begin() + width*i);
         }
     }
+    if (status > 0 && (selector == "phi" || selector == "p"))
+        BadArgument(RadErrGet(status));
     if (status > 0 || object.epoch != RadObjectRegistryEpoch())
         BadArgument("Radia could not evaluate the object field");
     out[0] = mxCreateDoubleMatrix(rows, width, mxREAL);

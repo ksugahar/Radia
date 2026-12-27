@@ -98,6 +98,7 @@ const double* RadDoubleResultView(std::uint64_t count, int* columns, int* rows);
 int RadFld(double* data, int* count, int source, char* field, double* points, int n_points);
 int RadFldBatch(double* b, double* h, int n_points, double* points, int source);
 int RadFldA(double* a, int n_points, double* points, int source);
+const char* RadErrGet(int error);
 int RadFldPhi(double* phi, int n_points, double* points, int source);
 int RadObjGeoVol(double* result, int key);
 int RadObjDegFre(int* result, int key);

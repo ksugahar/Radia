@@ -113,6 +113,7 @@ public:
 
 	TVector3d J; //to move to base?
 	bool J_IsNotZero;
+	bool SupportsScalarPotential() const override { return !J_IsNotZero; }
 
 	short SomethingIsWrong;
 	radTPairOfDouble AuxPairOfDouble; // Used for cylindrical subdivision

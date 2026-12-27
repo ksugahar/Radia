@@ -318,9 +318,10 @@ def ExportFieldSources(obj):
 
 def _kelvin_coefficient(native):
     class Coefficient(native):
-        def __init__(self, *args, **kwargs):
+        def __new__(cls, *args, **kwargs):
+            # Preserve the solved-iron error before native construction.
             _reject_solved_iron(native.__name__, (*args, *kwargs.values()))
-            super().__init__(*args, **kwargs)
+            return super().__new__(cls, *args, **kwargs)
     Coefficient.__name__ = Coefficient.__qualname__ = native.__name__
     Coefficient.__module__ = __name__
     Coefficient.__doc__ = native.__doc__

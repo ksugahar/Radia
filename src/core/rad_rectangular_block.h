@@ -44,6 +44,7 @@ public:
 	TVector3d J;
 	short J_IsNotZero;
 	short InternalFacesAfterCut;
+	bool SupportsScalarPotential() const override { return J.x == 0. && J.y == 0. && J.z == 0.; }
 
 	radTRecCur(const TVector3d& InCPoiVect, const TVector3d& InDimsVect,
 			   const TVector3d& InMagnVect, const TVector3d& InJ_vect, const radThg& InMaterHandle, short InJ_IsNotZero =0)

@@ -266,6 +266,8 @@ def test_kelvin_coefficients_stay_classes():
     for name in ("KelvinRadiaVectorPotential", "KelvinRadiaFluxDensity", "KelvinRadiaFieldStrength",
                  "KelvinRadiaScalarPotential"):
         kind = getattr(radia, name)
+        if name == "KelvinRadiaScalarPotential":
+            source = radia.MagnetBox([0., 0., 0.], [.02]*3, [0., 0., 1e5])
         coefficient = kind(source, [1., 0., 0.], .5, [0., 0., 0.])
         assert issubclass(kind, ng.CoefficientFunction) and isinstance(coefficient, kind)
         scaled = 2. * coefficient

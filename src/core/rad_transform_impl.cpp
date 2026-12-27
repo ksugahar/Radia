@@ -42,6 +42,10 @@ void radTApplication::ComputeField(int ElemKey, char* FieldChar, radTVectorOfVec
 		if(g3dPtr==0) { Send.ErrorMessage("Radia::Error003"); return;}
 		radTFieldKey FieldKey;
 		if(!ValidateFieldChar(FieldChar, &FieldKey)) return;
+		if(FieldKey.Phi_ && !g3dPtr->SupportsScalarPotential())
+		{
+			Send.ErrorMessage("Radia::Error207"); return;
+		}
 
 		// Setup IMA context if IMA was used in the last solve AND we're computing field for that model
 		// CRITICAL: Only set IMA context if ElemKey matches the cached source
@@ -111,6 +115,10 @@ void radTApplication::ComputeField(int ElemKey, char* FieldChar, double** Points
 		if(g3dPtr==0) { Send.ErrorMessage("Radia::Error003"); return;}
 		radTFieldKey FieldKey;
 		if(!ValidateFieldChar(FieldChar, &FieldKey)) return;
+		if(FieldKey.Phi_ && !g3dPtr->SupportsScalarPotential())
+		{
+			Send.ErrorMessage("Radia::Error207"); return;
+		}
 
 		// Setup IMA context if IMA was used in the last solve AND we're computing field for that model
 		// CRITICAL: Only set IMA context if ElemKey matches the cached source

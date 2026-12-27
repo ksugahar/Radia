@@ -306,7 +306,7 @@ void radTArcCur::B_compElliptic(radTField* FieldPtr)
 	}
 	if (FieldPtr->FieldKey.Phi_) {
 		// Magnetic scalar potential in Amperes
-		// Only computed for full circular coils; arcs return 0
+		// An open arc contributes the solid angle of its swept sector.
 		FieldPtr->Phi += IntForPhi;
 	}
 }
