@@ -7,6 +7,9 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Define magnetic and circuit backward Euler steps, per-branch circuit source
+  evaluation, and a start-torque motor motion step with mean-speed angle.
+- Add optional odd-reflection start slopes for Akima B-H curves.
 - Explain the experimental `radia.hddm` solver of Radia 6.0.0 for large complex eddy-current systems, and when to prefer AMS or the direct solver.
 
 - Describe Radia's Python bindings as nanobind, matching the next Radia release.

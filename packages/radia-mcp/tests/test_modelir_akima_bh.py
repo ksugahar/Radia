@@ -65,3 +65,67 @@ def test_akima_records(version, interpolation, variable, b, h, error):
     else:
         require_known_names(reopened)
         validate_laws(reopened)
+
+
+def test_akima_reflected_lower_secants():
+    """Guards the two prescribed secants even when their weights blend equal slopes."""
+    from radia_mcp.modelir.bh_laws import _akima_lower_slopes
+
+    assert _akima_lower_slopes(2, 3, "odd_reflection") == (3, 2)
+
+
+@pytest.mark.parametrize("x,y,expected", [
+    (B, H, ("0x1.2c00000000000p+7", "0x1.a10572620ae4dp+7", "0x1.3ae0ff1d3b597p+8",
+            "0x1.a41d5a1903516p+10", "0x1.b54fcea68de0cp+13", "0x1.5ba8000000002p+15")),
+    (H, B, ("0x1.7e4b17e4b17e5p-8", "0x1.1d12e80ee982cp-8", "0x1.759c953eec690p-10",
+            "0x1.1ff81c3363d1ap-13", "0x1.5d03ecd6fcf94p-15", "-0x1.a91fc01fe876cp-17")),
+])
+def test_akima_reflected_node_slopes(x, y, expected):
+    default = akima_node_slopes(x, y)
+    assert tuple(slope.hex() for slope in default) == expected
+    assert default == akima_node_slopes(x, y, start_slope_rule="extrapolated")
+    reflected = akima_node_slopes(x, y, start_slope_rule="odd_reflection")
+    mirrored_x = [-value for value in reversed(x[1:])] + x
+    mirrored_y = [-value for value in reversed(y[1:])] + y
+    assert reflected == akima_node_slopes(mirrored_x, mirrored_y)[-len(x):]
+    assert reflected[2:] == default[2:]
+
+
+@pytest.mark.parametrize("x,y", [([0, 1, 2], [0, 2, 5]), ([0, 2, 5], [0, 1, 2])])
+def test_akima_reflected_evaluation(x, y):
+    midpoint = x[1] / 2
+    mirrored_x = [-x[2], -x[1], *x]
+    mirrored_y = [-y[2], -y[1], *y]
+    assert evaluate_akima_bh(x, y, midpoint, start_slope_rule="odd_reflection") == (
+        evaluate_akima_bh(mirrored_x, mirrored_y, midpoint)
+    )
+
+
+@pytest.mark.parametrize("api,interpolation,rule,b0,h0,error", [
+    (True, "akima", "extrapolated", 0.1, 20., None),
+    (True, "akima", "odd_reflection", 0., 0., None),
+    (False, "akima", "odd_reflection", 0., 0., "requires BHCurveAPI"),
+    (True, None, "odd_reflection", 0., 0., "requires BHCurveAPI and akima"),
+    (True, "linear", "odd_reflection", 0., 0., "requires BHCurveAPI and akima"),
+    (True, "akima", "unknown", 0., 0., "expected one of"),
+    (True, "akima", "odd_reflection", 0.1, 0., "first row"),
+    (True, "akima", "odd_reflection", 0., 20., "first row"),
+])
+def test_akima_authored_start_rule(api, interpolation, rule, b0, h0, error):
+    stage = Usd.Stage.CreateInMemory()
+    curve = stage.DefinePrim("/Curve")
+    stage.SetDefaultPrim(curve)
+    curve.CreateAttribute("model:irVersion", Sdf.ValueTypeNames.String).Set("1.2.0")
+    if api:
+        curve.ApplyAPI("BHCurveAPI")
+        curve.GetAttribute("bh:fluxDensities").Set([b0, *B[1:]])
+        curve.GetAttribute("bh:fieldStrengths").Set([h0, *H[1:]])
+    if interpolation is not None:
+        curve.CreateAttribute("bh:interpolation", Sdf.ValueTypeNames.Token).Set(interpolation)
+    curve.CreateAttribute("bh:startSlopeRule", Sdf.ValueTypeNames.Token).Set(rule)
+    if error:
+        with pytest.raises(ValueError, match=f"bh:startSlopeRule.*{error}"):
+            validate_laws(stage)
+    else:
+        require_known_names(stage)
+        validate_laws(stage)

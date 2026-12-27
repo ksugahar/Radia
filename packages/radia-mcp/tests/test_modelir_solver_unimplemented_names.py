@@ -19,7 +19,7 @@ RECORD = Path(__file__).parents[1] / "docs/modelir/conformance/circular_loop.usd
 def owner_and_value(name):
     registry = Usd.SchemaRegistry()
     for api in ("FieldAPI", "StudyAPI", "CoilAPI", "CouplingAPI", "BoundaryConditionAPI",
-                "IncidentWaveAPI", "GeometryBindingAPI", "ContactAPI", "CircuitBranchAPI", "MotorAPI"):
+                "IncidentWaveAPI", "GeometryBindingAPI", "ContactAPI", "CircuitBranchAPI", "MotorAPI", "BHCurveAPI"):
         definition = registry.FindAppliedAPIPrimDefinition(api)
         attribute = definition and definition.GetSchemaAttributeSpec(name)
         if attribute:
@@ -45,6 +45,11 @@ def test_solve_never_ignores_an_unimplemented_name(tmp_path, name):
     assert api, f"no schema API declares {name}"
     prim = stage.DefinePrim("/Model/Extra")
     prim.ApplyAPI(api)
+    if api == "BHCurveAPI":
+        prim.GetAttribute("bh:interpolation").Set("akima")
+        prim.GetAttribute("bh:interpolationVariable").Set("field_strength")
+        prim.GetAttribute("bh:fieldStrengths").Set([0., 10., 25.])
+        prim.GetAttribute("bh:fluxDensities").Set([0., 1., 2.])
     if api == "MotorAPI":
         prim.GetAttribute("motor:motion").Set("equation_of_motion")
         prim.GetAttribute("motor:inertia").Set(1.)

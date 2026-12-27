@@ -26,21 +26,44 @@ def validate_akima(prim):
         if interpolation != "akima" or not prim.HasAPI("BHCurveAPI"):
             _fail(prim, variable, "requires BHCurveAPI and akima interpolation")
         _token(prim, variable, ("flux_density", "field_strength"))
+    rule = "bh:startSlopeRule"
+    start_slope_rule = _value(prim, rule)
+    if start_slope_rule is not None:
+        if interpolation != "akima" or not prim.HasAPI("BHCurveAPI"):
+            _fail(prim, rule, "requires BHCurveAPI and akima interpolation")
+        _token(prim, rule, ("extrapolated", "odd_reflection"))
     if interpolation == "akima":
+        h_rows = _value(prim, "bh:fieldStrengths")
+        b_rows = _value(prim, "bh:fluxDensities")
         try:
-            _check_akima_rows(_value(prim, "bh:fieldStrengths"), _value(prim, "bh:fluxDensities"))
+            _check_akima_rows(h_rows, b_rows)
         except ValueError as error:
             _fail(prim, "bh:fieldStrengths/bh:fluxDensities", str(error))
 
+        if start_slope_rule == "odd_reflection" and (h_rows[0] != 0 or b_rows[0] != 0):
+            _fail(prim, rule, "odd_reflection requires B = H = 0 in the first row")
 
-def akima_node_slopes(x_rows, y_rows):
+
+def _akima_lower_slopes(first, second, start_slope_rule):
+    """Return the two lower-end secants in segment order (-2, -1)."""
+    if start_slope_rule == "odd_reflection":
+        return second, first
+    if start_slope_rule == "extrapolated":
+        return 3 * first - 2 * second, 2 * first - second
+    raise ValueError(f"unknown Akima start slope rule: {start_slope_rule!r}")
+
+
+def akima_node_slopes(x_rows, y_rows, *, start_slope_rule="extrapolated"):
     """Return ordinary Akima node slopes for increasing B-H columns."""
     _check_akima_rows(x_rows, y_rows)
     slopes = [(y1 - y0) / (x1 - x0)
               for (x0, x1), (y0, y1) in zip(pairwise(x_rows), pairwise(y_rows))]
     first, second = slopes[:2]
     penultimate, last = slopes[-2:]
-    extended = [3 * first - 2 * second, 2 * first - second, *slopes,
+    if start_slope_rule == "odd_reflection" and (x_rows[0] != 0 or y_rows[0] != 0):
+        raise ValueError("odd_reflection requires B = H = 0 in the first row")
+    lower = _akima_lower_slopes(first, second, start_slope_rule)
+    extended = [*lower, *slopes,
                 2 * last - penultimate, 3 * last - 2 * penultimate]
     result = []
     for a, b, c, d in zip(extended, extended[1:], extended[2:], extended[3:]):
@@ -50,9 +73,9 @@ def akima_node_slopes(x_rows, y_rows):
     return tuple(result)
 
 
-def evaluate_akima_bh(x_rows, y_rows, x):
+def evaluate_akima_bh(x_rows, y_rows, x, *, start_slope_rule="extrapolated"):
     """Evaluate the positive-slope cubic on the authored abscissa interval."""
-    slopes = akima_node_slopes(x_rows, y_rows)
+    slopes = akima_node_slopes(x_rows, y_rows, start_slope_rule=start_slope_rule)
     if not isfinite(x) or not x_rows[0] <= x <= x_rows[-1]:
         raise ValueError("x must be finite and inside the B-H table")
     if any(not isfinite(slope) or slope <= 0 for slope in slopes):

@@ -184,6 +184,10 @@ class "BHCurveAPI"
             string unit = "T"
         }
     )
+    token bh:startSlopeRule (
+        doc = "Lower-end segment slopes for Akima interpolation."
+        allowedTokens = ["extrapolated", "odd_reflection"]
+    )
     token bh:interpolationVariable (
         allowedTokens = ["flux_density", "field_strength"]
     )

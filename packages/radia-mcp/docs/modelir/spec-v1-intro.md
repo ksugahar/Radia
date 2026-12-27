@@ -379,17 +379,23 @@ The two columns have equal length, at least three rows, and each column
 is finite and strictly increasing. A reader refuses Akima interpolation
 when the interpolation variable is missing.
 
-Let $m_i$ be the slope of segment $i$ between consecutive rows. Extend
-the slopes by $m_{-1}=2m_0-m_1$ and $m_{-2}=3m_0-2m_1$. At the upper
-end, if $m_j$ is the last segment slope, use
+Let $m_i$ be the slope of segment $i$ between consecutive rows. From
+ModelIR 1.2.0, `bh:startSlopeRule` on an Akima B-H curve selects the
+lower-end extension for either interpolation variable. With `extrapolated`
+or with the rule omitted, use $m_{-1}=2m_0-m_1$ and $m_{-2}=3m_0-2m_1$.
+With `odd_reflection`, the first row must have $B=H=0$. Use $m_{-1}=m_0$
+and $m_{-2}=m_1$, the slopes from continuing the curve with odd symmetry.
+The slope at row zero is then $m_0$, and only the first two intervals
+can differ from the extrapolated rule. At the upper end, if $m_j$ is the
+last segment slope, use
 $m_{j+1}=2m_j-m_{j-1}$ and $m_{j+2}=3m_j-2m_{j-1}$. The node slope is
 $t_i=(w_Lm_{i-1}+w_Rm_i)/(w_L+w_R)$, with
 $w_L=|m_{i+1}-m_i|$ and $w_R=|m_{i-1}-m_{i-2}|$. When both weights
 vanish, use the mean of $m_{i-1}$ and $m_i$. Interpolate between rows
 with the cubic Hermite polynomial using these node slopes.
 
-The curve applies to field magnitudes. The authored table has no mirrored
-negative branch. A reader refuses any curve whose derivative is
+The curve applies to field magnitudes. Author only the magnitude rows.
+Odd reflection supplies just the two lower-end slopes. A reader refuses any curve whose derivative is
 nonpositive anywhere over the rows. Beyond the last row, bh:extrapolation
 applies.
 
