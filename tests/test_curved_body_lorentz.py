@@ -83,10 +83,37 @@ def test_curved_body_map_cartesian_lorentz():
     slopes = np.log2(np.array(errors[:-1]) / errors[1:])
     np.testing.assert_allclose(slopes, 5, atol=0.35, err_msg=str(errors))
 
-def test_curved_body_hamiltonian_tangents():
+@pytest.mark.parametrize("coefficients", [
+    [3.4998568262377985, 9.697576841930312, 0., 0., 0., 0., 0.],
+    [-1.4287170203072757, -6.374846716312122, 0., 0., 0., 0., 0.],
+    [-1.8150582147878729, -7.993035076586063, 0., 0., 0., 0., 0.],
+])
+def test_linear_field_has_no_spurious_high_order_terms(coefficients):
+    """Guards: terms that vanish exactly for a dipole and a gradient are zero.
+
+    On the midplane h*g'/(1+h*x) is h times the normal field, so a linear
+    field has no x**2*y**2 or x**3*y**2 term. Rounded residues in their place
+    made the Python and C++ constructions disagree for some fields.
+    """
+    import radia.beam as beam
     from radia.accelerator_lie_topopt import CanonicalBodyHamiltonianJet
 
-    coefficients = np.array([1.2, 2., -0.35, 3., 0.7, -1., 2., 6., -2.])
+    rigidity = 0.8111430402581485
+    jet = CanonicalBodyHamiltonianJet(coefficients, rigidity, curvature_sign=-1.)
+    native = beam.CanonicalBodyHamiltonianJet(
+        coefficients, rigidity, curvature_sign=-1.)
+    for name, index in (("H4", (0, 0, 2, 2)), ("H5", (0, 0, 0, 2, 2))):
+        assert getattr(jet, name)[index] == 0., name
+        assert np.asarray(native[name + "_per_m"])[index] == 0., name
+
+@pytest.mark.parametrize("coefficients", [
+    [1.2, 2., -0.35, 3., 0.7, -1., 2., 6., -2.],
+    [1.2, 2., 0., 0., 0., 0., 0., 0., 0.],
+])
+def test_curved_body_hamiltonian_tangents(coefficients):
+    from radia.accelerator_lie_topopt import CanonicalBodyHamiltonianJet
+
+    coefficients = np.array(coefficients)
     step = 1e-5
     for reference in (None, -0.23, 0.0):
         def build(values):

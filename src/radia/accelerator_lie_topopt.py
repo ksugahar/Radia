@@ -520,11 +520,17 @@ def _body_field_potential(normal, skew, curvature, degree):
         if order + 2 <= degree:
             potential[1, order + 1] -= times_curvature(skew[order])
 
-    # Expand h*g_j'/(1+h*x) by matching successive powers of x.
+    # Expand h*g_j'/(1+h*x) by matching successive powers of x. On the midplane
+    # it is h times the normal field, so its coefficients are known exactly;
+    # the recurrence would rebuild their zeros from rounded differences.
     for j in range(degree - 1):
         quotient = np.zeros_like(normal[0])
         for k in range(degree - j - 1):
-            quotient = times_curvature((k + 1) * potential[j, k + 1] - quotient)
+            if j == 0:
+                quotient = times_curvature(
+                    normal[k] if k < normal.shape[0] else np.zeros_like(normal[0]))
+            else:
+                quotient = times_curvature((k + 1) * potential[j, k + 1] - quotient)
             potential[j + 2, k] = (
                 quotient - (k + 2) * (k + 1) * potential[j, k + 2]
             ) / ((j + 2) * (j + 1))

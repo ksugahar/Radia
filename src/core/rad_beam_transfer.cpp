@@ -485,12 +485,14 @@ HamiltonianJet6 BuildCanonicalBodyHamiltonianJet(
     // its y derivative is -(1+h*x)*q*Bx/p0.
     constexpr std::size_t degree = 5;
     std::array<std::array<double, degree + 1>, degree + 1> potential{};
+    std::array<double, degree> midplane{};  // normalized normal field
     for (std::size_t n = 0; n <= expansion.order; ++n) {
         const double normal = charge_sign * expansion.normal_t_per_m_power[n] /
                               magnetic_rigidity_t_m;
         const double skew = n == 0 ? 0.0 :
             charge_sign * expansion.skew_t_per_m_power[n] /
             magnetic_rigidity_t_m;
+        midplane[n] = normal;
         potential[0][n + 1] += normal / (n + 1);
         potential[1][n] -= skew;
         if (n + 2 <= degree) {
@@ -499,10 +501,14 @@ HamiltonianJet6 BuildCanonicalBodyHamiltonianJet(
         }
     }
     for (std::size_t j = 0; j + 2 <= degree; ++j) {
-        // Coefficients of h*g_j'/(1+h*x), in ascending x powers.
+        // Coefficients of h*g_j'/(1+h*x), in ascending x powers. On the
+        // midplane it is h times the normal field; the recurrence would
+        // rebuild its exact zeros from rounded differences.
         double quotient = 0.0;
         for (std::size_t k = 0; k + j + 2 <= degree; ++k) {
-            quotient = curvature * ((k + 1) * potential[j][k + 1] - quotient);
+            quotient = j == 0
+                ? curvature * midplane[k]
+                : curvature * ((k + 1) * potential[j][k + 1] - quotient);
             potential[j + 2][k] =
                 (quotient - (k + 2) * (k + 1) * potential[j][k + 2]) /
                 ((j + 2) * (j + 1));
