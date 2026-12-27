@@ -994,6 +994,8 @@ Coil phase describes harmonic excitation and cannot accompany a time function.
 
 ## Windings and circuits
 
+See [Backward Euler for magnetic fields and circuits](#backward-euler-for-magnetic-fields-and-circuits) for transient step equations.
+
 A coil region has `coil:turnCount` turns and carries `coil:current` per turn.
 `source:timeFunction` multiplies that peak current. Winding sources are ordered
 and carry the same series group current. Flux linkage is their signed sum,
@@ -1678,14 +1680,39 @@ which is therefore implicit. Prescribed values and boundary loads, including
 h T_ambient, use t_n. Sources with `source:timeFunction` follow
 `study:sourceTimeEvaluation`. Coupled Joule heat follows
 `coupling:sourceTimeEvaluation` when stated.
-Readers refuse temperature-dependent heat capacity, thermal conductivity or
+For thermal fields, readers refuse temperature-dependent heat capacity, thermal conductivity or
 volume heat sources, and phase change. They also refuse surface radiation and
 temperature-dependent boundary coefficients, except for the laws that
-`study:boundaryCoefficientTime` covers below. The scheme governs only the
-thermal fields of the study and requires one. It excludes transient acoustic
-fields and authored Newmark parameters. Source evaluation and capacity
+`study:boundaryCoefficientTime` covers below. The scheme governs every first-order thermal and magnetic field in the study,
+including when both are present. It requires a thermal or magnetic formulation
+and excludes transient acoustic fields and authored Newmark parameters.
+Structural fields are outside its scope. Source evaluation and thermal capacity
 discretization are independent choices. Readers state their choices when the
-corresponding options are absent.
+corresponding options are absent. See
+[Backward Euler for magnetic fields and circuits](#backward-euler-for-magnetic-fields-and-circuits).
+
+### Backward Euler for magnetic fields and circuits
+
+For the step from t_(n-1) to t_n of length dt_n, the field equation, material
+law and constraints hold at t_n. Evaluate B-H curves at the field at t_n and
+solve to convergence. The induced current density is
+J_n = -sigma (A_n - A_(n-1)) / dt_n plus the electric scalar potential or
+imposed voltage contribution at t_n where the formulation has one. With
+motion, both vector potentials belong to the same material point. A static
+magnetic formulation in a transient study gives a sequence without induced
+current.
+
+For [windings and circuits](#windings-and-circuits), a winding satisfies
+v_n = (Psi_n - Psi_(n-1)) / dt_n + R i_n + L (i_n - i_(n-1)) / dt_n,
+where Psi is the winding flux linkage and R and L are the authored branch
+resistance and inductance. The winding current is evaluated at the end of
+the step. A resistor satisfies v_n = R i_n, an inductor satisfies
+v_n = L (i_n - i_(n-1)) / dt_n, and a capacitor satisfies
+i_n = C (v_n - v_(n-1)) / dt_n. Node and loop equations hold at t_n.
+Source values follow their source time rules as a separate choice.
+The start state comes from `magnetic:initialState` and the initial
+conditions. For a diode or switch, a reader refuses the branch or states
+how it evaluates it within a step.
 
 From ModelIR 1.2.0, `study:boundaryCoefficientTime = step_end` with
 `backward_euler` evaluates the whole outward flux F of these nonlinear

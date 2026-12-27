@@ -242,6 +242,12 @@ def test_solve_refuses_time_options_before_route(tmp_path, word, token):
 
 @pytest.mark.parametrize("word,token,form,kind,error", [
     ("timeIntegrationScheme", "backward_euler", "thermal", "transient", None),
+    ("timeIntegrationScheme", "backward_euler", "magnetodynamic_A", "transient", None),
+    ("timeIntegrationScheme", "backward_euler", "magnetic_scalar+thermal", "transient", None),
+    ("timeIntegrationScheme", "backward_euler", "electrostatic", "transient", "requires a thermal or magnetic"),
+    ("timeIntegrationScheme", "backward_euler", "magnetostatic", "frequency", "transient"),
+    ("timeIntegrationScheme", "backward_euler", "magnetodynamic", "transient", "newmarkBeta"),
+    ("initialPrescribedValues", "prescribed", "magnetodynamic", "transient", "thermal"),
     ("timeIntegrationScheme", "backward_euler", "elastic", "transient", "requires a thermal"),
     ("timeIntegrationScheme", "backward_euler", "acoustic", "transient", "second-order.*Field"),
     ("timeIntegrationScheme", "backward_euler", "electric_currents", "transient", "thermal"),
@@ -261,11 +267,17 @@ def test_thermal_time_options(word, token, form, kind, error):
     version.Set("1.2.0")
     field = stage.DefinePrim("/Model/Field")
     field.ApplyAPI("FieldAPI")
-    field.GetAttribute("field:formulation").Set(form)
+    field.GetAttribute("field:formulation").Set(form.split("+")[0])
+    if "+" in form:
+        heat = stage.DefinePrim("/Model/Heat")
+        heat.ApplyAPI("FieldAPI")
+        heat.GetAttribute("field:formulation").Set("thermal")
     study = stage.DefinePrim("/Model/Study")
     study.ApplyAPI("StudyAPI")
     study.GetAttribute("study:kind").Set(kind)
     assert study.GetAttribute(f"study:{word}").Set(token)
+    if error == "newmarkBeta":
+        assert study.GetAttribute("study:newmarkBeta").Set(0.25)
     assert not scan_names(stage)["rejected"]
     if error:
         if "second-order" in error:
@@ -362,6 +374,7 @@ def test_structural_inertia_beside_transient_heat(version, form, scheme, kind, e
     ("step_end", "newmark", "transient", "thermal", "newmark"),
     ("step_end", None, "stationary", "thermal", "transient"),
     ("step_end", None, "transient", "electric_currents", "thermal"),
+    ("step_end", "backward_euler", "transient", "magnetodynamic", "thermal"),
 ])
 def test_boundary_coefficient_time(token, scheme, kind, form, error):
     from radia_mcp.modelir.names import scan_names
@@ -411,3 +424,11 @@ def test_power_law_film_step_end_root():
     assert temperature - initial + abs(temperature) * temperature == pytest.approx(0)
     assert temperature != pytest.approx(frozen)
     assert temperature != pytest.approx(one_correction)
+
+
+def test_backward_euler_rl_step():
+    """Guards the end-of-step current convention in the winding equation."""
+    previous, dt, voltage, resistance, inductance = 2, 0.25, 12, 3, 0.5
+    current = (previous + dt * voltage / inductance) / (1 + dt * resistance / inductance)
+    assert current == pytest.approx(3.2)
+    assert resistance * current + inductance * (current - previous) / dt == pytest.approx(voltage)

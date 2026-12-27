@@ -132,6 +132,7 @@ def _validate_magnetic_sheet(stage, binding):
 
 
 _STRUCTURAL = FORMULATIONS_BY_PHYSICS["elasticity"] + FORMULATIONS_BY_PHYSICS["piezoelectricity"]
+_MAGNETIC = FORMULATIONS_BY_PHYSICS["magnetostatics"] + FORMULATIONS_BY_PHYSICS["magnetodynamics"]
 _THERMAL = FORMULATIONS_BY_PHYSICS["heat transfer"]
 _CURRENT = FORMULATIONS_BY_PHYSICS["electric currents"]
 _STIFFNESS = ("acoustic",) + _STRUCTURAL + FORMULATIONS_BY_PHYSICS["electrostatics"] + _THERMAL + _CURRENT
@@ -209,8 +210,12 @@ def _validate_thermal_time_options(study):
             attribute = study.GetAttribute(f"study:{parameter}")
             if attribute and attribute.HasAuthoredValueOpinion():
                 _fail(study, scheme, f"incompatible with study:{parameter}")
+        if formulations and all(form not in (None, *_THERMAL, *_MAGNETIC) for _, form in formulations):
+            _fail(study, scheme, "requires a thermal or magnetic formulation")
     if formulations and all(form not in (None, *_THERMAL) for _, form in formulations):
-        _fail(study, name, "requires a thermal formulation")
+        for option, stated in ((initial, prescribed), (boundary, boundary_time)):
+            if stated:
+                _fail(study, option, "requires a thermal formulation")
 
 
 _RULES = {
