@@ -88,6 +88,10 @@ field = radia.Field(iron, "b", [0, 0, 0.02])
 For direct VIM use, call `radia.Solve(mesh, mu_r=... | bh_table=...,
 H_ext=..., image=...)`.
 
+With `bh_table`, |M| is held at or below the saturation value at the integration
+points of the material law. Between them, in particular at the corners of order 2
+elements, |M| can be above it.
+
 `radia.Solve` also accepts a container with multiple independently registered
 native compounds from `radia.SoftIron` bodies. Eligible pure TET/HEX/WEDGE bodies dispatch through
 `vim.SolveCoupled`; each body keeps its own HDiv normal trace, and `radia.Field` on
