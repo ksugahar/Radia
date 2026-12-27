@@ -551,6 +551,42 @@
       "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
     },
     {
+      "route": "hdiv-public-linear-hex-sector-default",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.Solve and hdiv_gpu.PreparedHDivLinear.Field",
+      "cpu_oracle": "radia.Solve and radia.Field",
+      "pytest_node": "tests/test_hdiv_gpu_public_linear_device.py::test_the_public_linear_solves_agree[hex-sector-default]",
+      "criterion": "linear M <= 1e-4 and B <= 1e-5 relative",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-public-linear-hex-sector-fp64",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.Solve and hdiv_gpu.PreparedHDivLinear.Field",
+      "cpu_oracle": "radia.Solve and radia.Field",
+      "pytest_node": "tests/test_hdiv_gpu_public_linear_device.py::test_the_public_linear_solves_agree[hex-sector-fp64]",
+      "criterion": "linear M <= 1e-4 and B <= 1e-5 relative",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-public-linear-half-ball-default",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.Solve and hdiv_gpu.PreparedHDivLinear.Field",
+      "cpu_oracle": "radia.Solve and radia.Field",
+      "pytest_node": "tests/test_hdiv_gpu_public_linear_device.py::test_the_public_linear_solves_agree[half-ball-default]",
+      "criterion": "linear M <= 1e-4 and B <= 1e-5 relative",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-public-linear-half-ball-fp64",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.Solve and hdiv_gpu.PreparedHDivLinear.Field",
+      "cpu_oracle": "radia.Solve and radia.Field",
+      "pytest_node": "tests/test_hdiv_gpu_public_linear_device.py::test_the_public_linear_solves_agree[half-ball-fp64]",
+      "criterion": "linear M <= 1e-4 and B <= 1e-5 relative",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
       "route": "hdiv-default-precision-tet-cut",
       "module": "_hdiv_cuda",
       "entry": "hdiv_gpu.PreparedHDivLinear.Solve",

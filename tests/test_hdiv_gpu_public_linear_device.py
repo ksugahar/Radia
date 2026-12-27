@@ -48,7 +48,7 @@ def _half_ball(path):
 
 @pytest.mark.gpu_device
 @pytest.mark.parametrize("precision", ({}, {"Precision": "fp64"}), ids=("default", "fp64"))
-@pytest.mark.parametrize("make", (_sector, _half_ball), ids=("hex sector", "curved half ball"))
+@pytest.mark.parametrize("make", (_sector, _half_ball), ids=("hex-sector", "half-ball"))
 def test_the_public_linear_solves_agree(tmp_path, monkeypatch, request, make, precision):
     if not os.environ.get("RADIA_HDIV_NATIVE_TEST_DIR"):
         pytest.skip("Optional GPU lane requires RADIA_HDIV_NATIVE_TEST_DIR")
