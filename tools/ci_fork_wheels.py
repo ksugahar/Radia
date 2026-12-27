@@ -10,6 +10,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
+from http.client import HTTPException
 from urllib.request import urlopen
 
 LOCK = Path(__file__).with_name("ci_fork_wheels.json")
@@ -55,6 +57,20 @@ def verify_installed(lock):
     return lock["sources"]
 
 
+def download(url, path, attempts=3):
+    """Repeat a transfer that the network interrupted; the caller checks the hash."""
+    for left in reversed(range(attempts)):
+        try:
+            with urlopen(url, timeout=60) as response, path.open("wb") as output:
+                shutil.copyfileobj(response, output)
+            return
+        except (OSError, HTTPException) as error:
+            if left == 0:
+                raise
+            print(f"Download interrupted ({error}); {left} attempts left", file=sys.stderr)
+            time.sleep(5)
+
+
 def install(lock):
     if sys.prefix == sys.base_prefix:
         raise RuntimeError("Install requires an isolated CI venv")
@@ -63,8 +79,7 @@ def install(lock):
         for wheel in lock["wheels"].values():
             filename = wheel["filename"]
             path = Path(tmp) / filename
-            with urlopen(wheel["url"], timeout=60) as response, path.open("wb") as output:
-                shutil.copyfileobj(response, output)
+            download(wheel["url"], path)
             if digest(path) != wheel["sha256"]:
                 raise RuntimeError(f"Incorrect wheel SHA-256: {filename}")
             paths.append(str(path))

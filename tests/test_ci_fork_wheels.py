@@ -327,3 +327,26 @@ def test_matlab_timeout_only_kills_the_owned_process(tmp_path, monkeypatch, caps
         runtime.start_matlab(engine, "options")
     assert killed == [123]
     assert "TIMEOUT" in capsys.readouterr().out
+
+
+def test_interrupted_download_is_repeated_and_a_lasting_failure_raises(monkeypatch, tmp_path):
+    """Guards: a broken transfer is retried from the start and never leaves a partial file unnoticed."""
+    calls = []
+
+    class Broken(BytesIO):
+        def read(self, *args):
+            raise TimeoutError("The read operation timed out")
+
+    def fake(url, timeout):
+        calls.append(url)
+        return Broken() if len(calls) < 3 else BytesIO(b"wheel")
+
+    monkeypatch.setattr(fork, "urlopen", fake)
+    monkeypatch.setattr(fork.time, "sleep", lambda seconds: None)
+    fork.download("https://example.invalid/a.whl", tmp_path / "a.whl")
+    assert (tmp_path / "a.whl").read_bytes() == b"wheel"
+    assert len(calls) == 3
+
+    monkeypatch.setattr(fork, "urlopen", lambda url, timeout: Broken())
+    with pytest.raises(TimeoutError):
+        fork.download("https://example.invalid/a.whl", tmp_path / "b.whl")
