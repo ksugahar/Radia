@@ -19,6 +19,8 @@ _INTRODUCED_IN = {
     "boundary:electrodeFilmReversedFaces": (1, 2, 0),
     "boundary:electrodeSurfacePotential": (1, 2, 0),
     "geometry:sheetMagneticFields": (1, 2, 0),
+    "coil:windingAxisPoint": (1, 2, 0),
+    "coil:windingAxisDirection": (1, 2, 0),
     "coil:sheetCurrentQuadrature": (1, 2, 0),
     "incidentWave:evaluation": (1, 2, 0),
     "boundary:loadConfiguration": (1, 2, 0),
@@ -205,6 +207,7 @@ def scan_names(stage, *, applies_transforms=False, require_version=False):
                                 ("field:stiffnessQuadrature", "gauss_3x3"),
                                 ("field:massQuadrature", "gauss_3x3"),
                                 ("coil:currentDistribution", "stationary_conduction_by_material"),
+                                ("coil:currentDistribution", "projected_angle_gradient"),
                             }
                                     and version < (1, 2, 0)):
                                 problems.append((path, f"{name}={word} (requires ModelIR 1.2.0)"))

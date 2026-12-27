@@ -234,3 +234,61 @@ def test_centroid_uses_main_curve_after_flux_interpolation():
         assert h != mean(map(main_h, flux))
         assert incremental_permeability([0, 1.25, 2.1, 4], [0, 1.25, 2.95, 8.65],
                                         h, "H") == pytest.approx(expected_h)
+
+
+@pytest.mark.parametrize("name,value,relationship,error", [
+    (None, None, False, None),
+    ("coil:windingAxisPoint", (1., 2., 3.), False, None),
+    ("coil:windingAxisDirection", (0., 0., 2.), False, None),
+    ("coil:windingAxisPoint", (float("inf"), 0., 0.), False, "finite"),
+    ("coil:windingAxisDirection", (0., 0., 0.), False, "nonzero"),
+    ("coil:windingAxisDirection", (0., float("nan"), 1.), False, "finite"),
+    ("coil:cutSurfaces", None, True, "incompatible"),
+    ("coil:cutCondition", "constant_jump", False, "incompatible"),
+    ("coil:positiveTerminal", None, True, "incompatible"),
+    ("coil:negativeTerminal", None, True, "incompatible"),
+    ("coil:windingDirection", None, True, "incompatible"),
+    ("coil:sheetCurrentQuadrature", "edge_midpoints", False, "incompatible"),
+    ("coil:returnConvention", "closed_loop", False, None),
+    ("coil:returnConvention", "terminal_fed", False, "closed_loop"),
+    ("space:kind", "planar", False, "three_dimensional"),
+    ("space:kind", "axisymmetric", False, "three_dimensional"),
+])
+def test_projected_angle_distribution(name, value, relationship, error):
+    stage = record()
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.2.0")
+    values = [("coil:currentDistribution", "projected_angle_gradient")]
+    targets = []
+    if relationship:
+        targets.append((name, ["/Model/Target"]))
+    elif name and name != "space:kind":
+        values.append((name, value))
+    if name == "coil:windingAxisDirection" and not error:
+        values.append(("coil:windingAxisPoint", (1., 2., 3.)))
+    api(stage, "Coil", "CoilAPI", values, targets)
+    if name == "space:kind":
+        space = stage.GetDefaultPrim()
+        space.AddAppliedSchema("ModelSpaceAPI")
+        assert space.GetAttribute(name).Set(value)
+    if error:
+        with pytest.raises(ValueError, match=f"{name}.*{error}"):
+            validate_incremental_magnetics(stage)
+    else:
+        validate_incremental_magnetics(round_trip(stage))
+
+
+@pytest.mark.parametrize("name", ["coil:windingAxisPoint", "coil:windingAxisDirection"])
+def test_axis_requires_distribution(name):
+    stage = record()
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.2.0")
+    api(stage, "Coil", "CoilAPI", [(name, (1., 0., 0.))])
+    with pytest.raises(ValueError, match=f"{name}.*requires"):
+        validate_incremental_magnetics(stage)
+
+
+def test_projected_angle_requires_new_version():
+    stage = record()
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.1.0")
+    api(stage, "Coil", "CoilAPI", [("coil:currentDistribution", "projected_angle_gradient")])
+    with pytest.raises(ValueError, match="projected_angle_gradient"):
+        round_trip(stage)

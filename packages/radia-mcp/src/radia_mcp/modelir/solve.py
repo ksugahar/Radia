@@ -191,11 +191,11 @@ def _solve_modelir(path, out_path, handles):
         usd_boundary_kinds.update(("floating_conductor", "prescribed_current", "rigid_coupling"))
     for prim in stage.Traverse():
         distribution = prim.GetAttribute("coil:currentDistribution")
-        if current_rules and distribution and any(
-            distribution.Get(time) == "stationary_conduction_by_material"
-            for time in [Usd.TimeCode.Default(), *distribution.GetTimeSamples()]
-        ):
-            unsupported.add("coil:currentDistribution=stationary_conduction_by_material")
+        if current_rules and distribution:
+            for time in [Usd.TimeCode.Default(), *distribution.GetTimeSamples()]:
+                mode = distribution.Get(time)
+                if mode in ("stationary_conduction_by_material", "projected_angle_gradient"):
+                    unsupported.add(f"coil:currentDistribution={mode}")
         scheme = prim.GetAttribute("study:timeIntegrationScheme")
         if scheme and any(scheme.Get(time) == "backward_euler"
                           for time in [Usd.TimeCode.Default(), *scheme.GetTimeSamples()]):

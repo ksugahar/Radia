@@ -55,6 +55,9 @@ def test_solve_never_ignores_an_unimplemented_name(tmp_path, name):
         prim.GetAttribute("motor:inertia").Set(1.)
         prim.GetAttribute("motor:initialAngularVelocity").Set(0.)
         prim.GetAttribute("motor:rotationAxis").Set((0., 0., 1.))
+    if name in ("coil:windingAxisPoint", "coil:windingAxisDirection"):
+        prim.GetAttribute("coil:currentDistribution").Set("projected_angle_gradient")
+        value = (0., 0., 1.)
     assert prim.GetAttribute(name).Set(value)
     stage.GetRootLayer().Save()
     with pytest.raises(ValueError) as refusal:
@@ -65,6 +68,7 @@ def test_solve_never_ignores_an_unimplemented_name(tmp_path, name):
 @pytest.mark.parametrize("feature", [
     "geometry:sheetMagneticFields",
     "coil:currentDistribution=stationary_conduction_by_material",
+    "coil:currentDistribution=projected_angle_gradient",
     "coupling:forceStress=maxwell_de",
 ])
 def test_solve_refuses_authored_feature(tmp_path, feature):
@@ -129,6 +133,7 @@ def test_every_word_added_after_1_1_is_gated():
     reused = {
         ("study:timeIntegrationScheme", "backward_euler"),
         ("coil:currentDistribution", "stationary_conduction_by_material"),
+        ("coil:currentDistribution", "projected_angle_gradient"),
         ("coupling:forceStress", "maxwell_de"),
     }
     path = Path(radia_mcp.modelir.usd_io.__file__).with_name("generatedSchema.usda")

@@ -5,7 +5,8 @@ from itertools import pairwise
 from math import isfinite
 
 from .laws import (
-    _attribute_number, _check_rows, _evaluate_bspline, _fail, _prim, _require_fields, _targets, _token, _value,
+    _attribute_number, _check_rows, _evaluate_bspline, _fail, _model_space, _prim,
+    _require_fields, _targets, _token, _value,
 )
 from .materials import FORMULATIONS_BY_PHYSICS
 from .registration import require_schema_registration
@@ -78,16 +79,47 @@ def _validate_curve(stage, prim, *, current_version):
         _fail(table, "table:inputs/table:values", str(error))
 
 
-def _validate_coil_current(prim):
+def _validate_coil_current(stage, prim):
     distribution = "coil:currentDistribution"
     condition = "coil:cutCondition"
     surfaces = "coil:cutSurfaces"
     words = {prop.GetName() for prop in prim.GetAuthoredProperties()}
+    point = "coil:windingAxisPoint"
+    direction = "coil:windingAxisDirection"
+    projected = "projected_angle_gradient"
+    for name in (point, direction):
+        if name in words and _value(prim, distribution) != projected:
+            _fail(prim, name, f"requires {distribution}={projected}")
     if not words.intersection((distribution, condition, surfaces)):
         return
     if not prim.HasAPI("CoilAPI"):
         _fail(prim, distribution, "requires CoilAPI")
-    mode = _token(prim, distribution, ("stationary_conduction", "stationary_conduction_by_material"))
+    mode = _token(prim, distribution, ("stationary_conduction", "stationary_conduction_by_material", projected))
+    if mode == projected:
+        for name in (point, direction):
+            attr = prim.GetAttribute(name)
+            if not attr:
+                continue
+            values = [_value(prim, name), *(attr.Get(sample) for sample in attr.GetTimeSamples())]
+            for value in values:
+                if value is None:
+                    continue
+                if not all(isfinite(component) for component in value):
+                    _fail(prim, name, "requires finite components")
+                if name == direction and not any(value):
+                    _fail(prim, name, "requires a nonzero direction")
+        for name in (surfaces, condition, "coil:positiveTerminal", "coil:negativeTerminal",
+                     "coil:windingDirection", "coil:sheetCurrentQuadrature"):
+            if name in words:
+                _fail(prim, name, f"incompatible with {distribution}={projected}")
+        name = "coil:returnConvention"
+        if _value(prim, name) not in (None, "closed_loop"):
+            _fail(prim, name, f"{projected} requires closed_loop when stated")
+        locations = [prim, *(_prim(stage, path) for path in _targets(prim, "source:field"))]
+        for location in locations:
+            kind = _value(_model_space(location), "space:kind") if location else None
+            if kind not in (None, "three_dimensional"):
+                _fail(prim, "space:kind", f"{projected} requires three_dimensional space")
     if mode == "stationary_conduction_by_material":
         if _value(prim, "coil:returnConvention") == "closed_loop":
             _fail(prim, distribution, "incompatible with coil:returnConvention=closed_loop")
@@ -157,7 +189,7 @@ def validate_incremental_magnetics(stage):
     current_version = version is None or version >= (1, 2, 0)
     for prim in prims:
         _validate_curve(stage, prim, current_version=current_version)
-        _validate_coil_current(prim)
+        _validate_coil_current(stage, prim)
         if current_version:
             _validate_coil_projection(prim)
             _validate_sheet_current_quadrature(prim)

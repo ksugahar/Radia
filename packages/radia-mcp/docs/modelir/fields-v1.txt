@@ -180,6 +180,8 @@ CoilAPI.coil:azimuthalSense
 CoilAPI.coil:divergenceTreatment
 CoilAPI.coil:divergencePotentialCondition
 CoilAPI.coil:currentDistribution
+CoilAPI.coil:windingAxisPoint
+CoilAPI.coil:windingAxisDirection
 CoilAPI.coil:cutSurfaces
 CoilAPI.coil:sheetCurrentQuadrature
 CoilAPI.coil:cutCondition

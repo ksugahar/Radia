@@ -2790,6 +2790,41 @@ J a surface divergence there. A reader uses the stated
 states its own treatment of that divergence. A reader refuses when the cut
 condition is absent.
 
+A closed solid coil may also use the
+[projected winding angle](#closed-solid-coil-current-from-the-winding-angle).
+
+### Closed solid coil current from the winding angle
+
+From ModelIR 1.2.0, `coil:currentDistribution = projected_angle_gradient`
+defines a mesh-dependent current density with one constant vector per
+straight linear tetrahedron. `coil:windingAxisPoint` (m) and
+`coil:windingAxisDirection` (dimensionless) give a finite point and a finite nonzero
+direction in model coordinates. Missing coordinates are unknown. A positive
+ampere-turn value flows right-handed about the stated direction.
+
+At the mesh nodes, take the right-handed angle theta about the winding axis.
+Continue theta without a 2 pi jump within each element and interpolate it
+linearly there. Set J0 = grad(theta) / (2 pi). Find the elementwise constant
+field P minimizing the sum of V |P - J0|^2, where V is the element volume,
+subject to continuous normal components on interior coil faces and zero
+normal component on the coil surface. P is divergence-free.
+
+Set J = N I P / (integral of |P|^2 over the coil), where N is
+`coil:turnCount` and I is the current per turn. The denominator equals the
+flux of P through any cut across the winding, so no cross-section is chosen.
+The result is independent of node and element ordering and differs from
+stationary conduction. This token defines J. Loading the field equation is
+a separate operation.
+
+The coil must be one connected body closing exactly once around the axis,
+and the axis must stay outside the body. A reader refuses missing axis
+data, other element types or curved elements, terminals, separate pieces,
+symmetry or periodic cuts, other winding numbers, and planar or
+axisymmetric models. When stated, `coil:returnConvention` must be
+`closed_loop`. The coil must omit `coil:cutSurfaces`, `coil:cutCondition`,
+`coil:positiveTerminal`, `coil:negativeTerminal`, `coil:windingDirection`
+and `coil:sheetCurrentQuadrature`.
+
 ### Coil current by material
 
 From ModelIR 1.2.0, `coil:currentDistribution = stationary_conduction_by_material`
@@ -3701,7 +3736,9 @@ above and reads the typed OpenBoundaryAPI block.
 | `coil:azimuthalSense` | token | — | Optional | — | `positive`, `negative` | Sign of azimuthal circulation in the coil frame |
 | `coil:divergenceTreatment` | token | — | Optional | — | `edge_incidence_projection`, `volume_weighted_projection` | Divergence treatment |
 | `coil:divergencePotentialCondition` | token | — | Optional | — | `zero`, `free` | Divergence potential condition |
-| `coil:currentDistribution` | token | — | Optional | — | `stationary_conduction`, `stationary_conduction_by_material` | Current distribution |
+| `coil:currentDistribution` | token | — | Optional | — | `stationary_conduction`, `stationary_conduction_by_material`, `projected_angle_gradient` | Current distribution |
+| `coil:windingAxisPoint` | double3 | m | Optional | — | — | Winding axis point |
+| `coil:windingAxisDirection` | double3 | 1 | Optional | — | — | Winding axis direction |
 | `coil:cutSurfaces` | relationship | — | Optional | — | — | USD target paths for cut Surfaces |
 | `coil:sheetCurrentQuadrature` | token | — | Optional | — | `edge_midpoints` | Sheet current quadrature |
 | `coil:cutCondition` | token | — | Optional | — | `equipotential`, `constant_jump` | Cut condition |

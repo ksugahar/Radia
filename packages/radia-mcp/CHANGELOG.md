@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Define projected winding-angle current density for closed solid coils.
+
 - Add the records, reports and scripts behind the nonlinear magnetostatics POD
   topic under `validation/energy_pod_nonlinear`.
 - Define magnetic and circuit backward Euler steps, per-branch circuit source
