@@ -22,7 +22,8 @@ def validate_akima(prim):
     require_schema_registration()
     interpolation = _value(prim, "bh:interpolation")
     variable = "bh:interpolationVariable"
-    if _value(prim, variable) is not None:
+    variable_name = _value(prim, variable)
+    if variable_name is not None:
         if interpolation != "akima" or not prim.HasAPI("BHCurveAPI"):
             _fail(prim, variable, "requires BHCurveAPI and akima interpolation")
         _token(prim, variable, ("flux_density", "field_strength"))
@@ -42,6 +43,12 @@ def validate_akima(prim):
 
         if start_slope_rule == "odd_reflection" and (h_rows[0] != 0 or b_rows[0] != 0):
             _fail(prim, rule, "odd_reflection requires B = H = 0 in the first row")
+        if start_slope_rule is not None and variable_name is not None:
+            x_rows, y_rows = (b_rows, h_rows) if variable_name == "flux_density" else (h_rows, b_rows)
+            try:
+                _akima_segments(x_rows, y_rows, start_slope_rule)
+            except ValueError as error:
+                _fail(prim, rule, str(error))
 
 
 def _akima_lower_slopes(first, second, start_slope_rule):
@@ -73,11 +80,9 @@ def akima_node_slopes(x_rows, y_rows, *, start_slope_rule="extrapolated"):
     return tuple(result)
 
 
-def evaluate_akima_bh(x_rows, y_rows, x, *, start_slope_rule="extrapolated"):
-    """Evaluate the positive-slope cubic on the authored abscissa interval."""
+def _akima_segments(x_rows, y_rows, start_slope_rule):
+    """Return the cubic of each interval, refusing a nonpositive derivative."""
     slopes = akima_node_slopes(x_rows, y_rows, start_slope_rule=start_slope_rule)
-    if not isfinite(x) or not x_rows[0] <= x <= x_rows[-1]:
-        raise ValueError("x must be finite and inside the B-H table")
     if any(not isfinite(slope) or slope <= 0 for slope in slopes):
         raise ValueError("Akima derivative must be positive over the B-H table")
     segments = []
@@ -92,6 +97,14 @@ def evaluate_akima_bh(x_rows, y_rows, x, *, start_slope_rule="extrapolated"):
             if 0 < minimum < 1 and left + quadratic * minimum <= 0:
                 raise ValueError("Akima derivative must be positive over the B-H table")
         segments.append((width, left, quadratic, cubic))
+    return segments
+
+
+def evaluate_akima_bh(x_rows, y_rows, x, *, start_slope_rule="extrapolated"):
+    """Evaluate the positive-slope cubic on the authored abscissa interval."""
+    segments = _akima_segments(x_rows, y_rows, start_slope_rule)
+    if not isfinite(x) or not x_rows[0] <= x <= x_rows[-1]:
+        raise ValueError("x must be finite and inside the B-H table")
     index = min(bisect_right(x_rows, x) - 1, len(segments) - 1)
     width, left, quadratic, cubic = segments[index]
     fraction = (x - x_rows[index]) / width

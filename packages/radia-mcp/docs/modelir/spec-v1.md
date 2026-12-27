@@ -397,9 +397,10 @@ vanish, use the mean of $m_{i-1}$ and $m_i$. Interpolate between rows
 with the cubic Hermite polynomial using these node slopes.
 
 The curve applies to field magnitudes. Author only the magnitude rows.
-Odd reflection supplies just the two lower-end slopes. A reader refuses any curve whose derivative is
-nonpositive anywhere over the rows. Beyond the last row, bh:extrapolation
-applies.
+Odd reflection supplies just the two lower-end slopes. A reader refuses any
+curve whose derivative is nonpositive anywhere over the rows. Validation
+makes this check when `bh:startSlopeRule` and `bh:interpolationVariable` are
+both stated. Beyond the last row, bh:extrapolation applies.
 
 ## Bilinear plasticity and inertia relief
 

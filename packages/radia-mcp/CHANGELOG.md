@@ -10,6 +10,10 @@ crystallized as its own package.
 - Define magnetic and circuit backward Euler steps, per-branch circuit source
   evaluation, and a start-torque motor motion step with mean-speed angle.
 - Add optional odd-reflection start slopes for Akima B-H curves.
+- Evaluate periodic time tables on the correct side of a switch when the
+  reduced time differs from the switch only by rounding.
+- Refuse USD time samples on ModelIR 1.2.0 attributes and on the time
+  integration scheme.
 - Explain the experimental `radia.hddm` solver of Radia 6.0.0 for large complex eddy-current systems, and when to prefer AMS or the direct solver.
 
 - Describe Radia's Python bindings as nanobind, matching the next Radia release.

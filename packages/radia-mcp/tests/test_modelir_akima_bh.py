@@ -129,3 +129,28 @@ def test_akima_authored_start_rule(api, interpolation, rule, b0, h0, error):
     else:
         require_known_names(stage)
         validate_laws(stage)
+
+
+@pytest.mark.parametrize("rule,variable,columns,accepted", [
+    ("extrapolated", "field_strength", ([0, 1, 1.1], [0, 1, 2]), False),
+    ("odd_reflection", "field_strength", ([0, 1, 1.1], [0, 1, 2]), False),
+    ("odd_reflection", "flux_density", ([0, 1, 1.1], [0, 1, 2]), True),
+    # The extrapolated start slope is the mean of -8 and 1.
+    ("extrapolated", "flux_density", ([0, 1, 1.1], [0, 1, 2]), False),
+    ("odd_reflection", None, ([0, 1, 1.1], [0, 1, 2]), True),
+])
+def test_akima_validation_refuses_a_falling_curve(rule, variable, columns, accepted):
+    """Guards the derivative check, its start rule and the choice of abscissa."""
+    stage = Usd.Stage.CreateInMemory()
+    curve = stage.DefinePrim("/Curve")
+    curve.ApplyAPI("BHCurveAPI")
+    values = {"fluxDensities": columns[0], "fieldStrengths": columns[1], "interpolation": "akima",
+              "interpolationVariable": variable, "startSlopeRule": rule}
+    for name, value in values.items():
+        if value is not None:
+            assert curve.GetAttribute("bh:" + name).Set(value)
+    if accepted:
+        validate_laws(stage)
+    else:
+        with pytest.raises(ValueError, match="bh:startSlopeRule.*derivative must be positive"):
+            validate_laws(stage)
