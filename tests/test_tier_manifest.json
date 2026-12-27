@@ -793,6 +793,7 @@
         "tests/test_coil_builder_saddle.py",
         "tests/test_coils.py",
         "tests/test_field_evaluation_batch.py",
+        "tests/test_background_field.py",
         "tests/test_field_relations.py",
         "tests/test_filament_axis_orientation.py",
         "tests/test_fldbatch_parallel.py",

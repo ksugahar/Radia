@@ -299,12 +299,17 @@ def _solved_parts(obj):
     return solver.solved_parts(obj) if solver is not None and isinstance(obj, Object) else None
 
 
-def _reject_solved_iron(name, values):
-    """Raise when a native entry that reads only the constant element magnetization gets solved iron."""
+def _check_classic_source(value, name):
+    import operator
+
     solver = _radsolve_module()
     if solver is not None:
-        for value in values:
-            solver.reject_solved_iron(value, name)
+        solver.reject_solved_iron(value, name)
+    if not isinstance(value, Object):
+        try:
+            operator.index(value)
+        except TypeError:
+            raise TypeError(f"radia.{name} requires a radia.Object or an integer object handle") from None
 
 
 _cpp_ExportFieldSources = ExportFieldSources
@@ -312,15 +317,17 @@ _cpp_ExportFieldSources = ExportFieldSources
 
 def ExportFieldSources(obj):
     """Capture an immutable classic B/H source snapshot."""
-    _reject_solved_iron("ExportFieldSources", (obj,))
+    _check_classic_source(obj, "ExportFieldSources")
     return _cpp_ExportFieldSources(obj)
 
 
 def _kelvin_coefficient(native):
     class Coefficient(native):
         def __new__(cls, *args, **kwargs):
-            # Preserve the solved-iron error before native construction.
-            _reject_solved_iron(native.__name__, (*args, *kwargs.values()))
+            if args:
+                _check_classic_source(args[0], native.__name__)
+            elif "radia_obj" in kwargs:
+                _check_classic_source(kwargs["radia_obj"], native.__name__)
             return super().__new__(cls, *args, **kwargs)
     Coefficient.__name__ = Coefficient.__qualname__ = native.__name__
     Coefficient.__module__ = __name__

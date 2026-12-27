@@ -15,6 +15,7 @@
 -------------------------------------------------------------------------*/
 
 #include "rad_application.h"
+#include "rad_exception.h"
 #include "rad_geometry_3d_aux.h"
 #include "rad_operation_names.h"
 #include "rad_interaction.h"
@@ -69,16 +70,24 @@ void radTApplication::ComputeField(int ElemKey, char* FieldChar, radTVectorOfVec
 		radTField* tField = FieldArray;
 
 		TVector3d ZeroVect(0.,0.,0.);
-		ngcore::ParallelFor(ngcore::IntRange(Np), [&](size_t i) {
+		auto evaluate = [&](size_t i) {
 			FieldArray[i] = radTField(FieldKey, CompCriterium, VectorOfVector3d[i], ZeroVect, ZeroVect, ZeroVect, ZeroVect, 0.);
 			g3dPtr->B_genComp(&(FieldArray[i]));
-		});
+		};
+        if(g3dPtr->RequiresSerialFieldEvaluation()) {
+            for(long i = 0; i < Np; ++i) evaluate(i);
+        } else ngcore::ParallelFor(ngcore::IntRange(Np), evaluate);
 
 		if(SendingIsRequired) OutFieldCompRes(FieldChar, FieldArray, Np, VectInputCell);
 
 		// Clear IMA context after computation
 		if(imaWasSet) RadIMAFieldContext::Clear();
 		// RAII: vFieldArray cleaned up automatically
+	}
+	catch(const radTBackgroundFieldError&)
+	{
+		RadIMAFieldContext::Clear();
+		throw;
 	}
 	catch(...)
 	{
@@ -162,6 +171,11 @@ void radTApplication::ComputeField(int ElemKey, char* FieldChar, double** Points
 
 		// Clear IMA context after computation
 		if(imaWasSet) RadIMAFieldContext::Clear();
+	}
+	catch(const radTBackgroundFieldError&)
+	{
+		RadIMAFieldContext::Clear();
+		throw;
 	}
 	catch(...)
 	{

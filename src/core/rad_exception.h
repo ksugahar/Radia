@@ -17,6 +17,13 @@
 #ifndef __RADEXCEP_H
 #define __RADEXCEP_H
 
+#include <stdexcept>
+
+class radTBackgroundFieldError : public std::runtime_error {
+public:
+    using std::runtime_error::runtime_error;
+};
+
 //-------------------------------------------------------------------------
 //-------------------------------------------------------------------------
 

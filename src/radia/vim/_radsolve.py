@@ -213,7 +213,14 @@ def _grouped(parts):
 
 def reject_solved_iron(top, operation):
     """Raise when an operation without an HDiv route receives solved soft iron."""
-    if isinstance(top, radia.Object) and solved_parts(top) is not None:
+    if isinstance(top, radia.SoftIron):
+        solved = top.result is not None
+    elif isinstance(top, dict):
+        solved = ("hdiv_body_count" in top or "_m_coefficients" in top
+                  or ("body" in top and "m" in top))
+    else:
+        solved = isinstance(top, radia.Object) and solved_parts(top) is not None
+    if solved:
         raise NotImplementedError(
             f"radia.{operation} has no route for solved soft iron. Evaluate radia.Field at the required "
             "points, or build radia.FieldCoefficient(obj, 'h') for an NGSolve mesh")

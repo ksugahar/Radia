@@ -33,6 +33,8 @@ Radia's `BackgroundField` function allows you to define arbitrary background mag
    - Demonstrates accuracy across a wide permeability range
 
 
+A callback can return a sequence or array of three finite real B components, or a dictionary containing `"B"` and optionally `"A"`. Supply A in tesla-metres if the calculation requests vector potential. Magnetic scalar potential is unavailable. Callback exceptions and invalid results stop the evaluation or solve.
+
 ## Quick Start
 
 ### Using Callback Function for Background Field

@@ -15,6 +15,10 @@
 //#include <mpi.h>
 //#endif
 
+#include "rad_exception.h"
+
+void FieldArbitraryPointsArray( long, const char*, double**, long );
+
 extern "C" {
 
 void RecMag( double,double,double, double,double,double, double,double,double );
@@ -116,7 +120,6 @@ void ComputeScalarPotentialBatchSerial( double*, int, double*, int );
 void ComputeVectorPotentialBatch( double*, int, double*, int );
 void ComputeVectorPotentialBatchSerial( double*, int, double*, int );
 
-void FieldArbitraryPointsArray( long, const char*, double**, long );
 // FieldEnergy / FieldForceThroughEnergy / FieldTorqueThroughEnergy REMOVED (Phase C, 2026-04-16)
 //void FocusingKickPer( int, double,double,double, double,double,double, double,int, double,double,double, double,int,double,int, const char*, int,int,double,double );
 void FocusingKickPer( int, double,double,double, double,double,double, double,double, double,double,double, double,int,double,int, const char*, int,int,double,double, const char*, double, const char* ); //OC03112019
@@ -925,14 +928,10 @@ EXP int CALL RadRlxUpdSrc(int intrc)
 
 //-------------------------------------------------------------------------
 
-int CALL RadFld(double* pB, int* pNb, int Obj, char* ID, double* pCoord, int Np)
+int RadFldCpp(double* pB, int* pNb, int Obj, char* ID, double* pCoord, int Np)
 {
-	double **PointsArray = new double*[Np];
-	if(PointsArray == 0)
-	{
-		ioBuffer.StoreErrorMessage("Radia::Error900"); return ioBuffer.OutErrorStatus();
-	}
-	double **tPointsArray = PointsArray;
+	std::vector<double*> PointsArray(Np);
+	double **tPointsArray = PointsArray.data();
 	double *tCoord = pCoord;
 	for(int i=0; i<Np; i++)
 	{
@@ -940,12 +939,11 @@ int CALL RadFld(double* pB, int* pNb, int Obj, char* ID, double* pCoord, int Np)
 		tCoord += 3;
 	}
 
-	FieldArbitraryPointsArray((long)Obj, ID, PointsArray, (long)Np);
+	FieldArbitraryPointsArray((long)Obj, ID, PointsArray.data(), (long)Np);
 
 	int ErrStat = ioBuffer.OutErrorStatus();
 	if(ErrStat > 0)
 	{
-		if(PointsArray != 0) delete[] PointsArray;
 		return ErrStat;
 	}
 
@@ -976,8 +974,18 @@ int CALL RadFld(double* pB, int* pNb, int Obj, char* ID, double* pCoord, int Np)
 	//std::cout << "rank=" << rank << " In RadFld before exiting\n"; //DEBUG
 	//std::cout.flush(); //DEBUG
 
-	if(PointsArray != 0) delete[] PointsArray;
 	return ErrStat;
+}
+
+int CALL RadFld(double* pB, int* pNb, int Obj, char* ID, double* pCoord, int Np)
+{
+    try {
+        return RadFldCpp(pB, pNb, Obj, ID, pCoord, Np);
+    } catch (const radTBackgroundFieldError&) {
+        *pNb = 0;
+        ioBuffer.StoreErrorMessage("Radia::Error208");
+        return ioBuffer.OutErrorStatus();
+    }
 }
 
 //-------------------------------------------------------------------------

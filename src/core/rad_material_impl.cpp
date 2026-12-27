@@ -1,3 +1,4 @@
+#include "rad_exception.h"
 /*-------------------------------------------------------------------------
 *
 * File name:      radapl2.cpp
@@ -919,6 +920,10 @@ radThg radTApplication::CreateInteraction(int ElemKey, int SrcElemKey, char skip
             return interaction;
 		}
 	}
+	catch(const radTBackgroundFieldError&)
+	{
+		throw;
+	}
 	catch (...)
 	{
 		if(InteractionPtr) delete InteractionPtr;
@@ -1351,6 +1356,11 @@ int radTApplication::SolveGen(int ObjKey, double precision, int iterations, int 
         m_solve_t_matrix_build = matrixBuildTime;
         return result;
     }
+    catch(const radTBackgroundFieldError&)
+    {
+        SendingIsRequired = previousSending;
+        throw;
+    }
     catch (...)
     {
         Initialize();
@@ -1407,6 +1417,11 @@ int radTApplication::BuildMatrix(int ObjKey, const char* image)
         }
         SendingIsRequired = previousSending;
         return cache.publicKey;
+    }
+    catch(const radTBackgroundFieldError&)
+    {
+        SendingIsRequired = previousSending;
+        throw;
     }
     catch (...)
     {
@@ -2055,6 +2070,11 @@ void radTApplication::ComputeFieldBatch(double* B_out, double* H_out, int n_poin
 		// Clear IMA context after computation
 		if(imaWasSet) RadIMAFieldContext::Clear();
 	}
+	catch(const radTBackgroundFieldError&)
+	{
+		RadIMAFieldContext::Clear();
+		throw;
+	}
 	catch(...)
 	{
 		// Clear IMA context on error
@@ -2149,6 +2169,11 @@ void radTApplication::ComputeScalarPotentialBatch(double* phi_out, int n_points,
 		// Clear IMA context after computation
 		if(imaWasSet) RadIMAFieldContext::Clear();
 	}
+	catch(const radTBackgroundFieldError&)
+	{
+		RadIMAFieldContext::Clear();
+		throw;
+	}
 	catch(...)
 	{
 		// Clear IMA context on error
@@ -2218,6 +2243,11 @@ void radTApplication::ComputeVectorPotentialBatch(double* A_out, int n_points,
 		{
 			for(int i = 0; i < n_points; i++) eval_one((size_t)i);
 		}
+	}
+	catch(const radTBackgroundFieldError&)
+	{
+		RadIMAFieldContext::Clear();
+		throw;
 	}
 	catch(...)
 	{

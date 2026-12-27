@@ -62,6 +62,8 @@
 
 // Radia core headers (after NGSolve to avoid EXP macro conflict)
 #include "radentry.h"
+
+int RadFldCpp(double*, int*, int, char*, double*, int);
 #include "rad_constants.h"
 #include "rad_highorder_nodes.h"
 #include "rad_classic_field_snapshot.h"
@@ -1029,7 +1031,7 @@ py::object Field(int obj, std::string field_type,
     if (single && columns == 1) {
         double result = 0;
         int written = 0;
-        check_error(RadFld(&result, &written, obj, field_type.data(),
+        check_error(RadFldCpp(&result, &written, obj, field_type.data(),
                            const_cast<double*>(points.data()), 1));
         return py::float_(result);
     }
@@ -1042,7 +1044,7 @@ py::object Field(int obj, std::string field_type,
     // Keep the GIL around the legacy shared serialization buffer. Point
     // evaluation can use an existing caller-owned NGSolve task region.
     int written = 0;
-    check_error(RadFld(result.mutable_data(), &written, obj, field_type.data(),
+    check_error(RadFldCpp(result.mutable_data(), &written, obj, field_type.data(),
                        const_cast<double*>(points.data()), static_cast<int>(count)));
     if (written != count * columns)
         throw std::runtime_error("Unexpected field result size");
@@ -5480,7 +5482,11 @@ NB_MODULE(_radia_pybind, m) {
              py::arg("vertices"), py::arg("magnetization"));
 
     py::class_<radia_objects::BackgroundField, Object>(
-        m, "BackgroundField", "Applied field from a callable returning B in tesla.")
+        m, "BackgroundField", "Applied field from a callable receiving [x, y, z] in metres. "
+        "Return a sequence or array of three finite real B components in tesla, "
+        "or a dictionary with B and optionally A (in tesla-metres). "
+        "Invalid results and callback exceptions raise during evaluation. "
+        "Vector potential requires A. Magnetic scalar potential is unavailable.")
         .def(py::init<py::callable>(), py::arg("callback"))
         .def("Copy", &radia_objects::BackgroundField::Copy);
 

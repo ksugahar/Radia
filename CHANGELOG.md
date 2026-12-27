@@ -12,10 +12,13 @@ These results can be wrong, and those versions gave no error or warning. Recalcu
 - **Solved soft iron that was moved, changed, copied or placed in another Compound**: `radia.Field` returned the field of the old state, or a coarser field from one constant magnetization per element. A source added to the Compound after the solve was missing.
 - **`CanonicalHCurlElement` and `CanonicalHCurlChain` with a reference curvature that changes along the orbit:** the vacuum equations lacked the terms with the slope of the curvature, so an exact vacuum field could not be represented exactly. In a test with a strong slope the fit error of a uniform field of 0.375 T was 3e-3 T; it is now below 1e-12 T. A constant curvature is not affected.
 
+- **Scalar potential of coils with straight conductors** (confirmed in 5.8.1): racetrack coils, straight `CoilBuilder` segments, box currents and filament currents gave an incomplete or incorrect scalar potential. Recompute affected results from the magnetic field strength or the vector potential.
+- **Callable background fields** (confirmed in 5.8.1): a callback that raised or returned an array or the wrong number of values counted as zero applied field. Field evaluations and solves only printed a message to standard error. Check the callback return value and rerun affected fields and solves.
+
 ### Results to check from 5.5.0 to 5.8.1
 
 - **Potentials of rectangular-section arc currents:** the vector potential in `radia.Field` and `radia.FieldCoefficient` and the scalar potential in `radia.Field` were inaccurate without an error or a warning. In the compared partial arcs the error was up to about 3 % for the vector potential and up to about 11 % for the scalar potential, and 0.34 % for the scalar potential near the tested full ring.
-  - Affected: the vector potential of arc currents and the swept-sector solid-angle contribution to the scalar potential. The scalar potential is available for full rings and for arcs that close into a ring around one axis. In one compared case with a coil inside a Kelvin sphere the energy changed by 5 %.
+  - Affected: the vector potential of arc currents and the swept-sector solid-angle contribution to the scalar potential. Results computed from those potentials are affected, including results for coils assembled from arcs. The scalar potential is available for full rings and for arcs that close into a ring around one axis. In one compared case with a coil inside a Kelvin sphere the energy changed by 5 %.
   - Not affected: the magnetic field B of the arcs.
   - Recalculate results that use these potentials of arc coils.
 
@@ -28,6 +31,8 @@ These results can be wrong, and those versions gave no error or warning. Recalcu
   - Affected: `PropagateGridFunctionMultipoleMap`, `PropagateHCurlGridFunctionMultipoleMap`, `FourthOrderLieMapFromTrackedOrbit` and its convergence and tracking helpers, and `SecondOrderTaylorMapFromMultipoles` and `ThirdOrderTaylorMapFromMultipoles` with their objectives, reachability certificates, section optics and FFAG optimization pipelines.
 
 ### Upgrading
+
+- `BackgroundField` raises on callback errors and invalid return values. Three-component arrays are accepted. Requests for vector potential require an `"A"` entry. Requests for scalar potential from a callable background field or an analytic extrusion raise.
 
 - Scalar-potential requests for straight current conductors, including racetrack coils and compounds containing straight conductors, now raise an error. Use `'h'` for the magnetic field strength or `'a'` for the vector potential.
 

@@ -26,6 +26,7 @@
 
 class radTExtrPolygon : public radTg3dRelax {
 public:
+	bool SupportsScalarPotential() const override { return false; }
 	TVector3d FirstPoint;
 	TAxisOrient AxOrnt;
 	radThg BasePolygonHandle;

@@ -15,6 +15,7 @@
 -------------------------------------------------------------------------*/
 
 #include "rad_interaction.h"
+#include "rad_exception.h"
 // #include "rad_subdivided_rectangle.h" REMOVED (Phase C, 2026-04-16)
 #include "rad_polyhedron.h"  // For IsTetrahedron() check in N_self fix
 #include "rad_constants.h"   // For RadConst::INV_FOUR_PI
@@ -208,8 +209,15 @@ int radTInteraction::Setup(const radThg& In_hg, const radThg& In_hgMoreExtSrc, c
 
 	if(IntrctMatrMemAllocShouldBeDone) //OC29122019
 	{
-		SetupExternFieldArray();
-		AddExternFieldFromMoreExtSource();
+        try {
+            SetupExternFieldArray();
+            AddExternFieldFromMoreExtSource();
+        } catch(const radTBackgroundFieldError&) {
+            EmptyTransPtrVect();
+            mKeepTransData = 1;
+            DeallocateMemory();
+            throw;
+        }
 		//ZeroAuxOldMagnArray();
 		ZeroAuxOldArrays();
 

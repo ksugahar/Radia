@@ -16,7 +16,10 @@
 #include "rad_application.h"
 #include "rad_io_buffer.h"
 #include "radentry.h"
-#include <iostream>
+#include <bit>
+#include <cstdint>
+#include <memory>
+#include <string>
 
 #include <Python.h>
 
@@ -61,147 +64,116 @@ radTCoefficientFunctionFieldSource::~radTCoefficientFunctionFieldSource()
 
 //-------------------------------------------------------------------------
 
-void radTCoefficientFunctionFieldSource::B_comp(radTField* FieldPtr)
+namespace {
+struct CallbackGIL {
+    PyGILState_STATE state = PyGILState_Ensure();
+    ~CallbackGIL() { PyGILState_Release(state); }
+};
+
+struct ReleasePythonObject {
+    void operator()(PyObject* object) const { Py_DECREF(object); }
+};
+using PythonObject = std::unique_ptr<PyObject, ReleasePythonObject>;
+
+[[noreturn]] void ThrowCallbackError(const char* context)
 {
-	if(!cf_callback) return;
-
-	// Acquire Python GIL for callback
-	PyGILState_STATE gstate = PyGILState_Ensure();
-
-	try {
-		// Prepare coordinates as Python list [x, y, z] in internal units (meters)
-		PyObject* coords = PyList_New(3);
-		PyList_SetItem(coords, 0, PyFloat_FromDouble(FieldPtr->P.x));
-		PyList_SetItem(coords, 1, PyFloat_FromDouble(FieldPtr->P.y));
-		PyList_SetItem(coords, 2, PyFloat_FromDouble(FieldPtr->P.z));
-
-		// Call Python callback: result = callback([x, y, z])
-		// Result can be [Bx, By, Bz] or {'B': [Bx, By, Bz], 'A': [Ax, Ay, Az]}
-		PyObject* result = PyObject_CallFunctionObjArgs(cf_callback, coords, nullptr);
-		Py_DECREF(coords);
-
-		if(!result) {
-			// Python exception occurred
-			PyErr_Print();
-			PyGILState_Release(gstate);
-			return;
-		}
-
-		// Check if result is a dictionary (for B and A)
-		if(PyDict_Check(result)) {
-			// Dictionary format: {'B': [Bx, By, Bz], 'A': [Ax, Ay, Az]}
-			PyObject* B_obj = PyDict_GetItemString(result, "B");
-			PyObject* A_obj = PyDict_GetItemString(result, "A");
-
-			// Extract B field
-			if(B_obj && (PyList_Check(B_obj) || PyTuple_Check(B_obj))) {
-				if(PySequence_Size(B_obj) == 3) {
-					PyObject* bx = PySequence_GetItem(B_obj, 0);
-					PyObject* by = PySequence_GetItem(B_obj, 1);
-					PyObject* bz = PySequence_GetItem(B_obj, 2);
-
-					double Bx = PyFloat_AsDouble(bx);
-					double By = PyFloat_AsDouble(by);
-					double Bz = PyFloat_AsDouble(bz);
-
-					Py_DECREF(bx); Py_DECREF(by); Py_DECREF(bz);
-
-					if(!PyErr_Occurred()) {
-						// B_from_cf is magnetic flux density in Tesla from user callback
-						// Radia stores B internally in A/m units (will be multiplied by mu0 on output)
-						// Convert Tesla to internal units: B_internal = B_tesla / mu0
-						const double invMu0 = 795774.715459;  // 1/mu0 in A/(m*T)
-						TVector3d B_internal(Bx * invMu0, By * invMu0, Bz * invMu0);
-						if(FieldPtr->FieldKey.B_) FieldPtr->B += B_internal;
-						// H = B/mu0 (same as B_internal)
-						if(FieldPtr->FieldKey.H_) FieldPtr->H += B_internal;
-					}
-				}
-			}
-
-			// Extract A field (vector potential)
-			if(A_obj && (PyList_Check(A_obj) || PyTuple_Check(A_obj))) {
-				if(PySequence_Size(A_obj) == 3) {
-					PyObject* ax = PySequence_GetItem(A_obj, 0);
-					PyObject* ay = PySequence_GetItem(A_obj, 1);
-					PyObject* az = PySequence_GetItem(A_obj, 2);
-
-					double Ax = PyFloat_AsDouble(ax);
-					double Ay = PyFloat_AsDouble(ay);
-					double Az = PyFloat_AsDouble(az);
-
-					Py_DECREF(ax); Py_DECREF(ay); Py_DECREF(az);
-
-					if(!PyErr_Occurred()) {
-						TVector3d A_from_cf(Ax, Ay, Az);
-						if(FieldPtr->FieldKey.A_) FieldPtr->A += A_from_cf;
-					}
-				}
-			}
-
-			Py_DECREF(result);
-		}
-		// Backward compatibility: [Bx, By, Bz] format
-		else if(PyList_Check(result) || PyTuple_Check(result)) {
-			Py_ssize_t size = PySequence_Size(result);
-			if(size != 3) {
-				std::cerr << "[CFFieldSource] Callback must return 3 components [Bx, By, Bz], got "
-				          << size << std::endl;
-				Py_DECREF(result);
-				PyGILState_Release(gstate);
-				return;
-			}
-
-			PyObject* item0 = PySequence_GetItem(result, 0);
-			PyObject* item1 = PySequence_GetItem(result, 1);
-			PyObject* item2 = PySequence_GetItem(result, 2);
-
-			double Bx = PyFloat_AsDouble(item0);
-			double By = PyFloat_AsDouble(item1);
-			double Bz = PyFloat_AsDouble(item2);
-
-			Py_DECREF(item0);
-			Py_DECREF(item1);
-			Py_DECREF(item2);
-			Py_DECREF(result);
-
-			if(PyErr_Occurred()) {
-				PyErr_Print();
-				PyGILState_Release(gstate);
-				return;
-			}
-
-			// B_from_cf is magnetic flux density in Tesla from user callback
-			// Radia stores B internally in A/m units (will be multiplied by mu0 on output)
-			// Convert Tesla to internal units: B_internal = B_tesla / mu0
-			const double invMu0 = 795774.715459;  // 1/mu0 in A/(m*T)
-			TVector3d B_internal(Bx * invMu0, By * invMu0, Bz * invMu0);
-			if(FieldPtr->FieldKey.B_) FieldPtr->B += B_internal;
-			// H = B/mu0 (same as B_internal)
-			if(FieldPtr->FieldKey.H_) FieldPtr->H += B_internal;
-
-			// For backward compatibility, A is not provided in list format
-		}
-		else {
-			std::cerr << "[CFFieldSource] Callback must return [Bx, By, Bz] or {'B': [...], 'A': [...]}" << std::endl;
-			Py_DECREF(result);
-			PyGILState_Release(gstate);
-			return;
-		}
-
-		if(PyErr_Occurred()) {
-			PyErr_Print();
-		}
-
-	} catch (...) {
-		std::cerr << "[CFFieldSource] Exception in B_comp" << std::endl;
-	}
-
-	PyGILState_Release(gstate);
+    PyObject* type = nullptr;
+    PyObject* value = nullptr;
+    PyObject* traceback = nullptr;
+    PyErr_Fetch(&type, &value, &traceback);
+    PyErr_NormalizeException(&type, &value, &traceback);
+    PythonObject ownedType(type), ownedValue(value), ownedTraceback(traceback);
+    std::string message = context;
+    PythonObject name(type ? PyObject_GetAttrString(type, "__name__") : nullptr);
+    if(name) {
+        message += ": ";
+        if(const char* text = PyUnicode_AsUTF8AndSize(name.get(), nullptr)) message += text;
+    }
+    PythonObject description(value ? PyObject_Str(value) : nullptr);
+    if(description) {
+        if(const char* text = PyUnicode_AsUTF8AndSize(description.get(), nullptr)) {
+            message += ": ";
+            message += text;
+        }
+    }
+    PyErr_Clear();
+    throw radTBackgroundFieldError(message);
 }
 
-//-------------------------------------------------------------------------
+TVector3d ReadCallbackVector(PyObject* object)
+{
+    if(!PySequence_Check(object) || PyUnicode_Check(object) || PyBytes_Check(object))
+        throw radTBackgroundFieldError("BackgroundField must return a sequence of 3 real numbers");
 
+    const bool list = PyList_CheckExact(object);
+    const bool tuple = PyTuple_CheckExact(object);
+    const Py_ssize_t size = list ? PyList_Size(object) :
+                            tuple ? PyTuple_Size(object) : PySequence_Size(object);
+    if(size < 0) ThrowCallbackError("BackgroundField sequence length failed");
+    if(size != 3)
+        throw radTBackgroundFieldError("BackgroundField must return exactly 3 components");
+
+    double components[3];
+    for(Py_ssize_t i = 0; i < 3; ++i) {
+        PythonObject ownedItem;
+        PyObject* item;
+        if(list) item = PyList_GetItem(object, i);
+        else if(tuple) item = PyTuple_GetItem(object, i);
+        else {
+            ownedItem.reset(PySequence_GetItem(object, i));
+            item = ownedItem.get();
+
+        }
+        if(!item) ThrowCallbackError("BackgroundField component lookup failed");
+        components[i] = PyFloat_AsDouble(item);
+        if(components[i] == -1.0 && PyErr_Occurred())
+            ThrowCallbackError("BackgroundField components must be real numbers");
+        // Inspect the exponent directly because the native build enables fast-math.
+        constexpr std::uint64_t exponentMask = 0x7ff0000000000000ULL;
+        if((std::bit_cast<std::uint64_t>(components[i]) & exponentMask) == exponentMask)
+            throw radTBackgroundFieldError("BackgroundField components must be finite");
+    }
+    return TVector3d(components[0], components[1], components[2]);
+}
+}
+
+void radTCoefficientFunctionFieldSource::B_comp(radTField* field)
+{
+    if(field->FieldKey.Phi_)
+        throw radTBackgroundFieldError("BackgroundField does not provide magnetic scalar potential");
+
+    CallbackGIL gil;
+    PythonObject coords(PyList_New(3));
+    if(!coords) ThrowCallbackError("BackgroundField coordinate allocation failed");
+    const double position[] = {field->P.x, field->P.y, field->P.z};
+    for(Py_ssize_t i = 0; i < 3; ++i) {
+        PyObject* component = PyFloat_FromDouble(position[i]);
+        if(!component) ThrowCallbackError("BackgroundField coordinate allocation failed");
+        if(PyList_SetItem(coords.get(), i, component) < 0) ThrowCallbackError("BackgroundField coordinate assignment failed");
+    }
+
+    PythonObject result(PyObject_CallFunctionObjArgs(cf_callback, coords.get(), nullptr));
+    if(!result) ThrowCallbackError("BackgroundField callback failed");
+
+    PyObject* flux = result.get();
+    PyObject* potential = nullptr;
+    if(PyDict_Check(flux)) {
+        flux = PyDict_GetItemString(result.get(), "B");
+        potential = PyDict_GetItemString(result.get(), "A");
+        if(!flux || PyDict_Size(result.get()) != (potential ? 2 : 1))
+            throw radTBackgroundFieldError("BackgroundField dictionary requires key 'B' and allows only optional key 'A'");
+    }
+    if(field->FieldKey.A_ && !potential)
+        throw radTBackgroundFieldError("BackgroundField vector potential requires key 'A'");
+
+    const TVector3d b = ReadCallbackVector(flux) * 795774.715459;
+    if(potential) {
+        const TVector3d a = ReadCallbackVector(potential);
+        if(field->FieldKey.A_) field->A += a;
+    }
+    if(field->FieldKey.B_) field->B += b;
+    if(field->FieldKey.H_) field->H += b;
+}
 
 //-------------------------------------------------------------------------
 

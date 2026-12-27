@@ -264,7 +264,9 @@ field_src = radia.BackgroundField(lambda p: [Bx, By, Bz])  # Uniform field
 field_src = radia.BackgroundField(callback_function)        # Non-uniform field
 ```
 
-The callback function receives a point `[x, y, z]` in current units and returns `[Bx, By, Bz]` in Tesla.
+The callback receives `[x, y, z]` in metres. Return a sequence or array of exactly three finite real components of B in tesla. You can also return a dictionary with `"B"` and optionally `"A"` in tesla-metres. Each value follows the same three-component format.
+
+Requests for B or H use B. Requests for vector potential require A. Requests for magnetic scalar potential raise. Invalid return values and callback exceptions raise during field evaluation and solves.
 
 **Uniform Background Field**:
 ```python

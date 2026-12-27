@@ -164,7 +164,8 @@ string radTIOBuffer::err_ar[] = {
 	"Radia::Error990::::Graphical presentation of this element is not available.\0",
 	"Radia::Error998::::Execution aborted by User.\0",
 	"Radia::Error999::::Unidentified error.\0",
-	"Radia::Error207::::Magnetic scalar potential is not available for straight current conductors; use 'h' or 'a'.\0",
+	"Radia::Error207::::Magnetic scalar potential is not available for straight current conductors or analytic extrusions; use 'h' or 'a'.\0",
+	"Radia::Error208::::Background field callback evaluation failed.\0",
 	//insert new error here
 };
 int radTIOBuffer::AmOfErrors = sizeof(err_ar) / sizeof(err_ar[0]);

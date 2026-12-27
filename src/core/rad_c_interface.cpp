@@ -117,7 +117,6 @@ int MatHysCommitState( int );
 
 //void FieldArbitraryPointsStruct();
 void FieldArbitraryPointsStruct( int, char* ); //OCTEST18042016
-void FieldArbitraryPointsArray( long, const char*, double**, long );
 // FieldEnergy / FieldForceThroughEnergy / FieldTorqueThroughEnergy REMOVED (Phase C, 2026-04-16)
 void CompCriterium( double, double, double, double );
 void CompPrecision();

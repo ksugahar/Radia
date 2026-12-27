@@ -327,3 +327,30 @@ def test_routes_without_the_solution_raise():
                      lambda: radia.KelvinRadiaScalarPotential(owner, *center)):
             with pytest.raises(NotImplementedError, match="solved soft iron"):
                 call()
+
+
+def test_classic_sources_reject_solved_wrappers_and_wrong_types():
+    iron = body()
+    top = radia.Compound([iron.container, coil()])
+    ng.SetNumThreads(2)
+    with ng.TaskManager():
+        result = radia.Solve(iron, sources=coil())
+    operations = [(radia.ExportFieldSources, "obj", ())]
+    for name in ("KelvinRadiaVectorPotential", "KelvinRadiaFluxDensity",
+                 "KelvinRadiaFieldStrength", "KelvinRadiaScalarPotential"):
+        operations.append((getattr(radia, name), "radia_obj", ([1., 0., 0.], .5)))
+    for entry, keyword, args in operations:
+        with pytest.raises(NotImplementedError, match="solved soft iron") as compound:
+            entry(top, *args)
+        for owner in (iron, result):
+            with pytest.raises(NotImplementedError) as wrapped:
+                entry(owner, *args)
+            assert str(wrapped.value) == str(compound.value)
+        with pytest.raises(TypeError, match=r"radia\.Object"):
+            entry(object(), *args)
+        if keyword == "obj":
+            kwargs = {}
+        else:
+            kwargs = {"kelvin_center": args[0], "radius": args[1]}
+        with pytest.raises(TypeError, match=r"radia\.Object"):
+            entry(**{keyword: {}, **kwargs})
