@@ -156,10 +156,13 @@ def FieldDerivatives(obj, field_type: str, points, order: int = 2, *, radius: fl
     relative to the largest, that no source-free polynomial of that degree explains (zero without samples). A residual
     above ``maximum_residual`` raises: the sphere then touches a source or is too large. A small residual does not prove that the
     sphere is free of sources: a weak source inside it can hide behind a strong field. Keep the sphere clear of every source.
-    ``uncertainty[k]`` estimates the error that the samples leave in derivative k, one value per point in the units of that
-    derivative: the unexplained part of the samples, carried through the projection. It grows as 1/radius**k, so a small sphere
-    spoils the high derivatives first. It is usually too large rather than too small, by up to about 1000 times in the compared cases. Compare it with the derivative, and enlarge the sphere if it is not small. It does not cover
-    the iron of ``iron="kernel"``.
+    ``uncertainty[k]`` is the scatter of the samples about the projected field, carried into derivative k: one value per
+    point in the units of that derivative. It grows as 1/radius**k, so a small sphere spoils the high derivatives first.
+    It is not a bound on the error. The field calculation of the sources has an error of its own, and where that varies
+    smoothly it looks like a real field: it leaves no scatter, passes into the derivatives, and is the same for every
+    ``radius``. Repeating the call with another ``radius`` shows scatter and a degree that is too low, not this error; only an
+    independent field value does. The iron of ``iron="kernel"`` is not sampled and not covered. A ``radius`` that the
+    coordinates of ``points`` cannot resolve raises.
     ``iron="sphere"`` samples the iron as well. It serves elements without a differentiated kernel, such as curved
     tetrahedra, and the sphere must then avoid the iron too.
     """
@@ -207,6 +210,11 @@ def FieldDerivatives(obj, field_type: str, points, order: int = 2, *, radius: fl
         nodes, tensors, fitted = _sphere_projection(int(order), int(degree))
         offsets = nodes if frames is None else nodes @ frames
         targets = (points[:, None] + radius*offsets).reshape(-1, 3)
+        # Rounding of the coordinates moves the sample points; the projection assumes their exact places.
+        moved = np.abs(targets.reshape(points.shape[0], -1, 3) - points[:, None] - radius*offsets).max(initial=0.0)/radius
+        if moved > 1e-6:
+            raise ValueError(f"FieldDerivatives: radius {radius:g} m is too small for the coordinates of points: rounding "
+                             f"moves the sample points by {moved:.1g} of the radius")
         samples = sum(np.asarray(radia.Field(source, field_type, targets), dtype=float) for source in sampled)
         samples = samples.reshape(points.shape[0], -1, 3)
         if frames is not None:

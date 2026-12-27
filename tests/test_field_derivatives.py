@@ -255,3 +255,14 @@ def test_one_tetrahedron_matches_its_dipole_integral(vertices):
         for n in range(1, 9):
             part = slice(n*n, (n + 1)**2)
             assert np.linalg.norm(actual[part] - exact[part]) <= 1e-6*np.linalg.norm(exact[part]), (target, n, actual[part], exact[part])
+
+
+def test_a_radius_lost_in_the_rounding_of_the_coordinates_raises():
+    """Guards: a sphere whose sample points round to other places is refused, not projected as if they were exact.
+    Assumes: a point about 0.03 m from the origin, where doubles are about 3e-18 m apart."""
+    fine = rad.FieldDerivatives(_magnet(), "b", [_POINT], 1, radius=1e-3)["derivatives"][0]
+    near = rad.FieldDerivatives(_magnet(), "b", [_POINT], 1, radius=1e-9)["derivatives"][0]
+    assert np.linalg.norm(near - fine) <= 1e-9*np.linalg.norm(fine), (near, fine)
+    for radius in (1e-12, 1e-17):
+        with pytest.raises(ValueError, match="too small for the coordinates"):
+            rad.FieldDerivatives(_magnet(), "b", [_POINT], 1, radius=radius)
