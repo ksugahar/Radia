@@ -970,7 +970,8 @@ def hdiv_nonlinear_gpu_run(vol_path: str, label_contract: str, law_path: str,
                            backend: str, mesh_check_receipt: str, mesh_check_receipt_sha256: str,
                            mesh_check_provenance: dict, order: int = 1, curve_order: int = 1,
                            preconditioner: str = "reference-diagonal",
-                           tolerance: float = 5e-14, linear_tolerance: float = 1e-6) -> str:
+                           tolerance: float = 5e-14, linear_tolerance: float = 1e-6,
+                           precision: str = "fp32") -> str:
     """Run shared GPU HDiv-MMM Newton for uniform H cases, reusing one owner.
 
     Select backend='gpu' explicitly. Provide a checked body .vol label contract
@@ -978,6 +979,15 @@ def hdiv_nonlinear_gpu_run(vol_path: str, label_contract: str, law_path: str,
     inverse-BH law JSON or radia.bh-table.v1 {table:[[H,B],...]}; H is A/m,
     B is tesla. ``curve_order=2`` curves the mesh with NGSolve Curve(2); a
     pure-TET mesh is affine or curved P2 TET, a pure-HEX mesh the HEX family.
+    With ``precision="fp32"``, pure-HEX matrix storage and ordinary pair
+    products use FP32. Closed-form pairs of flat order-2 elements, far-field
+    compression and sums use FP64. On a mesh with TETs, only touching and
+    near TET pair products use FP32 and the matrix stays FP64. If FP32 refuses
+    the mesh, nothing is computed. For order-1 HEX with elements or gaps beyond
+    a length ratio of 5 or a contact over part of a face, use order=2 or
+    precision="fp64". For a mixed mesh without TETs, use precision="fp64". The
+    record states the requested precision, the precision of pair products and
+    matrix, and the assembly pair counts when available.
     Uses existing Radia law construction. Saves owned
     coefficients, native original-equation residuals and histories, closes all
     GPU owners on success or error. This does not certify CPU parity or mixed
@@ -989,7 +999,7 @@ def hdiv_nonlinear_gpu_run(vol_path: str, label_contract: str, law_path: str,
                           mesh_check_receipt_sha256=mesh_check_receipt_sha256,
                           mesh_check_provenance=mesh_check_provenance, order=order, curve_order=curve_order,
                           preconditioner=preconditioner, tolerance=tolerance,
-                          linear_tolerance=linear_tolerance))
+                          linear_tolerance=linear_tolerance, precision=precision))
 
 
 @mcp.tool()

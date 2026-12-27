@@ -13,13 +13,18 @@ def hdiv_nonlinear_gpu_run(vol_path: str, label_contract: str, law_path: str,
                            backend: str, mesh_check_receipt: str, mesh_check_receipt_sha256: str,
                            mesh_check_provenance: dict, order: int = 1, curve_order: int = 1,
                            preconditioner: str = "reference-diagonal",
-                           tolerance: float = 5e-14, linear_tolerance: float = 1e-6) -> dict:
+                           tolerance: float = 5e-14, linear_tolerance: float = 1e-6,
+                           precision: str = "fp32") -> dict:
     """Reuse one prepared shared GPU owner for up to eight uniform H cases.
 
     Input is an inverse-BH polynomial payload, or a radia.bh-table.v1 object
     with ``table`` rows [H in A/m, B in tesla], using Radia's existing law fit.
     ``curve_order`` 1 or 2 selects linear or NGSolve Curve(2) geometry; the
     record names the geometry family Radia derived from the mesh.
+    ``precision`` selects the mode ("fp32" or "fp64"). The record names it, the
+    precision Radia used for pair products and matrix, and the pair counts of
+    the assembly when available.
+    Radia raises if the geometry is unsupported in the requested mode.
     Output is private execution evidence, not independent CPU certification.
     Optional numerical dependencies load only when this workflow is called.
     """
@@ -29,6 +34,8 @@ def hdiv_nonlinear_gpu_run(vol_path: str, label_contract: str, law_path: str,
         raise ValueError("Provide one to eight applied fields in A/m")
     if preconditioner not in ("reference-diagonal", "reference-chebyshev", "reference-chebyshev-graph"):
         raise ValueError("Unsupported explicit shared Newton preconditioner")
+    if precision not in ("fp32", "fp64"):
+        raise ValueError("precision must be 'fp32' or 'fp64'")
     if isinstance(order, bool) or order not in (1, 2):
         raise ValueError("HDiv order must be 1 or 2")
     if isinstance(curve_order, bool) or curve_order not in (1, 2):
@@ -51,6 +58,7 @@ def hdiv_nonlinear_gpu_run(vol_path: str, label_contract: str, law_path: str,
     record = dict(schema="radia.hdiv-gpu-workflow.v1", accepted=False,
                   backend="gpu", independent_cpu_certified=False, cases=[],
                   order=order, curve_order=curve_order, preconditioner=preconditioner,
+                  precision=precision, arithmetic=None, pair_precision_counts=None,
                   tolerance=tolerance, linear_tolerance=linear_tolerance,
                   material_sha256=hashlib.sha256(law_bytes).hexdigest())
 
@@ -87,8 +95,13 @@ def hdiv_nonlinear_gpu_run(vol_path: str, label_contract: str, law_path: str,
                     label_contract=label_contract, mesh_check_receipt=mesh_check_receipt,
                     mesh_check_receipt_sha256=mesh_check_receipt_sha256,
                     mesh_check_provenance=mesh_check_provenance, order=order,
-                    curve_order=curve_order) as prepared:
+                    curve_order=curve_order, Precision=precision) as prepared:
                 record["family"] = prepared.family
+                statistics = prepared.GetStatistics()
+                assembly = statistics.get("assembly") or {}
+                record["arithmetic"] = statistics.get("arithmetic")
+                record["pair_precision_counts"] = assembly.get("pair_precision_counts")
+                save()
                 for field in applied_fields:
                     result = prepared.Solve(field, preconditioner=preconditioner,
                                             tolerance=tolerance, linear_tolerance=linear_tolerance)
@@ -107,5 +120,5 @@ def hdiv_nonlinear_gpu_run(vol_path: str, label_contract: str, law_path: str,
         record["error"] = str(exc)
         save()
         raise
-    return dict(accepted=True, backend="gpu", case_count=len(record["cases"]),
+    return dict(accepted=True, backend="gpu", precision=precision, case_count=len(record["cases"]),
                 result_path=str(output), closed=record["closed"], independent_cpu_certified=False)

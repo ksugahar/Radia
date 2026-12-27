@@ -52,7 +52,16 @@ The build host handles CPU development, pre-push checks, GPU agreement CI and
 the GPU release check on its workstation GPU (compute capability 7.5). MATLAB-bundled
 nvcc 12.8 builds the CUDA modules at the candidate SHA. Newer GPUs compile the PTX
 on first use, which can take many minutes. Opt-in FP32 for radia.Field is checked with
-|H_gpu - H_ref| <= 1e-5 sum_s |H_s| against the CPU FP64 oracle. Linux x86
+|H_gpu - H_ref| <= 1e-5 sum_s |H_s| against the CPU FP64 oracle. The GPU HDiv-MMM route
+defaults to FP32 pair products with FP64 sums and inner products from Radia
+6.0.0 (`Precision="fp32"`). Pure-HEX matrix storage and ordinary pair products
+use FP32. Closed-form pairs of flat order-2 elements and far-field compression
+use FP64. On meshes with TETs, only touching and near TET pair products use
+FP32 and the matrix stays FP64. FP32 refuses mixed meshes without TETs, and
+order-1 HEX with elements or gaps beyond a length ratio of 5 or a contact over
+part of a face: pass `Precision="fp64"`, or use order 2 for such HEX. The CPU route stays FP64, as do
+the default of radia.Field and the Field default and FieldGradient of a prepared
+GPU solve. Linux x86
 CPU checks use the x86 partition.
 Wisteria-A (A100) is the planned GPU development host, pending access approval.
 Until then, GPU work is limited to small CPU/GPU agreement checks and GPU-only
