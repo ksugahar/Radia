@@ -31,7 +31,9 @@ These results can be wrong, and those versions gave no error or warning. Recalcu
 
 ### Upgrading
 
-- `BackgroundField` raises on callback errors and invalid return values. Three-component arrays are accepted. Requests for vector potential require an `"A"` entry. Requests for scalar potential from a callable background field or an analytic extrusion raise.
+- `radia.Field` of solved soft iron raises unless the points have shape `(3,)` or `(N, 3)`, as for the other sources.
+- The scalar-potential solvers raise for a B-H table with neighbouring H values closer than 1e-9 of their size.
+- `BackgroundField` raises on callback errors and invalid return values, complex components included. Three-component arrays are accepted. Requests for vector potential require an `"A"` entry. Requests for scalar potential from a callable background field or an analytic extrusion raise.
 - Scalar-potential requests for straight current conductors, including racetrack coils and compounds containing straight conductors, now raise an error. Use `'h'` for the magnetic field strength or `'a'` for the vector potential.
 - Require the Netgen/NGSolve r24 pair (6.2.2608.post2005) and use nanobind for the native Python bindings. Pickles from older Radia releases cannot be read. Native bindings reject None and incompatible objects where an NGSolve or Netgen object is required.
 - Complex input to `radia.Field` raises an error instead of discarding the imaginary part with a warning.
