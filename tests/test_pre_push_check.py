@@ -284,7 +284,7 @@ import time
 ready, exited, stop = map(Path, sys.argv[1:])
 with open(ready.with_name('held'), 'w'):
     ready.touch()
-    deadline = time.monotonic() + 8
+    deadline = time.monotonic() + 20
     while not stop.exists() and time.monotonic() < deadline:
         time.sleep(0.02)
 exited.touch()
@@ -307,8 +307,12 @@ run_process_tree(sys.argv[2:], timeout=20)
 """
         command = [sys.executable, "-c", wrapper, str(Path(check.__file__).parent), *command]
     try:
-        with pytest.raises(subprocess.TimeoutExpired):
-            check.run_process_tree(command, cwd=checkout, timeout=2, cascade=nested)
+        # A busy computer may need more than two seconds to start three Pythons.
+        for timeout in (2, 15):
+            with pytest.raises(subprocess.TimeoutExpired):
+                check.run_process_tree(command, cwd=checkout, timeout=timeout, cascade=nested)
+            if ready.exists():
+                break
         assert ready.exists(), "grandchild never opened its file"
         stop.touch()
         deadline = time.monotonic() + 0.4
