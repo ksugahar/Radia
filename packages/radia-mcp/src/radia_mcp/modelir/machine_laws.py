@@ -362,13 +362,17 @@ def _validate_motor(stage, prim, space, frames):
         sectors = round(ratio) if isfinite(ratio) else 0
         if sectors < 1 or abs(ratio - sectors) > 1e-9 * sectors:
             _fail(prim, "motor:sectorAngle", "must tile a full revolution")
+    elif _targets(prim, "motor:movingRegions") or any(
+        _value(boundary, "boundary:kind") in ("periodic", "antiperiodic") for boundary in stage.Traverse()
+    ):
+        sectors = None  # The number of copies is unknown.
     if _value(prim, "motor:sectorPeriodicity") is not None:
         _token(prim, "motor:sectorPeriodicity", ("periodic", "antiperiodic"))
     for path in _targets(prim, "motor:windings"):
         winding = stage.GetPrimAtPath(path)
         counts = _winding_counts(winding)
         drawn = _value(winding, "winding:drawnGroupCount")
-        if counts is not None and (1 if drawn is None else drawn) * sectors != counts[0] * counts[1]:
+        if None not in (counts, sectors) and (1 if drawn is None else drawn) * sectors != counts[0] * counts[1]:
             _fail(prim, "motor:windings", f"{path} drawn groups times sectors must match series times parallel")
     _validate_motor_motion(stage, prim, frames)
     _validate_rotor_angle(prim, space, frames)

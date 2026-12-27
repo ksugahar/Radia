@@ -1086,7 +1086,8 @@ tile a full revolution and is periodic or antiperiodic. Drawn groups times the
 number of sectors equals the product of whole-machine series and parallel
 counts. An omitted drawn group count is one. A model without
 `motor:sectorAngle` has one sector. With `motor:movingRegions`, or with a
-periodic boundary and no sector angle, the number of copies is unknown.
+periodic boundary and no sector angle, the number of copies is unknown and
+the product rule above is not checked.
 
 Geometry already shows the rotor at time zero. The rotor reference axis marks
 a north-pole magnetization centre or a salient pole in a machine without

@@ -62,8 +62,9 @@ def _reduce_periodic_time(t, times, period):
         first_gap = (times[1] if len(times) > 1 else upper) - lower
         last_row = bisect_left(times, upper) - 1
         gaps.extend((first_gap, upper - times[last_row]))
+    # A switch time written after many periods reduces to within 3 ulp of its row.
     # The cap keeps a time between two rows apart from both when t is too coarse.
-    tolerance = min(4 * max(ulp(t), ulp(period), ulp(lower)), 1e-3 * min(gaps))
+    tolerance = min(3 * max(ulp(t), ulp(period), ulp(lower)), 0.1 * min(gaps))
     if abs(nearest - reduced) <= tolerance:
         return lower if nearest == upper else nearest
     return reduced

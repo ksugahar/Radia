@@ -2,6 +2,7 @@
 Assumes: hand-evaluated linear interpolation and right-continuous step values.
 """
 
+import math
 from dataclasses import replace
 
 import pytest
@@ -486,6 +487,18 @@ def test_periodic_short_pulse_keeps_both_sides(cycle):
         time = cycle * period + times[row]
         assert evaluate_time_function(time, side="left", **options) == before
         assert evaluate_time_function(time, side="right", **options) == after
+        assert evaluate_time_function(time + 4 * math.ulp(time), side="left", **options) == after
+
+
+@pytest.mark.parametrize("time,period,switch,width", [
+    (1500000004 * 1e-4 + 5e-5, 1e-4, 5e-5, 1e-8),  # a 10 ns pulse after 42 hours
+    (2.55, 0.1, 0.05, 0.01),  # the decimal time of 25 periods and 0.05
+])
+def test_periodic_switch_time_is_recognized(time, period, switch, width):
+    options = dict(times=[0., switch, switch + width], multipliers=[0, 1, 0],
+                   period=period, interpolation="previous")
+    assert evaluate_time_function(time, side="left", **options) == 0
+    assert evaluate_time_function(time, side="right", **options) == 1
 
 
 def test_periodic_first_cycle_preserves_time():

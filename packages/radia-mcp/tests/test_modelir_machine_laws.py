@@ -769,3 +769,25 @@ def test_winding_backward_euler_voltage_rejects_invalid_step(dt, counts, error):
 
     with pytest.raises(ValueError, match=error):
         winding_backward_euler_voltage(0, 1, 0, 1, dt, 0, 0, **counts)
+
+
+@pytest.mark.parametrize("copies,series,accepted", [
+    ("whole", 1, True), ("whole", 4, False), ("sector", 4, True), ("sector", 2, False),
+    ("sector_with_boundary", 2, False), ("periodic", 4, True), ("antiperiodic", 4, True),
+])
+def test_winding_counts_follow_the_stated_copies(machine, copies, series, accepted):
+    """Guards the product rule and its exception for an unknown number of copies."""
+    stage, make = machine
+    motor = make("Motor", "Motor")
+    make("Coil", "Winding", winding_seriesCount=series, winding_parallelCount=1)
+    motor.GetRelationship("motor:windings").SetTargets(["/Model/Coil"])
+    if copies.startswith("sector"):
+        motor.GetAttribute("motor:sectorAngle").Set(pi / 2)
+    if copies not in ("whole", "sector"):
+        kind = "periodic" if copies == "sector_with_boundary" else copies
+        make("Side", "BoundaryCondition", boundary_kind=kind)
+    if accepted:
+        validate_laws(stage)
+    else:
+        with pytest.raises(ValueError, match="must match series times parallel"):
+            validate_laws(stage)
