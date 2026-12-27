@@ -611,3 +611,43 @@ def test_circuit_source_time_rejections(machine, kind, rule, error):
         make("Branch", "CircuitBranch", circuit_kind=kind, circuit_sourceTimeEvaluation=rule)
     with pytest.raises(ValueError, match=f"circuit:sourceTimeEvaluation.*{error}"):
         validate_laws(stage)
+
+
+@pytest.mark.parametrize("motion,rule,error", [
+    ("equation_of_motion", "start_torque_mean_speed", None),
+    ("prescribed", "start_torque_mean_speed", "equation_of_motion"),
+    (None, "start_torque_mean_speed", "equation_of_motion"),
+    ("translation", "start_torque_mean_speed", "forbidden"),
+    ("equation_of_motion", "unknown", "expected one of"),
+])
+def test_motor_motion_integration(machine, motion, rule, error):
+    stage, make = machine
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.2.0")
+    motor = make("Motor", "Motor", motor_motionIntegration=rule)
+    if motion == "translation":
+        region = make("Moving", "Region")
+        motor.GetRelationship("motor:movingRegions").SetTargets([region.GetPath()])
+        motor.GetAttribute("motor:translationVelocity").Set((1., 0., 0.))
+    elif motion is not None:
+        motor.GetAttribute("motor:motion").Set(motion)
+    if motion == "equation_of_motion":
+        motor.GetAttribute("motor:inertia").Set(1.)
+        motor.GetAttribute("motor:initialAngularVelocity").Set(0.)
+        motor.GetAttribute("motor:rotationAxis").Set((0., 0., 1.))
+    if error:
+        with pytest.raises(ValueError, match=f"motor:motionIntegration.*{error}"):
+            validate_laws(stage)
+    else:
+        require_known_names(stage)
+        validate_laws(stage)
+
+
+def test_motor_motion_step():
+    """Guards sector torque, static friction and mean-speed angle integration."""
+    from radia_mcp.modelir.machine_laws import motor_motion_step
+
+    dynamics = dict(inertia=2, load_inertia=1, sector_angle=pi, coulomb_friction=3)
+    assert motor_motion_step(0, 1, 4.5, 0.5, **dynamics) == pytest.approx((1, 1.25))
+    assert motor_motion_step(0, 1, 1, 0.5, **dynamics) == (0, 1)
+    with pytest.raises(ValueError, match="sign change"):
+        motor_motion_step(1, 0, -4.5, 0.5, **dynamics)

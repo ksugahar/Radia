@@ -260,20 +260,32 @@ def motor_angular_acceleration(omega, electromagnetic_torque, *, inertia,
     return (driving - motor_load_torque(omega, driving_torque=driving, **load)) / (inertia + load_inertia)
 
 
+def motor_motion_step(omega, angle, electromagnetic_torque, dt, **dynamics):
+    """Advance rotation using start torque and mean angular speed."""
+    acceleration = motor_angular_acceleration(omega, electromagnetic_torque, **dynamics)
+    next_omega = omega + dt * acceleration
+    if (omega < 0 < next_omega) or (next_omega < 0 < omega):
+        raise ValueError("motor:motionIntegration does not define a sign change in angular speed")
+    return next_omega, angle + dt * (omega + next_omega) / 2
+
+
 def _validate_motor_motion(stage, prim, frames):
     motion = _value(prim, "motor:motion")
     if motion is not None:
         _token(prim, "motor:motion", ("prescribed", "equation_of_motion"))
     coefficients = ("motor:loadInertia", "motor:coulombFriction",
                     "motor:viscousFriction", "motor:quadraticLoad")
-    dynamics = ("motor:inertia", "motor:initialAngularVelocity", *coefficients)
+    integration = "motor:motionIntegration"
+    if _value(prim, integration) is not None:
+        _token(prim, integration, ("start_torque_mean_speed",))
+    dynamics = ("motor:inertia", "motor:initialAngularVelocity", *coefficients, integration)
     torque = _targets(prim, "motor:loadTorque")
     moving = _targets(prim, "motor:movingRegions")
     velocity = _value(prim, "motor:translationVelocity")
     if moving or velocity is not None:
         if not moving or not _vector(velocity) or hypot(*velocity) == 0:
             _fail(prim, "motor:translationVelocity", "requires moving regions and a nonzero finite velocity")
-        _forbid(prim, ("motor:motion", "motor:rotationAxis", "motor:slidingRadii", *dynamics))
+        _forbid(prim, (*dynamics, "motor:motion", "motor:rotationAxis", "motor:slidingRadii"))
         if torque or _targets(prim, "motor:rotatingRegions"):
             _fail(prim, "motor:movingRegions", "translation forbids rotating regions and load torque")
         motion_regions = moving

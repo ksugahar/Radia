@@ -1176,6 +1176,10 @@ also specify their own cylindrical direction law.
 
 ## Machine motion
 
+With `motor:motion = equation_of_motion`, angular velocity is an unknown.
+`motor:rotatingRegions` identifies the regions whose fields and materials
+rotate with the rotor. Their frames omit `frame:angularVelocity`.
+
 Prescribed rotation uses `frame:angularVelocity` on the rotating regions.
 For `equation_of_motion`, the required unit `motor:rotationAxis` defines positive
 speed and torque by the right-hand rule. The required initial speed is in rad/s.
@@ -1194,6 +1198,18 @@ At rest the quadratic load torque is zero. Coulomb friction balances the sum
 of the other torques up to magnitude C. If the magnitude exceeds C, friction
 opposes the sum with magnitude C. At negative speed the directions of the
 Coulomb and quadratic terms remain unspecified.
+
+From ModelIR 1.2.0, `motor:motionIntegration = start_torque_mean_speed`
+for the equation of motion advances angular speed by
+(J + J_L) (ω_n - ω_(n-1)) / dt_n = N T_em(t_(n-1)) - T_load(ω_(n-1)).
+The electromagnetic torque and load use the start of the step, with the
+load law above. The first step uses the electromagnetic torque of the
+start state. Advance the angle by
+θ_n = θ_(n-1) + dt_n (ω_(n-1) + ω_n) / 2. The field at t_n uses θ_n.
+The reader advances motion first and solves the field next, without
+iteration between them. When the start and end speeds have opposite signs,
+the reader refuses the step or reports its treatment. When the integration
+rule is absent, the reader states its choice.
 
 Translation moves the drawn regions by v t, with a nonzero velocity v in
 model axes in m/s. Translation and rotation are mutually exclusive. Sliding
@@ -4156,6 +4172,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `motor:gapLayerCount` | int | — | Optional | — | — | Gap layer count |
 | `motor:gapCutFraction` | double | — | Optional | — | — | Gap cut fraction |
 | `motor:gapNodePitch` | double | rad | Optional | — | — | Mechanical angle between adjacent nodes on the sliding circle, for a uniform pitch. |
+| `motor:motionIntegration` | token | — | Optional | — | `start_torque_mean_speed` | Angular speed and angle step rule for the equation of motion. |
 | `motor:motion` | token | — | Optional | — | `prescribed`, `equation_of_motion` | Motion |
 | `motor:rotationAxis` | double3 | — | Optional | — | — | Rotation axis |
 | `motor:inertia` | double | kg*m^2 | Optional | — | — | Inertia |

@@ -599,6 +599,7 @@ MotorAPI.motor:slidingCoupling
 MotorAPI.motor:gapLayerCount
 MotorAPI.motor:gapCutFraction
 MotorAPI.motor:gapNodePitch
+MotorAPI.motor:motionIntegration
 MotorAPI.motor:motion
 MotorAPI.motor:rotationAxis
 MotorAPI.motor:inertia

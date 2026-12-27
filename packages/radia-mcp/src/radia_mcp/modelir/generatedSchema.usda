@@ -1624,6 +1624,10 @@ class "MotorAPI" (
         doc = "Mechanical angle between adjacent nodes on the sliding circle, for a uniform pitch."
         customData = { string unit = "rad" }
     )
+    token motor:motionIntegration (
+        doc = "Angular speed and angle step rule for the equation of motion."
+        allowedTokens = ["start_torque_mean_speed"]
+    )
     token motor:motion (allowedTokens = ["prescribed", "equation_of_motion"])
     double3 motor:rotationAxis
     double motor:inertia (customData = { string unit = "kg*m^2" })

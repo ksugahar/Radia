@@ -4,6 +4,7 @@ from .registration import require_schema_registration
 
 
 _INTRODUCED_IN = {
+    "motor:motionIntegration": (1, 2, 0),
     "circuit:sourceTimeEvaluation": (1, 2, 0),
     "boundary:jointForceDistribution": (1, 2, 0),
     "boundary:remoteMeanQuadrature": (1, 2, 0),

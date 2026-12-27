@@ -19,7 +19,7 @@ RECORD = Path(__file__).parents[1] / "docs/modelir/conformance/circular_loop.usd
 def owner_and_value(name):
     registry = Usd.SchemaRegistry()
     for api in ("FieldAPI", "StudyAPI", "CoilAPI", "CouplingAPI", "BoundaryConditionAPI",
-                "IncidentWaveAPI", "GeometryBindingAPI", "ContactAPI", "CircuitBranchAPI"):
+                "IncidentWaveAPI", "GeometryBindingAPI", "ContactAPI", "CircuitBranchAPI", "MotorAPI"):
         definition = registry.FindAppliedAPIPrimDefinition(api)
         attribute = definition and definition.GetSchemaAttributeSpec(name)
         if attribute:
@@ -45,6 +45,11 @@ def test_solve_never_ignores_an_unimplemented_name(tmp_path, name):
     assert api, f"no schema API declares {name}"
     prim = stage.DefinePrim("/Model/Extra")
     prim.ApplyAPI(api)
+    if api == "MotorAPI":
+        prim.GetAttribute("motor:motion").Set("equation_of_motion")
+        prim.GetAttribute("motor:inertia").Set(1.)
+        prim.GetAttribute("motor:initialAngularVelocity").Set(0.)
+        prim.GetAttribute("motor:rotationAxis").Set((0., 0., 1.))
     assert prim.GetAttribute(name).Set(value)
     stage.GetRootLayer().Save()
     with pytest.raises(ValueError) as refusal:
