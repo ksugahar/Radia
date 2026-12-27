@@ -780,19 +780,32 @@ def validate_boundary_laws(stage):
 
 
 def _validate_constant_options(stage):
-    from pxr import Sdf
+    from pxr import Plug, Sdf, Usd
     from .names import _INTRODUCED_IN
     from .usd_io import _stage_version
 
     if (_stage_version(stage, optional=True) or (0, 0, 0)) < (1, 2, 0):
         return
 
+    registry = Usd.SchemaRegistry()
+    plugin = Plug.Registry().GetPluginWithName("modelirPhysics")
+    modelir_apis = {info["schemaIdentifier"] for info in plugin.metadata["Types"].values()}
     for prim in stage.Traverse():
-        for attribute in prim.GetAuthoredAttributes():
+        sampled = [attr for attr in prim.GetAuthoredAttributes() if attr.GetNumTimeSamples()]
+        if not sampled:
+            continue
+        definitions = [
+            registry.FindAppliedAPIPrimDefinition(schema)
+            for schema in prim.GetAppliedSchemas() if schema in modelir_apis
+        ]
+        for attribute in sampled:
             name = attribute.GetName()
-            definition = prim.GetPrimDefinition().GetSchemaAttributeSpec(name)
-            schema_token = definition and definition.typeName == Sdf.ValueTypeNames.Token
-            if (name in _INTRODUCED_IN or schema_token) and attribute.GetNumTimeSamples():
+            schema_token = any(
+                (spec := definition.GetSchemaAttributeSpec(name)) is not None
+                and spec.typeName == Sdf.ValueTypeNames.Token
+                for definition in definitions
+            )
+            if name in _INTRODUCED_IN or schema_token:
                 _fail(prim, name, "requires a constant USD value without time samples")
 
 

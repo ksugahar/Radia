@@ -68,7 +68,7 @@ def _validate_time_function(prim, *, allow_empty=False):
     full_period = full_period_table(times, period)
     if span > period and not full_period:
         _fail(prim, "function:period", "must cover the table span")
-    if (full_period
+    if (interpolation != "previous" and full_period
             and abs(values[-1] - values[0]) > 1e-12 * max(map(abs, values))):
         _fail(prim, "function:multipliers", "full-period endpoints must agree")
 

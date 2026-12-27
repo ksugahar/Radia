@@ -704,6 +704,19 @@ def test_rounded_full_period(machine):
         assert evaluate_time_function(time, **record) == 1.
 
 
+@pytest.mark.parametrize("times,period", [([0., 1.], 1.), ([0.1, 0.4], 0.3)])
+@pytest.mark.parametrize("interpolation,accepted", [("previous", True), ("linear", False)])
+def test_full_period_ends_need_not_agree_for_held_values(machine, times, period, interpolation, accepted):
+    stage, make = machine
+    make("Wave", "TimeFunction", function_kind="table", function_times=times,
+         function_multipliers=[1., 2.], function_period=period, function_interpolation=interpolation)
+    if accepted:
+        validate_laws(stage)
+    else:
+        with pytest.raises(ValueError, match="full-period endpoints must agree"):
+            validate_laws(stage)
+
+
 @pytest.mark.parametrize("version", [None, "1.0.0", "1.1.0", "1.2.0"])
 def test_sampled_newmark_version_gate(machine, version):
     stage, make = machine

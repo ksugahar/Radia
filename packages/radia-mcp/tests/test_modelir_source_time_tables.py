@@ -492,3 +492,12 @@ def test_periodic_mean_refuses_unrepresentable_cycles(lower, period):
 
     with pytest.raises(ValueError, match="too short|finite"):
         mean_time_function(lower, lower + 1, times=[lower], multipliers=[1.], period=period)
+
+
+def test_native_usd_visibility_can_be_sampled():
+    stage = Usd.Stage.CreateInMemory()
+    model = stage.DefinePrim("/Model", "Xform")
+    stage.SetDefaultPrim(model)
+    model.CreateAttribute("model:irVersion", Sdf.ValueTypeNames.String).Set("1.2.0")
+    assert model.GetAttribute("visibility").Set("invisible", 1.0)
+    validate_laws(stage)

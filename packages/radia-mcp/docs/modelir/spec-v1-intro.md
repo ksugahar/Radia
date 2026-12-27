@@ -1006,6 +1006,16 @@ Coil phase describes harmonic excitation and cannot accompany a time function.
 See [Backward Euler for magnetic fields and circuits](#backward-euler-for-magnetic-fields-and-circuits) for transient step equations.
 
 A coil region has `coil:turnCount` turns and carries `coil:current` per turn.
+In planar models, when the region of a circuit winding source consists of
+several bodies, each body has `coil:turnCount` turns in series and carries
+turnCount times the current per turn. A body is one target of the region's
+`region:supports` relationship. In a planar model it is one connected face.
+Bodies that touch along an edge still count separately. The linkage of the
+source is the sum over the bodies of turnCount times the mean linkage of the
+body. A coil side divided into several faces cannot be described this way.
+Write it as one body. For several bodies in axisymmetric or three-dimensional
+models, in coils without a circuit, or bound without `region:supports`, the
+reader refuses or states its choice.
 `source:timeFunction` multiplies that peak current. Winding sources are ordered
 and carry the same series group current. Drawn flux linkage is the signed sum of their linkages,
 with every omitted sign taken as +1. See the terminal linkage conversion in
@@ -1772,7 +1782,9 @@ source linkages, counting every drawn group once, times seriesCount /
 drawnGroupCount. The drawn group count defaults to one. If the series or
 parallel count is absent, the reader refuses the winding equation unless the
 product of drawn groups and sectors is one, in which case both counts are
-one. A resistor satisfies v_n = R i_n, an inductor satisfies
+one. A model without `motor:sectorAngle` has one sector. With
+`motor:movingRegions`, or with a periodic boundary and no sector angle, the
+number of copies is unstated and the reader refuses absent counts. A resistor satisfies v_n = R i_n, an inductor satisfies
 v_n = L (i_n - i_(n-1)) / dt_n, and a capacitor satisfies
 i_n = C (v_n - v_(n-1)) / dt_n. Node and loop equations hold at t_n.
 Source values follow their source time rules as a separate choice.
