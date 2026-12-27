@@ -17,7 +17,11 @@ class FieldLieMapStepDifference:
 
 @dataclass(frozen=True)
 class FieldLieMapResult:
-    """Map, path length, sampling stations and derivative diagnostics."""
+    """Map, path length, sampling stations and derivative diagnostics.
+
+    Uncertainty estimates unexplained sphere data for sampled sources. It
+    excludes iron contributions and provides no error bound.
+    """
 
     map: object
     path_length: float
@@ -182,9 +186,14 @@ def LieMapFromField(obj, orbit, order=6, radius=None, breaks=(), *,
     the tracked curve give path stations after fitting the entrance tangent.
     Supply PlanarDesignOrbit for explicit curved path stations and tangents.
     Each supplied position must agree with the tracked trajectory within
-    orbit_tolerance metres. Breaks are interior distances in metres
-    and share the magnetic Taylor data at their endpoints. For sampled
-    sources, radius is the derivative sampling sphere radius in metres.
+    orbit_tolerance metres, including the tangent discrepancy scaled by
+    path length. Breaks are interior distances in metres in smooth,
+    source-free neighborhoods. Shared endpoint jets cannot model hard edges.
+    For sampled sources, radius is the derivative sphere radius in metres.
+
+    Set compare_steps=True for differences computed with twice the map steps
+    per interval and half the tracking step bound. These differences show
+    step sensitivity. The comparison applies no acceptance threshold.
     """
     from .accelerator_magnet_topopt import PlanarDesignOrbit
     from .beam import _positive_integer, _real_finite_array
