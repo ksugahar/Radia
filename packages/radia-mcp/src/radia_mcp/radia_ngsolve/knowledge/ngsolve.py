@@ -3088,7 +3088,7 @@ but the residual then stalls -- it is the Coulomb gauge convergence that is slow
 
 **CAUTION**: Adding a gauge condition (e.g., penalty on div(A)) and using a direct
 solver can make the system **unstable** (Hiptmair et al., IEEE Access, 2022).
-For real curl-curl use CG with AMS at lowest order and validated BDDC+AMS at higher order. Surface impedance excludes HDDM. See matrix_solvers_preconditioners('hddm').
+For real curl-curl use CG with AMS at lowest order and validated BDDC+AMS at higher order. HDDM does not take real systems. See matrix_solvers_preconditioners('hddm').
 
 ## Surface Impedance Method (SIBC in FEM)
 

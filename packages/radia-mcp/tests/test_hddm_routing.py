@@ -70,7 +70,7 @@ def test_order_one_depends_on_gradient_space(tool, topic):
     (induction_heating_peec, "bem_sibc", "surface impedance"),
     (ngsolve_usage, "maxwell", "real"),
     (pick_a_solver, "magnetostatic_hcurl", "real"),
-    (ngsolve_usage, "darwin", "surface impedance"),
+    (ngsolve_usage, "darwin", "real"),
     (ngsolve_usage, "nonlinear", "nonlinear"),
     (kelvin_transformation, "verified_recipe", "periodic"),
 ])

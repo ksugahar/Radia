@@ -3,6 +3,7 @@
 HDDM_POINTER = (
     "For complex symmetric HCurl volume forms with linear material, prescribed current and "
     "conductor gradients (orders 1–3), try `radia.hddm` first (experimental, Radia 6.0.0+). "
+    "At the lowest order (one DOF per edge) start with AMS+COCR. "
     "Use BDDC+AMS where validated if memory is tight or HDDM is unsuitable. "
     "See matrix_solvers_preconditioners('hddm')."
 )
@@ -32,8 +33,9 @@ Compare one coarser case with `sparsecholesky` before trusting a new kind of
 model. Before Radia 6.0.0 use AMS at lowest order and validated BDDC+AMS at higher order.
 
 With thin layers resolving the skin depth, HDDM can need far fewer iterations
-than BDDC+AMS at higher order. The gain is smaller without such layers.
-HDDM needs more memory. Evaluation on real shapes remains open.
+than BDDC+AMS at higher order (table under "Measured times"). The gain is
+smaller without such layers. HDDM needs more memory. Evaluation on real shapes
+remains open.
 
 The binding rejects surface or skeleton integrals, static condensation,
 nonregular element DOFs and nonsymmetric element matrices. Voltage drive,
@@ -104,7 +106,7 @@ indefinite": go back to the default.
 4. **The coil current must be divergence free and must not leave the coil.** Cut
    a square coil on the diagonal of each corner, or model round corners. HDDM
    refuses a source divergence ratio above 0.001 at eligible nonconducting vertices.
-   Correct each coil separately with `result = radia.meshed_current.CorrectCoilCurrent(fes, J, materials="coil")`.
+   Correct the coil current with `result = radia.meshed_current.CorrectCoilCurrent(fes, J, materials="coil")`.
    Pass `result["rhs"].vec` to `Solve` and verify the ampere turns of `result["current"]`.
 5. **Resolve the skin depth on every conducting surface the field reaches**,
    sides as well as flat faces: at least three layers in the first skin depth,
@@ -116,7 +118,9 @@ indefinite": go back to the default.
    change the mesh only until it passes. Go to `sparsecholesky` on a coarser
    mesh, then to the AMS route for order 0.
 
-## Measured times (one run each)
+## Measured times
+
+Copper ring and AMS comparison: one run each. HDDM and BDDC+AMS: two runs each.
 
 Copper ring at 283 kHz, order 0, tetrahedra with prism skin layers, 4 threads,
 Windows workstation, same heat to nine digits. HDDM time is matrix, setup and
@@ -135,7 +139,25 @@ setup + solve, Linux:
 | 139,124 | 4 | 1.69 s | 1.08 s | 2.39 s |
 | 665,156 | 8 | 7.65 s | 4.15 s | 7.24 s |
 
-These are single measurements on particular meshes, not general limits. Around
+HDDM and BDDC+AMS at higher order, `docs/ih_ring.py` geometry (synthetic steel
+cylinder in a square coil, linear relative permeability 100, 5e6 S/m, six prism
+layers at the steel surface), higher-order gradients in the steel only, true
+residual 1e-8, 8 threads, a development version of Radia 6.0.0 on Windows.
+Setup + solve of the two runs; the workstation was busy, so the times are rough.
+
+| order | frequency | unknowns | iterations HDDM / BDDC+AMS | HDDM s | BDDC+AMS s | peak GB HDDM / BDDC+AMS |
+|---|---|---|---|---|---|---|
+| 1 | 150 kHz | 49,859 | 26 / 245 | 2.6-2.9 | 11-21 | 0.9 / 0.5 |
+| 2 | 150 kHz | 205,622 | 38 / 581 | 16-28 | 46-183 | 2.7 / 1.5 |
+| 2 | 150 kHz | 443,456 | 50 / 302 | 36-39 | 57-58 | 6.0 / 3.5 |
+| 3 | 150 kHz | 545,288 | 61 / 744 | 32-33 | 285-368 | 7.2 / 6.3 |
+| 2 | 7 kHz | 198,050 | 30 / 94 | 12-14 | 19-20 | 2.5 / 1.5 |
+
+The heat of both methods agreed within 3e-9. `sparsecholesky` took 324 s and
+11.3 GB for the 205,622 unknowns (one run). This is one shape: at 7 kHz and on
+the finer order-2 mesh the time differs by less than a factor of two.
+
+These are measurements on particular meshes, not general limits. Around
 30,000 unknowns it is worth trying AMS (order 0) or HDDM instead of the direct
 solver.
 
