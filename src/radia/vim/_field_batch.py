@@ -549,6 +549,28 @@ def _affine_equivalent_current_sources(gfM):
     }
 
 
+def _image_maps(res):
+    """The images of a solution as (matrix, sign): a point x maps to matrix @ x and a magnetization M to sign*matrix @ M."""
+    maps = []
+    for mask, sign, angle in res.get("_images", ()):
+        cosine, sine = np.cos(angle), np.sin(angle)
+        maps.append((np.diag([-1.0 if mask & (1 << axis) else 1.0 for axis in range(3)]) @ np.array(
+            [[cosine, -sine, 0.0], [sine, cosine, 0.0], [0.0, 0.0, 1.0]]), float(sign)))
+    return maps
+
+
+def _add_image_currents(sources, maps):
+    """The exact equivalent-current source with its images: a current J maps to sign*det(T)*T J, because it is a curl of M."""
+    turns = [(np.eye(3), 1.0)] + [(turn, sign*np.linalg.det(turn)) for turn, sign in maps]
+    result = {key: np.concatenate([sources[key] @ turn.T for turn, _ in turns])
+              for key in ("tetrahedron_vertices", "triangle_vertices")}
+    for key in ("tetrahedron_current", "triangle_current"):
+        result[key] = np.concatenate([factor*sources[key] @ turn.T for turn, factor in turns])
+    result["triangle_current_gradient"] = np.concatenate(
+        [factor*(turn @ sources["triangle_current_gradient"] @ turn.T) for turn, factor in turns])
+    return {key: np.ascontiguousarray(value) for key, value in result.items()}
+
+
 def _reflect_equivalent_current_sources(sources, normal):
     """Median-plane-symmetrize the exact equivalent-current source at half weight.
 
@@ -594,6 +616,8 @@ def vector_potential_coefficient_from_solution(
     immutable native coefficient then evaluates
 
     ``A(r) = mu0/(4*pi) * integral M(r') x (r-r') / |r-r'|^3 dV'``.
+
+    The mirror and rotation images of the solve are part of the source.
 
     This is a source integral, not a reconstruction from ``curl(A)`` or from
     median-plane samples.  It is deliberately an *exterior* coefficient: all
@@ -694,6 +718,9 @@ def vector_potential_coefficient_from_solution(
                 "maximum_magnetization_A_m",
             )
         }
+        images = _image_maps(res)
+        if images:
+            sources = _add_image_currents(sources, images)
         if normal is not None:
             sources = _reflect_equivalent_current_sources(sources, normal)
         coefficient = _rp._HDivExactVectorPotentialCoefficient(
@@ -709,6 +736,7 @@ def vector_potential_coefficient_from_solution(
             "tetrahedron_count": len(sources["tetrahedron_current"]),
             "triangle_count": len(sources["triangle_current"]),
             "element_count": int(gfM.space.mesh.ne),
+            "image_count": len(images),
             "reflection_normal": None if normal is None else normal.tolist(),
             "full_volume_reflection_symmetrized": normal is not None,
             **diagnostics,
@@ -763,6 +791,10 @@ def vector_potential_coefficient_from_solution(
 
     import ngsolve as ng
 
+    images = _image_maps(res)
+    if targets is not None and images:
+        # An image is as close to a target as the solved iron is to the target mapped back.
+        targets = np.ascontiguousarray(np.concatenate([targets] + [targets @ image for image, _ in images]))
     mesh = gfM.space.mesh
     coordinate = ng.CoefficientFunction((ng.x, ng.y, ng.z))
     rules = {}
@@ -820,6 +852,9 @@ def vector_potential_coefficient_from_solution(
     moments = np.ascontiguousarray(
         np.vstack(integrated_magnetization), dtype=np.float64
     )
+    if images:
+        points = np.ascontiguousarray(np.concatenate([points] + [points @ image.T for image, _ in images]))
+        moments = np.ascontiguousarray(np.concatenate([moments] + [sign*moments @ image.T for image, sign in images]))
     if normal is not None:
         reflected_points = points - 2.0 * (points @ normal)[:, None] * normal
         # An axial vector transforms under a reflection R as det(R) R M = -R M.
@@ -839,10 +874,11 @@ def vector_potential_coefficient_from_solution(
         "integration_order": order,
         "maximum_integration_order": maximum_order,
         "target_adaptive": targets is not None,
-        "target_point_count": 0 if targets is None else len(targets),
+        "target_point_count": 0 if targets is None else len(targets)//(1 + len(images)),
         "element_integration_order_histogram": dict(sorted(order_histogram.items())),
         "source_count": len(points),
         "element_count": int(mesh.ne),
+        "image_count": len(images),
         "integrated_volume_m3": integrated_volume,
         "integrated_magnetic_moment_A_m2": np.sum(moments, axis=0).tolist(),
         "reflection_normal": None if normal is None else normal.tolist(),
@@ -940,11 +976,7 @@ def magnetization_from_solution(res, points):
         raise ValueError("vim magnetization evaluation requires Solve's result dict")
     pts = np.asarray(points, float).reshape(-1, 3)
     values, inside = _mesh_magnetization(gfM, pts)
-    for mask, sign, angle in res.get("_images", ()):
-        # The image rotates about z and then mirrors; its magnetization is the sign times the mapped vector.
-        cosine, sine = np.cos(angle), np.sin(angle)
-        image = np.diag([-1.0 if mask & (1 << axis) else 1.0 for axis in range(3)]) @ np.array(
-            [[cosine, -sine, 0.0], [sine, cosine, 0.0], [0.0, 0.0, 1.0]])
+    for image, sign in _image_maps(res):
         rest = np.flatnonzero(~inside)
         found, hit = _mesh_magnetization(gfM, pts[rest] @ image)
         values[rest[hit]] = sign * found[hit] @ image.T
