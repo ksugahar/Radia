@@ -186,19 +186,12 @@ def test_the_penalty_grows_only_while_the_magnetization_stays_off_its_proximal_p
     assert penalties[:len(expected)] == pytest.approx(expected), penalties
 
 
-@pytest.mark.parametrize("weight", [1., 1e-4, 1e-6, 1e-7, 1e-8])
-@pytest.mark.parametrize("warm", [False, True])
-def test_light_site_cannot_hide_inward_overshoot(weight, warm):
-    """Diagonal stiffness gives the exact constrained minimum by clipping each coordinate."""
+def _diagonal_energy(stiffness, weights, radial=None):
+    """Production proximal Newton for uncoupled unknowns of cap 1, so the exact minimum clips each one."""
     from radia.vim._planar_energy import _PlanarEnergy, _ProximalSites
 
-    stiffness = np.array([2., 10.])
-    rhs = np.array([3., 20.])
-    weights = np.array([1., weight])
-    tol = 1e-6
-
     class Energy(_PlanarEnergy):
-        ndof = 2
+        ndof = len(weights)
         last_solve_timings = {}
         mass = mat = property(lambda self: self)
 
@@ -209,12 +202,15 @@ def test_light_site_cannot_hide_inward_overshoot(weight, warm):
             pass
 
         def _stage(self, state, multiplier, penalty, margin):
-            return [_ProximalSites(state[:, None], np.ones(2), weights, multiplier and multiplier[0], penalty, margin)]
+            return [_ProximalSites(state[:, None], np.ones(self.ndof), weights, multiplier and multiplier[0], penalty,
+                                   margin, radial)]
 
         def _change(self, direction):
             return [direction[:, None]]
 
         def evaluate(self, state, stage=None, change=None, fraction=0.):
+            if stage is None:
+                return 0., np.zeros_like(state)
             [(self.tensor, density)] = self._respond(stage, change, fraction)
             return weights @ density, weights * stage[0].field.ravel()
 
@@ -225,7 +221,15 @@ def test_light_site_cannot_hide_inward_overshoot(weight, warm):
             direction = right / (stiffness + weights * self.tensor[:, 0, 0])
             return direction, stiffness * direction
 
-    energy = Energy()
+    return Energy()
+
+
+@pytest.mark.parametrize("weight", [1., 1e-4, 1e-6, 1e-7, 1e-8])
+@pytest.mark.parametrize("warm", [False, True])
+def test_light_site_cannot_hide_inward_overshoot(weight, warm):
+    """Diagonal stiffness gives the exact constrained minimum by clipping each coordinate."""
+    stiffness, rhs, weights, tol = np.array([2., 10.]), np.array([3., 20.]), np.array([1., weight]), 1e-6
+    energy = _diagonal_energy(stiffness, weights)
     initial = None
     if warm:
         # Restart independently of whether the cold solve can finish.
@@ -240,6 +244,21 @@ def test_light_site_cannot_hide_inward_overshoot(weight, warm):
         assert "Newton steps" in str(error) and "law mismatch inf" not in str(error)
     else:
         np.testing.assert_allclose(state, np.clip(rhs / stiffness, -1., 1.), atol=tol, rtol=0.)
+
+
+def test_a_small_load_step_keeps_a_light_site_on_the_cap():
+    """Guards: a warm start after a small load change does not return a light site inside the cap as converged.
+    Assumes: linear laws of slope 1 and 0.1 below the cap; both loads hold both unknowns at the cap."""
+    slopes = np.array([1., .1])
+
+    def radial(size, points):
+        slope = slopes[points]
+        return slope * size, slope, .5 * slope * size**2
+
+    energy, state = _diagonal_energy(np.array([1., .1]), np.array([1., 1e-9]), radial), None
+    for load in (.2, .1971, .1971):
+        state, _, _ = energy.solve(energy, np.array([3., load]), 1e-6, 300, initial=state, input_jump=state is None)
+        np.testing.assert_allclose(state, 1., atol=1e-6, rtol=0., err_msg=f"load {load}")
 
 
 @pytest.mark.parametrize("kind", ["jump", "steep", "tangential", "inward"])

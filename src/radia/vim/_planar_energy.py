@@ -402,9 +402,11 @@ class _PlanarEnergy:
 
         Each stage is a smooth convex problem without a feasibility limit on the
         Newton step. Its field drives the next multiplier and the penalty may grow.
-        The result satisfies stationarity, also with H(M) of the law itself, M equals its
-        proximal point and H its value at M, to ``tol``, and |M| stays within the cap at every site. The method of multipliers and its
-        proximal form: Hestenes (1969), Rockafellar (1976), see references.bib.
+        The result satisfies stationarity to ``tol`` and |M| stays within the cap at every site.
+        Where the law has a slope up to 1e8, H is its value at M. On the cap, at a jump and on a
+        steeper part H cannot be computed from M: there the field that holds M is judged, and M lies
+        within ``tol`` of the cap from its proximal point. H(M) of the law at such a site can differ from that field.
+        The method of multipliers and its proximal form: Hestenes (1969), Rockafellar (1976), see references.bib.
         """
         from ._solve import _energy_armijo_line_search, _refresh_energy_tangent
 
