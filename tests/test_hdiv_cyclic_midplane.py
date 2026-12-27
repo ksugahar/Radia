@@ -171,6 +171,34 @@ def test_a_deformed_face_that_reaches_the_next_mirror_plane_raises(tmp_path):
     _image.check_half_sector(mesh, planes, 6)
 
 
+@pytest.mark.parametrize("axis", [0, 1])
+@pytest.mark.parametrize("top, inside", [(0.201, False), (0.199, True)])
+def test_a_face_that_crosses_the_next_mirror_plane_between_sampled_points_raises(axis, top, inside):
+    """Guards: the check bounds the whole curved face. The highest point of this one lies between the points of a regular grid.
+    Assumes: a hex [1, 2] x [0, 0.8] x [0, 1] with four poles, whose side rises to 0.8 + top - 1 over the 45 degree plane."""
+    from ngsolve.meshes import MakeStructured3DMesh
+    swap = (lambda x, y, z: (0.8*(1 - y), 1 + x, z)) if axis == 0 else (lambda x, y, z: (1 + x, 0.8*y, z))
+    mesh = MakeStructured3DMesh(hexes=True, nx=1, ny=1, nz=1, mapping=swap)
+    shape = ng.GridFunction(ng.VectorH1(mesh, order=2))
+    rise = (ng.x, ng.y)[axis]/0.8*(top - 0.5*(ng.z - 0.4375)**2)
+    shape.Set(ng.CoefficientFunction((rise, 0, 0) if axis == 0 else (0, rise, 0)), definedon=mesh.Materials(".*"))
+    mesh.SetDeformation(shape)
+    planes = [(axis, 1)]
+    if inside:
+        _image.check_half_sector(mesh, planes, 4)
+    else:
+        with pytest.raises(ValueError, match="next mirror plane"):
+            _image.check_half_sector(mesh, planes, 4)
+
+
+@pytest.mark.parametrize("arguments", [dict(image_cyclic=4.9), dict(image_cyclic=True), dict(image_cyclic_alternating=True),
+                                       dict(image_cyclic=3, image_cyclic_alternating=True)])
+def test_the_cpu_solve_refuses_a_rotation_it_would_have_to_change(tmp_path, arguments):
+    mesh = poles(tmp_path/"quarter.vol", 6, quarter=True)
+    with pytest.raises(ValueError, match="image_cyclic"):
+        radia.Solve(mesh, mu_r=MU_R, H_ext=POLE_FIELD, order=1, **arguments)
+
+
 def _around(points):
     """A mesh that contains the points, to evaluate a coefficient at them."""
     from netgen.occ import Box, OCCGeometry, Pnt

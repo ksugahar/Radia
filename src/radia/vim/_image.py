@@ -1,5 +1,6 @@
 """Mirror-image utilities for HDiv-VIM symmetry reduction."""
 import math
+import numbers
 
 
 def parse_image_string(image):
@@ -36,6 +37,20 @@ def image_group(planes):
     return images
 
 
+def check_cyclic_images(image_cyclic, alternating=False):
+    """Return the checked rotation count, or ``None`` without rotations. A count is never rounded."""
+    if image_cyclic is None:
+        if alternating:
+            raise ValueError("image_cyclic_alternating requires image_cyclic")
+        return None
+    if isinstance(image_cyclic, bool) or not isinstance(image_cyclic, numbers.Integral) or image_cyclic < 2:
+        raise ValueError("image_cyclic must be an integer N-fold count >= 2; got %r" % (image_cyclic,))
+    if alternating and image_cyclic % 2:
+        raise ValueError("image_cyclic_alternating needs an even pole count, so that the alternating signs close "
+                         "around the ring; got N=%d" % image_cyclic)
+    return int(image_cyclic)
+
+
 def cyclic_image_terms(planes, n_fold, alternating=False):
     """Return the (masks, signs, angles) of an N-fold rotation group, with optional mirrors.
 
@@ -56,21 +71,48 @@ def cyclic_image_terms(planes, n_fold, alternating=False):
     return tuple([term[column] for term in terms] for column in range(3))
 
 
-def boundary_points(mesh):
-    """The vertices of an NGSolve mesh and, where it is curved or deformed, points along its boundary faces."""
+def _bernstein_rule(degree, triangle, cells):
+    """Face points and the matrix from their values to Bernstein coefficients on a subdivision of the face.
+
+    A polynomial of this degree lies in the convex hull of its Bernstein coefficients on each part, so a
+    linear bound that holds for the coefficients holds on the whole face, not only at sampled points.
+    """
+    import numpy as np
+    powers = range(degree + 1)
+    if triangle:
+        index = [(i, j) for i in powers for j in powers if i + j <= degree]
+        basis = [[math.factorial(degree)//(math.factorial(i)*math.factorial(j)*math.factorial(degree - i - j))
+                  * (a/degree)**i*(b/degree)**j*((degree - a - b)/degree)**(degree - i - j) for i, j in index] for a, b in index]
+        parts = [(a, b, 1) for a in range(cells) for b in range(cells - a)]
+        parts += [(a, b, -1) for a in range(1, cells) for b in range(1, cells + 1 - a)]
+    else:
+        index = [(i, j) for i in powers for j in powers]
+        line = [[math.comb(degree, i)*(a/degree)**i*(1 - a/degree)**(degree - i) for i in powers] for a in powers]
+        basis = np.kron(line, line)
+        parts = [(a, b, 1) for a in range(cells) for b in range(cells)]
+    points = [((a + s*i/degree)/cells, (b + s*j/degree)/cells) for a, b, s in parts for i, j in index]
+    return points, np.linalg.inv(np.asarray(basis, dtype=float)), len(parts)
+
+
+def boundary_points(mesh, cells=4):
+    """Points whose convex hull holds the boundary: the vertices, and Bernstein points of curved or deformed faces."""
     import ngsolve as ng
     import numpy as np
     points = [np.asarray([vertex.point for vertex in mesh.vertices], dtype=float)]
-    if mesh.GetCurveOrder() > 1 or mesh.deformation is not None:
-        steps = [k/8 for k in range(9)]
+    deformation = mesh.deformation
+    degree = max(mesh.GetCurveOrder(), 0 if deformation is None else deformation.space.globalorder)
+    if degree > 1 or deformation is not None:
         position, rules = ng.CoefficientFunction((ng.x, ng.y, ng.z)), {}
+        if deformation is not None:
+            points = []   # the undeformed vertices are not on the body
         for face in mesh.Elements(ng.BND):
             if face.type not in rules:
-                grid = [(u, v) for u in steps for v in steps if face.type != ng.ET.TRIG or u + v <= 1]
-                rules[face.type] = ng.IntegrationRule(grid, [1.0]*len(grid))
-            rule = rules[face.type]
+                grid, inverse, parts = _bernstein_rule(max(degree, 1), face.type == ng.ET.TRIG, cells)
+                rules[face.type] = ng.IntegrationRule(grid, [1.0]*len(grid)), inverse, parts
+            rule, inverse, parts = rules[face.type]
             values = np.asarray(position(mesh.GetTrafo(face)(rule)), dtype=float)
-            points.append((values.T if values.shape == (3, len(rule)) else values).reshape(-1, 3))
+            values = values.T if values.shape == (3, len(rule)) else values
+            points.append((inverse @ values.reshape(parts, -1, 3)).reshape(-1, 3))
     return np.concatenate(points)
 
 
@@ -83,10 +125,14 @@ def check_half_sector(mesh, planes, n_fold):
     axes = [axis for axis, _ in planes if axis != 2]
     if not axes:
         return
-    points = boundary_points(mesh)
-    normal, along = (abs(points[:, axis]) for axis in (axes[0], 1 - axes[0]))
-    if (points[:, 1 - axes[0]].min() < 0 < points[:, 1 - axes[0]].max()
-            or (normal >= math.tan(math.pi/n_fold)*(1 - 1e-9)*along).any()):
+    slope = math.tan(math.pi/n_fold)*(1 - 1e-9)
+
+    def reaches(points):
+        normal, side, rounding = abs(points[:, axes[0]]), points[:, 1 - axes[0]], 1e-12*abs(points).max()
+        return side.min() < -rounding and side.max() > rounding or (normal >= slope*abs(side)).any()
+
+    # The bound lies a little outside a curved face; a finer subdivision settles a close case.
+    if reaches(boundary_points(mesh)) and reaches(boundary_points(mesh, 16)):
         raise ValueError("image_cyclic=%d with a '+%s' mirror needs iron within %g degrees of the plane %s=0, on one side of "
                          "the axis: the next mirror plane of the ring is there"
                          % (n_fold, "xyz"[axes[0]], 180.0/n_fold, "xyz"[axes[0]]))

@@ -840,14 +840,8 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
     labeled_periodic_boundaries = tuple(
         name for name in mesh.GetBoundaries()
         if "periodic" in name.lower() or "cyclic" in name.lower())
-    if image_cyclic is not None:
-        n_fold = int(image_cyclic)
-        if n_fold < 2:
-            raise ValueError("radia.Solve: image_cyclic must be an N-fold count >= 2; got %r" % (image_cyclic,))
-        if image_cyclic_alternating and n_fold % 2:
-            raise ValueError(
-                "radia.Solve: image_cyclic_alternating needs an EVEN pole count (the (-1)^k pattern must "
-                "close around the ring); got N=%d" % n_fold)
+    n_fold = _image.check_cyclic_images(image_cyclic, image_cyclic_alternating)
+    if n_fold is not None:
         image_masks, image_signs, image_rot_angle = _image.cyclic_image_terms(
             image_planes, n_fold, bool(image_cyclic_alternating))
         _image.check_half_sector(mesh, image_planes, n_fold)

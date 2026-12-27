@@ -50,6 +50,8 @@ These results can be wrong, and those versions gave no error or warning. Recalcu
   - Results without the option can change slightly. In the tested cases, FP32 and FP64 on the GPU differed by less than 1e-4 (linear) and 1e-3 (nonlinear) in the magnetization and by less than 1e-5 in B, relative.
   - To keep the earlier computation, pass `Precision="fp64"`.
   - These inputs worked without the option and now raise until `Precision="fp64"` is given: order 1 HEX meshes with flat elements, gaps beyond a length ratio of 5 or contacts over a part of a face; pure HEX meshes with `gram_compression="dense"`; mixed meshes without tetrahedra; `gram_compression="hca"`.
+- `radia.Solve` raises when `image_cyclic` is not an integer or `image_cyclic_alternating` is given without it. Before, 4.9 was solved as 4 and the lone alternating flag was ignored.
+- The prepared HDiv GPU solves report the precision of the near pair products and of the matrix as `arithmetic` in the result and the statistics.
 - Strongly saturated meshes with order 2 tetrahedra take long on the GPU, because the preconditioner for saturated iron (`preconditioner="patch"`) is not available for them there yet. Use the CPU `radia.Solve` for such cases.
 - The licence expression now lists LGPL-2.1-only for the Cubit-to-Netgen conversion, which earlier wheels already contained, and LGPL-2.1-or-later for sorting code in the new HDDM extension.
 

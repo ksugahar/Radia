@@ -65,22 +65,23 @@ def test_the_quarter_sector_matches_the_cpu(tmp_path, request, prepared, cpu, or
         else:
             device = prepared.PreparedHDivLinear(path, order=order, gram_compression="aca", **_RECEIPT, **precision, **cpu.POLES)
         with device:
-            x = device.Solve(source, *(() if nonlinear else (1/499.0,)), tolerance=1e-10)["x"]
+            state = device.Solve(source, *(() if nonlinear else (1/499.0,)), tolerance=1e-10)
+            x, arithmetic = state["x"], state["arithmetic"]
             field = np.asarray(device.Field(x, cpu.OUTSIDE)["field"])
             gradient = np.asarray(device.FieldGradient(x, cpu.OUTSIDE)["gradient"])
             solved = device.FieldSource(x)
             pairs = (device.GetStatistics()["assembly"].get("pair_precision_counts") or {}).get("fp32_pairs", 0)
-        applied = np.array([source(mesh(0.05, 0.002, 0.005))])
         expected = dict(M=np.array([reference["gfM"](mesh(*point)) for point in cpu.INSIDE]),
                         H=np.asarray(radia.Field(reference, "h", cpu.OUTSIDE)))
         potential = [np.array(radia.FieldCoefficient(result, "a", integration_order=6)(mesh(0.045, 0.004, 0.005))) for result in (solved, reference)]
         derivatives = radia.FieldDerivatives(solved, "h", cpu.OUTSIDE, 1)["derivatives"]
         magnetization = np.array([solved["gfM"](solved["gfM"].space.mesh(*point)) for point in cpu.INSIDE])
-    def relative(value, exact, scale=0.0):
-        return float(np.linalg.norm(value - exact)/(np.linalg.norm(exact) + scale))
-    errors = dict(M=relative(magnetization, expected["M"]), B=relative(field, expected["H"], np.linalg.norm(applied)),
+    def relative(value, exact):
+        return float(np.linalg.norm(value - exact)/np.linalg.norm(exact))
+    errors = dict(M=relative(magnetization, expected["M"]), B=relative(field, expected["H"]),
                   source=relative(derivatives[0], field), gradient=relative(gradient, derivatives[1]), potential=relative(*potential))
     request.node.user_properties += [(name, value) for name, value in errors.items()]
+    assert set(arithmetic.values()) == {precision.get("Precision", "fp32")}, arithmetic
     assert (pairs > 0) == (not precision), f"FP32 pair products {pairs} with {precision or 'the default'}"
     limits = dict(M=NONLINEAR_M if nonlinear else LINEAR_M, B=FIELD, source=1e-6, gradient=1e-6, potential=FIELD)
     assert all(errors[name] <= limits[name] for name in limits), f"actual {errors} limits {limits}"

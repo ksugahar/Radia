@@ -293,6 +293,7 @@ class PreparedHDivNonlinear:
                 precision=precision if lattice_byte_limit is None else "fp64",
             )
             self._gram_arguments = setup["charge_gram"]
+            self.arithmetic = _gram_arithmetic(self._gram_arguments, lattice_byte_limit is not None and precision == "fp32")
             self.family = setup["family"]
             self.dofs = setup["dofs"]
             self.fespace, self._fe_owner = setup["fespace"], setup["fe_owner"]
@@ -394,7 +395,8 @@ class PreparedHDivNonlinear:
                                           linear_tolerance, max_iterations, max_linear_iterations,
                                           preconditioner, degree, lower_fraction)
             return dict(result, mean_magnetization=self._mean @ result["x"], backend="gpu",
-                        mesh_sha256=self.mesh_sha256, order=self.order, dofs=self.dofs, field_units="A/m")
+                        mesh_sha256=self.mesh_sha256, order=self.order, dofs=self.dofs, field_units="A/m",
+                        arithmetic=dict(self.arithmetic))
 
     def Field(self, x, points, *, algorithm="multipole", Backend="gpu", Precision="fp64"):
         """H in A/m of a solved state at (points, 3) probes, images folded.
@@ -457,7 +459,7 @@ class PreparedHDivNonlinear:
     def GetStatistics(self):
         with self._lock:
             return dict(closed=self._closed, backend="gpu", dofs=getattr(self, "dofs", None),
-                family=getattr(self, "family", None), gram_route=_gram_route(getattr(self, "family", None)),
+                family=getattr(self, "family", None), arithmetic=dict(getattr(self, "arithmetic", {})), gram_route=_gram_route(getattr(self, "family", None)),
                 gram_compression=getattr(self, "gram_compression", _GRAM_COMPRESSION),
                 gram_aca=None if getattr(self, "gram_aca", None) is None else dict(self.gram_aca),
                 assembly=getattr(self, "assembly", None),
@@ -531,6 +533,7 @@ class PreparedHDivLinear:
                                                    curve_order=curve_order, q2_deformation=q2_deformation,
                                                    precision=Precision, images=self._images)
                 self._gram_arguments = setup["charge_gram"]
+                self.arithmetic = _gram_arithmetic(self._gram_arguments)
                 self.family = setup["family"]
                 self.dofs = setup["dofs"]
                 self.fespace, self._fe_owner = setup["fespace"], setup["fe_owner"]
@@ -572,7 +575,8 @@ class PreparedHDivLinear:
                                                  float(tolerance), int(max_iterations), preconditioner,
                                                  degree, lower_fraction)
             return dict(result, mean_magnetization=self._mean @ result["x"], backend="gpu",
-                        mesh_sha256=self.mesh_sha256, order=self.order, dofs=self.dofs, field_units="A/m")
+                        mesh_sha256=self.mesh_sha256, order=self.order, dofs=self.dofs, field_units="A/m",
+                        arithmetic=dict(self.arithmetic))
 
     def Field(self, x, points, *, algorithm="multipole", Backend="gpu", Precision="fp64"):
         """H in A/m of a solved state at (points, 3) probes, images folded.
@@ -609,7 +613,7 @@ class PreparedHDivLinear:
     def GetStatistics(self):
         with self._lock:
             return dict(closed=self._closed, backend="gpu", dofs=getattr(self, "dofs", None),
-                family=self.family, gram_route=_gram_route(self.family), gram_compression=self.gram_compression,
+                family=self.family, arithmetic=dict(getattr(self, "arithmetic", {})), gram_route=_gram_route(self.family), gram_compression=self.gram_compression,
                 gram_aca=None if self.gram_aca is None else dict(self.gram_aca),
                 assembly=getattr(self, "assembly", None), mass_assembly=getattr(self, "mass_assembly", None),
                 charge_budget=self.assembly["charge_budget"] if getattr(self, "assembly", None) else None,
@@ -829,6 +833,13 @@ _TWO_STAGE_OPTIONAL_ROWS = tuple((name, "H2D") for name in (
 def _two_stage_gram(arguments):
     return (arguments["family"] == _HEX and arguments["compression"] in ("dense", "aca")
             and (arguments.get("fp32_pairs", False) or int(arguments["charge_exponents"].max()) == 2))
+
+
+def _gram_arithmetic(arguments, lattice_fp32=False):
+    """Precision of the near pair products and of the stored matrix. Sums and inner products are always FP64."""
+    products = lattice_fp32 or bool(arguments.get("fp32_pairs", False))
+    matrix = lattice_fp32 or products and _two_stage_gram(arguments)
+    return dict(pair_products="fp32" if products else "fp64", matrix="fp32" if matrix else "fp64")
 
 
 _HCA_COUNTERS = _ACA_COUNTERS + ("expansion_order", "kernel_rank_sum", "moment_coefficients", "moment_microseconds")
@@ -1309,24 +1320,19 @@ def _device_image_terms(image=None, image_cyclic=None, image_cyclic_alternating=
     and, for a cyclic list, the float64 rotation angles about +z. A cyclic list combines with the
     same mirrors as on the CPU route; the native binding repeats the closure checks.
     """
-    if image_cyclic_alternating and image_cyclic is None:
-        raise ValueError("image_cyclic_alternating requires image_cyclic")
-    if image is None and image_cyclic is None:
-        return None
     import numpy as np
     from radia.vim import _image
+    n_fold = _image.check_cyclic_images(image_cyclic, image_cyclic_alternating)
+    if image is None and n_fold is None:
+        return None
     masks, signs, angles = [], [], None
     if image is not None:
         for axes, sign in _image.image_group(_image.parse_image_string(image)):
             masks.append(int(sum(1 << axis for axis in axes)))
             signs.append(float(sign))
-    if image_cyclic is not None:
-        if isinstance(image_cyclic, bool) or not isinstance(image_cyclic, numbers.Integral) or image_cyclic < 2:
-            raise ValueError("image_cyclic must be an N-fold count >= 2: %r" % (image_cyclic,))
-        if image_cyclic_alternating and image_cyclic % 2:
-            raise ValueError("image_cyclic_alternating needs an even pole count: %r" % (image_cyclic,))
+    if n_fold is not None:
         planes = _image.parse_image_string(image) if image is not None else []
-        masks, signs, angles = _image.cyclic_image_terms(planes, int(image_cyclic), bool(image_cyclic_alternating))
+        masks, signs, angles = _image.cyclic_image_terms(planes, n_fold, bool(image_cyclic_alternating))
     if not masks:
         return None
     terms = dict(image_masks=np.ascontiguousarray(masks, dtype=np.int32),
