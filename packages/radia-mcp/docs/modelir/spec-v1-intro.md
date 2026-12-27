@@ -15,8 +15,8 @@ conditions, study settings and output requests.
 ModelIR versions use semantic versioning. Within v1, extensions may only add
 optional fields or new allowed tokens. Readers reject unknown tokens without
 substitution. Writers emit 1.2.0. New optional words raise the minor version.
-Attributes introduced in 1.2.0 and `study:timeIntegrationScheme` are
-constant in USD time. Author values without time samples.
+In records from 1.2.0, ModelIR schema token attributes and version-gated
+attributes are constant in USD time. Author these values without time samples.
 A word is valid from the version that introduces it. Removing or renaming a field, or changing its meaning, requires
 v2. A record declares its version in the string attribute `model:irVersion`.
 Readers reject an unknown major version before interpreting the record. Schema
@@ -1007,11 +1007,13 @@ See [Backward Euler for magnetic fields and circuits](#backward-euler-for-magnet
 
 A coil region has `coil:turnCount` turns and carries `coil:current` per turn.
 `source:timeFunction` multiplies that peak current. Winding sources are ordered
-and carry the same series group current. Flux linkage is their signed sum,
-with every omitted sign taken as +1. Series and parallel counts describe
+and carry the same series group current. Drawn flux linkage is the signed sum of their linkages,
+with every omitted sign taken as +1. See the terminal linkage conversion in
+[Backward Euler for magnetic fields and circuits](#backward-euler-for-magnetic-fields-and-circuits). Series and parallel counts describe
 the whole machine, including sector copies. Terminal current is group current
 times parallel count, and terminal voltage is group voltage times series count.
-Convert drawn-section resistance to assembled resistance by multiplying by
+Drawn-section resistance describes one drawn group. All drawn groups are
+equal. Convert drawn-section resistance to assembled resistance by multiplying by
 series count and dividing by parallel count.
 
 The branch kind labels the element. The region links its physical region, the
@@ -1022,7 +1024,8 @@ one such amplitude and multiplies it. Without a time function the amplitude
 is constant. Recommended element kinds are `resistor`, `inductor`,
 `capacitor`, `winding`, `voltage_source`, and `current_source`. A winding branch's resistance and inductance describe the
 complete branch as connected, including sector contributions. The branch
-resistance includes the linked winding. If it is omitted, use the assembled
+resistance, when stated, is used regardless of the linked winding value. If
+it is omitted, use the assembled
 resistance of the linked winding. Positive current
 flows from the positive node through the element to the negative node. A
 capacitor obeys i = C dv/dt, with voltage measured positive node minus negative
@@ -1035,8 +1038,9 @@ voltage or current per step when the transient scheme evaluates the source
 once per step. It applies to voltage, current and custom source branches.
 The time law is `circuit:timeFunction` multiplied by the amplitude, or the
 time law of the linked voltage or source description. With this rule, link
-at most one of `circuit:voltage` and `circuit:source`. Circuit time functions
-use time as their axis. Constant sources
+at most one of `circuit:voltage` and `circuit:source`. Each of these
+relationships and `circuit:timeFunction` takes at most one target. Direct and
+linked circuit time functions use time as their axis. Constant sources
 retain their value.
 
 - `step_midpoint` uses the law at t_(n-1) + dt_n / 2. A reader refuses a
@@ -1045,14 +1049,17 @@ retain their value.
   at the end of the step.
 - `step_mean` divides the exact integral of the law over the step by dt_n.
 
-With `step_midpoint` or `step_mean`, keep the authored steps even if a
-step contains a switch. Different source branches may select different rules. The branch rule alone
+Step boundaries are common to all coupled equations. A source switch that
+requires a boundary divides the step for every equation. The midpoint and
+mean rules require no additional boundary and use the resulting steps.
+Different source branches may select different rules. The branch rule alone
 controls the value placed into the circuit. When it is absent, the reader
 states its choice even when `study:sourceTimeEvaluation` is authored.
 
 With `magnetic:initialState = stationary_solution`, the start state solves
 the stationary fields and circuit with each source evaluated at the start
-of the study and zero voltage across inductances. Each capacitor is held
+of the study using the right limit at any switch, and zero voltage across
+inductances. The first motion torque is taken from this start field. Each capacitor is held
 at `circuit:initialVoltage` (0 V when omitted), so current can flow through
 the capacitor at the start. For a 10 V source in series with 10.1 ohm total
 resistance and a capacitor held at 0 V, the first current is 0.990099 A.
@@ -1716,7 +1723,9 @@ the default. With previous interpolation, row i holds from its time up to
 the next row's time. At a switch the right limit is the new value. With no
 source time rule or with `step_end`, place a step boundary at each switch
 and use the left limit for the step ending there, including implicit endpoint
-evaluation. States such as
+evaluation. This boundary divides the step for all coupled equations.
+Midpoint and mean rules use the resulting steps and require no additional
+boundary. States such as
 temperature stay continuous. A periodic previous table holds its last row
 until the next period starts. Load-stage tables use linear interpolation.
 Outside a nonperiodic table, constant extrapolation holds the nearest end
@@ -1724,7 +1733,7 @@ value. A reader refuses extrapolation when no rule is given.
 
 From ModelIR 1.2.0, `study:timeIntegrationScheme = backward_euler` for
 transient heat solves C (T_n - T_(n-1)) / dt_n + K T_n = f_n using each
-authored step length. K contains conduction and the convection term h T,
+resulting step length. K contains conduction and the convection term h T,
 which is therefore implicit. Prescribed values and boundary loads, including
 h T_ambient, use t_n. Sources with `source:timeFunction` follow
 `study:sourceTimeEvaluation`. Coupled Joule heat follows
@@ -1760,7 +1769,10 @@ where v_n and i_n are terminal voltage and current of the complete winding,
 and R and L describe the complete branch. Each group's current is
 i_n / parallelCount. Terminal linkage Psi is the signed sum of the drawn
 source linkages, counting every drawn group once, times seriesCount /
-drawnGroupCount. Omitted counts are one. A resistor satisfies v_n = R i_n, an inductor satisfies
+drawnGroupCount. The drawn group count defaults to one. If the series or
+parallel count is absent, the reader refuses the winding equation unless the
+product of drawn groups and sectors is one, in which case both counts are
+one. A resistor satisfies v_n = R i_n, an inductor satisfies
 v_n = L (i_n - i_(n-1)) / dt_n, and a capacitor satisfies
 i_n = C (v_n - v_(n-1)) / dt_n. Node and loop equations hold at t_n.
 Source values follow their source time rules as a separate choice.

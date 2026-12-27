@@ -653,8 +653,10 @@ def test_motor_motion_step():
         motor_motion_step(1, 0, -4.5, 0.5, **dynamics)
 
 
-@pytest.mark.parametrize("groups,previous_flux,flux", [(1, 0.5, 1.25), (2, 1, 2.5)])
-def test_winding_backward_euler_voltage(groups, previous_flux, flux):
+@pytest.mark.parametrize("groups,previous_flux,flux,series,voltage", [
+    (1, 0.5, 1.25, 2, 15), (2, 1, 2.5, 2, 15), (1, 0.5, 1.25, 3, 18),
+])
+def test_winding_backward_euler_voltage(groups, previous_flux, flux, series, voltage):
     """Guards terminal linkage scaling and end-of-step resistive voltage."""
     from radia_mcp.modelir.machine_laws import winding_backward_euler_voltage
 
@@ -662,15 +664,22 @@ def test_winding_backward_euler_voltage(groups, previous_flux, flux):
     # Each series group contributes 3 V. The complete R and L add 8 V and 1 V.
     assert winding_backward_euler_voltage(
         previous_flux, flux, 2, 4, 0.25, 2, 0.125,
-        drawn_group_count=groups, series_count=2, parallel_count=2,
-    ) == pytest.approx(15)
+        drawn_group_count=groups, series_count=series, parallel_count=2,
+    ) == pytest.approx(voltage)
 
 
-def test_circuit_time_function_rejects_load_stage(machine):
+@pytest.mark.parametrize("link", [None, "circuit:source", "circuit:voltage"])
+def test_circuit_time_function_rejects_load_stage(machine, link):
     stage, make = machine
     branch = make("Branch", "CircuitBranch", circuit_kind="voltage_source", circuit_voltageAmplitude=1.)
     function = make("Function", "TimeFunction", function_abscissa="load_stage")
-    branch.GetRelationship("circuit:timeFunction").SetTargets([function.GetPath()])
+    if link:
+        branch.GetAttribute("circuit:voltageAmplitude").Clear()
+        source = make("Source", "Source")
+        branch.GetRelationship(link).SetTargets([source.GetPath()])
+        source.GetRelationship("source:timeFunction").SetTargets([function.GetPath()])
+    else:
+        branch.GetRelationship("circuit:timeFunction").SetTargets([function.GetPath()])
     with pytest.raises(ValueError, match="circuit:timeFunction.*load_stage"):
         validate_laws(stage)
 
@@ -683,3 +692,55 @@ def test_circuit_source_time_rejects_two_linked_laws(machine):
     branch.GetRelationship("circuit:voltage").SetTargets(["/Model/Voltage"])
     with pytest.raises(ValueError, match="circuit:sourceTimeEvaluation.*both linked"):
         validate_laws(stage)
+
+
+def test_rounded_full_period(machine):
+    stage, make = machine
+    make("Wave", "TimeFunction", function_kind="table", function_times=[0.1, 0.4],
+         function_multipliers=[1., 1.], function_period=0.3)
+    validate_laws(stage)
+    record = dict(times=[0.1, 0.4], multipliers=[1., 1.], period=0.3)
+    for time in (0.4 - 2**-54, 0.4, 0.4 + 2**-54):
+        assert evaluate_time_function(time, **record) == 1.
+
+
+@pytest.mark.parametrize("version", [None, "1.0.0", "1.1.0", "1.2.0"])
+def test_sampled_newmark_version_gate(machine, version):
+    stage, make = machine
+    version_attr = stage.GetDefaultPrim().GetAttribute("model:irVersion")
+    if version is None:
+        stage.GetDefaultPrim().RemoveProperty("model:irVersion")
+    else:
+        version_attr.Set(version)
+    study = make("Study", "Study", study_timeIntegrationScheme="newmark")
+    study.GetAttribute("study:timeIntegrationScheme").Set("newmark", 1.)
+    if version == "1.2.0":
+        with pytest.raises(ValueError, match="requires a constant USD value"):
+            validate_laws(stage)
+    else:
+        validate_laws(stage)
+
+
+@pytest.mark.parametrize("relation", ["circuit:source", "circuit:voltage", "circuit:timeFunction"])
+def test_circuit_source_time_rejects_multiple_targets(machine, relation):
+    stage, make = machine
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.2.0")
+    branch = make("Branch", "CircuitBranch", circuit_kind="voltage_source",
+                  circuit_sourceTimeEvaluation="step_end")
+    branch.GetRelationship(relation).SetTargets(["/Model/One", "/Model/Two"])
+    with pytest.raises(ValueError, match=f"{relation} allows at most one target"):
+        validate_laws(stage)
+
+
+@pytest.mark.parametrize("dt,counts,error", [
+    (0, {}, "step length"), (-1, {}, "step length"),
+    (float("inf"), {}, "step length"), (float("nan"), {}, "step length"),
+    (1, {"series_count": 1.5}, "positive integers"),
+    (1, {"parallel_count": float("nan")}, "positive integers"),
+    (1, {"drawn_group_count": True}, "positive integers"),
+])
+def test_winding_backward_euler_voltage_rejects_invalid_step(dt, counts, error):
+    from radia_mcp.modelir.machine_laws import winding_backward_euler_voltage
+
+    with pytest.raises(ValueError, match=error):
+        winding_backward_euler_voltage(0, 1, 0, 1, dt, 0, 0, **counts)

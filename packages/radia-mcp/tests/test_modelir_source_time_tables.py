@@ -429,11 +429,14 @@ def test_power_law_film_step_end_root():
 @pytest.mark.parametrize("name,value", [
     ("study:timeIntegrationScheme", "backward_euler"),
     ("study:sourceTimeEvaluation", "step_end"),
+    ("study:kind", "transient"),
 ])
 def test_time_options_refuse_usd_samples(name, value):
     stage = Usd.Stage.CreateInMemory()
     study = stage.DefinePrim("/Study")
     study.ApplyAPI("StudyAPI")
+    stage.SetDefaultPrim(study)
+    study.CreateAttribute("model:irVersion", Sdf.ValueTypeNames.String).Set("1.2.0")
     assert study.GetAttribute(name).Set(value, 1.0)
     with pytest.raises(ValueError, match=f"{name}.*time samples"):
         validate_laws(stage)
@@ -462,3 +465,30 @@ def test_periodic_means_at_rounded_switch():
     assert mean_time_function(start, end, interpolation="previous", **options) == pytest.approx(1)
     assert mean_time_function(start, end, interpolation="linear", **options) == pytest.approx(0.75)
     assert mean_time_function(start - 1e-10, end, interpolation="previous", **options) < 1
+
+
+def test_periodic_snap_caps_large_time_error():
+    from radia_mcp.modelir.time_tables import mean_time_function
+
+    options = dict(times=[0., .5], multipliers=[0, 1], period=1.)
+    for time in (2**49 + .375, -2**49 + .375):
+        assert evaluate_time_function(time, interpolation="previous", **options) == 0
+    assert evaluate_time_function(2**49 + .375, **options) == .75
+    assert mean_time_function(2**49 + .375, 2**49 + .5, interpolation="previous", **options) == 0
+
+
+def test_periodic_first_cycle_preserves_time():
+    from radia_mcp.modelir.time_tables import mean_time_function
+
+    options = dict(times=[0., .5], multipliers=[0, 1], period=1.)
+    assert mean_time_function(.5 - 2**-52, .5, interpolation="previous", **options) == 0
+    assert evaluate_time_function(.5 + 2**-52, times=[0., .5, .5 + 2**-51],
+                                  multipliers=[0, 1, 0], period=1.) == .5
+
+
+@pytest.mark.parametrize("lower,period", [(1., 1e-18), (0., 1e-310)])
+def test_periodic_mean_refuses_unrepresentable_cycles(lower, period):
+    from radia_mcp.modelir.time_tables import mean_time_function
+
+    with pytest.raises(ValueError, match="too short|finite"):
+        mean_time_function(lower, lower + 1, times=[lower], multipliers=[1.], period=period)

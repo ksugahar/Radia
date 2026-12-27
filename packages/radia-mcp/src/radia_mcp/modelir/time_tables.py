@@ -34,15 +34,35 @@ def evaluate_time_table(table, t, *, side="right"):
                                   extrapolation=table.extrapolation, side=side)
 
 
+def full_period_table(times, period):
+    """Compare a table span with its period at the precision of its endpoints."""
+    scale = max(abs(times[0]), abs(times[-1]), period)
+    return times[-1] > times[0] and abs(times[-1] - times[0] - period) <= 4 * ulp(scale)
+
+
+def _period_end(times, period):
+    return times[-1] if full_period_table(times, period) else times[0] + period
+
+
 def _reduce_periodic_time(t, times, period):
     lower = times[0]
-    upper = lower + period
+    upper = _period_end(times, period)
+    if lower <= t <= upper:
+        return lower if t == upper else t
     reduced = (t - lower) % period + lower
     index = bisect_left(times, reduced)
     candidates = (*times[max(0, index - 1):index + 1], upper)
     nearest = min(candidates, key=lambda row: abs(row - reduced))
-    # Reduction inherits the precision of the unreduced time and cycle origin.
-    tolerance = 4 * max(ulp(t), ulp(period), ulp(lower))
+    left = bisect_left(times, nearest) - 1
+    right = bisect_right(times, nearest)
+    gaps = [nearest - times[left]] if left >= 0 else []
+    if nearest < upper:
+        gaps.append((times[right] if right < len(times) else upper) - nearest)
+    if nearest in (lower, upper):
+        first_gap = (times[1] if len(times) > 1 else upper) - lower
+        last_row = bisect_left(times, upper) - 1
+        gaps.extend((first_gap, upper - times[last_row]))
+    tolerance = min(4 * max(ulp(t), ulp(period), ulp(lower)), 1e-6 * min(gaps))
     if abs(nearest - reduced) <= tolerance:
         return lower if nearest == upper else nearest
     return reduced
@@ -61,7 +81,7 @@ def evaluate_time_function(t, *, kind="table", times=None, multipliers=None,
     if period is not None:
         t = _reduce_periodic_time(t, times, period)
     if period is not None and t == times[0] and side == "left":
-        t += period
+        t = _period_end(times, period)
     previous = interpolation == "previous"
     if period is None and (
         t < times[0] or t > times[-1] or (previous and t == times[0] and side == "left")
@@ -74,10 +94,10 @@ def evaluate_time_function(t, *, kind="table", times=None, multipliers=None,
         return multipliers[index - 1]
     if index < len(times):
         end, value = times[index], multipliers[index]
-    elif period is None or times[0] + period <= times[-1]:
+    elif period is None or _period_end(times, period) <= times[-1]:
         return multipliers[-1]
     else:
-        end, value = times[0] + period, multipliers[0]
+        end, value = _period_end(times, period), multipliers[0]
     start, initial = times[index - 1], multipliers[index - 1]
     return initial + (value - initial) * (t - start) / (end - start)
 
@@ -97,28 +117,40 @@ def mean_time_function(a, b, *, times, multipliers, period=None,
 
     def integral(start, end):
         cuts = [start, *(t for t in times if start < t < end), end]
-        return fsum(
-            (right - left) * (
+        areas = (
+            finite((right - left) * (
                 value(left, "right") if interpolation == "previous"
                 else (value(left, "right") + value(right, "left")) / 2
-            )
+            ))
             for left, right in pairwise(cuts)
         )
+        try:
+            return fsum(areas)
+        except OverflowError as exc:
+            raise ValueError("Time-table mean requires finite intermediate results") from exc
 
-    duration = b - a
+    def finite(value):
+        if not isfinite(value):
+            raise ValueError("Time-table mean requires finite intermediate results")
+        return value
+
+    duration = finite(b - a)
     lower = times[0]
     if period is None:
         if extrapolation != "constant" and (a < lower or b > times[-1]):
             raise ValueError("Time outside the table requires constant extrapolation")
-        return integral(a, b) / duration
+        return finite(integral(a, b) / duration)
 
-    upper = lower + period
-    start = _reduce_periodic_time(a, times, period)
+    if lower + period == lower:
+        raise ValueError("Period is too short to advance the first time")
+    upper = finite(_period_end(times, period))
+    start = finite(_reduce_periodic_time(a, times, period))
     first = min(duration, upper - start)
     cycles, tail = divmod(duration - first, period)
+    finite(cycles)
     total = integral(start, min(start + first, upper)) if first else 0
     if cycles:
         total += cycles * integral(lower, upper)
     if tail:
         total += integral(lower, lower + tail)
-    return total / duration
+    return finite(total / duration)

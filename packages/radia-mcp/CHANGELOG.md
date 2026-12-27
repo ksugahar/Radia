@@ -14,6 +14,9 @@ crystallized as its own package.
   reduced time differs from the switch only by rounding.
 - Refuse USD time samples on ModelIR 1.2.0 attributes and on the time
   integration scheme.
+- Preserve first-cycle time values and bound periodic snapping by row spacing.
+- Require constant ModelIR 1.2 token options and validate linked circuit time laws.
+- Clarify winding linkage, common time steps, and stationary start rules.
 - Explain the experimental `radia.hddm` solver of Radia 6.0.0 for large complex eddy-current systems, and when to prefer AMS or the direct solver.
 
 - Describe Radia's Python bindings as nanobind, matching the next Radia release.

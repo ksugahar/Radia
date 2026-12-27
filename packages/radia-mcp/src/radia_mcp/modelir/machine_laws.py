@@ -11,6 +11,7 @@ from pxr import Gf
 from .laws import _fail, _attribute_number, _prim, _targets, _token, _value, _vector
 
 from .time_tables import evaluate_time_function as evaluate_time_function
+from .time_tables import full_period_table
 
 
 def _forbid(prim, names):
@@ -64,9 +65,10 @@ def _validate_time_function(prim, *, allow_empty=False):
     period = _attribute_number(prim, "function:period", positive=True)
     _forbid(prim, ("function:extrapolation",))
     span = times[-1] - times[0]
-    if span > period:
+    full_period = full_period_table(times, period)
+    if span > period and not full_period:
         _fail(prim, "function:period", "must cover the table span")
-    if (interpolation != "previous" and span == period
+    if (full_period
             and abs(values[-1] - values[0]) > 1e-12 * max(map(abs, values))):
         _fail(prim, "function:multipliers", "full-period endpoints must agree")
 
@@ -128,6 +130,9 @@ def _validate_circuit_options(stage, prim):
         if not branch:
             _fail(prim, source_time, "requires CircuitBranchAPI")
         _token(prim, source_time, ("step_midpoint", "step_end", "step_mean"))
+        for relation in ("circuit:voltage", "circuit:source", "circuit:timeFunction"):
+            if len(_targets(prim, relation)) > 1:
+                _fail(prim, source_time, f"{relation} allows at most one target")
         if _targets(prim, "circuit:voltage") and _targets(prim, "circuit:source"):
             _fail(prim, source_time, "requires one source description; circuit:voltage and circuit:source are both linked")
         if kind not in (None, "voltage_source", "current_source", "custom_source"):
@@ -177,8 +182,13 @@ def _validate_circuit(stage, prim):
     elif _targets(prim, "circuit:timeFunction"):
         _fail(prim, "circuit:timeFunction", "requires one source amplitude")
     time_targets = _targets(prim, "circuit:timeFunction")
-    if len(time_targets) == 1 and time_targets[0].IsPrimPath():
-        function = stage.GetPrimAtPath(time_targets[0])
+    for relation in ("circuit:source", "circuit:voltage"):
+        for target in _targets(prim, relation):
+            linked = _prim(stage, target)
+            if linked:
+                time_targets.extend(_targets(linked, "source:timeFunction"))
+    for target in time_targets:
+        function = _prim(stage, target)
         if function and _value(function, "function:abscissa") == "load_stage":
             _fail(prim, "circuit:timeFunction", "load_stage is reserved for boundary time laws")
     if _value(prim, "circuit:capacitance") is not None:
@@ -271,10 +281,13 @@ def winding_backward_euler_voltage(previous_drawn_flux, drawn_flux, previous_cur
                                    dt, resistance, inductance, *, drawn_group_count=1,
                                    series_count=1, parallel_count=1):
     """Return the complete winding voltage from drawn linkage and terminal current."""
-    if min(drawn_group_count, series_count, parallel_count) <= 0:
-        raise ValueError("Winding counts must be positive")
+    if not isfinite(dt) or dt <= 0:
+        raise ValueError("Winding step length must be finite and positive")
+    if any(type(count) is not int or count <= 0
+           for count in (drawn_group_count, series_count, parallel_count)):
+        raise ValueError("Winding counts must be positive integers")
     flux_rate = (drawn_flux - previous_drawn_flux) / dt
-    linkage_rate = flux_rate * series_count / drawn_group_count
+    linkage_rate = flux_rate * (series_count / drawn_group_count)
     return linkage_rate + resistance * current + inductance * (current - previous_current) / dt
 
 

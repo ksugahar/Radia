@@ -780,12 +780,19 @@ def validate_boundary_laws(stage):
 
 
 def _validate_constant_options(stage):
+    from pxr import Sdf
     from .names import _INTRODUCED_IN
+    from .usd_io import _stage_version
+
+    if (_stage_version(stage, optional=True) or (0, 0, 0)) < (1, 2, 0):
+        return
 
     for prim in stage.Traverse():
         for attribute in prim.GetAuthoredAttributes():
             name = attribute.GetName()
-            if (name in _INTRODUCED_IN or name == "study:timeIntegrationScheme") and attribute.GetNumTimeSamples():
+            definition = prim.GetPrimDefinition().GetSchemaAttributeSpec(name)
+            schema_token = definition and definition.typeName == Sdf.ValueTypeNames.Token
+            if (name in _INTRODUCED_IN or schema_token) and attribute.GetNumTimeSamples():
                 _fail(prim, name, "requires a constant USD value without time samples")
 
 
