@@ -48,6 +48,7 @@ def test_solve_reuses_native_owner_and_close_releases_after_error(monkeypatch):
     owner._rhs = np.eye(3)
     owner._mean = 2*np.eye(3)
     owner.fespace = None
+    owner.arithmetic = {"matrix": "fixture"}
     calls = []
 
     def solve_energy(prepared, rhs, initial, *options):
@@ -72,6 +73,7 @@ def test_solve_reuses_native_owner_and_close_releases_after_error(monkeypatch):
         np.testing.assert_array_equal(result["x"], field)
         np.testing.assert_array_equal(result["mean_magnetization"], 2*np.asarray(field))
         assert result["backend"] == "gpu"
+        assert result["arithmetic"] == owner.arithmetic, result["arithmetic"]
     assert calls[0][0] is calls[1][0]
     with pytest.raises(ValueError, match="three finite"):
         owner.Solve([float("nan"), 0, 0])
