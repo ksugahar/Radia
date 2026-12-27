@@ -746,26 +746,19 @@ def CanonicalBodyHamiltonianJet(
             None if reference_curvature_per_m is None else curvature
         ),
     )
-    python_values = (H2, H3, H4, H5, A, F2, F3, F4)
+    names = ("H2", "H3", "H4", "H5", "A", "F2", "F3", "F4")
     native_values = tuple(
-        np.asarray(native[name], dtype=float)
-        for name in (
-            "H2_per_m",
-            "H3_per_m",
-            "H4_per_m",
-            "H5_per_m",
-            "A_per_m",
-            "F2_per_m",
-            "F3_per_m",
-            "F4_per_m",
-        )
+        np.asarray(native[f"{name}_per_m"], dtype=float) for name in names
     )
-    if any(
-        not np.allclose(python, compiled, rtol=2.0e-14, atol=2.0e-14)
-        for python, compiled in zip(python_values, native_values, strict=True)
-    ):
+    disagreement = _tensor_disagreement(
+        names, (H2, H3, H4, H5, A, F2, F3, F4), native_values,
+        ((2.0e-14, 2.0e-14),) * len(names)
+    )
+    if disagreement is not None:
         raise RuntimeError(
-            "analytic Hamiltonian construction disagrees with the native C++ jet"
+            f"analytic Hamiltonian construction disagrees with the native C++ jet: {disagreement}; "
+            f"multipoles={values.tolist()}, rigidity={rigidity!r}, curvature_sign={curvature_sign!r}, "
+            f"beta={beta!r}, curvature={curvature!r}"
         )
     H2, H3, H4, H5, A, F2, F3, F4 = native_values
     return CanonicalHamiltonianJet(
@@ -2080,7 +2073,11 @@ _LOWER_ORDER_TOLERANCES = ((2.0e-12, 2.0e-13), (3.0e-11, 3.0e-12), (8.0e-10, 8.0
 
 
 def _lower_order_disagreement(actual, reference):
-    comparisons = tuple(zip("RTU", actual, reference, _LOWER_ORDER_TOLERANCES))
+    return _tensor_disagreement("RTU", actual, reference, _LOWER_ORDER_TOLERANCES)
+
+
+def _tensor_disagreement(names, actual, reference, tolerances):
+    comparisons = tuple(zip(names, actual, reference, tolerances, strict=True))
     if all(np.allclose(a, b, rtol=rtol, atol=atol)
            for _, a, b, (rtol, atol) in comparisons):
         return None

@@ -155,3 +155,25 @@ def test_curved_body_order_disagreement_diagnostics(monkeypatch, order):
     assert fields["T"]["nonfinite_reference"] == "1"
     assert fields["T"]["nonfinite_actual"] == "0"
     assert float(fields["U"]["max_ratio"]) < 1
+
+
+def test_hamiltonian_jet_disagreement_reports_values_and_inputs(monkeypatch):
+    """Guards: a jet consistency failure names the tensor, the difference and the inputs."""
+    import radia.accelerator_lie_topopt as lie
+    import radia.beam as beam
+
+    original = beam.CanonicalBodyHamiltonianJet
+
+    def perturb(*args, **kwargs):
+        native = dict(original(*args, **kwargs))
+        native["H3_per_m"] = np.array(native["H3_per_m"], copy=True)
+        native["H3_per_m"][0, 0, 0] += 1e-3
+        return native
+
+    monkeypatch.setattr(beam, "CanonicalBodyHamiltonianJet", perturb)
+    with pytest.raises(RuntimeError, match="native C\\+\\+ jet") as caught:
+        lie.CanonicalBodyHamiltonianJet(np.array([0.5, 1.0, 0.0, 2.0, 0.0, 3.0, 0.0]), 1.2)
+    message = str(caught.value)
+    assert "H3: max_abs=0.001" in message, message
+    assert "H2: max_abs=0," in message and "multipoles=[0.5, 1.0" in message, message
+    assert "rigidity=1.2" in message, message
