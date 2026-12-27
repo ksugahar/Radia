@@ -895,6 +895,12 @@
       ]
     },
     {
+      "pattern": "tools/ci_linux_wheel_repeat.sh",
+      "owners": [
+        "radia"
+      ]
+    },
+    {
       "pattern": ".github/workflows/build-test.yml",
       "owners": [
         "radia"
