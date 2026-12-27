@@ -362,10 +362,10 @@ def _validate_motor(stage, prim, space, frames):
         sectors = round(ratio) if isfinite(ratio) else 0
         if sectors < 1 or abs(ratio - sectors) > 1e-9 * sectors:
             _fail(prim, "motor:sectorAngle", "must tile a full revolution")
-    elif _targets(prim, "motor:movingRegions") or any(
-        _value(boundary, "boundary:kind") in ("periodic", "antiperiodic") for boundary in stage.Traverse()
-    ):
+    elif any(_value(boundary, "boundary:kind") in ("periodic", "antiperiodic") for boundary in stage.Traverse()):
         sectors = None  # The number of copies is unknown.
+    if _targets(prim, "motor:movingRegions"):
+        sectors = None
     if _value(prim, "motor:sectorPeriodicity") is not None:
         _token(prim, "motor:sectorPeriodicity", ("periodic", "antiperiodic"))
     for path in _targets(prim, "motor:windings"):

@@ -774,6 +774,7 @@ def test_winding_backward_euler_voltage_rejects_invalid_step(dt, counts, error):
 @pytest.mark.parametrize("copies,series,accepted", [
     ("whole", 1, True), ("whole", 4, False), ("sector", 4, True), ("sector", 2, False),
     ("sector_with_boundary", 2, False), ("periodic", 4, True), ("antiperiodic", 4, True),
+    ("translation", 2, True), ("sector_translation", 2, True),
 ])
 def test_winding_counts_follow_the_stated_copies(machine, copies, series, accepted):
     """Guards the product rule and its exception for an unknown number of copies."""
@@ -783,7 +784,11 @@ def test_winding_counts_follow_the_stated_copies(machine, copies, series, accept
     motor.GetRelationship("motor:windings").SetTargets(["/Model/Coil"])
     if copies.startswith("sector"):
         motor.GetAttribute("motor:sectorAngle").Set(pi / 2)
-    if copies not in ("whole", "sector"):
+    if copies.endswith("translation"):
+        make("Mover", "Region")
+        motor.GetRelationship("motor:movingRegions").SetTargets(["/Model/Mover"])
+        motor.GetAttribute("motor:translationVelocity").Set((1., 0., 0.))
+    elif copies not in ("whole", "sector"):
         kind = "periodic" if copies == "sector_with_boundary" else copies
         make("Side", "BoundaryCondition", boundary_kind=kind)
     if accepted:
