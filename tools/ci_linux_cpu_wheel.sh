@@ -20,9 +20,7 @@ if [[ ${1:-} != --container ]]; then
     work=${RUNNER_TEMP:?}/radia-linux
     mkdir -p "$work/evidence"
     exec > >(tee "$work/evidence/build-step.log") 2>&1
-    if [[ -n ${DIAGNOSE_TEST:-} ]]; then
-        lscpu > "$work/evidence/runner-lscpu.txt"
-    fi
+    lscpu | tee "$work/evidence/runner-lscpu.txt"
     image=quay.io/pypa/manylinux_2_28_x86_64@sha256:7b5703aadd717d6713068e4b088f2112377b303ca887904d560361a1d1e753ad
     docker pull "$image"
     digest=$(docker image inspect "$image" --format '{{index .RepoDigests 0}}')
