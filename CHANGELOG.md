@@ -2,10 +2,6 @@
 
 ## Unreleased (6.0.0)
 
-- Build order-one through order-six Lie maps from solved magnets and planar reference orbits with `radia.beam.LieMapFromField`. The result retains the transverse field Taylor coefficients and derivative diagnostics.
-- `DesignOrbit`, `PeriodicDesignOrbit` and the FFAG closed-orbit functions record the charge sign in `PlanarDesignOrbit.charge_sign`. The transfer-map, Lie-map and tracking functions now raise `ValueError` when this sign and their `curvature_sign` or particle charge disagree. An orbit recovered with the FFAG default sign needs `curvature_sign=-1` there; the default of `+1` was accepted before and bent the particle the wrong way. Orbits built without `charge_sign` work as before.
-- The periodic closed-orbit search tracks its trial orbits together and stops when the orbit cannot reach the exit plane or the residual stops decreasing.
-
 ### Results to check from versions up to 5.8.1
 
 These results can be wrong, and those versions gave no error or warning. Recalculate them.
@@ -35,6 +31,8 @@ These results can be wrong, and those versions gave no error or warning. Recalcu
 
 - Require the Netgen/NGSolve r24 pair (6.2.2608.post2005) and use nanobind for the native Python bindings. Pickles from older Radia releases cannot be read. Native bindings reject None and incompatible objects where an NGSolve or Netgen object is required.
 - Complex input to `radia.Field` raises an error instead of discarding the imaginary part with a warning.
+- `DesignOrbit`, `PeriodicDesignOrbit` and the FFAG closed-orbit functions record the charge sign in `PlanarDesignOrbit.charge_sign`. The transfer-map, Lie-map and tracking functions now raise `ValueError` when this sign and their `curvature_sign` or particle charge disagree. An orbit recovered with the FFAG default sign needs `curvature_sign=-1` there; the default of `+1` was accepted before and bent the particle the wrong way. Orbits built without `charge_sign` work as before.
+- The licence expression now lists LGPL-2.1-only for the Cubit-to-Netgen conversion, which earlier wheels already contained, and LGPL-2.1-or-later for sorting code in the new HDDM extension.
 
 ### Changes
 
@@ -43,6 +41,8 @@ These results can be wrong, and those versions gave no error or warning. Recalcu
 - Fix the arc potentials and the beam maps named above.
 - Sampled-field maps use canonical `py`, which includes the normalized axial-gauge vector potential. The fit samples 25 points per plane instead of 9. Reports include `field_taylor_t_per_m_power` and `reference_vertical_force_residual_per_m`. The latter gives the omitted constant vertical force per segment, positive toward increasing mechanical `py`. `FourthOrderLieMapFromTrackedOrbit` clips terms of the new fit below its noise.
 - Add `radia.beam.LieMap`: the transfer map of a static field about a curved design orbit from the transverse Taylor coefficients of B, at a selectable order from 1 to 6. It uses the exact Hamiltonian without the paraxial approximation and no derivative along the orbit. Maps evaluate as polynomials (`Evaluate`), track symplectically (`Track`) and combine with `@`.
+- Build order-one through order-six Lie maps from solved magnets and planar reference orbits with `radia.beam.LieMapFromField`. The result retains the transverse field Taylor coefficients and derivative diagnostics.
+- The periodic closed-orbit search tracks its trial orbits together and stops when the orbit cannot reach the exit plane or the residual stops decreasing.
 - `radia.IntegrateField` and `radia.Force` now integrate `radia.Field` adaptively, also through magnets and with solved soft iron. They raise if the integral does not converge, and a line integral raises if the path touches a line current.
 - Add `radia.FieldDerivatives`: the field and its derivatives through a chosen order at points in the air, for example along a reference orbit. For solved iron the kernel of the charges is differentiated, through order 7. The other sources are sampled on a small sphere around each point, and `uncertainty` estimates the error this leaves in each derivative: enlarge the sphere if it is not small.
 - Expand far charges of every element family, and groups of them, in `radia.Field` of solved iron and in its gradient. The cost of many points on large meshes grows much more slowly with the number of elements. The values change by less than 1e-7.

@@ -55,7 +55,8 @@ def test_fast_and_native_ci_use_hosted_windows():
     assert "name: Radia Native Release" in native
     assert yaml.safe_load(native)["jobs"]["build-test"]["runs-on"] == "windows-2022"
     assert "mkl-devel" in native
-    assert "pybind11==3.0.2" in native
+    assert "nanobind==3.1.0" in native
+    assert "pybind11==" not in native
     assert "ninja" in native
     assert "twine==6.2.0" in native
     assert "pytest-rerunfailures" not in native

@@ -108,9 +108,10 @@ def test_native_release_uses_the_recorded_handoff_on_both_sides():
 
 
 @pytest.mark.parametrize("mutation", [None, "lost-module", "duplicate-module", "wheel", "missing-part"])
-def test_windows_release_part_evidence(tmp_path, mutation):
+def test_windows_release_part_evidence(tmp_path, mutation, monkeypatch):
     import xml.etree.ElementTree as ET
 
+    monkeypatch.syspath_prepend(str(ROOT / "tools"))
     from verify_hosted_cpu_promotion import PARTS, REPORTS, combine_release_results, write_json
 
     identity = {"source_sha": "a" * 40, "wheel_sha256": "b" * 64,
