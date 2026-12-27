@@ -4,6 +4,7 @@ from .registration import require_schema_registration
 
 
 _INTRODUCED_IN = {
+    "boundary:absorbingRadiusRule": (1, 2, 0),
     "bh:startSlopeRule": (1, 2, 0),
     "motor:motionIntegration": (1, 2, 0),
     "circuit:sourceTimeEvaluation": (1, 2, 0),

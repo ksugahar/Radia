@@ -38,11 +38,12 @@ _ABSORBING_SPACES = {
 _ABSORBING_LAW = "boundary:absorbingLaw"
 _ABSORBING_ORDER = "boundary:absorbingOrder"
 _ABSORBING_ORIGIN = "boundary:absorbingOrigin"
+_ABSORBING_RADIUS_RULE = "boundary:absorbingRadiusRule"
 
 
 def absorbing_coefficients(law, order, wavenumber, *, radius=None, normal_projection=None,
                            convention="exp(+jwt)"):
-    """Return the coefficients of pressure and its surface Laplacian."""
+    """Return the strong-form coefficients of pressure and its surface Laplacian."""
     if law not in _ABSORBING_SPACES or order not in (1, 2):
         raise ValueError("unknown absorbing law or order")
     if convention not in _TIME_CONVENTIONS:
@@ -62,8 +63,34 @@ def absorbing_coefficients(law, order, wavenumber, *, radius=None, normal_projec
     return -radial * normal_projection, 0
 
 
+def absorbing_local_point_coefficients(wavenumber, corner_points, point, origin, *,
+                                       convention="exp(+jwt)"):
+    """Return the pressure and tangential-gradient weak-form coefficients."""
+    if convention not in _TIME_CONVENTIONS:
+        raise ValueError("unknown phasor time convention")
+    if not isfinite(wavenumber) or wavenumber < 0:
+        raise ValueError("requires a finite nonnegative wavenumber")
+    corners = tuple(corner_points)
+    if len(corners) < 3:
+        raise ValueError("requires at least three corners")
+    if not all(_vector(vector) for vector in (*corners, point, origin)):
+        raise ValueError("requires finite three-dimensional coordinates")
+    distances = [hypot(*(x - x0 for x, x0 in zip(corner, origin))) for corner in corners]
+    radius = max(distances)
+    if not isfinite(radius) or radius == 0:
+        raise ValueError("requires a finite positive sphere radius")
+    if radius - min(distances) > 1e-6 * radius:
+        raise ValueError("corners must lie on one sphere about the origin")
+    local_radius = hypot(*(x - x0 for x, x0 in zip(point, origin)))
+    if not isfinite(local_radius) or local_radius == 0:
+        raise ValueError("requires a finite positive distance from the origin")
+    jk = (1j if convention == _TIME_CONVENTIONS[0] else -1j) * wavenumber
+    return jk + 1 / local_radius, local_radius / (2 * (1 + jk * radius))
+
+
 def _absorbing_boundary(stage, boundary, studies):
-    words = {_ABSORBING_LAW, _ABSORBING_ORDER, _ABSORBING_ORIGIN}.intersection(
+    words = {_ABSORBING_LAW, _ABSORBING_ORDER, _ABSORBING_ORIGIN,
+             _ABSORBING_RADIUS_RULE}.intersection(
         prop.GetName() for prop in boundary.GetAuthoredProperties()
     )
     if not words:
@@ -77,12 +104,19 @@ def _absorbing_boundary(stage, boundary, studies):
         _fail(boundary, _ABSORBING_ORDER, "requires 1 or 2")
     if order == 2 and law != "outgoing_spherical":
         _fail(boundary, _ABSORBING_ORDER, "order two requires outgoing_spherical")
+    radius_rule = None
+    if _ABSORBING_RADIUS_RULE in words:
+        radius_rule = _token(boundary, _ABSORBING_RADIUS_RULE, ("sphere", "local_point"))
+        if law != "outgoing_spherical" or order != 2:
+            _fail(boundary, _ABSORBING_RADIUS_RULE, "requires outgoing_spherical and order two")
     origin = _value(boundary, _ABSORBING_ORIGIN)
     if _ABSORBING_ORIGIN in words and (law == "plane" or not _vector(origin)):
         _fail(boundary, _ABSORBING_ORIGIN, "requires a finite origin and an outgoing law")
     for field in fields:
         space = _model_space(field)
         kind = _value(space, "space:kind")
+        if radius_rule == "local_point" and kind == "axisymmetric":
+            _fail(boundary, _ABSORBING_RADIUS_RULE, "requires three-dimensional space")
         if kind is not None and kind not in _ABSORBING_SPACES[law]:
             _fail(boundary, _ABSORBING_LAW, "incompatible with the model space")
         if order == 2 and any(

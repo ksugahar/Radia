@@ -259,6 +259,7 @@ BoundaryConditionAPI.boundary:portType
 BoundaryConditionAPI.boundary:kind
 BoundaryConditionAPI.boundary:absorbingLaw
 BoundaryConditionAPI.boundary:absorbingOrder
+BoundaryConditionAPI.boundary:absorbingRadiusRule
 BoundaryConditionAPI.boundary:absorbingOrigin
 BoundaryConditionAPI.boundary:asymptoticOrder
 BoundaryConditionAPI.boundary:asymptoticOrigin

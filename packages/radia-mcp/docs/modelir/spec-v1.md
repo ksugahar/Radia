@@ -2339,15 +2339,40 @@ for order 1 is the following coefficient times p_s.
 - `outgoing_spherical` uses -(jk + 1/r)(n dot r_hat).
 - `outgoing_cylindrical` uses -(jk + 1/(2r))(n dot r_hat), a large-r approximation.
 
-Order 2 applies only in frequency studies on a sphere of radius R centred
-at O. The normal derivative is -(jk + 1/R) p_s plus the surface Laplacian
-of p_s divided by 2 (jk + 1/R). The weak form uses the product of tangential
-gradients. Conjugate the coefficients for exp(-jwt). In transient order 1,
-replace jk by (1/c) d/dt. A reader refuses outgoing laws at r = 0 or
-n dot r_hat <= 0, and refuses order 2 on any surface other than the specified
-sphere. The helper requires |n dot r_hat - 1| <= 1e-3, using the same
-numerical tolerance as the relative geometry check for the second-order
-asymptotic boundary.
+Order 2 applies only to `outgoing_spherical` in frequency studies. From
+ModelIR 1.2.0, the same prim may state `boundary:absorbingRadiusRule` as
+`sphere` or `local_point` when it explicitly states that law and order.
+The default is `sphere`. It requires a true sphere of radius R centred at O.
+The normal derivative is -(jk + 1/R) p_s plus the surface Laplacian of p_s
+divided by 2 (jk + 1/R). The weak form uses the product of tangential
+gradients. The helper requires |n dot r_hat - 1| <= 1e-3, using the same
+numerical tolerance as the relative geometry check for this rule.
+
+The `local_point` rule is defined by the following contribution to the
+left side of the weak equation for a test function q, with exp(+jwt):
+
+    ∫ (jk + 1/r) p_s q dS + ∫ [r / (2 (1 + jkR))] grad_s p_s · grad_s q dS
+
+The factor 1/density multiplies both terms when the acoustic equation uses
+that factor. Here R is the common radius of the sphere through the corner
+nodes of the entire boundary about O, and r is evaluated at each
+integration point. The reader refuses the rule if the largest and smallest
+corner radii differ by more than 1e-6 times the largest radius. Midside nodes
+and integration points may lie inside the sphere. The surface gradients
+grad_s and measure dS are those of the actual face, flat or curved. The
+rule uses no radial normal factor or projection to the sphere. The normal
+check for `sphere` does not apply. At r = R the two weak forms agree.
+The reader refuses `local_point` in two-dimensional models, including
+axisymmetric space. The `local_point` rule is a convention to reproduce a
+calculation on a faceted sphere, and `sphere` is the spherical condition
+itself.
+
+Integration points for `local_point` follow
+`field:boundaryMatrixQuadrature`. The reader chooses its own rule when
+the word is absent. The result depends on the quadrature choice.
+Conjugate the coefficients for exp(-jwt). In transient order 1, replace
+jk by (1/c) d/dt. A reader refuses outgoing laws at r = 0 and requires
+n dot r_hat > 0 for outgoing laws using the radial normal.
 
 ### Strain measure about a deformed state
 
@@ -3832,6 +3857,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `asymptotic_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `floating_temperature`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_acoustic_pressure`, `electrode_kinetics`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_shell_rotation`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `fan_outlet`, `internal_fan`, `prescribed_normal_outlet_speed`, `prescribed_volume_flow_rate`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling`, `prescribed_scalar`, `inflow_scalar`, `prescribed_velocity_potential`, `moving_wall`, `rotating_wall`, `point_charge`, `point_load`, `joint_load` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. floating_conductor gives the entire support one unknown electric potential with zero total charge. |
 | `boundary:absorbingLaw` | token | — | Optional | — | `plane`, `outgoing_spherical`, `outgoing_cylindrical` | Absorbing law |
 | `boundary:absorbingOrder` | int | — | Optional | — | — | Absorbing order |
+| `boundary:absorbingRadiusRule` | token | — | Optional | — | `sphere`, `local_point` | Radius rule for the second-order outgoing spherical boundary. |
 | `boundary:absorbingOrigin` | double3 | m | Optional | — | — | Absorbing origin |
 | `boundary:asymptoticOrder` | int | — | Required only for asymptotic_open | — | — | Asymptotic open boundary order. Use 1 for electrostatics or 2 for magnetostatics. |
 | `boundary:asymptoticOrigin` | double3 | m | Required only for asymptotic_open | — | — | Expansion origin in the model coordinates of the support faces. |

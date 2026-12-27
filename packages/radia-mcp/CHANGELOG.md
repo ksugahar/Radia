@@ -7,6 +7,9 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Define the local-point radius rule for second-order outgoing spherical
+  acoustic boundaries in ModelIR 1.2.0.
+
 - State that the body load of a frame acceleration uses the undeformed density
   and volume with geometric nonlinearity.
 - Define projected winding-angle current density for closed solid coils.

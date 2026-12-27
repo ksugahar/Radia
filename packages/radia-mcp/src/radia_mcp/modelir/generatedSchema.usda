@@ -722,6 +722,10 @@ class "BoundaryConditionAPI"
         allowedTokens = ["plane", "outgoing_spherical", "outgoing_cylindrical"]
     )
     int boundary:absorbingOrder
+    token boundary:absorbingRadiusRule (
+        allowedTokens = ["sphere", "local_point"]
+        doc = "Radius rule for the second-order outgoing spherical boundary."
+    )
     double3 boundary:absorbingOrigin (
         customData = { string unit = "m" }
     )
