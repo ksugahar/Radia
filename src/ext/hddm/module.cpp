@@ -102,7 +102,9 @@ NB_MODULE(hddm, module)
             "JSON-compatible status, residual, phase times, memory in bytes, mesh and partition "
             "sizes, threads, source divergence and versions.")
         .def_prop_ro("Iterations", &HDDM::Iterations)
-        .def_prop_ro("SourceDivergence", &HDDM::SourceDivergence)
-        .def_prop_ro("TrueResidual", &HDDM::TrueResidual);
+        .def_prop_ro("SourceDivergence", &HDDM::SourceDivergence,
+            "None when not measured: no Solve yet, a refused RHS or no vertex to check.")
+        .def_prop_ro("TrueResidual", &HDDM::TrueResidual,
+            "None when the last Solve gave no solution.");
     module.attr("__version__") = HDDM::Version;
 }

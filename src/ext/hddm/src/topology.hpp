@@ -18,9 +18,6 @@ Topology classify(const ElementProblem& problem,
                   const Executor& executor, const std::vector<int>& owners,
                   const Communicator& comm);
 
-std::vector<int> subdomain_owners(const Topology& topology,
-                                  const std::vector<std::vector<int>>& elements, int ranks);
-
 void repair_primal(const ElementProblem& problem,
                    const std::vector<std::vector<int>>& elements,
                    const Executor& executor, Topology& topology,

@@ -19,18 +19,30 @@ with TaskManager():
 
 Construction caches element matrices. The first nonzero solve prepares
 factors and subsequent solves reuse them. If material coefficients change,
-assemble the form and construct a fresh solver. Run one solve at a time per
+assemble the form and construct a fresh solver. After a change of the space
+or its FreeDofs, construct a fresh solver too; Solve refuses otherwise. Run one solve at a time per
 solver. HDDM uses the threads in the caller's TaskManager.
 
 The module checks the relative true residual on free unknowns. It checks
 source divergence at eligible nonconducting vertices using the maximum
 ratio of the magnitude of signed edge-source sums to the corresponding
-sum of magnitudes. A ratio above 0.001 raises an error with the measured
+sum of magnitudes. An element counts as conducting when the imaginary part of
+its matrix acts on gradients, so a complex reluctivity alone does not make it
+a conductor. `source_checked_vertices` in the report gives the number of
+vertices checked. A ratio above 0.001 raises an error with the measured
 ratio. The source is used as supplied. When a coil current is refused, for
-example in a round coil with flat elements or a coil that the mesh does not
-follow, use `radia.meshed_current.CorrectCoilCurrent(space, current)["rhs"]`
-as the source. It removes the inconsistent part and reports its size. Correct
-each part of a source that consists of several loads. For
+example in a round coil with flat elements, correct it:
+
+```python
+from radia.meshed_current import CorrectCoilCurrent
+result = CorrectCoilCurrent(space, J, materials="coil")
+print(result["stats"])          # removed_part: share of J taken away
+solver.Solve(result["rhs"].vec)
+```
+
+A mesh that follows the coil is better. Without it, compare the ampere turns of
+`result["current"]` with the wanted value: a thin coil can lie between the
+integration points. Correct each coil load before adding loads. For
 higher-order spaces, set `gradientdomains` to disable high-order gradients in
 nonconducting domains: a list with one 0 or 1 per material, for example
 `[int(m == "steel") for m in mesh.GetMaterials()]`.

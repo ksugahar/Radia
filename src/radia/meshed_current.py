@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import math
 import re
+import warnings
 import time
 
 import numpy as np
@@ -330,23 +331,37 @@ def CorrectCoilCurrent(space, current, *, materials=("coil",), max_change=0.1,
     divergence, and a curl-curl system with such a right-hand side is
     inconsistent in the air. This solves (grad phi, grad q) = (J, grad q) on
     the elements that carry current, for all scalar functions q whose gradients
-    ``space`` can represent, and uses J - grad phi. No current leaves through
-    the free surface of the coil. On boundaries where ``space`` constrains
-    tangential A (``dirichlet``), phi is zero and the current passes through,
-    as in a coil cut by symmetry planes.
+    ``space`` can represent, and uses J - grad phi. In this weak sense no
+    current leaves through the free surface of the coil. On boundaries where
+    ``space`` constrains tangential A (``dirichlet``), phi is zero and the
+    current passes through, as in a coil cut by symmetry planes. It must return
+    through constrained boundaries connected to the first one: a warning is
+    given when a net current remains, because only a conductor between the
+    boundaries can then carry it back. Current through periodic boundaries is
+    not supported.
 
     ``space`` is the HCurl space of the analysis and ``current`` the vector
     coefficient function J in A/m^2, real or complex. Only ``materials`` are
     used, and there only the elements where J is not zero, so J may also
     describe a coil inside a coarser material region.
 
+    J is known only at the integration points. The correction does not replace
+    a mesh that resolves the coil: compare the ampere turns of ``current`` with
+    the wanted value when the coil is not in the mesh. A finer rule is used as
+    a check, element by element, and a difference of |J|^2 above half of
+    ``max_change`` raises; above 0.001 a warning is given. A thin layer that lies between the points of both rules, next to a
+    current that is resolved, stays unseen.
+
     The part removed, |grad phi| / |J| in the L2 norm of each separate coil,
     must not exceed ``max_change``. A larger part means that J does not flow
     along the coil, that the coil ends at a boundary without a condition on A,
-    or that the mesh of the coil is very coarse.
+    or that the mesh of the coil is very coarse. Coil elements joined by faces
+    count as one coil within a material: give windings that touch each other
+    different materials.
 
     Returns ``rhs``, the assembled LinearForm of J - grad phi on ``space``;
-    ``current``, the corrected coefficient function; and ``stats``. Use
+    ``current``, the corrected coefficient function, zero outside the coil;
+    and ``stats``. Use
     ``rhs``: another integration rule for ``current`` brings back a small
     divergence. A load added to ``rhs`` must be consistent by itself. Assembly
     is parallel under a caller-owned TaskManager.
@@ -370,15 +385,23 @@ def CorrectCoilCurrent(space, current, *, materials=("coil",), max_change=0.1,
     # One rule for every integral: the two sides then cancel to rounding.
     rules = {kind: ng.IntegrationRule(kind, order)
              for kind in (ng.ET.TET, ng.ET.PRISM, ng.ET.PYRAMID, ng.ET.HEX)}
+    finer = {kind: ng.IntegrationRule(kind, order + 10) for kind in rules}
     region = mesh.Materials("|".join(re.escape(name) for name in names))
 
     parts = [(1, current.real), (1j, current.imag)] if current.is_complex else [(1, current)]
-    carried = ng.LinearForm(ng.L2(mesh, order=0))
-    for _, part in parts:
-        carried += part*part*carried.space.TestFunction()*ng.dx(definedon=region, intrules=rules)
-    carried.Assemble()
-    strength = carried.vec.FV().NumPy()
-    if not np.all(np.isfinite(strength)):
+    constants = ng.L2(mesh, order=0)
+
+    def squares(fields, measure):
+        """Integral of the squared fields over each element."""
+        form = ng.LinearForm(constants)
+        for field in fields:
+            form += field*field*constants.TestFunction()*measure
+        form.Assemble()
+        return form.vec.FV().NumPy().copy()
+
+    strength = squares([part for _, part in parts], ng.dx(definedon=region, intrules=rules))
+    check = squares([part for _, part in parts], ng.dx(definedon=region, intrules=finer))
+    if not (np.all(np.isfinite(strength)) and np.all(np.isfinite(check))):
         raise ValueError("the current density must be finite")
     chosen = np.flatnonzero(strength)
     if not len(chosen):
@@ -398,12 +421,18 @@ def CorrectCoilCurrent(space, current, *, materials=("coil",), max_change=0.1,
     active = ng.BitArray(scalar.ndof)
     active.Clear()
     free = space.FreeDofs()
-    nodes, faces, driven = [], [], []
+    nodes, faces, driven, kinds = [], [], [], []
     for number in chosen:
         element = mesh[ng.ElementId(ng.VOL, int(number))]
         dofs = [d for d in space.GetDofNrs(element) if present(d)]
         if not dofs:
             raise ValueError(f"the space is not defined on the coil material {element.mat!r}")
+        # NGSolve counts order 0 as 1 on tetrahedra, and every order one higher on the other shapes.
+        usual = max(space.globalorder, 1) if element.type == ng.ET.TET else space.globalorder + 1
+        if (space.GetFE(ng.ElementId(ng.VOL, int(number))).order > usual
+                or space.globalorder == 0 and len(dofs) > len(element.edges)):
+            raise ValueError("a space with locally raised order is not supported")
+        kinds.append(element.index)
         driven.append(any(free[d] for d in dofs))
         nodes.append([v.nr for v in element.vertices])
         faces.append([f.nr for f in element.faces])
@@ -419,6 +448,8 @@ def CorrectCoilCurrent(space, current, *, materials=("coil",), max_change=0.1,
         if constrained[element.index]:
             dofs = [d for d in space.GetDofNrs(element) if present(d)]
             constrained[element.index] = bool(dofs) and not any(free[d] for d in dofs)
+    walls = [[v.nr for v in element.vertices] for element in mesh.Elements(ng.BND)
+             if constrained[element.index]]
     in_coil = np.zeros(mesh.nv, dtype=bool)
     in_coil[used] = True
     held = np.zeros(mesh.nv, dtype=bool)
@@ -442,6 +473,7 @@ def CorrectCoilCurrent(space, current, *, materials=("coil",), max_change=0.1,
     inverse = laplace.mat.Inverse(active, inverse="sparsecholesky")
     projector = ng.Projector(active, True)
     gradient, residual = None, 0.0
+    leaving = np.zeros(mesh.nv, dtype=complex)
     for unit, part in parts:
         load = ng.LinearForm(scalar)
         load += part*ng.grad(q)*dx
@@ -449,7 +481,9 @@ def CorrectCoilCurrent(space, current, *, materials=("coil",), max_change=0.1,
         phi = ng.GridFunction(scalar)
         phi.vec.data = inverse*load.vec
         rest = load.vec.CreateVector()
-        rest.data = projector*(load.vec - laplace.mat*phi.vec)
+        rest.data = load.vec - laplace.mat*phi.vec
+        leaving += unit*rest.FV().NumPy()[:mesh.nv]  # current through the constrained vertices
+        rest.data = projector*rest
         load.vec.data = projector*load.vec
         scale = ng.Norm(load.vec)
         if scale > 0:
@@ -459,16 +493,23 @@ def CorrectCoilCurrent(space, current, *, materials=("coil",), max_change=0.1,
     if not np.isfinite(residual) or residual > RELATIVE_LIMIT:
         raise RuntimeError(f"coil current correction residual {residual:.3e} exceeds {RELATIVE_LIMIT:g}")
 
-    # Judged for each coil (elements joined by faces): a large coil must not hide a wrong small one.
-    _, owner = np.unique(_connected_pieces(faces, mesh.nface)[faces[:, 0]], return_inverse=True)
+    # Judged for each coil (elements joined by faces, one material): a large coil must not hide a
+    # wrong small one.
+    joined = _connected_pieces(faces, mesh.nface)[faces[:, 0]]
+    _, owner = np.unique(joined*len(mesh.GetMaterials()) + np.array(kinds), return_inverse=True)
     if not np.bincount(owner, driven).all():
         raise ValueError("the space has no free unknown in a coil, so its current would have no effect")
-    lost = ng.LinearForm(carried.space)
-    for part in (gradient.real, gradient.imag) if current.is_complex else (gradient,):
-        lost += part*part*carried.space.TestFunction()*dx
-    lost.Assemble()
-    removed = np.sqrt(np.bincount(owner, lost.vec.FV().NumPy()[chosen])
-                      / np.bincount(owner, strength[chosen]))
+    known = np.bincount(owner, strength[chosen])
+    # Element by element: differences of single elements would cancel in a sum.
+    difference = np.abs(check - strength)
+    unresolved = float(max(np.max(np.bincount(owner, difference[chosen])/known),
+                           difference.sum()/strength.sum()))
+    if unresolved > max_change/2:  # half: the finer rule has an error of its own
+        raise ValueError(
+            f"the integration points do not resolve the coil: |J|^2 changes by {unresolved:.3g} with a finer "
+            f"rule, more than max_change/2={max_change/2:g}. Refine the mesh or make it follow the coil")
+    lost = squares((gradient.real, gradient.imag) if current.is_complex else (gradient,), dx)
+    removed = np.sqrt(np.bincount(owner, lost[chosen])/known)
     worst = int(np.argmax(removed))
     change = float(removed[worst])
     if not change <= max_change:
@@ -479,13 +520,31 @@ def CorrectCoilCurrent(space, current, *, materials=("coil",), max_change=0.1,
             f"in the coil centred near ({place[0]:.4g}, {place[1]:.4g}, {place[2]:.4g}). "
             "Check that the current flows along the coil and that a coil cut by a boundary ends where "
             "the space constrains tangential A")
-    corrected = current - gradient
+    if unresolved > 1e-3:
+        warnings.warn(
+            f"the current ends or changes inside elements (|J|^2 differs by {unresolved:.3g} with a finer rule). "
+            "Compare the ampere turns of the returned current with the wanted value", stacklevel=2)
+    net = []
+    if walls:
+        wall = _connected_pieces(_table(walls), mesh.nv)
+        at_wall = used[held[used]]
+        _, group = np.unique(wall[at_wall], return_inverse=True)
+        net = [abs(leaving[at_wall[group == k]].sum()) for k in range(group.max(initial=-1) + 1)]
+        if net and max(net) > 1e-6*np.abs(leaving[at_wall]).sum():
+            warnings.warn(
+                f"a net current of {max(net):.4g} A passes from one constrained boundary to another that is not "
+                "connected to it. Without a conductor that carries it back, the field problem has no solution: "
+                "constrain tangential A also on the outer boundary that joins them", stacklevel=2)
+    inside = ng.GridFunction(constants)
+    inside.vec.FV().NumPy()[chosen] = 1
+    corrected = inside*(current - gradient)
     rhs = ng.LinearForm(space)
     rhs += corrected*space.TestFunction()*dx
     rhs.Assemble()
     return {"rhs": rhs, "current": corrected,
             "stats": {"removed_part": change, "removed_parts": removed.tolist(),
-                      "coil_elements": int(len(chosen)), "coil_pieces": len(removed),
+                      "unresolved_part": unresolved, "net_boundary_currents": net,
+                      "coil_elements": int(len(chosen)), "coil_pieces": len(np.unique(joined)),
                       "through_boundaries": sorted(touched),
                       "potential_unknowns": active.NumSet(), "linear_relative_residual": residual,
                       "integration_order": order}}

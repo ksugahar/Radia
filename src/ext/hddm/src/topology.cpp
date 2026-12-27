@@ -1,7 +1,5 @@
 #include "graph.hpp"
 #include "collective_phase.hpp"
-#include <map>
-#include <numeric>
 #include "topology.hpp"
 
 #include <algorithm>
@@ -153,36 +151,6 @@ Topology classify(const ElementProblem& p,
     });
     });
     return topology;
-}
-
-std::vector<int> subdomain_owners(const Topology& topology,
-                                  const std::vector<std::vector<int>>& elements, int ranks)
-{
-    if (elements.size() <= static_cast<std::size_t>(ranks)) {
-        std::vector<int> owners(elements.size());
-        std::iota(owners.begin(), owners.end(), 0);
-        return owners;
-    }
-    std::vector<std::map<int, int>> links(elements.size());
-    for (std::size_t i = 0; i < topology.kind.size(); ++i) {
-        if (topology.kind[i] == EdgeKind::face) {
-            const auto first = topology.first_part[i];
-            const auto second = topology.second_part[i];
-            ++links[first][second];
-            ++links[second][first];
-        }
-    }
-    Graph graph{{0}, {}};
-    std::vector<int> weights, face_weights;
-    for (std::size_t part = 0; part < elements.size(); ++part) {
-        weights.push_back(static_cast<int>(elements[part].size()));
-        for (const auto& [neighbor, count] : links[part]) {
-            graph.neighbors.push_back(neighbor);
-            face_weights.push_back(count);
-        }
-        graph.offsets.push_back(static_cast<int>(graph.neighbors.size()));
-    }
-    return partition_graph(graph, ranks, weights, 30, face_weights);
 }
 
 } // namespace radia::hddm::detail

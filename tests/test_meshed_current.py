@@ -1,3 +1,5 @@
+import warnings
+
 import numpy as np
 import pytest
 
@@ -266,7 +268,8 @@ def test_current_passes_a_coil_cut_only_where_a_is_constrained():
     from radia.meshed_current import CorrectCoilCurrent
     mesh = round_coil(.4, quarter=True)
     along, turns = circular()
-    with ng.TaskManager():
+    # Without air the two cuts are not joined, and the function says so.
+    with ng.TaskManager(), pytest.warns(UserWarning, match="net current"):
         result = CorrectCoilCurrent(ng.HCurl(mesh, order=0, dirichlet="cut"), along)
         given = ng.Integrate(along*along*turns, mesh, order=8)
         kept = ng.Integrate(result["current"]*along*turns, mesh, order=8)
@@ -348,7 +351,8 @@ def test_pieces_that_share_only_an_edge_are_judged_separately():
     mesh = ng.Mesh(OCCGeometry(Glue([first, second])).GenerateMesh(maxh=.6))
     space = ng.HCurl(mesh, order=0, dirichlet="ends")
     along = ng.CF((0, 0, 1))
-    assert CorrectCoilCurrent(space, along)["stats"]["coil_pieces"] == 2
+    with pytest.warns(UserWarning, match="net current of 2 A"):
+        assert CorrectCoilCurrent(space, along)["stats"]["coil_pieces"] == 2
     with pytest.raises(ValueError, match="centred near .1[.]5, 1[.]"):
         CorrectCoilCurrent(space, ng.IfPos(ng.x + ng.y - 2, 1e-3*ng.CF((1, 0, 0)), along))
 
@@ -365,7 +369,8 @@ def test_separate_coils_and_a_coil_inside_a_coarser_region():
     current = along*ng.IfPos(radius - 1, 1, 0)*ng.IfPos(2 - radius, 1, 0)
     space = ng.HCurl(mesh, order=0)
     with ng.TaskManager():
-        result = CorrectCoilCurrent(space, current, materials="around", max_change=.3)
+        with pytest.warns(UserWarning, match="inside elements"):
+            result = CorrectCoilCurrent(space, current, materials="around", max_change=.3)
         filled = CorrectCoilCurrent(space, along, materials="around", max_change=.9)
     share = divergence_share(space, result["rhs"])
     print("divergence", share, "expected <=1e-12", result["stats"])
@@ -379,3 +384,97 @@ def test_separate_coils_and_a_coil_inside_a_coarser_region():
     # Each separate coil needs its own fixed vertex.
     assert filled["stats"]["coil_elements"] == mesh.ne
     assert filled["stats"]["potential_unknowns"] == mesh.nv - 2
+
+
+def test_returned_current_equals_the_load_and_is_zero_outside_the_coil():
+    from netgen.occ import Box, Cylinder, Glue, OCCGeometry, Pnt, Z
+    from radia.meshed_current import CorrectCoilCurrent
+    coil = Cylinder(Pnt(0,0,0), Z, r=2, h=1) - Cylinder(Pnt(0,0,0), Z, r=1, h=1)
+    air = Box(Pnt(-3,-3,0), Pnt(3,3,1)) - coil
+    coil.mat("coil")
+    air.mat("air")
+    mesh = ng.Mesh(OCCGeometry(Glue([coil, air])).GenerateMesh(maxh=.7))
+    along, _ = circular()
+    with ng.TaskManager():
+        result = CorrectCoilCurrent(ng.HCurl(mesh, order=0), along)
+        outside = ng.Integrate(ng.Norm(result["current"]), mesh, definedon=mesh.Materials("air"))
+        volume = ng.Integrate(result["current"]*along, mesh, order=8)
+        coil_only = ng.Integrate(result["current"]*along, mesh, definedon=mesh.Materials("coil"), order=8)
+    print("outside", outside, "expected 0;", volume, coil_only)
+    assert outside == 0
+    assert volume == pytest.approx(coil_only, rel=1e-13) and volume > 1
+
+
+def test_current_without_a_return_path_gives_a_warning():
+    from netgen.occ import Box, Glue, OCCGeometry, Pnt
+    from radia.meshed_current import CorrectCoilCurrent
+    bar = Box(Pnt(-.5,-.5,0), Pnt(.5,.5,1))
+    air = Box(Pnt(-2,-2,0), Pnt(2,2,1)) - bar
+    for part, name in ((bar, "coil"), (air, "air")):
+        part.mat(name)
+        for face in part.faces:
+            face.name = "ends" if abs(face.center.z - .5) > .4 else "outer"
+    mesh = ng.Mesh(OCCGeometry(Glue([bar, air])).GenerateMesh(maxh=.8))
+    current = ng.CF((0, 0, 3 - 4j))
+    space = ng.HCurl(mesh, order=0, complex=True, dirichlet="ends")
+    with pytest.warns(UserWarning, match="net current of 5 A"):
+        stats = CorrectCoilCurrent(space, current)["stats"]
+    assert stats["net_boundary_currents"] == pytest.approx([5, 5], rel=1e-10)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        closed = ng.HCurl(mesh, order=0, complex=True, dirichlet="ends|outer")
+        net = CorrectCoilCurrent(closed, current)["stats"]["net_boundary_currents"]
+    print("net current with a joined boundary", net, "expected <=1e-10")
+    assert len(net) == 1 and net[0] <= 1e-10
+
+
+def test_unresolved_current_and_locally_raised_order_are_refused():
+    from ngsolve.meshes import MakeStructured3DMesh
+    from radia.meshed_current import CorrectCoilCurrent
+    mesh = MakeStructured3DMesh(hexes=False, nx=2)
+    layer = ng.CF((0, 0, 1))*(1 + 30*ng.IfPos(.02 - ng.x, 1, 0))
+    space = ng.HCurl(mesh, order=0, dirichlet="bottom|top|left|right|front|back")
+    with pytest.raises(ValueError, match="do not resolve the coil"):
+        CorrectCoilCurrent(space, layer, materials="default")
+    # Layers narrower than an element: each one is refused or its current is right.
+    mesh = MakeStructured3DMesh(hexes=False, nx=4)
+    space = ng.HCurl(mesh, order=0, dirichlet="bottom|top|left|right|front|back")
+    rule = {ng.ET.TET: ng.IntegrationRule(ng.ET.TET, 4)}
+    refused, errors, silent = 0, [], []
+    for width in (.03, .06, .09, .25):
+        for start in (.02, .13, .27, .38, .5, .61):
+            inside = ng.IfPos(ng.x - start, 1, 0)*ng.IfPos(start + width - ng.x, 1, 0)
+            try:
+                with warnings.catch_warnings(record=True) as given:
+                    warnings.simplefilter("always")
+                    CorrectCoilCurrent(space, ng.CF((0, 0, 1))*inside, materials="default")
+                errors.append(abs(ng.Integrate(inside*ng.dx(intrules=rule), mesh)/width - 1))
+                if not any("inside elements" in str(w.message) for w in given):
+                    silent.append(errors[-1])
+            except ValueError as error:
+                assert "resolve the coil" in str(error) or "carries no current" in str(error), error
+                refused += 1
+    print("refused", refused, "current errors of the accepted layers", errors, "expected <=0.1")
+    assert refused and errors and max(errors) <= .1
+    assert not silent or max(silent) <= 1e-3
+    for order in (0, 1):
+        for node in (ng.CELL, ng.EDGE):
+            raised = ng.HCurl(mesh, order=order)
+            raised.SetOrder(ng.NodeId(node, 0), 3)
+            raised.UpdateDofTables()
+            with pytest.raises(ValueError, match="locally raised order"):
+                CorrectCoilCurrent(raised, ng.CF((0, 0, 1)), materials="default")
+
+
+def test_touching_windings_of_different_material_are_judged_separately():
+    from netgen.occ import Box, Glue, OCCGeometry, Pnt
+    from radia.meshed_current import CorrectCoilCurrent
+    parts = [Box(Pnt(k,0,0), Pnt(k+1,1,1)) for k in range(2)]
+    for part, name in zip(parts, ("first", "second")):
+        part.mat(name)
+        for face in part.faces:
+            face.name = "ends" if abs(face.center.z - .5) > .4 else "wall"
+    mesh = ng.Mesh(OCCGeometry(Glue(parts)).GenerateMesh(maxh=.4))
+    current = ng.IfPos(ng.x - 1, 1e-3*ng.CF((0, 1, 0)), ng.CF((0, 0, 1)))
+    with pytest.raises(ValueError, match="centred near .1[.]"):
+        CorrectCoilCurrent(ng.HCurl(mesh, order=0, dirichlet="ends"), current, materials=("first", "second"))

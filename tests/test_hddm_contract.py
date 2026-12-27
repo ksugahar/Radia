@@ -187,3 +187,102 @@ def test_corrected_coil_current_is_accepted():
           "expected <=1e-8;", corrected["stats"], flush=True)
     assert solver.SourceDivergence <= 1e-12
     assert solver.TrueResidual <= 1e-8
+
+
+def constant_drive(space, reluctivity=1, mass=1+2j):
+    u, v = space.TnT()
+    form = ng.BilinearForm(space)
+    form += (reluctivity*ng.curl(u)*ng.curl(v) + mass*u*v)*ng.dx
+    rhs = ng.LinearForm(space)
+    rhs += ng.CF((1, 2, 3))*v*ng.dx
+    form.Assemble()
+    rhs.Assemble()
+    return form, rhs
+
+
+@pytest.mark.parametrize("constrain", [True, False])
+@pytest.mark.parametrize("solved_before", [True, False])
+def test_changed_constraints_are_refused(constrain, solved_before):
+    mesh = ng.Mesh(unit_cube.GenerateMesh(maxh=.45))
+    space = ng.HCurl(mesh, order=0, complex=True)
+    form, rhs = constant_drive(space)
+    probe = int(np.argmax(np.abs(HDDM(form).Solve(rhs.vec).FV().NumPy())))
+    space.FreeDofs()[probe] = not constrain
+    solver = HDDM(form, EdgesPerSubdomain=50)
+    if solved_before:
+        solver.Solve(rhs.vec)
+    space.FreeDofs()[probe] = constrain
+    space.FreeDofs()[probe] = not constrain
+    solver.Solve(rhs.vec)  # changed back: the same constraints again
+    space.FreeDofs()[probe] = constrain
+    reject(lambda: solver.Solve(rhs.vec), "FreeDofs of the space changed")
+    assert solver.TrueResidual is None and solver.SourceDivergence is None
+    fresh = HDDM(form, EdgesPerSubdomain=50)
+    solution = fresh.Solve(rhs.vec)
+    rest = rhs.vec.CreateVector()
+    rest.data = ng.Projector(space.FreeDofs(), True)*(rhs.vec - form.mat*solution)
+    print("free residual", ng.Norm(rest)/ng.Norm(rhs.vec), "expected <=1e-8")
+    assert ng.Norm(rest) <= 1e-8*ng.Norm(rhs.vec)
+    assert (solution[probe] == 0) == (not constrain)
+
+
+def test_complex_reluctivity_does_not_switch_the_source_check_off():
+    mesh = ng.Mesh(unit_cube.GenerateMesh(maxh=.45))
+    for order in (0, 2):
+        space = ng.HCurl(mesh, order=order, complex=True, gradientdomains=[0])
+        form, rhs = constant_drive(space, 1 + .01j, 1e-3)
+        solver = HDDM(form)
+        reject(lambda: solver.Solve(rhs.vec), "exceeds limit")
+        assert solver.Report["source_checked_vertices"] == mesh.nv
+    keeps = ng.HCurl(mesh, order=2, complex=True)
+    reject(lambda: HDDM(constant_drive(keeps, 1 + .01j, 1e-3)[0]), "gradientdomains")
+    # A weak conductor beside a complex reluctivity stays a conductor.
+    form, rhs = constant_drive(ng.HCurl(mesh, order=0, complex=True), 1 + .01j, 1 + 1e-7j)
+    solver = HDDM(form)
+    solver.Solve(rhs.vec)
+    assert solver.Report["source_checked_vertices"] == 0 and solver.SourceDivergence is None
+
+
+def test_first_kind_order_one_has_no_higher_gradients():
+    mesh = mesh_case(False)
+    for enabled in (0, 1):
+        space = ng.HCurl(mesh, order=1, type1=True, complex=True, gradientdomains=[enabled])
+        assert space.ndof == mesh.nedge
+        HDDM(constant_drive(space, 1, 1e-6)[0])
+
+
+def test_unusable_rhs_is_described_and_leaves_no_result():
+    space = ng.HCurl(mesh_case(False), order=0, complex=True)
+    form, rhs = constant_drive(space)
+    solver = HDDM(form)
+    assert solver.TrueResidual is None and solver.SourceDivergence is None
+    solver.Solve(rhs.vec)
+    assert solver.TrueResidual <= 1e-8
+    reject(lambda: solver.Solve(ng.CreateVVector(space.ndof)), "got a real one")
+    assert solver.TrueResidual is None and solver.Report["true_residual"] is None
+    reject(lambda: solver.Solve(ng.CreateVVector(space.ndof, complex=True, entrysize=2)), "several components")
+
+
+def test_each_solve_uses_its_own_rhs():
+    space = ng.HCurl(ng.Mesh(unit_cube.GenerateMesh(maxh=.45)), order=0, complex=True)
+    form, first = constant_drive(space)
+    second = ng.LinearForm(space)
+    second += ng.CF((ng.y*ng.z, 1j*ng.x, ng.x*ng.y))*space.TestFunction()*ng.dx
+    second.Assemble()
+    zero = first.vec.CreateVector()
+    zero[:] = 0
+    solver = HDDM(form, EdgesPerSubdomain=30)
+    rest = first.vec.CreateVector()
+    for load in (first.vec, second.vec, zero, first.vec):
+        solution = solver.Solve(load)
+        rest.data = load - form.mat*solution
+        print("residual", ng.Norm(rest), "expected <=", 1e-8*ng.Norm(load))
+        assert ng.Norm(rest) <= 1e-8*ng.Norm(load)
+
+
+def test_boundary_integrals_are_refused():
+    space = ng.HCurl(mesh_case(False), order=0, complex=True)
+    u, v = space.TnT()
+    form = ng.BilinearForm(space)
+    form += (ng.curl(u)*ng.curl(v) + (1+2j)*u*v)*ng.dx + 1j*u.Trace()*v.Trace()*ng.ds
+    reject(lambda: HDDM(form), "volume integrators")

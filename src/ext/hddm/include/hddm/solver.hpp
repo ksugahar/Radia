@@ -35,9 +35,6 @@ struct ElementProblem {
     View<std::array<double, 3>> coordinates;
     View<unsigned char> free_flags;
     View<Complex> rhs;
-    // Optional source for rank-owned matrices. When set, matrices must be empty.
-    // Called on the solving thread with a global element index and a row-major
-    // output buffer of width squared entries. The buffer lasts for the call.
 };
 
 struct Options {

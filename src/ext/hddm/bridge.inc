@@ -32,7 +32,9 @@ class HDDM {
     std::shared_ptr<const NGS_Object> original_form;
     size_t assembly_stamp = 0;
     static constexpr double SourceDivergenceLimit = 1e-3;
-    double source_divergence = 0;
+    static constexpr double NotMeasured = std::numeric_limits<double>::quiet_NaN();
+    double source_divergence = NotMeasured;
+    size_t checked_vertices = 0;
     using Clock = std::chrono::steady_clock;
     double matrix_seconds = 0;
     std::map<std::string, int> element_types;
@@ -121,8 +123,7 @@ public:
         size_t offset = 0;
         for (size_t e = 0; e + 1 < dof_offsets.size(); ++e) {
             const size_t width = dof_offsets[e + 1] - dof_offsets[e];
-            double scale = 0;
-            bool imaginary = false;
+            double scale = 0, imaginary_scale = 0;
             for (size_t k = 0; k < width * width; ++k) {
                 const auto a = matrices[offset + k];
                 if (!std::isfinite(a.real()) || !std::isfinite(a.imag()))
@@ -135,15 +136,35 @@ public:
                     const auto b = matrices[offset + j * width + i];
                     if (std::abs(a - b) > 1e-10 * scale)
                         throw std::invalid_argument("Expected a symmetric matrix at element " + std::to_string(e));
-                    imaginary |= a.imag() != 0;
+                    imaginary_scale = std::max(imaginary_scale, std::abs(a.imag()));
+                }
+            }
+            // A conductor acts on gradients: Im(M grad p_v) != 0 for some vertex v. The curl
+            // term does not, so a complex reluctivity in air is not taken for a conductor.
+            const auto element_dofs = [&](size_t j) { return endpoints[dofs[dof_offsets[e] + j]]; };
+            bool conducting = false;
+            size_t edge_dofs = 0;
+            for (size_t j = 0; j < width; ++j)
+                edge_dofs += element_dofs(j)[0] != element_dofs(j)[1];
+            for (size_t k = vertex_offsets[e]; imaginary_scale > 0 && !conducting && k < vertex_offsets[e + 1]; ++k) {
+                for (size_t i = 0; i < width && !conducting; ++i) {
+                    double action = 0;
+                    for (size_t j = 0; j < width; ++j) {
+                        const auto [a, b] = element_dofs(j);
+                        if (a == b) continue;
+                        if (b == vertices[k]) action += matrices[offset + i * width + j].imag();
+                        if (a == vertices[k]) action -= matrices[offset + i * width + j].imag();
+                    }
+                    conducting = std::abs(action) > 1e-10 * imaginary_scale;
                 }
             }
             const auto& gradients = hcurl->GetGradientDomains();
             for (size_t k = vertex_offsets[e]; k < vertex_offsets[e + 1]; ++k) {
                 seen[vertices[k]] = 1;
-                if (imaginary) check_vertex[vertices[k]] = 0;
+                if (conducting) check_vertex[vertices[k]] = 0;
             }
-            if (space->GetOrder() >= 1 && !no_gradients && !imaginary && (gradients.Size() == 0 ||
+            // Lowest-order edge functions only: no higher-order gradient can be present.
+            if (width > edge_dofs && !no_gradients && !conducting && (gradients.Size() == 0 ||
                 gradients.Test(mesh->GetElIndex(ElementId(VOL, int(e))))))
                 throw std::invalid_argument("Expected gradientdomains to disable higher-order gradients in nonconducting element " + std::to_string(e) +
                     " (give one 0 or 1 per material, 0 where the conductivity is zero)");
@@ -155,6 +176,7 @@ public:
             const auto [a, b] = endpoints[d];
             if (a != b && !free[d]) check_vertex[a] = check_vertex[b] = 0;
         }
+        checked_vertices = std::count(check_vertex.begin(), check_vertex.end(), 1);
         original_form = form.shared_from_this();
         assembly_stamp = form.GetTimeStamp();
         matrix_seconds = std::chrono::duration<double>(Clock::now() - start).count();
@@ -172,11 +194,25 @@ public:
         reason.clear();
         has_latest_result = false;
         result = {};
-        source_divergence = 0;
+        source_divergence = NotMeasured;
         const auto* form = dynamic_cast<const BilinearForm*>(original_form.get());
         if (form && form->GetTimeStamp() != assembly_stamp)
             throw std::invalid_argument("Form was assembled again. Construct HDDM again from the assembled form.");
-        if (!rhs.IsComplex() || rhs.Size() != free.size() || rhs.EntrySize() != 2)
+        if (form) {
+            // Factors, partition and residual checks all depend on the constrained unknowns.
+            const auto space = form->GetFESpace();
+            const auto flags = space->GetFreeDofs();
+            bool same = space->GetNDof() == free.size();
+            for (size_t d = 0; same && d < free.size(); ++d)
+                same = bool(free[d]) == (!flags || flags->Test(d));
+            if (!same)
+                throw std::invalid_argument("The unknowns or FreeDofs of the space changed. Construct HDDM again.");
+        }
+        if (!rhs.IsComplex())
+            throw std::invalid_argument("Expected a complex RHS, got a real one");
+        if (rhs.EntrySize() != 2)
+            throw std::invalid_argument("Expected a scalar RHS, got several components per entry");
+        if (rhs.Size() != free.size())
             throw std::invalid_argument("Expected a scalar complex RHS of length " + std::to_string(free.size()) +
                                         ", got length " + std::to_string(rhs.Size()));
         auto entries = rhs.FV<Complex>();
@@ -208,7 +244,7 @@ public:
                 peak_vertex = v;
             }
         }
-        source_divergence = peak;
+        if (checked_vertices) source_divergence = peak;
         if (peak > SourceDivergenceLimit) {
             std::ostringstream message;
             message.precision(17);
@@ -330,14 +366,17 @@ public:
         report["partition_label_hash"] = result.partition_label_hash;
         report["partition_coarse_pieces"] = result.partition_coarse_pieces;
         report["threads"] = threads;
-        report["source_divergence"] = source_divergence;
+        report["source_divergence"] = JsonNumber(source_divergence);
+        report["source_checked_vertices"] = checked_vertices;
         report["source_divergence_limit"] = SourceDivergenceLimit;
         report["module_version"] = Version;
         report["ngsolve_version"] = nb::module_::import_("ngsolve").attr("__version__");
         return report;
     }
 
-    double SourceDivergence() const { return source_divergence; }
+    nanobind::object SourceDivergence() const { return JsonNumber(source_divergence); }
     int Iterations() const { return result.iterations; }
-    double TrueResidual() const { return result.true_residual; }
+    nanobind::object TrueResidual() const {
+        return has_latest_result ? JsonNumber(result.true_residual) : nanobind::object(nanobind::none());
+    }
 };

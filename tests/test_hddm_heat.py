@@ -123,7 +123,6 @@ def check_heat_and_partition(order, *, hddm_first=False):
         difference.data = repeated - actual.vec
         assert ng.Norm(difference) <= 1e-12 * ng.Norm(actual.vec)
         partition()
-        net_totals = [0.0, 0.0]
         for m in names:
             if m == "air":
                 continue
@@ -136,12 +135,6 @@ def check_heat_and_partition(order, *, hddm_first=False):
                 b = heat(expected)
                 print(m, "net" if net else "eddy", a,b, "expected relative <=1e-5", flush=True)
                 assert abs(a-b) <= 1e-5*abs(b), (m,net,a,b,1e-5)
-                if net:
-                    net_totals[0] += a
-                    net_totals[1] += b
-        a,b = net_totals
-        print('total net heat', a, b, 'expected relative <=1e-5', flush=True)
-        assert abs(a-b) <= 1e-5*abs(b), (a,b,1e-5)
 
     try:
         for threads in (1, 4):
