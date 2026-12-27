@@ -331,3 +331,52 @@ def test_rotating_cap_normal_reaches_the_disk_projection():
     assert residual <= tol
     assert np.linalg.norm(state) <= 1.
     np.testing.assert_allclose(state, rhs / np.linalg.norm(rhs), rtol=0., atol=tol)
+
+
+def test_cap_crossing_below_energy_resolution():
+    """An oblique site can raise the residual while the energy still decreases."""
+    from radia.vim._planar_energy import _PlanarEnergy, _ProximalSites
+
+    row = np.array([1., 3000.])
+    rhs = np.array([1., 1. / 3000.])
+    tol = 1e-6
+
+    class Strip(_PlanarEnergy):
+        ndof = 2
+        last_solve_timings = {}
+        mass = mat = property(lambda self: self)
+
+        def __init__(self):
+            self.previous_rhs = rhs
+            self.penalty = 1e4
+            self.multiplier = [np.zeros((1, 1))]
+
+        def _change(self, direction):
+            return [np.array([[row @ direction]])]
+
+        def _stage(self, state, multiplier, penalty, margin):
+            caps = np.array([(1. + 1e-11) / (1. - .25 * tol)])
+            return [_ProximalSites(self._change(state)[0], caps, np.ones(1), multiplier[0], penalty, margin)]
+
+        def evaluate(self, state, stage=None, change=None, fraction=0.):
+            [(self.tensor, density)] = self._respond(stage, change, fraction)
+            # Constant energy from the rest of the body.
+            return 2.**44 + density[0], row * stage[0].field.item()
+
+        def Assemble(self):
+            self.matrix = np.eye(2) + self.tensor.item() * np.outer(row, row)
+
+        def apply_demag(self, state):
+            return state.copy()
+
+        def _solve_mass_preconditioned_tangent(self, mass, right):
+            direction = np.linalg.solve(self.matrix, right)
+            return direction, direction.copy()
+
+    strip = Strip()
+    initial = np.array([0., 1. / 3000.])
+    state, _, residual = strip.solve(strip, rhs, tol, 8, initial=initial, input_jump=False)
+    assert residual <= tol
+    assert abs(row @ state) <= strip.accepted[0].caps.item()
+    projected = rhs - row * ((row @ rhs - 1.) / (row @ row))
+    np.testing.assert_allclose(state, projected, atol=tol, rtol=0.)

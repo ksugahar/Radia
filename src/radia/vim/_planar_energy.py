@@ -476,7 +476,8 @@ class _PlanarEnergy:
                 def trial_energy(trial, fraction):
                     nonlocal trial_force, trial_relative
                     value, trial_force = self.evaluate(trial, stage, change, fraction)
-                    norm = np.linalg.norm(rhs - demag - fraction * change_demag - trial_force)
+                    trial_residual = rhs - demag - fraction * change_demag - trial_force
+                    norm = np.linalg.norm(trial_residual)
                     trial_relative = norm / scale
                     if norm <= tol * scale:
                         return value, value, True
@@ -484,6 +485,12 @@ class _PlanarEnergy:
                         # Below one rounding unit of the material energy, use
                         # sufficient residual decrease with the same forcing.
                         if norm <= (1. - armijo * fraction) * relative * scale:
+                            return value, value, True
+                        # At a cap crossing the residual can grow even on a
+                        # descending step. Convexity bounds the energy change
+                        # above by fraction times the endpoint derivative.
+                        if (np.isfinite(value) and direction @ trial_residual >= armijo * decrement
+                                and any(not np.array_equal(s.capped, held) for s, held in zip(stage, capped))):
                             return value, value, True
                         return np.inf, np.inf, False
                     return value, value, False
