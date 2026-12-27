@@ -141,3 +141,13 @@ def test_law_builders_propagate_nonfinite_inputs(inverse):
         assert field.Diff(argument)(sample) == expected_slope
         assert energy(sample) == float("inf")
         assert energy.Diff(argument)(sample) == float("inf")
+
+
+@pytest.mark.parametrize("knot", [np.nextafter(1.0, 2.0), 1.0 + 1e-12])
+def test_spline_law_refuses_almost_equal_knots(knot):
+    """Guards: a table interval too short for its slope raises instead of returning a zero slope."""
+    from radia.scalar_potential_solver import _build_bh_spline_law
+
+    knots = np.array([0.0, 1.0, knot, 3.0])
+    with pytest.raises(ValueError, match="1e-9 of their size"):
+        _build_bh_spline_law(np.column_stack((knots, knots)))

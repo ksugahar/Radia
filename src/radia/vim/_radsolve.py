@@ -238,6 +238,8 @@ def evaluate_field(parts, field_type, points, native_field):
             "radia.Field on solved soft iron supports B, H, M and their Cartesian components, "
             f"not {field_type!r}")
     coordinates = np.asarray(points, dtype=float)
+    if coordinates.ndim not in (1, 2) or coordinates.shape[-1] != 3:
+        raise ValueError(f"points must have shape (3,) or (N, 3), not {coordinates.shape}")
     single = coordinates.ndim == 1
     coordinates = coordinates.reshape(-1, 3)
     total = 0.0

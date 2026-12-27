@@ -889,6 +889,12 @@
       ]
     },
     {
+      "pattern": ".github/workflows/linux-wheel-repeat.yml",
+      "owners": [
+        "radia"
+      ]
+    },
+    {
       "pattern": ".github/workflows/build-test.yml",
       "owners": [
         "radia"
@@ -3061,6 +3067,34 @@
   ],
   "shared_include_closures": [],
   "lanes": {
+    "linux-wheel-repeat": {
+      "workflow": ".github/workflows/linux-wheel-repeat.yml",
+      "owners": [
+        "radia"
+      ],
+      "scope": "distribution",
+      "native": true,
+      "events": {
+        "workflow_dispatch": {
+          "inputs": {
+            "wheel_run_id": {
+              "description": "Successful Radia Linux CPU wheel run that supplies the wheel",
+              "type": "string",
+              "required": "true"
+            },
+            "processor": {
+              "description": "Test only on runners whose processor name contains this text",
+              "type": "string",
+              "default": ""
+            }
+          }
+        }
+      },
+      "selector_refs": [],
+      "markdown_inputs": [],
+      "content_diff_active": [],
+      "required_paths": []
+    },
     "linux-cpu-wheel": {
       "workflow": ".github/workflows/linux-cpu-wheel.yml",
       "owners": [

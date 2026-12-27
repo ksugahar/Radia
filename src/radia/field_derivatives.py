@@ -211,12 +211,12 @@ def FieldDerivatives(obj, field_type: str, points, order: int = 2, *, radius: fl
         offsets = nodes if frames is None else nodes @ frames
         targets = (points[:, None] + radius*offsets).reshape(-1, 3)
         # Rounding of the coordinates moves the sample points; the projection assumes their exact places.
-        moved = np.abs((targets.reshape(points.shape[0], -1, 3) - points[:, None])/radius - offsets).max(initial=0.0)
+        moved = np.abs((targets.reshape(points.shape[0], len(nodes), 3) - points[:, None])/radius - offsets).max(initial=0.0)
         if moved > 1e-6:
             raise ValueError(f"FieldDerivatives: radius {radius:g} m is too small for the coordinates of points: rounding "
                              f"moves the sample points by {moved:.1g} of the radius")
         samples = sum(np.asarray(radia.Field(source, field_type, targets), dtype=float) for source in sampled)
-        samples = samples.reshape(points.shape[0], -1, 3)
+        samples = samples.reshape(points.shape[0], len(nodes), 3)
         if frames is not None:
             samples = samples @ frames.transpose(0, 2, 1)
         scale = np.linalg.norm(samples, axis=2).max(axis=1, initial=0.0)

@@ -226,6 +226,9 @@ def field_from_result(result, field_type, points, *args, **kwargs):
         raise NotImplementedError("Planar result dictionaries support H and A_z")
     if selector not in {"h", "hx", "hy", "hz"}:
         raise NotImplementedError("HDiv result dictionaries support H and its components")
+    points = np.asarray(points, dtype=float)
+    if points.ndim not in (1, 2) or points.shape[-1] != 3:
+        raise ValueError(f"points must have shape (3,) or (N, 3), not {points.shape}")
     if "history_bodies" in result:
         evaluate = field_from_coupled_hysteresis
     elif "bodies" in result:

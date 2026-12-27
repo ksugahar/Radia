@@ -312,6 +312,9 @@ def _build_bh_spline_law(bh_data, *, tail_factor=1.0e3):
         raise ValueError("bh_data must contain finite H and B values")
     if np.any(np.diff(H_tab) <= 0.0):
         raise ValueError("bh_data H values must be strictly increasing")
+    if np.any(np.diff(H_tab) <= 1e-9 * H_tab[1:]):
+        raise ValueError("neighbouring bh_data H values must differ by more than 1e-9 of their size: "
+                         "rounding would lose the slope between them")
     if np.any(np.diff(B_tab) < 0.0):
         raise ValueError("bh_data B values must be non-decreasing")
     if H_tab[0] != 0.0 or B_tab[0] != 0.0:

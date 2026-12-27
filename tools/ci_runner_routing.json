@@ -6,6 +6,10 @@
       "owner": "radia",
       "target": "github-hosted"
     },
+    "linux-wheel-repeat.yml:repeat": {
+      "owner": "radia",
+      "target": "github-hosted"
+    },
     "gpu-agreement.yml:agreement": {
       "owner": "radia-gpu",
       "target": "gpu-agreement"

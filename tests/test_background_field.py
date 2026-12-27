@@ -21,6 +21,9 @@ def broken(point):
     (lambda p: [1., 2., 3.], "a", "vector potential"),
     (lambda p: [1., 2., 3.], "phi", "scalar potential"),
     (lambda p: [1., np.inf, 3.], "h", "finite"),
+    (lambda p: [1. + 2.j, 2., 3.], "b", "real"),
+    (lambda p: np.array([1. + 2.j, 2., 3.]), "b", "real"),
+    (lambda p: {"B": [1., 2., 3.], "A": np.array([1., 2.j, 3.], np.complex64)}, "a", "real"),
     (lambda p: {"B": [1., 2., 3.], "extra": 0}, "b", "key"),
 ])
 def test_bad_background(callback, selector, message, batch, compound, capfd):

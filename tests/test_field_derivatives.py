@@ -268,3 +268,9 @@ def test_a_radius_lost_in_the_rounding_of_the_coordinates_raises():
             rad.FieldDerivatives(_magnet(), "b", [_POINT], 1, radius=radius)
     with pytest.raises(ValueError, match="too small for the coordinates"):
         rad.FieldDerivatives(rad.MagnetBox([0, 0, -0.04], _SIZE, [0, 0, 1e6]), "b", [[0, 0, 0]], 1, radius=1e-320)
+
+
+def test_no_points_give_empty_derivatives():
+    """Guards: an empty batch keeps the tensor shapes."""
+    result = rad.FieldDerivatives(_magnet(), "b", np.empty((0, 3)), 1, radius=0.001)["derivatives"]
+    assert [tensor.shape for tensor in result] == [(0, 3), (0, 3, 3)]

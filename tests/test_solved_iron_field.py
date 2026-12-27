@@ -354,3 +354,22 @@ def test_classic_sources_reject_solved_wrappers_and_wrong_types():
             kwargs = {"kelvin_center": args[0], "radius": args[1]}
         with pytest.raises(TypeError, match=r"radia\.Object"):
             entry(**{keyword: {}, **kwargs})
+
+
+@pytest.mark.parametrize("shape", [(6,), (3, 2), (1, 2, 3)])
+def test_points_of_another_shape_raise(shape):
+    """Guards: a wrongly shaped batch raises instead of returning the field of part of it."""
+    container, source, top = solved()
+    points = np.arange(6.0).reshape(shape) * 0.01
+    for owner in (top, container, source):
+        with pytest.raises(ValueError, match="shape"):
+            radia.Field(owner, "b", points)
+
+
+def test_points_of_another_shape_raise_for_a_result():
+    """Guards: the result dictionary checks the shape of the points like the object."""
+    mesh = MakeStructured3DMesh(hexes=True, nx=1, ny=1, nz=1)
+    with ng.TaskManager():
+        result = radia.Solve(mesh, H_ext=ng.CF((0, 0, 1e4)), mu_r=100., order=1)
+    with pytest.raises(ValueError, match="shape"):
+        radia.Field(result, "h", np.zeros((3, 2)))

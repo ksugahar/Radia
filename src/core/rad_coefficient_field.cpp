@@ -100,6 +100,17 @@ using PythonObject = std::unique_ptr<PyObject, ReleasePythonObject>;
     throw radTBackgroundFieldError(message);
 }
 
+// PyFloat_AsDouble keeps only the real part of a NumPy complex scalar.
+bool IsComplexNumber(PyObject* item)
+{
+    if(PyComplex_Check(item)) return true;
+    if(PyFloat_Check(item) || PyLong_Check(item)) return false;
+    PythonObject dtype(PyObject_GetAttrString(item, "dtype"));
+    PythonObject kind(dtype ? PyObject_GetAttrString(dtype.get(), "kind") : nullptr);
+    if(!kind) { PyErr_Clear(); return false; }
+    return PyUnicode_Check(kind.get()) && PyUnicode_CompareWithASCIIString(kind.get(), "c") == 0;
+}
+
 TVector3d ReadCallbackVector(PyObject* object)
 {
     if(!PySequence_Check(object) || PyUnicode_Check(object) || PyBytes_Check(object))
@@ -125,6 +136,8 @@ TVector3d ReadCallbackVector(PyObject* object)
 
         }
         if(!item) ThrowCallbackError("BackgroundField component lookup failed");
+        if(IsComplexNumber(item))
+            throw radTBackgroundFieldError("BackgroundField components must be real numbers");
         components[i] = PyFloat_AsDouble(item);
         if(components[i] == -1.0 && PyErr_Occurred())
             ThrowCallbackError("BackgroundField components must be real numbers");
