@@ -745,6 +745,18 @@ def test_circuit_source_time_rejects_multiple_targets(machine, relation):
         validate_laws(stage)
 
 
+@pytest.mark.parametrize("relation", ["circuit:source", "circuit:voltage"])
+def test_circuit_source_time_rejects_several_linked_time_laws(machine, relation):
+    stage, make = machine
+    source = make("Source", "Source")
+    source.GetRelationship("source:timeFunction").SetTargets(["/Model/One", "/Model/Two"])
+    branch = make("Branch", "CircuitBranch", circuit_kind="custom_source",
+                  circuit_sourceTimeEvaluation="step_mean")
+    branch.GetRelationship(relation).SetTargets([source.GetPath()])
+    with pytest.raises(ValueError, match="several source:timeFunction targets"):
+        validate_laws(stage)
+
+
 @pytest.mark.parametrize("dt,counts,error", [
     (0, {}, "step length"), (-1, {}, "step length"),
     (float("inf"), {}, "step length"), (float("nan"), {}, "step length"),

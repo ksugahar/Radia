@@ -154,3 +154,22 @@ def test_akima_validation_refuses_a_falling_curve(rule, variable, columns, accep
     else:
         with pytest.raises(ValueError, match="bh:startSlopeRule.*derivative must be positive"):
             validate_laws(stage)
+
+
+@pytest.mark.parametrize("rule,refused", [("odd_reflection", True), ("extrapolated", True), (None, False)])
+@pytest.mark.parametrize("column", ["bh:fluxDensities", "bh:fieldStrengths"])
+def test_akima_start_rule_needs_constant_columns(rule, refused, column):
+    """Guards the first-row condition against rows authored only at USD times."""
+    stage = Usd.Stage.CreateInMemory()
+    curve = stage.DefinePrim("/Curve")
+    curve.ApplyAPI("BHCurveAPI")
+    for name, value in {"bh:fluxDensities": [0, .1, .2], "bh:fieldStrengths": [0, 1, 2],
+                        "bh:interpolation": "akima", "bh:startSlopeRule": rule}.items():
+        if value is not None:
+            assert curve.GetAttribute(name).Set(value)
+    assert curve.GetAttribute(column).Set([.05, .1, .2], 1.)
+    if refused:
+        with pytest.raises(ValueError, match=f"bh:startSlopeRule.*{column}"):
+            validate_laws(stage)
+    else:
+        validate_laws(stage)

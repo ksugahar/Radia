@@ -186,7 +186,10 @@ def _validate_circuit(stage, prim):
         for target in _targets(prim, relation):
             linked = _prim(stage, target)
             if linked:
-                time_targets.extend(_targets(linked, "source:timeFunction"))
+                laws = _targets(linked, "source:timeFunction")
+                if len(laws) > 1 and _value(prim, "circuit:sourceTimeEvaluation") is not None:
+                    _fail(prim, "circuit:sourceTimeEvaluation", f"{relation} links several source:timeFunction targets")
+                time_targets.extend(laws)
     for target in time_targets:
         function = _prim(stage, target)
         if function and _value(function, "function:abscissa") == "load_stage":

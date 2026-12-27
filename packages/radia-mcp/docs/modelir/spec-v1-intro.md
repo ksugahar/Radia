@@ -398,7 +398,8 @@ with the cubic Hermite polynomial using these node slopes.
 
 The curve applies to field magnitudes. Author only the magnitude rows.
 Odd reflection supplies just the two lower-end slopes. A reader refuses any
-curve whose derivative is nonpositive anywhere over the rows. Validation
+curve whose derivative is nonpositive anywhere over the rows. The two columns
+have no USD time samples when `bh:startSlopeRule` is stated. Validation
 makes this check when `bh:startSlopeRule` and `bh:interpolationVariable` are
 both stated. Beyond the last row, bh:extrapolation applies.
 
@@ -1011,8 +1012,9 @@ several bodies, each body has `coil:turnCount` turns in series and carries
 turnCount times the current per turn. A body is one target of the region's
 `region:supports` relationship. In a planar model it is one connected face.
 Bodies that touch along an edge still count separately. The linkage of the
-source is the sum over the bodies of turnCount times the mean linkage of the
-body. A coil side divided into several faces cannot be described this way.
+source is the sum over the bodies of turnCount times the area average over
+the body of the signed linkage of one turn, for turns spread uniformly over
+the body. A coil side divided into several faces cannot be described this way.
 Write it as one body. For several bodies in axisymmetric or three-dimensional
 models, in coils without a circuit, or bound without `region:supports`, the
 reader refuses or states its choice.
@@ -1082,7 +1084,9 @@ with three single sources.
 Electrical angle is pole-pair count times mechanical angle. The sector must
 tile a full revolution and is periodic or antiperiodic. Drawn groups times the
 number of sectors equals the product of whole-machine series and parallel
-counts. An omitted drawn group count or sector count is one.
+counts. An omitted drawn group count is one. A model without
+`motor:sectorAngle` has one sector. With `motor:movingRegions`, or with a
+periodic boundary and no sector angle, the number of copies is unknown.
 
 Geometry already shows the rotor at time zero. The rotor reference axis marks
 a north-pole magnetization centre or a salient pole in a machine without
@@ -1782,9 +1786,8 @@ source linkages, counting every drawn group once, times seriesCount /
 drawnGroupCount. The drawn group count defaults to one. If the series or
 parallel count is absent, the reader refuses the winding equation unless the
 product of drawn groups and sectors is one, in which case both counts are
-one. A model without `motor:sectorAngle` has one sector. With
-`motor:movingRegions`, or with a periodic boundary and no sector angle, the
-number of copies is unstated and the reader refuses absent counts. A resistor satisfies v_n = R i_n, an inductor satisfies
+one. An unknown number of copies, as defined in
+[Rotating machines](#rotating-machines), also requires both counts. A resistor satisfies v_n = R i_n, an inductor satisfies
 v_n = L (i_n - i_(n-1)) / dt_n, and a capacitor satisfies
 i_n = C (v_n - v_(n-1)) / dt_n. Node and loop equations hold at t_n.
 Source values follow their source time rules as a separate choice.
@@ -1823,7 +1826,7 @@ h(T) and temperature-dependent emissivity remain outside the supported laws.
 A structural field may share the study. From ModelIR 1.2.0,
 `field:inertia = neglected` states that a structural field in a transient
 study is in static equilibrium with the loads and temperature of t_n at the
-end of each authored step, t_1 to t_N. The start time is not included, and the
+end of each resulting step, t_1 to t_N. The start time is not included, and the
 word does not define the structural state there. Mass, damping and initial
 velocity or acceleration do not enter. The word is incompatible with a Newmark study and with
 `field:massQuadrature` on the same field. When it is absent, inertia is

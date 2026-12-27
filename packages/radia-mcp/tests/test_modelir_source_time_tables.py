@@ -477,6 +477,17 @@ def test_periodic_snap_caps_large_time_error():
     assert mean_time_function(2**49 + .375, 2**49 + .5, interpolation="previous", **options) == 0
 
 
+@pytest.mark.parametrize("cycle", [1, 20000001, 3000000007])
+def test_periodic_short_pulse_keeps_both_sides(cycle):
+    """Guards a 100 ns pulse of a 10 kHz table after many periods."""
+    period, times = 1e-4, [0., 5e-5, 5.01e-5]
+    options = dict(times=times, multipliers=[0, 1, 0], period=period, interpolation="previous")
+    for row, before, after in ((1, 0, 1), (2, 1, 0)):
+        time = cycle * period + times[row]
+        assert evaluate_time_function(time, side="left", **options) == before
+        assert evaluate_time_function(time, side="right", **options) == after
+
+
 def test_periodic_first_cycle_preserves_time():
     from radia_mcp.modelir.time_tables import mean_time_function
 
@@ -500,4 +511,8 @@ def test_native_usd_visibility_can_be_sampled():
     stage.SetDefaultPrim(model)
     model.CreateAttribute("model:irVersion", Sdf.ValueTypeNames.String).Set("1.2.0")
     assert model.GetAttribute("visibility").Set("invisible", 1.0)
+    # An applied native API also defines tokens.
+    from pxr import UsdGeom
+    draw_mode = UsdGeom.ModelAPI.Apply(model).CreateModelDrawModeAttr()
+    assert draw_mode.Set("bounds", 1.0)
     validate_laws(stage)

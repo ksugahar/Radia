@@ -33,6 +33,9 @@ def validate_akima(prim):
         if interpolation != "akima" or not prim.HasAPI("BHCurveAPI"):
             _fail(prim, rule, "requires BHCurveAPI and akima interpolation")
         _token(prim, rule, ("extrapolated", "odd_reflection"))
+        for name in ("bh:fieldStrengths", "bh:fluxDensities"):
+            if prim.GetAttribute(name).GetNumTimeSamples():
+                _fail(prim, rule, f"requires {name} without time samples")
     if interpolation == "akima":
         h_rows = _value(prim, "bh:fieldStrengths")
         b_rows = _value(prim, "bh:fluxDensities")
