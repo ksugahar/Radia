@@ -280,6 +280,12 @@ def _folded_gram(base, copies, gram, fold, signs):
 
 @pytest.mark.parametrize("order,alternating", [(1, False), (1, True), (2, False)])
 def test_operator_and_solve_equal_the_folded_cpu_equation(meshes, request, prepared, cuda, order, alternating):
+    """Guards: the device operator and the linear solve of the touching sector, in FP64 and at the default precision (limit 1e-4).
+
+    Assumes: the CPU builds the Gram matrix, the mass and the divergence map; the right-hand side comes from the device setup. The CPU
+    and the device compile the same pair kernels and quadrature tables (rad_hdiv_hex_pair.h, rad_hdiv_quadrature.h), so an error of the
+    quadrature itself is common to both and does not show here.
+    """
     import ngsolve as ng
     from scipy.sparse import csr_matrix
     from radia.vim._vim import _build_charge_gram_mixed
@@ -398,8 +404,10 @@ def test_field_and_gradient_equal_the_cpu_sum_over_the_images(meshes, prepared, 
 def test_the_default_precision_matches_the_explicit_copies(meshes, request, prepared, cuda, name, order, images, applied, nonlinear):
     """Guards: solves without `Precision` on mixed meshes, which take FP32 for the pairs of tetrahedra. Limits: linear 1e-4, nonlinear 1e-3.
 
-    Assumes: the copies of the CPU solve agree with each other far below the limit. In the touching sector they do not, so the folded
-    CPU equation above holds the default precision there.
+    Assumes: the copies of the CPU solve agree with each other far below the limit, which the test checks. In the touching sector they
+    differ by 2.3e-3 (order 2, linear) and 7.9e-3 (order 1, nonlinear), more than the limits 1e-4 and 1e-3, so that reference cannot
+    decide there. The folded CPU equation above holds the linear solve of that sector instead. Its nonlinear solve at the default
+    precision is not confirmed against the CPU by any test; the separate copies here stand in for the nonlinear case.
     """
     options, material = dict(backend="gpu", order=order, **_RECEIPT, **images), dict(bh_table=_BH, nl_tol=1e-11) if nonlinear else dict(mu_r=500.0)
     with (prepared.PreparedHDivNonlinear.FromBHTable(meshes[name], _BH, **options) if nonlinear

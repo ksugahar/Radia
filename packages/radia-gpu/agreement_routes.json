@@ -479,6 +479,150 @@
       "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
     },
     {
+      "route": "hdiv-quarter-sector-1-linear-default",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.Solve and hdiv_gpu.PreparedHDivLinear.Field and hdiv_gpu.PreparedHDivLinear.FieldGradient and hdiv_gpu.PreparedHDivLinear.FieldSource",
+      "cpu_oracle": "radia.Solve and radia.Field",
+      "pytest_node": "tests/test_hdiv_gpu_quarter_sector_device.py::test_the_quarter_sector_matches_the_cpu[1-linear-default]",
+      "criterion": "linear M <= 1e-4 and B <= 1e-5 relative; field gradient and field source 1e-6 (detectors, not adopted)",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-quarter-sector-1-linear-fp64",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.Solve and hdiv_gpu.PreparedHDivLinear.Field and hdiv_gpu.PreparedHDivLinear.FieldGradient and hdiv_gpu.PreparedHDivLinear.FieldSource",
+      "cpu_oracle": "radia.Solve and radia.Field",
+      "pytest_node": "tests/test_hdiv_gpu_quarter_sector_device.py::test_the_quarter_sector_matches_the_cpu[1-linear-fp64]",
+      "criterion": "linear M <= 1e-4 and B <= 1e-5 relative; field gradient and field source 1e-6 (detectors, not adopted)",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-quarter-sector-1-saturated-default",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivNonlinear.Solve and hdiv_gpu.PreparedHDivNonlinear.Field and hdiv_gpu.PreparedHDivNonlinear.FieldGradient and hdiv_gpu.PreparedHDivNonlinear.FieldSource",
+      "cpu_oracle": "radia.Solve and radia.Field",
+      "pytest_node": "tests/test_hdiv_gpu_quarter_sector_device.py::test_the_quarter_sector_matches_the_cpu[1-saturated-default]",
+      "criterion": "nonlinear M <= 1e-3 and B <= 1e-5 relative; field gradient and field source 1e-6 (detectors, not adopted)",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-quarter-sector-1-saturated-fp64",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivNonlinear.Solve and hdiv_gpu.PreparedHDivNonlinear.Field and hdiv_gpu.PreparedHDivNonlinear.FieldGradient and hdiv_gpu.PreparedHDivNonlinear.FieldSource",
+      "cpu_oracle": "radia.Solve and radia.Field",
+      "pytest_node": "tests/test_hdiv_gpu_quarter_sector_device.py::test_the_quarter_sector_matches_the_cpu[1-saturated-fp64]",
+      "criterion": "nonlinear M <= 1e-3 and B <= 1e-5 relative; field gradient and field source 1e-6 (detectors, not adopted)",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-quarter-sector-2-linear-default",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.Solve and hdiv_gpu.PreparedHDivLinear.Field and hdiv_gpu.PreparedHDivLinear.FieldGradient and hdiv_gpu.PreparedHDivLinear.FieldSource",
+      "cpu_oracle": "radia.Solve and radia.Field",
+      "pytest_node": "tests/test_hdiv_gpu_quarter_sector_device.py::test_the_quarter_sector_matches_the_cpu[2-linear-default]",
+      "criterion": "linear M <= 1e-4 and B <= 1e-5 relative; field gradient and field source 1e-6 (detectors, not adopted)",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-quarter-sector-2-linear-fp64",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.Solve and hdiv_gpu.PreparedHDivLinear.Field and hdiv_gpu.PreparedHDivLinear.FieldGradient and hdiv_gpu.PreparedHDivLinear.FieldSource",
+      "cpu_oracle": "radia.Solve and radia.Field",
+      "pytest_node": "tests/test_hdiv_gpu_quarter_sector_device.py::test_the_quarter_sector_matches_the_cpu[2-linear-fp64]",
+      "criterion": "linear M <= 1e-4 and B <= 1e-5 relative; field gradient and field source 1e-6 (detectors, not adopted)",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-quarter-sector-2-saturated-default",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivNonlinear.Solve and hdiv_gpu.PreparedHDivNonlinear.Field and hdiv_gpu.PreparedHDivNonlinear.FieldGradient and hdiv_gpu.PreparedHDivNonlinear.FieldSource",
+      "cpu_oracle": "radia.Solve and radia.Field",
+      "pytest_node": "tests/test_hdiv_gpu_quarter_sector_device.py::test_the_quarter_sector_matches_the_cpu[2-saturated-default]",
+      "criterion": "nonlinear M <= 1e-3 and B <= 1e-5 relative; field gradient and field source 1e-6 (detectors, not adopted)",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-quarter-sector-2-saturated-fp64",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivNonlinear.Solve and hdiv_gpu.PreparedHDivNonlinear.Field and hdiv_gpu.PreparedHDivNonlinear.FieldGradient and hdiv_gpu.PreparedHDivNonlinear.FieldSource",
+      "cpu_oracle": "radia.Solve and radia.Field",
+      "pytest_node": "tests/test_hdiv_gpu_quarter_sector_device.py::test_the_quarter_sector_matches_the_cpu[2-saturated-fp64]",
+      "criterion": "nonlinear M <= 1e-3 and B <= 1e-5 relative; field gradient and field source 1e-6 (detectors, not adopted)",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-default-precision-tet-cut",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.Solve",
+      "cpu_oracle": "radia.Solve",
+      "pytest_node": "tests/test_hdiv_gpu_images_tet_device.py::test_the_default_precision_matches_cpu_magnetization[cut-2-1-images0-False]",
+      "criterion": "linear M <= 1e-4 relative",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-default-precision-tet-gap-nonlinear",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivNonlinear.Solve",
+      "cpu_oracle": "radia.Solve",
+      "pytest_node": "tests/test_hdiv_gpu_images_tet_device.py::test_the_default_precision_matches_cpu_magnetization[gap-2-1-images1-True]",
+      "criterion": "nonlinear M <= 1e-3 relative",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-default-precision-tet-curved-cyclic-nonlinear",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivNonlinear.Solve",
+      "cpu_oracle": "radia.Solve",
+      "pytest_node": "tests/test_hdiv_gpu_images_tet_device.py::test_the_default_precision_matches_cpu_magnetization[curved_apart-1-2-images4-True]",
+      "criterion": "nonlinear M <= 1e-3 relative",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-default-precision-order-zero",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.Solve",
+      "cpu_oracle": "the CPU equation of the reduced space",
+      "pytest_node": "tests/test_hdiv_gpu_images_tet_device.py::test_the_default_precision_of_order_zero_matches_the_cpu_equation",
+      "criterion": "linear M <= 1e-4 relative",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-default-precision-mixed-cyclic",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.Solve",
+      "cpu_oracle": "radia.Solve on the explicit copies",
+      "pytest_node": "tests/test_hdiv_gpu_images_mixed_device.py::test_the_default_precision_matches_the_explicit_copies[disjoint-2-images0-applied0-False]",
+      "criterion": "linear M <= 1e-4 relative",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-default-precision-mixed-mirror",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.Solve",
+      "cpu_oracle": "radia.Solve on the explicit copies",
+      "pytest_node": "tests/test_hdiv_gpu_images_mixed_device.py::test_the_default_precision_matches_the_explicit_copies[cut-2-images1-applied1-False]",
+      "criterion": "linear M <= 1e-4 relative",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-default-precision-mixed-mirror-nonlinear",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivNonlinear.Solve",
+      "cpu_oracle": "radia.Solve on the explicit copies",
+      "pytest_node": "tests/test_hdiv_gpu_images_mixed_device.py::test_the_default_precision_matches_the_explicit_copies[cut-2-images2-applied2-True]",
+      "criterion": "nonlinear M <= 1e-3 relative",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-default-precision-mixed-cyclic-nonlinear",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivNonlinear.Solve",
+      "cpu_oracle": "radia.Solve on the explicit copies",
+      "pytest_node": "tests/test_hdiv_gpu_images_mixed_device.py::test_the_default_precision_matches_the_explicit_copies[disjoint-1-images3-applied3-True]",
+      "criterion": "nonlinear M <= 1e-3 relative",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
       "route": "binding-contract-1",
       "module": "_gpu_csr",
       "entry": "_gpu_csr Python arguments",
