@@ -2327,7 +2327,21 @@ For exp(+jwt), y = σ + jωε₀εᵣ. For exp(−jwt), y = σ − jωε₀εᵣ
 
 Zero conductivity is valid at positive frequency with stated permittivity. An omitted conductivity or permittivity is unknown. A reader must refuse or report its chosen value for the missing quantity, and must refuse when both are missing. Total electrode current, the asymptotic open face and four-point quadrature in a frequency study are outside this record.
 
+### Electromagnetic waves in a three-dimensional frequency study
+
+The electric field E is a complex phasor. The volume equation is curl((1/μᵣ) curl E) − ω²ε₀μ₀εc E = 0. For exp(+jwt), εc = εᵣ − jσ/(ωε₀). For exp(−jwt), εc = εᵣ + jσ/(ωε₀). The coefficients are scalar. Omitted conductivity, relative permittivity and relative permeability are unknown. The two-dimensional wave eigenfrequency study is outside this record.
+
+The weak form integrates (1/μᵣ) curl E · curl N − ω²ε₀μ₀εc E · N over the volume. With outward normal n, integrating N · curl A adds the surface integral of (n × A) · N, where A = (1/μᵣ) curl E. A perfect electric conductor fixes tangential E to zero. A perfect magnetic conductor is natural and contributes no surface term.
+
+From ModelIR 1.2.0, a plane absorbing face uses `boundary:kind = absorbing`, `boundary:absorbingLaw = plane` and `boundary:absorbingOrder = 1`. It adds the surface integral of (jk/μᵣ) Eₜ · Nₜ for exp(+jwt), where the subscript denotes tangential components. The adjoining medium supplies k = (ω/c₀) sqrt(μᵣεc) with Re k > 0 and Im k ≤ 0. For exp(−jwt), conjugate the whole coefficient. The face absorbs a plane wave at normal incidence. A stated law requires the order, and the face permits neither an origin nor a radius rule. An absorbing boundary without a law leaves the law unknown. Each face targets wave fields alone.
+
+From ModelIR 1.2.0, `boundary:kind = good_conductor_wall` adds the surface integral of (jωμ₀/Zs) Eₜ · Nₜ for exp(+jwt). The wall surface impedance is Zs = (1+j)/(σδ), with skin depth δ = sqrt(2/(ωμσ)). For exp(−jwt), conjugate the impedance and the whole surface coefficient. The relationship `boundary:wallMaterial` identifies one MaterialAPI prim that supplies the wall conductivity and absolute permeability μ = μ₀μᵣ. Stated conductivity or resistivity and relative permeability must be finite, positive scalars. B–H curves and permanent magnet descriptions are excluded. A missing wall material, conductivity or permeability is unknown and a reader must refuse the wall when any is missing.
+
+The wall thickness and radius of curvature must be much larger than the skin depth. The wall itself is unmeshed and the support is an exterior face of the field region. The wall targets electromagnetic wave fields. A stated space must be three-dimensional and any stated applicable study kind must be frequency for either wave boundary law.
+
 ### Acoustic absorbing boundaries
+
+The plane wave boundary uses the same law and order attributes from ModelIR 1.2.0.
 
 From ModelIR 1.1.0, an absorbing boundary on an acoustic field may state
 `boundary:absorbingLaw`, `boundary:absorbingOrder` (1 or 2), and
@@ -3377,6 +3391,32 @@ Unknown `V` and test `v` have rank 0.
 - Zero conductivity is allowed at positive frequency with stated permittivity. Missing conductivity or permittivity is unknown. A reader refuses or states its chosen value, and refuses when both are missing.
 - Total electrode current, the asymptotic open face and four-point quadrature in a frequency study are outside this record.
 
+### electromagnetic_waves_frequency
+
+Formulations `electromagnetic_waves`. Studies `frequency`.
+Unknown `E` and test `N` have rank 1.
+Selection requires `space:kind = three_dimensional`.
+
+| Coefficient | Rank | Unit | Meaning | Attributes | Relation |
+|---|---|---|---|---|---|
+| `inverse_permeability` | 0 | 1 | Reciprocal of scalar relative permeability. | `material:relativePermeability` | — |
+| `wave_mass` | 0 | 1/m^2 | omega^2 eps0 mu0 eps_c, where eps_c is eps_r minus j sigma/(omega eps0) for exp(+jwt), or eps_r plus j sigma/(omega eps0) for exp(-jwt). | `material:electricConductivity`, `material:relativePermittivity`, `study:frequencies`, `study:phasorTimeConvention` | — |
+| `absorbing` | 0 | 1/m | j k/mu_r for exp(+jwt), conjugated for exp(-jwt). The adjoining medium supplies k = (omega/c0) sqrt(mu_r eps_c), on the branch with positive real part and nonpositive imaginary part for exp(+jwt). | `material:electricConductivity`, `material:relativePermittivity`, `material:relativePermeability`, `study:frequencies`, `study:phasorTimeConvention` | — |
+| `wall` | 0 | 1/m | j omega mu0/Zs for exp(+jwt), conjugated for exp(-jwt). The wall material supplies sigma (or inverse resistivity) and mu = mu0 mu_r for Zs = (1+j)/(sigma delta), delta = sqrt(2/(omega mu sigma)). | `boundary:wallMaterial`, `material:electricConductivity`, `material:resistivity`, `material:relativePermeability`, `study:frequencies`, `study:phasorTimeConvention` | — |
+
+
+| Term | Domain | Strong | Weak | Flux | Conormal | Closes | Selection |
+|---|---|---|---|---|---|---|---|
+| `curl_curl` | volume | `curl(inverse_permeability*curl(E))` | `inverse_permeability*dot(curl(E),curl(N))` | `cross(N,inverse_permeability*curl(E))` | `cross(inverse_permeability*curl(E),n)` | — | — |
+| `mass` | volume | `-wave_mass*E` | `-wave_mass*dot(E,N)` | — | — | — | — |
+| `plane_absorbing` | surface | `absorbing*(E-dot(E,n)*n)` | `absorbing*(dot(E,N)-dot(E,n)*dot(N,n))` | — | — | `curl_curl` | `boundary:kind = absorbing`, `boundary:absorbingLaw = plane` |
+| `good_conductor_wall` | surface | `wall*(E-dot(E,n)*n)` | `wall*(dot(E,N)-dot(E,n)*dot(N,n))` | — | — | `curl_curl` | `boundary:kind = good_conductor_wall` |
+
+- E is a complex phasor. The scalar conductivity, relative permittivity and relative permeability are each unknown when absent.
+- A perfect electric conductor gives the essential condition of zero tangential E. A perfect magnetic conductor is natural and contributes no term.
+- The absorbing face requires order one and absorbs at normal incidence.
+- The wall thickness and curvature radius must be much larger than the skin depth. The wall is unmeshed and the support is an exterior face of the field region.
+
 ### acoustic_frequency
 
 Formulations `acoustic`. Studies `frequency`.
@@ -3882,7 +3922,8 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:ownerBodies` | relationship | — | Optional | — | — | Resolved geometry body prims that own this condition or its selected supports. |
 | `boundary:portNumber` | int | — | Optional | — | — | Port number |
 | `boundary:portType` | token | — | Optional | — | `power`, `current`, `voltage`, `waveguide` | Port type |
-| `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `asymptotic_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `floating_temperature`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_acoustic_pressure`, `electrode_kinetics`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_shell_rotation`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `fan_outlet`, `internal_fan`, `prescribed_normal_outlet_speed`, `prescribed_volume_flow_rate`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling`, `prescribed_scalar`, `inflow_scalar`, `prescribed_velocity_potential`, `moving_wall`, `rotating_wall`, `point_charge`, `point_load`, `joint_load` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. floating_conductor gives the entire support one unknown electric potential with zero total charge. |
+| `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `asymptotic_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `floating_temperature`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_acoustic_pressure`, `electrode_kinetics`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_shell_rotation`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `fan_outlet`, `internal_fan`, `prescribed_normal_outlet_speed`, `prescribed_volume_flow_rate`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling`, `prescribed_scalar`, `inflow_scalar`, `prescribed_velocity_potential`, `moving_wall`, `rotating_wall`, `point_charge`, `point_load`, `joint_load`, `good_conductor_wall` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. floating_conductor gives the entire support one unknown electric potential with zero total charge. |
+| `boundary:wallMaterial` | relationship | — | Optional | — | — | USD target paths for wall Material |
 | `boundary:absorbingLaw` | token | — | Optional | — | `plane`, `outgoing_spherical`, `outgoing_cylindrical` | Absorbing law |
 | `boundary:absorbingOrder` | int | — | Optional | — | — | Absorbing order |
 | `boundary:absorbingRadiusRule` | token | — | Optional | — | `sphere`, `local_point` | Radius rule for the second-order outgoing spherical boundary. |

@@ -4,6 +4,7 @@ from .registration import require_schema_registration
 
 
 _INTRODUCED_IN = {
+    "boundary:wallMaterial": (1, 2, 0),
     "boundary:absorbingRadiusRule": (1, 2, 0),
     "bh:startSlopeRule": (1, 2, 0),
     "motor:motionIntegration": (1, 2, 0),
@@ -203,6 +204,7 @@ def scan_names(stage, *, applies_transforms=False, require_version=False):
                         )
                         for word in words:
                             if ((name, word) in {
+                                ("boundary:kind", "good_conductor_wall"),
                                 ("coupling:forceStress", "maxwell_de"),
                                 ("study:timeIntegrationScheme", "backward_euler"),
                                 ("field:stiffnessQuadrature", "gauss_3x3"),

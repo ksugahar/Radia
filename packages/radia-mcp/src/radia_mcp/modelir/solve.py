@@ -188,8 +188,21 @@ def _solve_modelir(path, out_path, handles):
     usd_boundary_kinds = {"surface_radiation"}
     current_rules = _stage_version(stage) >= (1, 2, 0)
     if current_rules:
-        usd_boundary_kinds.update(("floating_conductor", "prescribed_current", "rigid_coupling"))
+        usd_boundary_kinds.update(("floating_conductor", "prescribed_current", "rigid_coupling", "good_conductor_wall"))
+    frequency_formulations = {"electric_currents", "electromagnetic_waves"}
+    frequency_studies = [
+        prim for prim in stage.Traverse()
+        if prim.HasAPI("StudyAPI") and prim.GetAttribute("study:kind").Get() == "frequency"
+    ] if current_rules else []
     for prim in stage.Traverse():
+        if frequency_studies and prim.HasAPI("FieldAPI"):
+            formulation = prim.GetAttribute("field:formulation").Get()
+            if formulation in frequency_formulations and any(
+                not targets or prim.GetPath() in targets
+                for study in frequency_studies
+                for targets in [study.GetRelationship("study:fields").GetTargets()]
+            ):
+                unsupported.add(formulation)
         distribution = prim.GetAttribute("coil:currentDistribution")
         if current_rules and distribution:
             for time in [Usd.TimeCode.Default(), *distribution.GetTimeSamples()]:
@@ -234,6 +247,8 @@ def _solve_modelir(path, out_path, handles):
             unsupported.add(kind.Get())
     if unsupported:
         raise ValueError(f"This solver does not support ModelIR features: {', '.join(sorted(unsupported))}")
+    if current_rules and model.study.kind == "frequency" and model.formulation in frequency_formulations:
+        raise ValueError(f"This solver does not support ModelIR features: {model.formulation}")
     if any(source.phase_rad for source in model.sources):
         raise ValueError("This solver does not support nonzero phase_rad")
     if path.read_bytes() != input_bytes:

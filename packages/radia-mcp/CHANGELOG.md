@@ -7,6 +7,9 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Define frequency-domain electric currents and three-dimensional electromagnetic
+  wave volume, plane absorbing and good conductor wall laws in ModelIR.
+
 - Recommend experimental `radia.hddm` first for higher-order linear, current-driven complex symmetric HCurl volume problems. Panel defaults are unchanged.
 
 - Define the local-point radius rule for second-order outgoing spherical

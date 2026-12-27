@@ -2327,7 +2327,21 @@ For exp(+jwt), y = σ + jωε₀εᵣ. For exp(−jwt), y = σ − jωε₀εᵣ
 
 Zero conductivity is valid at positive frequency with stated permittivity. An omitted conductivity or permittivity is unknown. A reader must refuse or report its chosen value for the missing quantity, and must refuse when both are missing. Total electrode current, the asymptotic open face and four-point quadrature in a frequency study are outside this record.
 
+### Electromagnetic waves in a three-dimensional frequency study
+
+The electric field E is a complex phasor. The volume equation is curl((1/μᵣ) curl E) − ω²ε₀μ₀εc E = 0. For exp(+jwt), εc = εᵣ − jσ/(ωε₀). For exp(−jwt), εc = εᵣ + jσ/(ωε₀). The coefficients are scalar. Omitted conductivity, relative permittivity and relative permeability are unknown. The two-dimensional wave eigenfrequency study is outside this record.
+
+The weak form integrates (1/μᵣ) curl E · curl N − ω²ε₀μ₀εc E · N over the volume. With outward normal n, integrating N · curl A adds the surface integral of (n × A) · N, where A = (1/μᵣ) curl E. A perfect electric conductor fixes tangential E to zero. A perfect magnetic conductor is natural and contributes no surface term.
+
+From ModelIR 1.2.0, a plane absorbing face uses `boundary:kind = absorbing`, `boundary:absorbingLaw = plane` and `boundary:absorbingOrder = 1`. It adds the surface integral of (jk/μᵣ) Eₜ · Nₜ for exp(+jwt), where the subscript denotes tangential components. The adjoining medium supplies k = (ω/c₀) sqrt(μᵣεc) with Re k > 0 and Im k ≤ 0. For exp(−jwt), conjugate the whole coefficient. The face absorbs a plane wave at normal incidence. A stated law requires the order, and the face permits neither an origin nor a radius rule. An absorbing boundary without a law leaves the law unknown. Each face targets wave fields alone.
+
+From ModelIR 1.2.0, `boundary:kind = good_conductor_wall` adds the surface integral of (jωμ₀/Zs) Eₜ · Nₜ for exp(+jwt). The wall surface impedance is Zs = (1+j)/(σδ), with skin depth δ = sqrt(2/(ωμσ)). For exp(−jwt), conjugate the impedance and the whole surface coefficient. The relationship `boundary:wallMaterial` identifies one MaterialAPI prim that supplies the wall conductivity and absolute permeability μ = μ₀μᵣ. Stated conductivity or resistivity and relative permeability must be finite, positive scalars. B–H curves and permanent magnet descriptions are excluded. A missing wall material, conductivity or permeability is unknown and a reader must refuse the wall when any is missing.
+
+The wall thickness and radius of curvature must be much larger than the skin depth. The wall itself is unmeshed and the support is an exterior face of the field region. The wall targets electromagnetic wave fields. A stated space must be three-dimensional and any stated applicable study kind must be frequency for either wave boundary law.
+
 ### Acoustic absorbing boundaries
+
+The plane wave boundary uses the same law and order attributes from ModelIR 1.2.0.
 
 From ModelIR 1.1.0, an absorbing boundary on an acoustic field may state
 `boundary:absorbingLaw`, `boundary:absorbingOrder` (1 or 2), and

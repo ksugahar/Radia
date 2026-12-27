@@ -88,7 +88,7 @@ def absorbing_local_point_coefficients(wavenumber, corner_points, point, origin,
     return jk + 1 / local_radius, local_radius / (2 * (1 + jk * radius))
 
 
-def _absorbing_boundary(stage, boundary, studies):
+def _absorbing_boundary(stage, boundary, studies, *, current_rules):
     words = {_ABSORBING_LAW, _ABSORBING_ORDER, _ABSORBING_ORIGIN,
              _ABSORBING_RADIUS_RULE}.intersection(
         prop.GetName() for prop in boundary.GetAuthoredProperties()
@@ -97,6 +97,11 @@ def _absorbing_boundary(stage, boundary, studies):
         return
     if not boundary.HasAPI("BoundaryConditionAPI") or _value(boundary, "boundary:kind") != "absorbing":
         _fail(boundary, _ABSORBING_LAW, "requires an absorbing boundary")
+    if current_rules:
+        from .electromagnetic_wave_laws import validate_wave_absorbing_boundary
+
+        if validate_wave_absorbing_boundary(stage, boundary, studies, words):
+            return
     fields = _require_fields(stage, boundary, "boundary:field", ("acoustic",))
     law = _token(boundary, _ABSORBING_LAW, _ABSORBING_SPACES)
     order = _value(boundary, _ABSORBING_ORDER)
@@ -239,7 +244,7 @@ def validate_acoustic_laws(stage):
     acoustic = {prim.GetPath() for prim in prims if _value(prim, "field:formulation") == "acoustic"}
     current_rules = version is None or version >= (1, 2, 0)
     for prim in prims:
-        _absorbing_boundary(stage, prim, studies)
+        _absorbing_boundary(stage, prim, studies, current_rules=current_rules)
         if current_rules:
             _boundary_excitation(stage, prim, studies)
         if prim.HasAPI("IncidentWaveAPI"):

@@ -30,7 +30,7 @@ def owner_and_value(name):
     return None, None
 
 
-RELATIONSHIPS = {"geometry:sheetMagneticFields", "boundary:electrodeFilmReversedFaces"}
+RELATIONSHIPS = {"geometry:sheetMagneticFields", "boundary:electrodeFilmReversedFaces", "boundary:wallMaterial"}
 
 
 @pytest.mark.parametrize("name", sorted(set(_INTRODUCED_IN) - RELATIONSHIPS))
@@ -131,6 +131,7 @@ def test_every_word_added_after_1_1_is_gated():
     from pxr import Sdf
 
     reused = {
+        ("boundary:kind", "good_conductor_wall"),
         ("study:timeIntegrationScheme", "backward_euler"),
         ("coil:currentDistribution", "stationary_conduction_by_material"),
         ("coil:currentDistribution", "projected_angle_gradient"),

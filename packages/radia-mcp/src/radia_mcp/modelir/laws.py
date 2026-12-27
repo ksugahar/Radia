@@ -860,8 +860,10 @@ def validate_laws(stage):
 
     validate_generated_cylinders(stage)
     from .acoustic_laws import validate_acoustic_laws
+    from .electromagnetic_wave_laws import validate_good_conductor_walls
 
     validate_acoustic_laws(stage)
+    validate_good_conductor_walls(stage)
     from .solid_laws import validate_solid_laws
 
     validate_solid_laws(stage)

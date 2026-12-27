@@ -257,6 +257,7 @@ BoundaryConditionAPI.boundary:ownerBodies
 BoundaryConditionAPI.boundary:portNumber
 BoundaryConditionAPI.boundary:portType
 BoundaryConditionAPI.boundary:kind
+BoundaryConditionAPI.boundary:wallMaterial
 BoundaryConditionAPI.boundary:absorbingLaw
 BoundaryConditionAPI.boundary:absorbingOrder
 BoundaryConditionAPI.boundary:absorbingRadiusRule

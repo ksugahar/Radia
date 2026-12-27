@@ -1,3 +1,7 @@
+"""Guards: complex conductivity and frequency-current material completeness.
+Assumes: synthetic slab properties in SI units.
+"""
+
 from math import tau
 
 import numpy as np

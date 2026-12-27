@@ -540,6 +540,137 @@
       "definitions": [],
       "constraints": []
     },
+    "electromagnetic_waves_frequency": {
+      "unknown": "E",
+      "test": "N",
+      "rank": 1,
+      "coefficients": {
+        "inverse_permeability": {
+          "rank": 0,
+          "unit": "1",
+          "meaning": "Reciprocal of scalar relative permeability.",
+          "attributes": [
+            "material:relativePermeability"
+          ]
+        },
+        "wave_mass": {
+          "rank": 0,
+          "unit": "1/m^2",
+          "meaning": "omega^2 eps0 mu0 eps_c, where eps_c is eps_r minus j sigma/(omega eps0) for exp(+jwt), or eps_r plus j sigma/(omega eps0) for exp(-jwt).",
+          "attributes": [
+            "material:electricConductivity",
+            "material:relativePermittivity",
+            "study:frequencies",
+            "study:phasorTimeConvention"
+          ]
+        },
+        "absorbing": {
+          "rank": 0,
+          "unit": "1/m",
+          "meaning": "j k/mu_r for exp(+jwt), conjugated for exp(-jwt). The adjoining medium supplies k = (omega/c0) sqrt(mu_r eps_c), on the branch with positive real part and nonpositive imaginary part for exp(+jwt).",
+          "attributes": [
+            "material:electricConductivity",
+            "material:relativePermittivity",
+            "material:relativePermeability",
+            "study:frequencies",
+            "study:phasorTimeConvention"
+          ]
+        },
+        "wall": {
+          "rank": 0,
+          "unit": "1/m",
+          "meaning": "j omega mu0/Zs for exp(+jwt), conjugated for exp(-jwt). The wall material supplies sigma (or inverse resistivity) and mu = mu0 mu_r for Zs = (1+j)/(sigma delta), delta = sqrt(2/(omega mu sigma)).",
+          "attributes": [
+            "boundary:wallMaterial",
+            "material:electricConductivity",
+            "material:resistivity",
+            "material:relativePermeability",
+            "study:frequencies",
+            "study:phasorTimeConvention"
+          ]
+        }
+      },
+      "terms": [
+        {
+          "name": "curl_curl",
+          "domain": "volume",
+          "strong": "curl(inverse_permeability*curl(E))",
+          "weak": "inverse_permeability*dot(curl(E),curl(N))",
+          "flux": "cross(N,inverse_permeability*curl(E))",
+          "conormal": "cross(inverse_permeability*curl(E),n)",
+          "closes": [],
+          "words": {},
+          "quadrature": []
+        },
+        {
+          "name": "mass",
+          "domain": "volume",
+          "strong": "-wave_mass*E",
+          "weak": "-wave_mass*dot(E,N)",
+          "flux": null,
+          "conormal": null,
+          "closes": [],
+          "words": {},
+          "quadrature": []
+        },
+        {
+          "name": "plane_absorbing",
+          "domain": "surface",
+          "strong": "absorbing*(E-dot(E,n)*n)",
+          "weak": "absorbing*(dot(E,N)-dot(E,n)*dot(N,n))",
+          "flux": null,
+          "conormal": null,
+          "closes": [
+            "curl_curl"
+          ],
+          "words": {
+            "boundary:kind": [
+              "absorbing"
+            ],
+            "boundary:absorbingLaw": [
+              "plane"
+            ]
+          },
+          "quadrature": []
+        },
+        {
+          "name": "good_conductor_wall",
+          "domain": "surface",
+          "strong": "wall*(E-dot(E,n)*n)",
+          "weak": "wall*(dot(E,N)-dot(E,n)*dot(N,n))",
+          "flux": null,
+          "conormal": null,
+          "closes": [
+            "curl_curl"
+          ],
+          "words": {
+            "boundary:kind": [
+              "good_conductor_wall"
+            ]
+          },
+          "quadrature": []
+        }
+      ],
+      "notes": [
+        "E is a complex phasor. The scalar conductivity, relative permittivity and relative permeability are each unknown when absent.",
+        "A perfect electric conductor gives the essential condition of zero tangential E. A perfect magnetic conductor is natural and contributes no term.",
+        "The absorbing face requires order one and absorbs at normal incidence.",
+        "The wall thickness and curvature radius must be much larger than the skin depth. The wall is unmeshed and the support is an exterior face of the field region."
+      ],
+      "formulations": [
+        "electromagnetic_waves"
+      ],
+      "study_kinds": [
+        "frequency"
+      ],
+      "selectors": {
+        "space:kind": [
+          "three_dimensional"
+        ]
+      },
+      "definitions": [],
+      "constraints": []
+    },
     "acoustic_frequency": {
       "unknown": "p",
       "test": "v",

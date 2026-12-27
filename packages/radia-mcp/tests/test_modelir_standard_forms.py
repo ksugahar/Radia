@@ -247,6 +247,17 @@ def references(form):
         )
     if form == 'electric_currents_frequency':
         yield dict(y=(2 + sp.I) * I3, V=x), ['conduction'], [], P
+    if form == 'electromagnetic_waves_frequency':
+        # Transverse field propagated in +x with exp(+jwt) and an outgoing face.
+        k, inv = 2 - sp.I, R(2, 5)
+        wave = vec(0, sp.exp(-sp.I * k * x), 0)
+        values = dict(E=wave, inverse_permeability=inv, wave_mass=inv * k**2)
+        yield dict(values, absorbing=sp.I*k*inv), ['curl_curl', 'mass'], [
+            ('plane_absorbing', ex, P),
+        ], P
+        yield dict(values, wall=sp.I*k*inv), ['curl_curl', 'mass'], [
+            ('good_conductor_wall', ex, P),
+        ], P
     if form == 'acoustic_frequency':
         rho, K, w, L, a = (R(2), R(8), R(3), R(1, 2), R(5))
         c = sp.sqrt(K / rho)

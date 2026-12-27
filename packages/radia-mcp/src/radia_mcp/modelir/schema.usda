@@ -819,9 +819,10 @@ class "BoundaryConditionAPI" (
             "free", "edge_load", "prescribed_shell_rotation", "prescribed_normal_displacement", "prescribed_rotation",
             "interface_contact", "discontinuity", "uniform_displacement", "sound_hard",
             "spring_foundation", "fan_inlet", "fan_outlet", "internal_fan",
-            "prescribed_normal_outlet_speed", "prescribed_volume_flow_rate", "paired_spring", "prescribed_temperature", "surface_radiation", "prescribed_current", "no_flux", "prescribed_flux", "no_diffusion", "referenced_field_load", "inlet_outlet", "remote_displacement", "rigid_coupling", "prescribed_scalar", "inflow_scalar", "prescribed_velocity_potential", "moving_wall", "rotating_wall", "point_charge", "point_load", "joint_load"
+            "prescribed_normal_outlet_speed", "prescribed_volume_flow_rate", "paired_spring", "prescribed_temperature", "surface_radiation", "prescribed_current", "no_flux", "prescribed_flux", "no_diffusion", "referenced_field_load", "inlet_outlet", "remote_displacement", "rigid_coupling", "prescribed_scalar", "inflow_scalar", "prescribed_velocity_potential", "moving_wall", "rotating_wall", "point_charge", "point_load", "joint_load", "good_conductor_wall"
         ]
     )
+    rel boundary:wallMaterial
     token boundary:absorbingLaw (
         allowedTokens = ["plane", "outgoing_spherical", "outgoing_cylindrical"]
     )
