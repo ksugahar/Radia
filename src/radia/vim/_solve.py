@@ -850,6 +850,7 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
                 "close around the ring); got N=%d" % n_fold)
         image_masks, image_signs, image_rot_angle = _image.cyclic_image_terms(
             image_planes, n_fold, bool(image_cyclic_alternating))
+        _image.check_half_sector(mesh, image_planes, n_fold)
     if cyclic_periodic_boundaries:
         if image_cyclic is None:
             raise ValueError(
@@ -1180,10 +1181,9 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
         total = M_avg_reduced.copy()
         for _mask, _sign, _angle in zip(image_masks, image_signs, image_rot_angle):
             _c, _s = math.cos(_angle), math.sin(_angle)
-            total += _sign*np.array([
-                _c*M_avg_reduced[0] - _s*M_avg_reduced[1],
-                _s*M_avg_reduced[0] + _c*M_avg_reduced[1],
-                -M_avg_reduced[2] if _mask & 4 else M_avg_reduced[2]])
+            _rotated = np.array([_c*M_avg_reduced[0] - _s*M_avg_reduced[1],
+                                 _s*M_avg_reduced[0] + _c*M_avg_reduced[1], M_avg_reduced[2]])
+            total += _sign*np.where([_mask & 1, _mask & 2, _mask & 4], -_rotated, _rotated)
         M_avg = total/(len(image_rot_angle) + 1)
     result_type = _LazyFieldResult if int(order) in (1, 2) else _OperatorBackedResult
     out = result_type(
