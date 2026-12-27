@@ -2,7 +2,7 @@
 
 from bisect import bisect_left, bisect_right
 from itertools import pairwise
-from math import cos, fsum, isfinite, pi, sin
+from math import cos, fsum, isfinite, pi, sin, ulp
 
 from .._shared.numbers import is_finite_real
 
@@ -34,6 +34,20 @@ def evaluate_time_table(table, t, *, side="right"):
                                   extrapolation=table.extrapolation, side=side)
 
 
+def _reduce_periodic_time(t, times, period):
+    lower = times[0]
+    upper = lower + period
+    reduced = (t - lower) % period + lower
+    index = bisect_left(times, reduced)
+    candidates = (*times[max(0, index - 1):index + 1], upper)
+    nearest = min(candidates, key=lambda row: abs(row - reduced))
+    # Reduction inherits the precision of the unreduced time and cycle origin.
+    tolerance = 4 * max(ulp(t), ulp(period), ulp(lower))
+    if abs(nearest - reduced) <= tolerance:
+        return lower if nearest == upper else nearest
+    return reduced
+
+
 def evaluate_time_function(t, *, kind="table", times=None, multipliers=None,
                            period=None, frequency=None, phase=0, interpolation="linear",
                            extrapolation=None, side="right"):
@@ -45,7 +59,7 @@ def evaluate_time_function(t, *, kind="table", times=None, multipliers=None,
     if kind == "sine":
         return sin(2 * pi * frequency * t + phase)
     if period is not None:
-        t = (t - times[0]) % period + times[0]
+        t = _reduce_periodic_time(t, times, period)
     if period is not None and t == times[0] and side == "left":
         t += period
     previous = interpolation == "previous"
@@ -99,7 +113,7 @@ def mean_time_function(a, b, *, times, multipliers, period=None,
         return integral(a, b) / duration
 
     upper = lower + period
-    start = (a - lower) % period + lower
+    start = _reduce_periodic_time(a, times, period)
     first = min(duration, upper - start)
     cycles, tail = divmod(duration - first, period)
     total = integral(start, min(start + first, upper)) if first else 0

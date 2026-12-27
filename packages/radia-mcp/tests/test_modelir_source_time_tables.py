@@ -437,3 +437,28 @@ def test_time_options_refuse_usd_samples(name, value):
     assert study.GetAttribute(name).Set(value, 1.0)
     with pytest.raises(ValueError, match=f"{name}.*time samples"):
         validate_laws(stage)
+
+
+@pytest.mark.parametrize("period,origin", [(0.1, 0.), (0.3, 0.17), (0.07, -0.23)])
+@pytest.mark.parametrize("cycle", [-100_003, -5, 5, 100_003])
+def test_periodic_switch_limits(period, origin, cycle):
+    half = period / 2
+    options = dict(times=[origin, origin + half], multipliers=[0, 1],
+                   period=period, interpolation="previous")
+    start = origin + cycle * period
+    delta = period * 1e-9
+    for time, left, right in ((start, 1, 0), (start + half, 0, 1)):
+        assert evaluate_time_function(time, side="left", **options) == left
+        assert evaluate_time_function(time, side="right", **options) == right
+        assert evaluate_time_function(time - delta, **options) == left
+        assert evaluate_time_function(time + delta, **options) == right
+
+
+def test_periodic_means_at_rounded_switch():
+    from radia_mcp.modelir.time_tables import mean_time_function
+
+    options = dict(times=[0., 0.05], multipliers=[0, 1], period=0.1)
+    start, end = 0.55, 0.575
+    assert mean_time_function(start, end, interpolation="previous", **options) == pytest.approx(1)
+    assert mean_time_function(start, end, interpolation="linear", **options) == pytest.approx(0.75)
+    assert mean_time_function(start - 1e-10, end, interpolation="previous", **options) < 1
