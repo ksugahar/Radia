@@ -5531,7 +5531,7 @@ def CompareTrackedLieMapToRungeKutta(
     )
 
     particle = ParticleSpecies.proton() if species is None else species
-    _check_orbit_charge(result.orbit, particle.charge_c)
+    _check_orbit_charge(result.orbit, np.sign(particle.charge_c))
     reference_momentum = (
         abs(float(particle.charge_c)) * result.orbit.magnetic_rigidity
     )
