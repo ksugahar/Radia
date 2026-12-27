@@ -23,42 +23,22 @@ def _field(obj):
     return lambda points: radia.Field(obj, "b", points)
 
 
-def _track(obj, position, tangent, rigidity, stations):
+def _track_curve(obj, position, tangent, rigidity, stations):
     from .ffag_topopt import _integrate_cartesian_orbit
 
     state = np.r_[position, tangent / np.linalg.norm(tangent)]
     result = _integrate_cartesian_orbit(
-        _field(obj), state, stations[-1], rigidity, t_eval=stations,
+        _field(obj), state, stations[-1], rigidity, dense_output=True,
         max_step=float(np.max(np.diff(stations))), rtol=1e-11, atol=1e-13)
     if not result.success:
         raise RuntimeError(f"design orbit tracking failed: {result.message}")
-    return result.y[:3].T, result.y[3:].T
+    return result.sol
 
 
-def _advance_stations(obj, starts, widths, rigidity):
-    from scipy.integrate import solve_ivp
-    from .ffag_topopt import _cartesian_orbit_rhs
-
-    lorentz = _cartesian_orbit_rhs(_field(obj), rigidity)
-
-    def rhs(u, state):
-        derivatives = lorentz(u, state).reshape(-1, 6)
-        return (widths[:, None] * derivatives).ravel()
-
-    # Each trajectory ends within its supplied station interval.
-    solution = solve_ivp(rhs, (0, 1), starts.ravel(), method="DOP853",
-                         t_eval=[1], atol=1e-13, rtol=1e-11)
-    if not solution.success:
-        raise RuntimeError(f"orbit station integration failed: {solution.message}")
-    return solution.y[:, -1].reshape(-1, 6)
-
-
-def _check_orbit(obj, orbit, rigidity, stations, tolerance):
-    starts = np.column_stack((orbit.positions[:-1], orbit.tangents[:-1]))
-    ends = _advance_stations(obj, starts, np.diff(stations), rigidity)
-    displacement = np.linalg.norm(ends[:, :3] - orbit.positions[1:], axis=1)
-    angular = np.linalg.norm(ends[:, 3:] - orbit.tangents[1:], axis=1)
-    if np.sum(displacement) + stations[-1] * np.sum(angular) > tolerance:
+def _check_orbit(orbit, stations, states, tolerance):
+    displacement = np.linalg.norm(states[:3].T - orbit.positions, axis=1)
+    angular = np.linalg.norm(states[3:].T - orbit.tangents, axis=1)
+    if np.any(displacement + stations[-1] * angular > tolerance):
         raise ValueError("supplied orbit departs from the tracked trajectory")
 
 
@@ -145,7 +125,8 @@ def DesignOrbit(obj, position, tangent, magnetic_rigidity, length, steps,
     if position.shape != (3,) or tangent.shape != (3,) or not np.any(tangent):
         raise ValueError("position and nonzero tangent must be 3-vectors")
     stations = np.linspace(0, length, 2 * steps + 1)
-    positions, tangents = _track(obj, position, tangent, rigidity, stations)
+    curve = _track_curve(obj, position, tangent, rigidity, stations)
+    positions, tangents = np.split(curve(stations).T, 2, axis=1)
     return PlanarDesignOrbit(
         positions, tangents, abs(rigidity), normal, stations,
         charge_sign=float(np.sign(rigidity)))
@@ -212,11 +193,12 @@ def LieMapFromField(obj, orbit, order=6, radius=None, breaks=(), *,
         rigidity = orbit.magnetic_rigidity * orbit.charge_sign
         supplied = (orbit.path_length_stations if orbit.path_length_stations is not None
                     else np.r_[0.0, np.cumsum(orbit.segment_lengths)])
-        _check_orbit(obj, orbit, rigidity, supplied, orbit_tolerance)
+        curve = _track_curve(obj, orbit.positions[0], orbit.tangents[0],
+                             rigidity, supplied)
+        _check_orbit(orbit, supplied, curve(supplied), orbit_tolerance)
         length = float(supplied[-1])
         normal = orbit.bend_axis
         count = len(supplied)
-        curve = None
     else:
         if magnetic_rigidity is None:
             raise ValueError("magnetic_rigidity is required for an array of points")
@@ -244,21 +226,7 @@ def LieMapFromField(obj, orbit, order=6, radius=None, breaks=(), *,
         np.linspace(start, stop, 2 * count, endpoint=False)
         for start, stop, count in zip(edges[:-1], edges[1:], steps, strict=True)
     ] + [edges[-1:]])
-    if curve is None:
-        right = np.minimum(np.searchsorted(supplied, stations), count - 1)
-        left = np.maximum(right - 1, 0)
-        nearest = np.where(stations - supplied[left] <= supplied[right] - stations,
-                           left, right)
-        offsets = stations - supplied[nearest]
-        moved = np.abs(offsets) > 8 * np.finfo(float).eps * length
-        states = np.column_stack((orbit.positions[nearest], orbit.tangents[nearest]))
-        if np.any(moved):
-            states[moved] = _advance_stations(
-                obj, states[moved], offsets[moved], rigidity)
-        positions, tangents = states[:, :3], states[:, 3:]
-    else:
-        states = curve(stations)
-        positions, tangents = states[:3].T, states[3:].T
+    positions, tangents = np.split(curve(stations).T, 2, axis=1)
     tracked = PlanarDesignOrbit(
         positions, tangents, abs(rigidity), normal, stations,
         charge_sign=float(np.sign(rigidity)))

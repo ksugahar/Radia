@@ -61,6 +61,22 @@ def test_rejects_invalid_orbits_and_breaks(vertical_field):
         beam.LieMapFromField(vertical_field, points, magnetic_rigidity=1.)
 
 
+def test_rejects_amplified_supplied_orbit_error():
+    from radia.accelerator_magnet_topopt import PlanarDesignOrbit
+
+    field = radia.BackgroundField(lambda p: (0., -100*p[2], -100*p[1]))
+    s = np.linspace(0., 1., 41)
+    u = 10 * np.maximum(s - s[1], 0.)
+    x = 1e-8 * np.cosh(u)
+    x[0] = 0.
+    orbit = PlanarDesignOrbit(
+        np.c_[s, x, np.zeros_like(s)],
+        np.c_[np.ones_like(s), 1e-7*np.sinh(u), np.zeros_like(s)],
+        1., (0., 0., 1.), s, charge_sign=1.)
+    with pytest.raises(ValueError, match="departs"):
+        beam.LieMapFromField(field, orbit, order=1, radius=.005)
+
+
 def test_rejects_field_jump_at_break():
     field = radia.BackgroundField(lambda point: (float(point[0] > .1), 0., 0.))
     orbit = beam.DesignOrbit(field, (0., 0., 0.), (1., 0., 0.), 1., .2, 8)
