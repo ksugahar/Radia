@@ -27,7 +27,7 @@ For direct FE solves, Radia explicitly uses SparseCholesky; PARDISO is not selec
 |------|--------|-----|
 | Real lowest-order HCurl | CG + AMSPreconditioner | Check the original residual |
 | Lowest-order complex symmetric eddy current | COCR + ComplexAMSPreconditioner | Order 0 or order 1 with `nograds=True`, HDDM for many flattened elements |
-| Higher-order complex symmetric eddy current | `radia.hddm` first | Linear volume forms, prescribed current, conductor gradients at orders 1–3 |
+| Higher-order complex symmetric eddy current | `radia.hddm` first (experimental, Radia 6.0.0+) | Linear volume forms, prescribed current, conductor gradients at orders 1–3 |
 | Higher-order real or surface terms, or memory constrained | BDDC + AMS coarse solver | Only within validated spaces |
 | Direct symmetric FE reference | SparseCholesky | Explicit backend, boundary lifting and true-residual validation |
 
