@@ -1,7 +1,9 @@
 """Replay the adopted CPU F1 slab with the installed Radia wheel."""
 import cmath
+from concurrent.futures import ProcessPoolExecutor
 import json
 import math
+import multiprocessing
 from pathlib import Path
 import runpy
 from tempfile import TemporaryDirectory
@@ -12,9 +14,12 @@ MU, SIGMA, DELTA, H0 = 4 * math.pi * 1e-7, 5e6, 1e-3, 1000.0
 OMEGA = 2 / (MU * SIGMA * DELTA**2)
 HALF, WIDTH, K = 2 * DELTA, DELTA / 4, (1 + 1j) / DELTA
 Z_REFERENCE = K / SIGMA * cmath.tanh(K * HALF)
+# Solver settings, not acceptance criteria. The smallest mesh reaches its
+# rounding limit slightly above 1e-10.
+HIGH_ORDER_TOLERANCE = {1: 1e-9, 2: 1e-10, 3: 1e-10}
 
 
-def solve(m, p, settings):
+def solve(m, p, settings, high_order=False):
     import numpy as np
     import ngsolve as ng
     from ngsolve.meshes import MakeStructured3DMesh
@@ -22,16 +27,16 @@ def solve(m, p, settings):
 
     mesh = MakeStructured3DMesh(hexes=False, nx=16*m, ny=m, nz=m, secondorder=False,
                                mapping=lambda x, y, z: (4*DELTA*x-HALF, WIDTH*(y-.5), WIDTH*(z-.5)))
-    space = ng.HCurl(mesh, order=p, nograds=(p == 1), complex=True, dirichlet=".*")
+    space = ng.HCurl(mesh, order=p, nograds=(p == 1 and not high_order), complex=True, dirichlet=".*")
     u, v = space.TnT()
-    form = ng.BilinearForm(space, symmetric=True)
+    form = ng.BilinearForm(space, symmetric=not high_order)
     form += (ng.InnerProduct(ng.curl(u), ng.curl(v))/MU
              + 1j*OMEGA*SIGMA*ng.InnerProduct(u, v))*ng.dx(bonus_intorder=2*p+2)
-    if p > 1:
+    if p > 1 and not high_order:
         pre = ng.Preconditioner(form, "bddc", coarsetype="radia_ams", coarseflags={"cycles": 4})
     with ng.TaskManager():
         form.Assemble()
-    if p == 1:
+    if p == 1 and not high_order:
         auxiliary_space = ng.HCurl(mesh, order=1, nograds=True, dirichlet=".*")
         ur, vr = auxiliary_space.TnT()
         auxiliary = ng.BilinearForm(auxiliary_space, symmetric=True)
@@ -54,11 +59,17 @@ def solve(m, p, settings):
     lift.data = field.vec
     rhs = field.vec.CreateVector()
     rhs.data = -form.mat*lift
-    solver = ams.GMRESSolver(form.mat, pre, freedofs=space.FreeDofs(),
-                             tol=settings["GMRES_tol"], maxiter=settings["maxiter"], restart=settings["restart"])
     direct = ng.GridFunction(space)
     with ng.TaskManager():
-        field.vec.data += solver*rhs
+        if high_order:
+            solver = ams.HighOrderAMS(form, Tolerance=HIGH_ORDER_TOLERANCE[p])
+            field.vec.data += solver.Solve(rhs)
+            iterations = solver.Iterations
+        else:
+            solver = ams.GMRESSolver(form.mat, pre, freedofs=space.FreeDofs(), tol=settings["GMRES_tol"],
+                                     maxiter=settings["maxiter"], restart=settings["restart"])
+            field.vec.data += solver*rhs
+            iterations = solver.iterations
         direct.vec.data = lift + form.mat.Inverse(space.FreeDofs(), inverse=settings["direct"])*rhs
     free = np.asarray(list(space.FreeDofs()), dtype=bool)
     if not np.array_equal(field.vec.FV().NumPy()[~free], lift.FV().NumPy()[~free]):
@@ -95,22 +106,38 @@ def solve(m, p, settings):
     a_parity = norm(field-direct)/norm(direct)
     h_parity = norm(ng.curl(field)-ng.curl(direct))/norm(ng.curl(direct))
     return {"m": m, "p": p, "hmax_over_a": longest/HALF, "errors": errors, "power_W": power,
-            "iterations": solver.iterations, "true_residual": residual(field),
+            "iterations": iterations, "true_residual": residual(field),
             "direct_true_residual": residual(direct), "parity": {"A": a_parity, "H": h_parity, "J": a_parity}}
 
 
-def run(output_dir):
+def solve_high_order(m, p, settings):
+    import ngsolve as ng
+    from threadpoolctl import threadpool_limits
+
+    ng.SetNumThreads(1)
+    with threadpool_limits(limits=1):
+        return solve(m, p, settings, high_order=True)
+
+
+def run(output_dir, high_order=False):
     import ngsolve as ng
     from threadpoolctl import threadpool_limits
 
     criterion = json.loads((RECORD / "criterion.json").read_text(encoding="utf-8"))
     con = criterion["convergence"]
-    ng.SetNumThreads(1)
-    with threadpool_limits(limits=1):
-        cases = []
-        for m in con["m"]:
-            for p in con["p"]:
-                cases.append(solve(m, p, criterion["solver_settings_not_acceptance_criteria"]))
+    settings = criterion["solver_settings_not_acceptance_criteria"]
+    levels = [(m, p) for m in con["m"] for p in con["p"]]
+    if high_order:
+        # The largest case takes about half of the time: start it first.
+        with ProcessPoolExecutor(2, mp_context=multiprocessing.get_context("spawn")) as pool:
+            jobs = {level: pool.submit(solve_high_order, *level, settings) for level in reversed(levels)}
+            cases = [jobs[level].result() for level in levels]
+    else:
+        ng.SetNumThreads(1)
+        with threadpool_limits(limits=1):
+            cases = []
+            for m, p in levels:
+                cases.append(solve(m, p, settings))
                 print(f"F1 m={m} p={p}: residual {cases[-1]['true_residual']:.3e}", flush=True)
     # Run the original adoption arithmetic on today's wheel measurements.
     audit = runpy.run_path(str(RECORD / "entry.py"))["check"]

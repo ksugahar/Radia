@@ -36,7 +36,8 @@ undeformed mesh. The solver checks curved geometry and rejects stale geometry.
 `Iterations`, `TrueResidual` and the solve time describe the last solve attempt,
 including failed attempts. The residual is NaN until measured.
 The space may omit higher-order gradients, retain them in selected domains,
-or retain them everywhere. Without gradients the current density in a
+or retain them everywhere. Keep them in conductors
+with `gradientdomains`. Without gradients the current density in a
 conductor converges at first order in the element size at every polynomial
 order: see the solver README.
 

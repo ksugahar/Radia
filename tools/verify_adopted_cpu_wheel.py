@@ -137,6 +137,11 @@ def main():
                     record = run_f1(args.output.parent)
                     if outcomes[paths]:
                         record["status"] = "failed"
+                elif short_name == "20261228_high_order_ams_slab":
+                    from adopted_f1_cpu import run as run_f1
+                    record = run_f1(args.output.parent, high_order=True)
+                    if outcomes[paths]:
+                        record["status"] = "failed"
                 elif short_name == "20261116_fin_peec_axisym_p2":
                     entry = ROOT / "validation_records" / case / "release" / "entry.py"
                     record = runpy.run_path(str(entry))["run"](adoption["criterion"])

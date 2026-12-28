@@ -234,17 +234,24 @@ undeformed mesh. The solver checks curved geometry and rejects stale geometry.
 `Iterations`, `TrueResidual` and the solve time describe the last solve attempt,
 including failed attempts. The residual is NaN until measured.
 The space may omit higher-order gradients, retain them in selected domains,
-or retain them everywhere. Start with `HCurl(..., nograds=True)`: with
-gradients kept in the conductor, thin boundary layers raise the iteration
-count.
+or retain them everywhere. Start with the gradients kept in conductors
+and omitted elsewhere:
 
-Omitting the gradients limits the accuracy inside conductors. The current
-density then converges at first order in the element size at every polynomial
-order, so refine the mesh there: a higher order alone may improve the current
-and the heat only a little. Keep the gradients in the conductor with
-`gradientdomains` when you need high-order accuracy of the current. Also keep
-them when you prescribe nonzero tangential boundary values, because the
-interpolated values can otherwise spoil the magnetic field.
+```python
+keep = [int(material in conducting) for material in mesh.GetMaterials()]
+fes = HCurl(mesh, order=2, complex=True, dirichlet="outer",
+            gradientdomains=keep)
+```
+
+Thin boundary layers under wide elements can raise the iteration count. Try
+experimental `radia.hddm` there. `nograds=True` is faster, but limits the
+accuracy inside conductors: the current density converges at first order in
+the element size at every polynomial order, so a higher order alone may
+improve the current and the heat only a little. Use it when the field outside
+conductors matters, or after comparing the heat with a space that keeps the
+gradients. Keep the gradients when you prescribe nonzero tangential boundary
+values, because the interpolated values can otherwise spoil the magnetic
+field.
 
 Assemble the form with full matrix storage (`symmetric=False`) and without
 static condensation. Pass a finite scalar complex right-hand side on the
