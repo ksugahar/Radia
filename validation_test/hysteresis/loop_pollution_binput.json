@@ -1,49 +1,49 @@
 {
  "description": "Controlled loop injection into the B-input constitutive law (collocation failure mode reproduced on the loop-free HDiv solver)",
- "timestamp": "2026-07-15T11:29:17.983769",
-
+ "timestamp": "2026-12-28T21:01:26.660535",
+ "platform_class": "Windows",
  "nx": 3,
  "H0_A_per_m": 200000.0,
- "seed": 20260713,
+ "loop": "positive-z interior edge at (-1/6, -1/6), middle layer",
  "eps_cases": [
   {
    "eps": 0.0,
    "status": "ok",
-   "area": 1072.7265995274174,
-   "b_peak": 1.1101980611774789,
+   "area": 1073.6138893201728,
+   "b_peak": 1.1106570685791513,
    "iters_sum": 186,
    "iters_max": 16
   },
   {
    "eps": 0.05,
    "status": "ok",
-   "area": 1066.5766696972498,
-   "b_peak": 1.227081195382818,
-   "iters_sum": 351,
-   "iters_max": 23
+   "area": 1071.983862758164,
+   "b_peak": 1.2949341714080904,
+   "iters_sum": 383,
+   "iters_max": 26
   },
   {
    "eps": 0.1,
    "status": "ok",
-   "area": 1056.2231136429282,
-   "b_peak": 1.398436556047316,
-   "iters_sum": 422,
-   "iters_max": 28
+   "area": 1074.2189446448424,
+   "b_peak": 1.7961613473540095,
+   "iters_sum": 519,
+   "iters_max": 43
   },
   {
    "eps": 0.2,
-   "status": "runaway_out_of_range",
-   "fail_step": 11,
-   "b_peak": 2.0678547414668107
+   "status": "no_converge",
+   "fail_step": 0,
+   "b_peak": null
   },
   {
    "eps": 0.3,
-   "status": "runaway_out_of_range",
-   "fail_step": 2,
-   "b_peak": 2.1490040704424453
+   "status": "no_converge",
+   "fail_step": 0,
+   "b_peak": null
   }
  ],
- "production_area": 1072.7265995274179,
- "production_b_peak": 1.1101980611774769,
+ "production_area": 1073.6138893201733,
+ "production_b_peak": 1.1106570685791501,
  "production_iters_sum": 186
 }
