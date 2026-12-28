@@ -1,14 +1,4 @@
-"""test_p2_cpp_vs_python.py — Phase B2 build smoke test.
-
-Verify that the C++ AxiHenrotteFE_P2_Triangle (Phase B2) matches the Python
-AxifemP2Triangle (Phase B1c) at machine precision:
-  - shape function values at random interior points
-  - shape function gradients at random interior points
-
-Does NOT test the integrator matrices (P2TriangleStiffness/SigmaMass) since
-those require an NGSolve mesh + GetFE dispatch; they will be tested next
-session via a disk eigenvalue benchmark.
-"""
+"""Compare the production P2 triangle with an independent s-isoparametric oracle."""
 from __future__ import annotations
 
 import sys
@@ -21,7 +11,46 @@ from netgen.meshing import Mesh as NetgenMesh, MeshPoint, Pnt, Element2D, Elemen
 from ngsolve import Mesh, GridFunction, grad
 from radia.axifem import H1Henrotte
 
-from axifem_p2_triangle import AxifemP2Triangle
+def _lagrange(coordinates):
+    a, b = coordinates
+    c = 1 - a - b
+    return np.array([a*(2*a-1), b*(2*b-1), c*(2*c-1), 4*a*b, 4*b*c, 4*c*a])
+
+
+class _SIsoparametricTriangle:
+    # Element definition and edge midnode rule in docs/axifem/FORMULATION.md, §6.
+    def __init__(self, r, z):
+        self.affine = np.array([r[:3], z[:3], np.ones(3)])
+        self.nodes = np.array([r**2, z])
+        self.axial_shift = np.zeros(6)
+        for edge, (i, j) in enumerate(((0, 1), (1, 2), (2, 0)), 3):
+            touches_axis = (r[i] == 0) != (r[j] == 0)
+            if z[i] == z[j] or touches_axis:
+                self.nodes[0, edge] = (r[i]**2 + r[j]**2) / 2
+            if touches_axis:
+                axis, other = (i, j) if r[i] == 0 else (j, i)
+                self.axial_shift[edge] = (z[axis] - z[other]) / 4
+
+    def shape(self, r, z):
+        coordinates = np.linalg.solve(self.affine, [r, z, 1])[:2]
+        target = np.array([r*r, z + self.axial_shift @ _lagrange(coordinates)])
+        for _ in range(14):
+            # Centered differences give the exact derivative of a quadratic map.
+            jacobian = self.nodes @ np.column_stack([
+                (_lagrange(coordinates + d) - _lagrange(coordinates - d)) / 2
+                for d in np.eye(2)
+            ])
+            residual = self.nodes @ _lagrange(coordinates) - target
+            coordinates -= np.linalg.solve(jacobian, residual)
+        # The nodal unknown is A_phi, while the interpolated flux is r*A_phi.
+        return np.sqrt(self.nodes[0]) * _lagrange(coordinates) / r
+
+    def shape_grad(self, r, z):
+        step = 1e-22
+        return np.column_stack([
+            self.shape(r + 1j*step, z).imag,
+            self.shape(r, z + 1j*step).imag,
+        ]) / step
 
 
 def _make_p2_triangle_nodes(r0, z0, r1, z1, r2, z2):
@@ -36,7 +65,7 @@ def _check_triangle(label, r0, z0, r1, z1, r2, z2):
     print(f"\n[{label}]  vertices: "
           f"({r0:.4g}, {z0:.4g}), ({r1:.4g}, {z1:.4g}), ({r2:.4g}, {z2:.4g})")
     rn, zn = _make_p2_triangle_nodes(r0, z0, r1, z1, r2, z2)
-    py_tri = AxifemP2Triangle(np.array(rn), np.array(zn))
+    py_tri = _SIsoparametricTriangle(np.array(rn), np.array(zn))
     ngmesh = NetgenMesh(dim=2)
     ngmesh.Add(FaceDescriptor(surfnr=1, domin=1, bc=1))
     ngmesh.SetBCName(0, "outer")
