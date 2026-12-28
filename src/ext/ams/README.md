@@ -234,7 +234,10 @@ undeformed mesh. The solver checks curved geometry and rejects stale geometry.
 `Iterations`, `TrueResidual` and the solve time describe the last solve attempt,
 including failed attempts. The residual is NaN until measured.
 The space may omit higher-order gradients, retain them in selected domains,
-or retain them everywhere.
+or retain them everywhere. Start with `HCurl(..., nograds=True)`: with
+gradients kept in the conductor, thin boundary layers raise the iteration
+count. Omitting them changes the discrete solution, so check the heat on a
+finer mesh or against a space that keeps them.
 
 Assemble the form with full matrix storage (`symmetric=False`) and without
 static condensation. Pass a finite scalar complex right-hand side on the

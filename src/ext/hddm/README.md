@@ -2,8 +2,10 @@
 
 HDDM solves complex symmetric HCurl eddy-current systems for linear,
 current-driven frequency-domain models. It partitions the element graph
-with METIS and solves the interface system iteratively. Use it as an
-experimental alternative to the assembled form's sparse Cholesky inverse.
+with METIS and solves the interface system iteratively. It is experimental.
+At orders 1 to 3 try `radia.ams.HighOrderAMS` with `nograds=True` first. HDDM
+is an alternative when high-order gradients must stay in a conductor with thin
+layers and wide elements.
 
 ```python
 from ngsolve import TaskManager
