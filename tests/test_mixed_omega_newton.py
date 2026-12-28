@@ -313,7 +313,7 @@ def test_radial_hessian_at_origin_knot_and_tail(route):
         assert relative <= 1e-12, (route, field, relative)
 
 
-def _newton_against_ad(monkeypatch, solve):
+def _newton_against_ad(monkeypatch, solve, linear_slack=0):
     """Use the live residual integrators as the previous assembly oracle."""
     assemble = ng.BilinearForm.Assemble
     apply = ng.BilinearForm.Apply
@@ -359,8 +359,9 @@ def _newton_against_ad(monkeypatch, solve):
     assert relative <= 1e-12, relative
     assert stats["iterations"] == reference["iterations"]
     for key in ("linear_iterations", "cg_iterations"):
-        assert [row.get(key) for row in stats["history"]] == [
-            row.get(key) for row in reference["history"]]
+        counts = [[row.get(key) for row in s["history"]] for s in (stats, reference)]
+        assert all(a == b or abs(a - b) <= linear_slack
+                   for a, b in zip(*counts, strict=True)), (key, counts)
 
 
 def test_mixed_omega_newton_ad_parity(serial_case, monkeypatch):
@@ -369,7 +370,9 @@ def test_mixed_omega_newton_ad_parity(serial_case, monkeypatch):
         points = [(0.5, 0.1, 0.2), (-0.5, 0.1, 0.2)]
         return np.array([result["B_cf"](serial_case[0](*p)) for p in points]), result["nonlinear_stats"]
 
-    _newton_against_ad(monkeypatch, solve)
+    # The CG count of one route varies by one between threaded runs. A
+    # difference of one is accepted (user 2026-12-28).
+    _newton_against_ad(monkeypatch, solve, linear_slack=1)
 
 
 def test_reduced_a_newton_ad_parity(monkeypatch):
