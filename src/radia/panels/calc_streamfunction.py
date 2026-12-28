@@ -797,6 +797,19 @@ def _peak_current_density(fes, coil, gfu):
     return float(np.max(np.abs(gK.vec.FV().NumPy())))
 
 
+def _project_constant_potential(base, field, null_space):
+    # Check the actual operator before enforcing the constant-potential
+    # gauge on its low-rank approximation. Compression can lose the null.
+    from radia._residual_gate import RELATIVE_LIMIT
+    unit = null_space[:, 0] / np.linalg.norm(null_space)
+    if not np.linalg.norm(field @ unit) <= RELATIVE_LIMIT * np.linalg.norm(base.S):
+        raise ValueError("Constant potential is visible to the field operator")
+    # Re-factor the projected response to keep both SVD bases orthogonal.
+    Q, T = np.linalg.qr(base.V - np.outer(unit, unit @ base.V), mode="reduced")
+    U, sigma, Vt = np.linalg.svd(base.S[:, None] * T.T, full_matrices=False)
+    return type(base)(base.U @ U, sigma, Q @ Vt.T, base.k_aca, base.method)
+
+
 def _build_problem(args, eval_scale=1.0):
     """Shared setup: coil FES, eval constraint + measure points, target, A, S.
 
@@ -904,6 +917,8 @@ def _build_problem(args, eval_scale=1.0):
     base = ACATruncatedSingularValueDecomposition(M, n_free, entry, modes=M, kmax=min(M, n_free),
                     aca_eps=_aca_tolerance(args))
     evaluated = 1.0 if stored else Af.release()
+    if null_space is not None:
+        base = _project_constant_potential(base, Af, null_space)
     reg = RegularizedTSVD.FromMetric(base, S, NullSpace=null_space)
     # mean diag(Af^T Af) = ||Af||_F^2 / n_free = sum(sigma^2) / n_free
     md = float(np.sum(base.S ** 2) / n_free)

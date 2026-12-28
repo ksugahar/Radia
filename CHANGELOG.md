@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The stream coil CLI uses the supported `aca_qr_tsvd` method by default.
+- Streamfunction design preserves the constant-potential gauge after field compression.
 
 ## 6.0.0
 
