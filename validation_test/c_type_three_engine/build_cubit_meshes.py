@@ -23,6 +23,7 @@ import math
 import platform
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import time
 from pathlib import Path
 
@@ -159,7 +160,7 @@ def _check_vol(vol: Path, output_dir: Path, *, kelvin_domain: bool) -> dict[str,
         raise RuntimeError(f"check-vol did not create {report}")
     payload = json.loads(report.read_text(encoding="utf-8"))
     if not payload.get("passed", False):
-        raise RuntimeError(f"check-vol rejected {vol}; see {report}")
+        raise RuntimeError(f"check-vol rejected {vol.name}: " + "; ".join(payload["warnings"]))
     return {"run": run, "report": str(report), "payload": payload}
 
 
@@ -627,10 +628,35 @@ def _gap_acceptance(inventory, required, factor):
 
 
 def build(options: argparse.Namespace) -> dict[str, object]:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from mesh_export_staging import publish_files
+
+    output = options.output_dir.resolve()
+    output.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix=".mesh-", dir=output) as directory:
+        stage = Path(directory)
+        result = _build(options, stage)
+        # Rewrite generated journal references and report paths to the final
+        # directory. The verified mesh sidecars remain byte-for-byte intact.
+        staged_json = json.dumps(str(stage))[1:-1]
+        final_json = json.dumps(str(output))[1:-1]
+        for artifact in stage.iterdir():
+            if artifact.suffix == ".jou":
+                text = artifact.read_text(encoding="utf-8").replace(stage.as_posix(), output.as_posix())
+                artifact.write_text(text, encoding="utf-8", newline="\n")
+            elif artifact.suffix == ".json" and not artifact.name.endswith(".vol.json"):
+                text = artifact.read_text(encoding="utf-8")
+                text = text.replace(staged_json, final_json).replace(stage.as_posix(), output.as_posix())
+                artifact.write_text(text, encoding="utf-8", newline="\n")
+        result = json.loads((stage / "mesh_result.json").read_text(encoding="utf-8"))
+        artifacts = sorted(path for path in stage.iterdir() if path.is_file())
+        publish_files([(path, output / path.name) for path in artifacts], stage)
+        return result
+
+
+def _build(options: argparse.Namespace, output_dir: Path) -> dict[str, object]:
     import ngsolve as ng
 
-    output_dir = options.output_dir.resolve()
-    output_dir.mkdir(parents=True, exist_ok=True)
     if not CAD_JOURNAL.is_file():
         raise FileNotFoundError(CAD_JOURNAL)
     if str(MCP_SRC) not in sys.path:
@@ -667,9 +693,6 @@ def build(options: argparse.Namespace) -> dict[str, object]:
         ("iron", iron_journal, iron_vol, iron_export),
         ("kelvin_domain", kelvin_journal, kelvin_vol, kelvin_export),
     ):
-        for stale in (vol, Path(str(vol) + ".json")):
-            if stale.exists():
-                stale.unlink()
         started = time.perf_counter()
         status = export_runner.run_export(journal, vol, export["order"], refit=export["order"] >= 3, cubit_bin=options.cubit_bin,
                                           kelvin_pairs=export["kelvin_pairs"])
@@ -791,7 +814,11 @@ def build(options: argparse.Namespace) -> dict[str, object]:
     result_path = output_dir / "mesh_result.json"
     result_path.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     if not result["passed"]:
-        raise RuntimeError(f"Cubit C-type mesh contract failed; see {result_path}")
+        raise RuntimeError(
+            f"C-type mesh contract failed: relative iron volume error={volume_error}, "
+            f"gap resolved={gap_is_resolved}, exact reflection={reflection_is_exact}, "
+            f"Kelvin periodicity={kelvin_is_periodic}"
+        )
     return result
 
 

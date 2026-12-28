@@ -1,7 +1,7 @@
 """Full-domain FEM mesh (iron + physical air + Kelvin exterior) of the CEFC 2020 quadrupole.
 
 Usage:
-    python build_qmag_fem_mesh.py --output-dir <dir> [--cubit <coreform_cubit.com>]
+    python build_qmag_fem_mesh.py --output-dir <dir> [--cubit-bin <directory>]
 
 Reuses the ESRF coil-yoke Kelvin builder (validation_test/esrf_three_engine/
 build_esrf_coil_yoke_kelvin_mesh.py): the iron STEP is webcut at the z = 0 mesh seam, the positive
@@ -18,19 +18,16 @@ import importlib.util
 import json
 import platform
 import shutil
-import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-REPO = next(p for p in HERE.parents if (p / "src" / "radia").exists())
-sys.path.insert(0, str(REPO / "src"))
 sys.path.insert(0, str(HERE))
 
 import qmag_case as Q  # noqa: E402
 
-ESRF_BUILDER = REPO / "validation_test" / "esrf_three_engine" / "build_esrf_coil_yoke_kelvin_mesh.py"
+ESRF_BUILDER = HERE.parent / "esrf_three_engine" / "build_esrf_coil_yoke_kelvin_mesh.py"
 FEM_MESH_PARAMETERS = {
     "kelvin_radius_m": 0.16,          # yoke corner at 0.128 m
     "iron_size_m": 0.006,
@@ -61,29 +58,37 @@ def _sha256(path: Path) -> str:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--output-dir", type=Path, required=True)
-    parser.add_argument("--cubit", type=Path, default=None)
+    cubit_options = parser.add_mutually_exclusive_group()
+    cubit_options.add_argument("--cubit-bin", type=Path, help="Directory containing the mesher Python module")
+    cubit_options.add_argument("--cubit", type=Path, help="Path to the mesher executable")
+    for region in ("iron", "air", "kelvin", "gap"):
+        parser.add_argument(f"--{region}-size", type=float, default=FEM_MESH_PARAMETERS[f"{region}_size_m"],
+                            help=f"{region} mesh size in meters")
     options = parser.parse_args(argv)
+    parameters = dict(FEM_MESH_PARAMETERS, iron_size_m=options.iron_size, air_size_m=options.air_size,
+                      kelvin_size_m=options.kelvin_size, gap_size_m=options.gap_size)
     builder = _load_builder()
-    cubit = (options.cubit or builder.DEFAULT_CUBIT).resolve()
-    if not cubit.is_file():
-        raise FileNotFoundError(cubit)
+    cubit_bin = options.cubit_bin
+    if options.cubit is not None:
+        if not options.cubit.is_file():
+            parser.error(f"mesher executable does not exist: {options.cubit}")
+        cubit_bin = options.cubit.resolve().parent
     out = options.output_dir.resolve()
     assets = out / "assets"
     assets.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(Q.STEP_PATH, assets / "iron.step")     # the builder expects <assets>/iron.step
-    journal, vol = builder.write_journal(
-        out, assets_dir=assets, kelvin_helper=builder.DEFAULT_KELVIN_HELPER.resolve(), **FEM_MESH_PARAMETERS)
-    completed = subprocess.run([str(cubit), "-nographics", "-batch", "-nojournal", "-input", str(journal)],
-                               cwd=str(out), check=False, capture_output=True, text=True)
-    (out / "cubit.log").write_text(completed.stdout + completed.stderr, encoding="utf-8", errors="replace")
-    if not vol.is_file():
-        raise RuntimeError(f"Cubit did not create {vol}; returncode={completed.returncode}; see {out / 'cubit.log'}")
+    shutil.copyfile(Q.STEP_PATH, assets / "iron.step")
+    journal, vol = builder.write_journal(out, assets_dir=assets, **parameters)
+    status = builder.export_vol(
+        journal, vol, curve_order=parameters["curve_order"],
+        kelvin_pairs=builder._kelvin_pairs(builder.DEFAULT_KELVIN_HELPER, parameters["kelvin_radius_m"]),
+        cubit_bin=cubit_bin,
+    )
     report = builder.validate_fem_mesh(vol)
     report.update({
         "schema": "radia.qmag-cefc2020-fem-mesh.v1",
         "generated_at_utc": datetime.now(timezone.utc).isoformat(), "platform_class": platform.system(),
         "iron_step_sha256": _sha256(Q.STEP_PATH), "vol": str(vol), "vol_sha256": _sha256(vol),
-        "parameters": FEM_MESH_PARAMETERS, "cubit_returncode": int(completed.returncode),
+        "parameters": parameters, "export_status": status["status"],
     })
     report_path = out / "qmag_fem_kelvin.mesh.json"
     report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")

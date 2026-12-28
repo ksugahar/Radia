@@ -47,7 +47,8 @@ def _evaluate_mesh(vol_base, max_order=5):
         max_order: Maximum polynomial order (1-5).
     """
     SetupPaths()
-    from ngsolve import Mesh as NGMesh, Integrate, CF, BND, BBND
+    from ngsolve import Mesh as NGMesh, Integrate, CF, BND
+    from radia.vol_check import CompareEdgeLengths
     from ngsolve import TaskManager
 
     # === Phase 1: CAD reference values from companion JSON ===
@@ -61,14 +62,10 @@ def _evaluate_mesh(vol_base, max_order=5):
 
     cad_mats = cad.get("materials", {})
     cad_bnds = cad.get("boundaries", {})
-    cad_edges = cad.get("edges", {})
 
     cad_vol_total = sum(cad_mats.values())
     cad_area_total = sum(cad_bnds.values())
-    cad_length_total = sum(cad_edges.values())
-
-    _log(f"CAD: V={cad_vol_total:.6e}, A={cad_area_total:.6e}, "
-         f"L={cad_length_total:.6e}")
+    _log(f"CAD: V={cad_vol_total:.6e}, A={cad_area_total:.6e}")
 
     # === Phase 2: Format QA via GMSH API (vs CAD) ===
     from radia._gmsh_native_fields import validate_native_msh_fields
@@ -150,6 +147,7 @@ def _evaluate_mesh(vol_base, max_order=5):
 
     # === Phase 3: p-convergence via NGSolve (order 1-5, vs CAD) ===
     orders = []
+    cad_length_total = None
     for p in range(1, max_order + 1):
         vol_path = f"{vol_base}_p{p}.vol"
         if not os.path.isfile(vol_path):
@@ -168,10 +166,9 @@ def _evaluate_mesh(vol_base, max_order=5):
         with TaskManager():
             ng_vol = Integrate(CF(1), mesh)
             ng_area = Integrate(CF(1), mesh, VOL_or_BND=BND)
-            try:
-                ng_length = Integrate(CF(1), mesh, BBND)
-            except Exception:
-                ng_length = 0.0
+            edge_comparison = CompareEdgeLengths(mesh, cad)
+            ng_length = edge_comparison["ng_length"]
+            cad_length_total = edge_comparison["cad_length"]
 
             t_elapsed = time.perf_counter() - t0
 
@@ -179,11 +176,12 @@ def _evaluate_mesh(vol_base, max_order=5):
                        if cad_vol_total else 0)
             area_err = ((ng_area - cad_area_total) / cad_area_total * 100
                         if cad_area_total else 0)
-            len_err = ((ng_length - cad_length_total) / cad_length_total * 100
-                       if cad_length_total else 0)
+            edge_total = edge_comparison["total_edge_length"]
+            len_err = edge_total["error_pct"] if edge_total else None
+            length_message = f"{len_err:+.2e}%" if len_err is not None else "N/A"
 
             _log(f"p={p}: V_err={vol_err:+.2e}%, A_err={area_err:+.2e}%, "
-                 f"L_err={len_err:+.2e}%, t={t_elapsed:.2f}s")
+                 f"L_err={length_message}, t={t_elapsed:.2f}s")
 
             orders.append({
                 "order": p,
@@ -193,6 +191,7 @@ def _evaluate_mesh(vol_base, max_order=5):
                 "vol_error_pct": vol_err,
                 "area_error_pct": area_err,
                 "len_error_pct": len_err,
+                "edge_warnings": edge_comparison["warnings"],
                 "time": t_elapsed,
             })
 

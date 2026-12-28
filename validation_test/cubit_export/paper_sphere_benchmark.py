@@ -16,6 +16,7 @@ import json
 import math
 import platform
 import time
+import sys
 from pathlib import Path
 
 from ngsolve import (
@@ -113,14 +114,11 @@ def run_cubit(cubit_bin: Path | None, kind: str, run_dir: Path, timeout: int) ->
 def _export(journal: Path, vol: Path, order: int, cubit_bin: Path | None, timeout: int) -> dict:
     """One independent headless Cubit run: the radia-mcp export worker plays
     ``journal`` and writes ``vol`` with radia.cubit_to_netgen."""
-    for stale in (vol, Path(str(vol) + ".json")):
-        if stale.exists():
-            stale.unlink()
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from mesh_export_staging import checked_export
+
     started = time.monotonic()
-    status = export_runner.run_export(journal, vol, order, refit=order >= 3, cubit_bin=cubit_bin, timeout_s=timeout)
-    if status.get("status") != "ok":
-        raise RuntimeError(f"Cubit export failed for {journal} order {order}: "
-                           f"{status.get('error_type')}: {status.get('error')}")
+    status = checked_export(export_runner.run_export, journal, vol, order, refit=order >= 3, cubit_bin=cubit_bin, timeout_s=timeout)
     return {"export_seconds": time.monotonic() - started, "export_status": status["status"]}
 
 

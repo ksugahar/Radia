@@ -285,14 +285,11 @@ def export_vol(journal: Path, vol: Path, *, curve_order: int, kelvin_pairs: dict
         sys.path.insert(0, str(mcp_src))
     from radia_mcp.cubit import export_runner
 
-    for stale in (vol, Path(str(vol) + ".json")):
-        if stale.exists():
-            stale.unlink()
-    status = export_runner.run_export(journal, vol, int(curve_order), refit=int(curve_order) >= 3, cubit_bin=cubit_bin,
-                                      kelvin_pairs=kelvin_pairs)
-    if status.get("status") != "ok":
-        raise RuntimeError(f"Cubit export failed for {journal}: "
-                           f"{status.get('error_type')}: {status.get('error')}")
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from mesh_export_staging import checked_export
+
+    status = checked_export(export_runner.run_export, journal, vol, int(curve_order), refit=int(curve_order) >= 3, cubit_bin=cubit_bin,
+                                      kelvin_pairs=kelvin_pairs, validate=validate_fem_mesh)
     return status
 
 

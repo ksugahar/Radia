@@ -460,6 +460,9 @@ def BuildWithMetadata(order, periodic=None, kelvin_translation=None, kelvin_matc
     metadata["materials"] = dict(materials)
     metadata["mesh_only_materials"] = sorted({name for _,name in blocks} - materials.keys())
     metadata["edges"] = {f"curve_{cid}": cubit.get_curve_length(cid) for cid, *_ in curves}
+    # Same-material partition surfaces are absent from the boundary topology.
+    # Retain the full CAD inventory, plus the expected mesh region per curve.
+    metadata["edge_regions"] = {f"curve_{cid}": index for index, (cid, _, _) in edge_contract.items()}
     if kelvin_translation is not None:
         periodic = kelvin_contract(mesh, kelvin_translation, kelvin_match)
     elif periodic is None and {"kelvin_int", "kelvin_ext"} & boundaries.keys():

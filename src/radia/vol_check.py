@@ -4,7 +4,10 @@ Check Netgen .vol mesh quality, labels, and optional CAD reference values.
 Standalone checker -- does NOT require Cubit. Part of radia so that solver
 entries (and radia-mcp) use one checker without depending on an MCP package.
 The .vol file is always checked.  A sibling .vol.json CAD reference is used
-when present, but is not required for the structural/label gate.
+when present, but is not required for the structural/label gate. A sidecar may
+map its participating CAD curves to one-based VOL edge regions with
+``edge_regions``. Remaining CAD curves stay visible in the report and are
+outside the exported boundary topology. Older sidecars use the total edge gate.
 
 The report schema is ``radia.vol-check.v1``; the checker identity is
 ``versions.radia``.
@@ -1141,6 +1144,118 @@ def _grouped_measures(mesh, codimension, order, labels, selector, getter,
                              if selected)
 
 
+def _check_edge_regions(mesh, references, regions, order, threshold):
+    """Compare expected CAD curve lengths to their 1-based mesh edge regions."""
+    from ngsolve import BBND, CF, Integrate
+
+    if not isinstance(regions, dict) or any(
+        name not in references or type(index) is not int or index < 1
+        for name, index in regions.items()
+    ) or len(set(regions.values())) != len(regions):
+        raise ValueError("Invalid CAD edge_regions mapping")
+    lengths = Integrate(CF(1), mesh, BBND, order=order, element_wise=True)
+    actual = Counter()
+    for element, length in zip(mesh.ngmesh.Elements1D(), lengths, strict=True):
+        actual[element.index] += float(length)
+    rows, warnings = [], []
+    for name, index in regions.items():
+        cad = references[name]
+        measured = _finite_measurement(actual.pop(index, 0.0), f'length for CAD edge "{name}"')
+        row = {"name": name, "cad_length": cad, "ng_length": measured, "region": index}
+        if cad > 0:
+            error = (measured - cad) / cad * 100.0
+            row["error_pct"] = error
+            if abs(error) > threshold:
+                warnings.append(f'Edge "{name}": {error:+.2e}% (ng={measured:.6e}, cad={cad:.6e})')
+        rows.append(row)
+    if actual:
+        warnings.append("Unexpected mesh edge regions: " + ", ".join(map(str, sorted(actual))))
+    return rows, warnings
+
+
+def CompareEdgeLengths(mesh, cad_reference, threshold=1.0):
+    """Measure BBND edges and compare with the CAD reference at matching scope."""
+    from ngsolve import BBND, CF, Integrate
+
+    cad_lengths = _reference_values(cad_reference, "edges")
+    edge_labels = sorted({_mesh_label(name) for name in mesh.GetBBoundaries()} - {""})
+    _, measure_order = _measure_orders(mesh)
+    edges, warnings = [], []
+    edge_error = None
+    total_ng_length = None
+    try:
+        total_ng_length = _finite_measurement(
+            Integrate(CF(1), mesh, BBND, order=measure_order), "total BBND length"
+        )
+        for edge, value in _grouped_measures(
+            mesh, BBND, measure_order, edge_labels, mesh.BBoundaries, "GetBBoundaries"
+        ):
+            ng_length = _finite_measurement(value, f'length for BBND "{edge}"')
+            entry = {"name": edge, "ng_length": ng_length}
+            if edge in cad_lengths:
+                entry["cad_length"] = cad_lengths[edge]
+            edges.append(entry)
+    except Exception as exc:
+        edge_error = str(exc)
+
+    measured_edge_names = {entry["name"] for entry in edges}
+    for edge, cad_length in sorted(cad_lengths.items()):
+        if edge not in measured_edge_names:
+            edges.append({"name": edge, "cad_length": cad_length})
+
+    edge_regions = cad_reference.get("edge_regions")
+    if edge_regions is not None:
+        matched_edges, edge_warnings = _check_edge_regions(
+            mesh, cad_lengths, edge_regions, measure_order, threshold
+        )
+        warnings.extend(edge_warnings)
+        edges = matched_edges + [
+            {"name": name, "cad_length": length, "cad_reference_status": "outside_mesh_edge_topology"}
+            for name, length in sorted(cad_lengths.items()) if name not in edge_regions
+        ]
+        cad_lengths = {row["name"]: row["cad_length"] for row in matched_edges}
+
+    total_edge_length = None
+    if edge_error is not None and edge_labels and not cad_lengths:
+        warnings.append("Could not integrate BBND edge lengths: " + edge_error)
+    total_cad_length = float(sum(cad_lengths.values()))
+    if cad_lengths:
+        if edge_error is not None or total_ng_length is None:
+            warnings.append(
+                "Could not integrate BBND edge length required by the CAD reference: "
+                + (edge_error or "unknown error")
+            )
+        elif total_cad_length > 0.0:
+            error = (
+                (total_ng_length - total_cad_length)
+                / total_cad_length * 100.0
+            )
+            total_edge_length = {
+                "cad": total_cad_length,
+                "ng": total_ng_length,
+                "error_pct": error,
+            }
+            if abs(error) > threshold:
+                warnings.append(
+                    f"Total edge length: {error:+.2e}% "
+                    f"(ng={total_ng_length:.6e}, cad={total_cad_length:.6e})"
+                )
+
+    return {
+        "edges": edges,
+        "warnings": warnings,
+        "ng_length": total_ng_length,
+        "cad_length": total_cad_length,
+        "total_edge_length": total_edge_length,
+        "edge_check": {
+            "available": edge_error is None,
+            "error": edge_error,
+            "per_edge_mapping": "cad-region" if edge_regions is not None else "best-effort",
+            "total_length_comparison": "used for the CAD gate when edges exist",
+        },
+    }
+
+
 def LoadCheckedMesh(
     vol_path,
     json_path=None,
@@ -1166,7 +1281,7 @@ def LoadCheckedMesh(
     constants are intentionally outside this checker and remain owned by the
     application's DesignSpec/configuration contract.
     """
-    from ngsolve import VOL, BND, BBND, CF, Integrate, Mesh
+    from ngsolve import VOL, BND, Mesh
 
     threshold = float(threshold)
     if not np.isfinite(threshold) or threshold < 0.0:
@@ -1221,7 +1336,6 @@ def LoadCheckedMesh(
 
     cad_volumes = _reference_values(cad_reference, "materials")
     cad_areas = _reference_values(cad_reference, "boundaries")
-    cad_lengths = _reference_values(cad_reference, "edges")
     mesh_only_materials = _reference_labels(cad_reference, "mesh_only_materials")
     overlap = sorted(set(cad_volumes) & set(mesh_only_materials))
     if overlap:
@@ -1232,7 +1346,6 @@ def LoadCheckedMesh(
 
     materials = []
     boundaries = []
-    edges = []
     volume_order, measure_order = _measure_orders(mesh)
     for material, value in _grouped_measures(
         mesh, VOL, volume_order, labels["materials"], mesh.Materials, "GetMaterials", cad_volumes
@@ -1272,28 +1385,6 @@ def LoadCheckedMesh(
                     )
         boundaries.append(entry)
 
-    edge_error = None
-    total_ng_length = None
-    try:
-        total_ng_length = _finite_measurement(
-            Integrate(CF(1), mesh, BBND, order=measure_order), "total BBND length"
-        )
-        for edge, value in _grouped_measures(
-            mesh, BBND, measure_order, labels["bboundaries"], mesh.BBoundaries, "GetBBoundaries"
-        ):
-            ng_length = _finite_measurement(value, f'length for BBND "{edge}"')
-            entry = {"name": edge, "ng_length": ng_length}
-            if edge in cad_lengths:
-                entry["cad_length"] = cad_lengths[edge]
-            edges.append(entry)
-    except Exception as exc:
-        edge_error = str(exc)
-
-    measured_edge_names = {entry["name"] for entry in edges}
-    for edge, cad_length in sorted(cad_lengths.items()):
-        if edge not in measured_edge_names:
-            edges.append({"name": edge, "cad_length": cad_length})
-
     if cad_available:
         mesh_materials = set(labels["materials"])
         mesh_boundaries = set(labels["boundaries"])
@@ -1309,31 +1400,9 @@ def LoadCheckedMesh(
         for label in sorted(mesh_boundaries - set(cad_areas)):
             warnings.append(f'Boundary "{label}" has no CAD area reference')
 
-    total_edge_length = None
-    if edge_error is not None and labels["bboundaries"] and not cad_lengths:
-        warnings.append("Could not integrate BBND edge lengths: " + edge_error)
-    if cad_lengths:
-        total_cad_length = float(sum(cad_lengths.values()))
-        if edge_error is not None or total_ng_length is None:
-            warnings.append(
-                "Could not integrate BBND edge length required by the CAD reference: "
-                + (edge_error or "unknown error")
-            )
-        elif total_cad_length > 0.0:
-            error = (
-                (total_ng_length - total_cad_length)
-                / total_cad_length * 100.0
-            )
-            total_edge_length = {
-                "cad": total_cad_length,
-                "ng": total_ng_length,
-                "error_pct": error,
-            }
-            if abs(error) > threshold:
-                warnings.append(
-                    f"Total edge length: {error:+.2e}% "
-                    f"(ng={total_ng_length:.6e}, cad={total_cad_length:.6e})"
-                )
+    edge_comparison = CompareEdgeLengths(mesh, cad_reference, threshold)
+    warnings.extend(edge_comparison["warnings"])
+    total_edge_length = edge_comparison["total_edge_length"]
 
     mesh_summary = {
         "dimension": int(mesh.dim),
@@ -1399,13 +1468,8 @@ def LoadCheckedMesh(
         "boundary_domain_ownership": boundary_domain_ownership,
         "materials": materials,
         "boundaries": boundaries,
-        "edges": edges,
-        "edge_check": {
-            "available": edge_error is None,
-            "error": edge_error,
-            "per_edge_mapping": "best-effort",
-            "total_length_comparison": "used for the CAD gate when edges exist",
-        },
+        "edges": edge_comparison["edges"],
+        "edge_check": edge_comparison["edge_check"],
         "warnings": warnings,
         # Findings that do not fail the gate (see CheckMeshQuality).
     }
@@ -1512,9 +1576,10 @@ def _print_table(results):
         print("  " + "-" * 52)
         for e in results["edges"]:
             cad_value = e.get("cad_length")
-            ng = e.get("ng_length", 0)
+            ng_value = e.get("ng_length")
             cad_s = f"{cad_value:.6e}" if cad_value is not None else "N/A"
-            print(f"  {e['name']:<20s}{cad_s:>14s}  {ng:>14.6e}")
+            ng_s = f"{ng_value:.6e}" if ng_value is not None else "N/A"
+            print(f"  {e['name']:<20s}{cad_s:>14s}  {ng_s:>14s}")
         # Total length check
         tot = results.get("total_edge_length")
         if tot:

@@ -9,6 +9,8 @@ order 30, converged to about 1e-14.
 Assumes: NGSolve with netgen.occ is importable.
 """
 import os
+import json
+from collections import Counter
 import math
 
 import pytest
@@ -54,3 +56,35 @@ def test_curved_measures_match_converged_quadrature(tmp_path):
         errors[f"{group}.{name}.{key}"] = (entry[key], reference, entry[key] / reference - 1.0)
     bad = {k: v for k, v in errors.items() if not math.isclose(v[0], v[1], rel_tol=1e-11)}
     assert not bad, f"(actual, expected, relative error): {bad}"
+
+
+def test_edge_regions_exclude_partitions_and_detect_missing_edge(tmp_path):
+    vol = tmp_path / "cylinder.vol"
+    with TaskManager():
+        mesh = _curved_cylinder(vol)
+        actual = Counter()
+        lengths = Integrate(CF(1), mesh, BBND, order=REFERENCE_ORDER, element_wise=True)
+        for element, length in zip(mesh.ngmesh.Elements1D(), lengths, strict=True):
+            actual[element.index] += length
+        assert actual
+        sidecar = {
+            "edges": {f"curve_{i}": length for i, length in actual.items()},
+            "edge_regions": {f"curve_{i}": i for i in actual},
+        }
+        sidecar["edges"]["partition"] = sum(actual.values()) / 2
+        reference = tmp_path / "edges.json"
+        reference.write_text(json.dumps(sidecar), encoding="utf-8")
+        report = LoadCheckedMesh(vol, reference, quality=False)[1]
+        assert not any("edge" in warning.lower() for warning in report["warnings"])
+        assert math.isclose(report["total_edge_length"]["cad"], sum(actual.values()))
+        assert next(row for row in report["edges"] if row["name"] == "partition")[
+            "cad_reference_status"
+        ] == "outside_mesh_edge_topology"
+
+        missing = next(iter(sidecar["edge_regions"]))
+        sidecar["edge_regions"][missing] = max(actual) + 1
+        reference.write_text(json.dumps(sidecar), encoding="utf-8")
+        report = LoadCheckedMesh(vol, reference, quality=False)[1]
+        assert not report["passed"]
+        assert any(f'Edge "{missing}": -1.00e+02%' in warning for warning in report["warnings"])
+        assert math.isclose(report["total_edge_length"]["error_pct"], 0.0, abs_tol=1e-8)

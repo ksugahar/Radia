@@ -163,13 +163,6 @@ def _run_cubit(work_dir: Path, cases: list[dict], orders: list[int]) -> dict:
             "session before generating the dataset: " + "; ".join(running)
         )
     cubit_exe = _find_cubit_exe()
-    # A reused work directory may hold artifacts of an earlier run: remove the
-    # ones this run will write, so only fresh exports can be collected.
-    for case in cases:
-        for order in orders:
-            vol = _artifact_path(work_dir, case["case_id"], order)
-            for stale in (vol, Path(str(vol) + ".json")):
-                stale.unlink(missing_ok=True)
     driver = _write_driver(work_dir, cases, orders)
     # radia.cubit_to_netgen links the fork nglib, so ngsolve is imported
     # before cubit, as in radia_mcp.cubit.vol_export.
@@ -433,7 +426,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--jsonl", type=Path, default=JSONL_PATH)
     parser.add_argument(
         "--work-dir", type=Path,
-        help="artifact directory (default: new directory under C:\\temp)",
+        help="parent directory for a new, per-run artifact directory",
     )
     parser.add_argument(
         "--keep", action="store_true",
@@ -448,8 +441,9 @@ def main(argv: list[str] | None = None) -> int:
         raise ValueError("the canonical learning sweep must use orders 1, 2, 3")
 
     if args.work_dir:
-        work_dir = args.work_dir.resolve()
-        work_dir.mkdir(parents=True, exist_ok=True)
+        parent = args.work_dir.resolve()
+        parent.mkdir(parents=True, exist_ok=True)
+        work_dir = Path(tempfile.mkdtemp(prefix="mesh-accuracy-", dir=parent))
     else:
         temp_root = Path(r"C:\temp")
         temp_root.mkdir(parents=True, exist_ok=True)

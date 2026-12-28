@@ -251,13 +251,11 @@ def build_cubit_vol(vol_path: Path, journal_path: Path) -> dict[str, object]:
     from radia_mcp.cubit import export_runner
 
     write_cubit_journal(journal_path)
-    for stale in (vol_path, Path(str(vol_path) + ".json")):
-        if stale.exists():
-            stale.unlink()
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from mesh_export_staging import checked_export
+
     t0 = time.perf_counter()
-    status = export_runner.run_export(journal_path, vol_path, 1)
-    if status.get("status") != "ok":
-        raise RuntimeError(f"Cubit export failed: {status.get('error_type')}: {status.get('error')}")
+    status = checked_export(export_runner.run_export, journal_path, vol_path, 1)
     return {
         "mesh_source": "radia_cubit_to_netgen",
         "mesh_generation_duration_s": round(time.perf_counter() - t0, 6),
