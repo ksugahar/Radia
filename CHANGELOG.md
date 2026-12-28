@@ -12,6 +12,8 @@ Experimental, with no adopted accuracy criterion yet: `radia.hddm`, and `radia.b
 
 These results can be wrong, and those versions gave no error or warning. Recalculate them.
 
+- **Surface current and loss from order-2 and order-3 FEM surface-impedance solves:** the tangential approximation omitted higher-order gradients and could leave the surface current converging at first order. Recalculate stored surface currents, losses and thermal loads derived from these solves.
+
 - **Line integrals** (`radia.IntegrateField`): B was returned as the integral of H, without the factor mu0. With coils, H was wrong too.
 - **Forces** (`radia.Force` on a `radia.ForceSurface`): the integration stopped too early. With a coil the force could be off by tens of percent or more. Between magnets it could be off by more than 10 % on a surface close to a magnet.
 - **B inside mirror or rotation images** of solved soft iron (`image`, `image_cyclic`): the magnetization was missing. H was right. B just outside the iron surface, within about 1e-4 element lengths, wrongly included the magnetization.

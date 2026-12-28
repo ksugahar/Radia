@@ -41,20 +41,22 @@ if SRC_RADIA not in sys.path:
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-from calc_common import ApplyFiniteElementInverse, ComputeMain, ReportProgress
+from calc_common import (ApplyFiniteElementInverse, ComputeMain, ReportProgress,
+                         ImpedanceBoundaryNames, ResolveImpedanceBoundary,
+                         SurfaceImpedanceHCurl)
 from em_material import EMMaterial, MU_0
 
 NU_0 = 1.0 / MU_0
 
 
 
-def _tree_gauged_free_dofs(mesh, fesA, fes, ground_bnds, contract_bnd,
+def _tree_gauged_free_dofs(mesh, fesA, fes, ground_bnds, contract_bnds,
                            reverse_edges=False):
     """Free DOFs of ``fes`` with A's lowest-order DOFs on a spanning tree removed.
 
     The coupled kernel is (A + grad psi, phi - psi) with psi = 0 on the
     ``ground_bnds`` (phi is Dirichlet there) and psi constant on each
-    connected component of the ``contract_bnd`` trace (the Robin term only
+    connected component of the impedance trace (the Robin term only
     sees tangential A).  The tree spans the quotient vertex graph in which
     periodic identifications are merged and every connected component of a
     labelled trace is one node; the source and sink stay separate nodes, and
@@ -84,14 +86,16 @@ def _tree_gauged_free_dofs(mesh, fesA, fes, ground_bnds, contract_bnd,
 
     for p1, p2, _ in mesh.ngmesh.GetIdentifications():
         union(p1.nr0, p2.nr0)
+    if isinstance(contract_bnds, str):
+        contract_bnds = (contract_bnds,)
     labelled = {}
     for el in mesh.Elements(BND):
-        if el.mat in ground_bnds or el.mat == contract_bnd:
+        if el.mat in ground_bnds or el.mat in contract_bnds:
             labelled.setdefault(el.mat, []).append([v.nr for v in el.vertices])
-    for name in (*ground_bnds, contract_bnd):
+    for name in (*ground_bnds, *contract_bnds):
         if name not in labelled:
             raise ValueError(f"tree gauge: boundary {name!r} has no vertices")
-    for name in (*ground_bnds, contract_bnd):
+    for name in (*ground_bnds, *contract_bnds):
         for vs in labelled[name]:
             for v in vs[1:]:
                 union(vs[0], v)
@@ -134,7 +138,7 @@ def _tree_gauged_free_dofs(mesh, fesA, fes, ground_bnds, contract_bnd,
     # and avoids the contracted SIBC trace, whose tangential A is physical.
     src = find(labelled[ground_bnds[0]][0][0])
     dst = find(labelled[ground_bnds[-1]][0][0])
-    sibc_nodes = {find(vs[0]) for vs in labelled[contract_bnd]} - {src, dst}
+    sibc_nodes = {find(vs[0]) for name in contract_bnds for vs in labelled[name]} - {src, dst}
     vadj = {}
     for i, j, d, length in vedges:
         vi, vj = pid(i), pid(j)
@@ -162,7 +166,7 @@ def _tree_gauged_free_dofs(mesh, fesA, fes, ground_bnds, contract_bnd,
                 heapq.heappush(heap, (key[0], d, v))
     if end is None:
         raise RuntimeError(
-            f"tree gauge: no path between ports {ground_bnds!r} off {contract_bnd!r}")
+            f"tree gauge: no path between ports {ground_bnds!r} off {contract_bnds!r}")
     tree = []
     visited = {dst}
     node = end
@@ -219,7 +223,7 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
         raise ValueError("volumetric A-V coil solve supports only sparsecholesky")
     import radia  # noqa: F401  DLL path setup
 
-    from ngsolve import (Mesh, HCurl, H1, Periodic, BilinearForm, LinearForm,
+    from ngsolve import (Mesh, H1, Periodic, BilinearForm, LinearForm,
                          GridFunction, Integrate, Conj, curl, grad, dx, ds,
                          CF, BND, VOL, TaskManager, sqrt as ngsqrt, IfPos,
                          x, y, z, specialcf)
@@ -267,14 +271,16 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
             f"A-V FEM requires material {coil_mat!r} (meshed coil).  "
             f"Available: {sorted(set(materials))}.")
     for req, kind in ((source_bnd, "source port"),
-                       (sink_bnd, "sink port"),
-                       (sibc_bnd, "workpiece SIBC")):
+                       (sink_bnd, "sink port")):
         if req not in boundaries:
             raise ValueError(
                 f"A-V FEM requires boundary {req!r} ({kind}).  "
                 f"Real IH coils have physical port terminations; "
                 f"the .jou must tag the gap faces as '{source_bnd}' / "
                 f"'{sink_bnd}'.  Available: {sorted(boundaries)}.")
+
+    wp_region = ResolveImpedanceBoundary(mesh, sibc_bnd)
+    wp_names = ImpedanceBoundaryNames(mesh, wp_region)
 
     # Coil mesh resolution check (advisory warning)
     # Sample a few coil tets to get a ballpark edge length.
@@ -333,7 +339,7 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
 
     # Compound FES: HCurl(A) x H1(phi on coil), gauged by a spanning tree.
     #
-    # nograds=True removes only the higher-order gradients; the lowest-order
+    # The space retains higher-order gradients only on the SIBC trace. The lowest-order
     # edge space still holds the gradient of every vertex hat.  The kernel
     # of the coupled form is (A + grad psi, phi - psi): psi must vanish on
     # source/sink, where phi is Dirichlet, and be constant on each connected
@@ -344,7 +350,7 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
     # ~1e13) whose multithreaded SparseCholesky solve changed L/P by ~1 %
     # from run to run.  The tree spans exactly this kernel, so L and P do
     # not depend on which tree is taken.
-    fesA_base = HCurl(mesh, order=fes_order, nograds=True, complex=True)
+    fesA_base = SurfaceImpedanceHCurl(mesh, fes_order, wp_region, complex=True)
     fesA = Periodic(fesA_base) if has_kelvin_periodic else fesA_base
     fesPhi = H1(mesh, order=fes_order, complex=True,
                 definedon=mesh.Materials(coil_mat),
@@ -352,7 +358,7 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
     fes = fesA * fesPhi
     (A, phi), (N, psi) = fes.TnT()
     free_dofs = _tree_gauged_free_dofs(
-        mesh, fesA, fes, (source_bnd, sink_bnd), sibc_bnd)
+        mesh, fesA, fes, (source_bnd, sink_bnd), wp_names)
     ReportProgress("FEM", f"ndof={fes.ndof} (A:{fesA.ndof} + phi:{fesPhi.ndof})")
 
     # Bilinear form pieces (Robin term depends on Z_s_wp and is rebuilt
@@ -367,7 +373,7 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
         """
         a_bf = BilinearForm(fes, symmetric=True)
         a_bf += nu_cf * curl(A) * curl(N) * dx(bonus_intorder=4)
-        a_bf += robin_coeff * A.Trace() * N.Trace() * ds(sibc_bnd)
+        a_bf += robin_coeff * A.Trace() * N.Trace() * ds(definedon=wp_region)
         a_bf += s * coil_sigma * (A + grad(phi)) * (N + grad(psi)) * \
                 dx(coil_mat)
         with TaskManager():
@@ -384,7 +390,6 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
 
     # Pre-compute wp surface (geometry-only); used inside the loop for
     # H_t_rms_wp and in the post-step.
-    wp_region = mesh.Boundaries(sibc_bnd)
     A_wp = float(Integrate(CF(1), mesh, BND, definedon=wp_region).real)
 
     gfu = GridFunction(fes)
@@ -633,7 +638,6 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
     Adn_im = sum(gf_A[i].imag * n_bnd[i] for i in range(3))
     An_sq = Adn_re ** 2 + Adn_im ** 2
     At_sq = A_sq - An_sq
-    wp_region = mesh.Boundaries(sibc_bnd)
     A_wp = float(Integrate(CF(1), mesh, BND, definedon=wp_region).real)
     At_int_wp = float(Integrate(At_sq, mesh, BND, definedon=wp_region).real)
     H_t_rms_wp = abs(s / Z_s_wp) * math.sqrt(max(At_int_wp, 0.0) / A_wp)
@@ -777,14 +781,11 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
                                       f"{name_stem}_qsurf.sol").replace("\\", "/")
                 gf_q.Save(sol_Q)
                 qsurf_sol_path = sol_Q
-                import re as _re
                 from radia import ih_thermal
-                heated = sorted(n for n in set(mesh.GetBoundaries())
-                                if _re.fullmatch(str(sibc_bnd), n))
                 ih_thermal.WriteFieldSidecar(
                     sol_Q, mesh_path=vol_B, mesh=mesh, fes_order=1,
                     quantity=ih_thermal.QSURF_QUANTITY,
-                    unit=ih_thermal.QSURF_UNIT, boundaries=heated,
+                    unit=ih_thermal.QSURF_UNIT, boundaries=wp_names,
                     extra={"P_wp_W": float(P_total_check),
                            "qsurf_p1_power_W": qsurf_p1_power,
                            "frequency_Hz": float(frequency),
@@ -922,7 +923,8 @@ def BuildArgumentParser():
                              "solution.  Resolves spatial saturation "
                              "patterns; ~N_bnd_dofs cell-solve cost "
                              "per Karl iter.")
-    parser.add_argument("--sibc-bnd", default="sibc")
+    parser.add_argument("--sibc-bnd", default="sibc",
+                        help="Existing boundary label, interpreted as an NGSolve boundary selector")
     parser.add_argument("--source-bnd", default="source")
     parser.add_argument("--sink-bnd", default="sink")
     parser.add_argument("--coil-mat", default="coil")

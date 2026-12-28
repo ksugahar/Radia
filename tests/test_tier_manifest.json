@@ -101,7 +101,15 @@
     "src/radia/_residual_gate.py": [
       "tests/test_mcp_residual_vendor_contract.py"
     ],
+    "src/radia/panels/calc_common.py": [
+      "tests/test_fem_sibc_surface_gradients.py"
+    ],
+    "src/radia/panels/calc_fem_coilmesh.py": [
+      "tests/test_calc_fem_coilmesh_tree_gauge.py",
+      "tests/test_fem_sibc_surface_gradients.py"
+    ],
     "src/radia/panels/calc_fem_kelvin.py": [
+      "tests/test_fem_sibc_surface_gradients.py",
       "tests/test_element_line_quadrature_contract.py",
       "tests/test_calc_fem_kelvin_fail_loud.py"
     ],
@@ -916,7 +924,6 @@
         "tests/test_c_type_gap_family_report.py",
         "tests/test_c_type_reflection_inventory.py",
         "tests/test_c_type_three_engine_contract.py",
-        "tests/test_calc_fem_coilmesh_tree_gauge.py",
         "tests/test_calc_streamfunction_abe.py",
         "tests/test_ci_gpu_artifact.py",
         "tests/test_clebsch_free_boundary_artifacts.py",
@@ -1143,6 +1150,8 @@
         "tests/test_envelope_stop_core.py",
         "tests/test_axisym_measure_contract.py",
         "tests/test_calc_fem_kelvin_fail_loud.py",
+        "tests/test_fem_sibc_surface_gradients.py",
+        "tests/test_calc_fem_coilmesh_tree_gauge.py",
         "tests/test_calc_inductance_cli.py",
         "tests/test_sibc_corner_patch.py",
         "tests/test_boundary_material_adjacency.py",

@@ -37,7 +37,8 @@ if _this_dir not in sys.path:
     sys.path.insert(0, _this_dir)
 
 from calc_common import (MU_0, NU_0, SetupPaths,
-                          DetectKelvinOffset,
+                          DetectKelvinOffset, ImpedanceBoundaryNames,
+                          ResolveImpedanceBoundary, SurfaceImpedanceHCurl,
                           ReportProgress, ComputeMain,
                           EMMaterial, AddMaterialArguments)
 from calc_heat import QSURF_HANDOFF_ORDER
@@ -147,7 +148,7 @@ def _kelvin_gradient_gauge(fes, mesh):
     return free, count
 
 
-def _solve_device(fes, mesh, nu_dict, reg, shift_eps, omega, robin, sibc_bnd, rhs_vec, solver, tolerance, max_iterations):
+def _solve_device(fes, mesh, nu_dict, reg, shift_eps, omega, robin, wp_names, rhs_vec, solver, tolerance, max_iterations):
     """The same system built and solved on the device: the form, AMS or BDDC, and COCR.
 
     NGSolve supplies DOF numbers, reference tabulations and the assembled right-hand
@@ -162,7 +163,7 @@ def _solve_device(fes, mesh, nu_dict, reg, shift_eps, omega, robin, sibc_bnd, rh
         if not isinstance(value, (int, float)):
             raise ValueError(f"the device route needs a constant reluctivity; material {name} has a spatial coefficient")
         stiff[name] = float(value)
-    trace = {sibc_bnd: complex(robin)} if sibc_bnd else {}
+    trace = {name: complex(robin) for name in wp_names}
     coefficients = fem_gpu.Coefficients(
         stiff=stiff, stiff_aux=stiff, mass=reg * NU_0, mass_aux=(shift_eps + abs(omega)) * NU_0,
         trace={name: value.real for name, value in trace.items()}, trace_im={name: value.imag for name, value in trace.items()},
@@ -383,6 +384,9 @@ def SolveFiniteElement(vol_file="", fes_order=1,
             solver = "ams" if fes_order == 1 else "bddc_ams"
         _log(f"SOLVER:auto -> {solver} (fes_order={fes_order}, periodic "
              f"Kelvin={bool(has_kelvin_periodic)})")
+    if solver == "ams" and fes_order > 1:
+        return {"error": f"solver=ams requires fes_order=1 "
+                         f"(got {fes_order}); use solver=bddc_ams for p>=2"}
     if Backend == "gpu" and (solver not in ("ams", "bddc_ams") or formulation != "total"):
         raise ValueError(f"Backend='gpu' builds AMS or BDDC on the device for the total formulation; got solver={solver!r}, formulation={formulation!r}")
     _validate_mode_contracts(
@@ -412,6 +416,9 @@ def SolveFiniteElement(vol_file="", fes_order=1,
     else:
         sibc_bnd = ""
         has_wp = False
+
+    wp_region = ResolveImpedanceBoundary(mesh, sibc_bnd) if has_wp else None
+    wp_names = ImpedanceBoundaryNames(mesh, wp_region) if has_wp else ()
 
     is_hole = has_wp and "workpiece" not in materials
     if has_wp:
@@ -555,7 +562,7 @@ def SolveFiniteElement(vol_file="", fes_order=1,
     is_dc = (omega <= 0 or sigma <= 0)
     use_complex = not is_dc
 
-    # HCurl space for A (nograds=True always). T0-era A-V compound was
+    # HCurl space for A. T0-era A-V compound was
     # retired with T0; the PEEC filament source does not need an in-coil
     # scalar potential gauge.
     #
@@ -574,10 +581,11 @@ def SolveFiniteElement(vol_file="", fes_order=1,
     # RHS covers the same use case without the projection error. See
     # project_fem_vs_peec_skin_2026_04_18.md for the validation
     # comparison (A-V vs PEEC+BEM-SIBC: H_t +3.0%, P +4.4%).
-    base_fes = HCurl(mesh, order=fes_order,
-                     complex=use_complex,
-                     nograds=True,
-                     dirichlet=dirichlet_bnd)
+    impedance_boundary = wp_region if not is_dc else None
+    base_fes = SurfaceImpedanceHCurl(
+        mesh, fes_order, impedance_boundary,
+        complex=use_complex, dirichlet=dirichlet_bnd,
+    )
     if has_kelvin and has_kelvin_periodic:
         fes = Periodic(base_fes)
         _log("FES:Periodic HCurl (Kelvin)")
@@ -762,7 +770,6 @@ def SolveFiniteElement(vol_file="", fes_order=1,
 
     # SIBC surface area for H_t estimation
     if has_wp:
-        wp_region = mesh.Boundaries(sibc_bnd)
         A_wp = Integrate(CF(1), mesh, BND, definedon=wp_region).real
     else:
         # Workpiece is not in the .vol — use a rough placeholder
@@ -789,12 +796,12 @@ def SolveFiniteElement(vol_file="", fes_order=1,
         fes_Zs = H1(mesh, order=fes_order, complex=True)
         gf_Zs = GridFunction(fes_Zs)
         gf_Zs.vec[:] = 0
-        gf_Zs.Set(CF(Z_s), definedon=mesh.Boundaries(sibc_bnd))
+        gf_Zs.Set(CF(Z_s), definedon=wp_region)
         # Mask: which DOFs got set (i.e. live on the wp BND surface).
         # Mirror the q_surf precedent for picking out BND dofs.
         mask_gf = GridFunction(H1(mesh, order=fes_order))
         mask_gf.vec[:] = 0
-        mask_gf.Set(CF(1.0), definedon=mesh.Boundaries(sibc_bnd))
+        mask_gf.Set(CF(1.0), definedon=wp_region)
         bnd_mask = np.asarray(mask_gf.vec.FV().NumPy()) > 0.5
         n_bnd_dofs = int(bnd_mask.sum())
         _log(f"PER_PANEL:wp surface H1 dofs={n_bnd_dofs}")
@@ -821,8 +828,8 @@ def SolveFiniteElement(vol_file="", fes_order=1,
         # System bilinear form
         a_bf = BilinearForm(fes)
         a_bf += nu_cf * curl(u) * curl(v) * dx(bonus_intorder=4)
-        # Gauge regularization. nograds=True removes higher-order H1 gradient
-        # subspace but residual harmonic forms (cohomology of nontrivial
+        # Gauge regularization. The space omits higher-order volume gradients,
+        # but residual harmonic forms (cohomology of nontrivial
         # topology) and, in the Kelvin exterior, the lowest-order gradients
         # still leave the curl-curl operator singular. Add a tiny mass term
         # on every region; in the Kelvin domain it carries the Kelvin-mapped
@@ -835,9 +842,9 @@ def SolveFiniteElement(vol_file="", fes_order=1,
         # is identically zero; CF case always has the term.
         if has_wp:
             if gf_Zs is not None:
-                a_bf += robin * u.Trace() * v.Trace() * ds(sibc_bnd)
+                a_bf += robin * u.Trace() * v.Trace() * ds(definedon=wp_region)
             elif abs(robin) > 0:
-                a_bf += robin * u.Trace() * v.Trace() * ds(sibc_bnd)
+                a_bf += robin * u.Trace() * v.Trace() * ds(definedon=wp_region)
 
         # PEEC total-field: Robin BC is on the LHS (a_bf already has it).
         # No surface RHS from A_s needed.
@@ -849,7 +856,7 @@ def SolveFiniteElement(vol_file="", fes_order=1,
         # Solver-specific setup
         if Backend == "gpu":
             device_report = _solve_device(
-                fes, mesh, nu_dict, reg, shift_eps, omega, robin, sibc_bnd if has_wp else "", rhs_vec, solver,
+                fes, mesh, nu_dict, reg, shift_eps, omega, robin, wp_names, rhs_vec, solver,
                 1e-8 if solver == "ams" else 1e-10, 500)
             gfu.vec.FV().NumPy()[:] = device_report.pop("solution")
             krylov_iterations.append(int(device_report["iterations"]))
@@ -870,9 +877,6 @@ def SolveFiniteElement(vol_file="", fes_order=1,
             #                     matches vertex count)
             #   - AC mode (omega > 0)
             #   - No Periodic Kelvin (DOF dimensions don't match)
-            if fes_order > 1:
-                return {"error": f"solver=ams requires fes_order=1 "
-                                 f"(got {fes_order}); use solver=bddc_ams for p>=2"}
             if not (omega > 0):
                 return {"error": "solver=ams requires AC (frequency>0). "
                                  "For DC use solver=bddc_ams or sparsecholesky."}
@@ -899,7 +903,7 @@ def SolveFiniteElement(vol_file="", fes_order=1,
                 else:
                     a_real += shift_eps * NU_0 * ur * vr * dx
             if has_wp and abs(robin) > 0:
-                a_real += abs(robin) * ur.Trace() * vr.Trace() * ds(sibc_bnd)
+                a_real += abs(robin) * ur.Trace() * vr.Trace() * ds(definedon=wp_region)
             # AIR-REGION REGULARIZATION (preconditioner only — NOT a_bf):
             # AMSPreconditioner auxiliary form expects a substantial volumetric
             # mass `|omega| * sigma * u*v*dx("cond")` that dominates
@@ -1032,7 +1036,7 @@ def SolveFiniteElement(vol_file="", fes_order=1,
                 # a_bf already has curl-curl + Robin + reg
                 a_bf.Assemble()
                 f_scat = LinearForm(fes)
-                f_scat += -robin * gfu_inc * v.Trace() * ds(sibc_bnd)
+                f_scat += -robin * gfu_inc * v.Trace() * ds(definedon=wp_region)
                 f_scat.Assemble()
                 gfu_scat = GridFunction(fes)
                 with TaskManager():
@@ -1554,16 +1558,12 @@ def SolveFiniteElement(vol_file="", fes_order=1,
                 gf_q.Save(sol_Q)
                 qsurf_sol_path = sol_Q
                 sol_paths["q_surf"] = sol_Q
-                import re as _re
                 from radia import ih_thermal
-                heated = sorted(
-                    n for n in set(mesh.GetBoundaries())
-                    if _re.fullmatch(str(sibc_bnd), n))
                 ih_thermal.WriteFieldSidecar(
                     sol_Q, mesh_path=vol_B, mesh=mesh,
                     fes_order=QSURF_HANDOFF_ORDER,
                     quantity=ih_thermal.QSURF_QUANTITY,
-                    unit=ih_thermal.QSURF_UNIT, boundaries=heated,
+                    unit=ih_thermal.QSURF_UNIT, boundaries=wp_names,
                     extra={"P_wp_W": float(P_total_check),
                            "P_total_W": float(P_total),
                            "qsurf_p1_power_W": qsurf_p1_power,
@@ -1584,7 +1584,7 @@ def SolveFiniteElement(vol_file="", fes_order=1,
                     sol_H, mesh_path=vol_B, mesh=mesh,
                     fes_order=QSURF_HANDOFF_ORDER,
                     quantity=ih_thermal.HT_QUANTITY, unit=ih_thermal.HT_UNIT,
-                    boundaries=heated,
+                    boundaries=wp_names,
                     extra={"frequency_Hz": float(frequency),
                            "producer": "calc_fem_kelvin",
                            "convention": "peak phasor amplitude, "

@@ -23,6 +23,37 @@ MU_0 = 4e-7 * np.pi
 NU_0 = 1.0 / MU_0
 
 
+def ResolveImpedanceBoundary(mesh, label):
+    """Resolve an existing label using the historical Robin selector semantics."""
+    boundaries = mesh.GetBoundaries()
+    if label not in boundaries:
+        raise ValueError(f"Unknown impedance boundary {label!r}; available: {sorted(set(boundaries))}")
+    region = mesh.Boundaries(label)
+    if not any(region.Mask()):
+        raise ValueError(f"Impedance boundary {label!r} selects no faces")
+    return region
+
+
+def ImpedanceBoundaryNames(mesh, region):
+    return tuple(sorted({name for name, selected in
+                         zip(mesh.GetBoundaries(), region.Mask()) if selected}))
+
+
+def SurfaceImpedanceHCurl(mesh, order, region, **kwargs):
+    """Build an HCurl space with higher-order gradients on the impedance trace."""
+    from ngsolve import HCurl
+
+    if order <= 1 or region is None:
+        return HCurl(mesh, order=order, nograds=True, **kwargs)
+    # The Robin form controls these trace gradients. Volume gradients would
+    # introduce additional curl-free directions into the existing gauges.
+    return HCurl(
+        mesh, order=order, gradientdomains=[0] * len(mesh.GetMaterials()),
+        gradientboundaries=[int(selected) for selected in region.Mask()],
+        **kwargs,
+    )
+
+
 def ApplyFiniteElementInverse(matrix, inverse, rhs, solution, free_dofs, reference_norm=None):
     """Apply a Dirichlet correction and check the original free-row residual.
 
