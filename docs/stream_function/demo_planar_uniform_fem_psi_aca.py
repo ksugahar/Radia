@@ -3,7 +3,7 @@
 Same target as ``demo_planar_uniform_fem_psi.py`` (uniform Bz=B0 at z=h
 over a square target above a square planar source), and same H1 FE
 formulation, but the matrix-vector machinery now goes through
-``radia.stream_function.ACATruncatedSingularValueDecomposition`` -- HACApK's ACA+ + Method-3 TSVD.
+``radia.stream_function.ACATruncatedSingularValueDecomposition`` -- HACApK's ACA+ + QR + TSVD.
 
 Why this matters for the SFM pipeline:
 
@@ -27,7 +27,7 @@ Pipeline:
   [0] Same H1 mesh / FES as the LinearForm demo
   [1] Build M x N_free matrix (interim -- replace with ngsbem hmatrix)
   [2] Wrap as ``entry(i, j) -> float`` for radia.stream_function.ACATruncatedSingularValueDecomposition
-  [3] ACA+ + Method-3 TSVD; cache the factorisation
+  [3] ACA+ + QR + TSVD; cache the factorisation
   [4] Pseudo-inverse solve: psi_free = V diag(1/S) U^T B_target
   [5] Sample psi on grid, extract contours, single-stroke spiral chain
   [6] Optional Path-A iteration -- delta_psi = PseudoInverseSolve(res, residual)

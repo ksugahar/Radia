@@ -18,7 +18,7 @@ For convenience, ``RadiaFieldKernel`` builds such a callback directly from
 Radia object handles via ``radia.Field`` (works for coils AND magnetic materials).
 
 C++ core: src/core/rad_stream_function.cpp (ACA+ delegated to HACApK; only the
-TSVD recompression, manuscript Method 2/3 of IEEJ SA-25-020, lives there).
+QR-based TSVD recompression, lives there).
 
 Example
 -------

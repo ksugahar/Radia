@@ -704,6 +704,7 @@
         "tests/test_version_consistency.py",
         "tests/test_object_registry_lifetime.py",
         "tests/test_retired_legacy_constructors.py",
+        "tests/test_stream_design.py",
         "tests/test_calc_streamfunction_gauge.py",
         "tests/test_calc_streamfunction_matrix_free.py",
         "tests/test_ngsolve_2608_compatibility.py",

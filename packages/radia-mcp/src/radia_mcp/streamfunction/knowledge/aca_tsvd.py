@@ -62,7 +62,7 @@ numbers (~10x at N=2048, growing with N).
 ACA+ is NOT re-implemented: it is HACApK's cHACApK_acaplus (src/ext/HACApK),
 fed an arbitrary matrix-entry callback via the HACApK_set_entry_func override
 (default behaviour, the HDiv-VIM system matrix, is unchanged when the override
-is null).  Only the TSVD recompression (manuscript Method 2/3, SA-25-020) lives
+is null).  Only the QR-based TSVD recompression lives
 in rad_stream_function.cpp.
 """
 
@@ -82,18 +82,14 @@ rad_stream_function.cpp to reproduce the validated reference exactly:
   pACA_EPS = aca_eps (user absolute pivot threshold)
 Output zaa(M,kmax)=C and zab(N,kmax)=D are column-major.
 
-## Step 2 -- TSVD recompression (two equivalent methods, IEEJ SA-25-020)
+## Step 2 -- QR and TSVD recompression
 
-method=3 (DEFAULT, f90 method_aca_tsvd_2):
-  SVD(C) -> Uc,Sc,VTc ; E = diag(Sc) VTc D^T ; SVD(E) -> UE,SE,VTE
-  U = Uc UE ;  S = SE ;  V = VTE^T            (only TWO SVDs)
+The default `method='aca_qr_tsvd'` factors C = Qc Rc and D = Qd Rd
+with thin QR decompositions. Compute the SVD of the small matrix
+Rc Rd^T = U0 diag(S) V0^T. Keep the requested modes of U = Qc U0
+and V = Qd V0 to approximate C D^T by U diag(S) V^T.
+Use `method='dense'` for a direct SVD of the full matrix.
 
-method=2 (f90 method_aca_tsvd_1):
-  SVD(C), SVD(D), Middle = Sc (VTc VTd^T) Sd, SVD(Middle), combine.
-
-Both give A ~= U diag(S) V^T truncated to `modes` (<= k_aca).  LAPACKE_dgesdd
-(SVD) + cblas_dgemm (products), column-major internally; U/V converted to
-row-major for NumPy.
 """
 
 
@@ -104,7 +100,7 @@ ACA_TSVD_API = r"""
         ACATruncatedSingularValueDecomposition, PseudoInverseSolve, solve, RadiaFieldKernel, StreamTSVD,
     )
 
-## ACATruncatedSingularValueDecomposition(M, N, entry, modes=None, kmax=None, aca_eps=1e-4, method=3) -> StreamTSVD
+## ACATruncatedSingularValueDecomposition(M, N, entry, modes=None, kmax=None, aca_eps=1e-4, method='aca_qr_tsvd') -> StreamTSVD
   entry(i, j) -> float : A(i,j), 0-based i in [0,M), j in [0,N).  Called on
   demand by ACA+ (O(k_aca(M+N)) calls, not M*N).
   Returns StreamTSVD: U (M,modes) row-major, S (modes,), V (N,modes) row-major,
@@ -222,12 +218,12 @@ ACA_TSVD_VALIDATION = r"""
 tests/test_stream_function.py (10 tests):
 - Reconstruction vs the TRUE dense A: machine precision when k_aca=min(M,N);
   tracks aca_eps otherwise.  Near-field full-rank + far-field low-rank cases.
-- vs Fortran reference coil_solver.f90 (method_aca_tsvd_1/2 -- a faithful port
+- Historical comparison of the retired integer methods vs Fortran reference coil_solver.f90 (method_aca_tsvd_1/2 -- a faithful port
   of the same HACApK ACA+): identical k_aca and
   ||S_f90 - S_radia|| / ||S_f90|| ~ 1e-15 for BOTH methods.  Runs in a fresh
   subprocess to dodge conftest's DLL-search pollution (the f2py module bundles
   its own Intel/MKL DLLs).  validation runtime-only (skip if the local reference module is absent).
-- Methods 2 and 3 agree to ~1e-9.
+- The retired methods 2 and 3 agreed to ~1e-9.
 - Least-norm solve recovers B in range(A); validates B-length.
 - Generic Radia-field path: factors permanent-magnet field-kernel coupling
   to < 1e-5 (test_radia_field_kernel_magnets).
@@ -1051,13 +1047,13 @@ then benchmark on large M and the cylindrical Gx fingerprint.
 
 In parallel with the ngsolve.bem wait, the (A) path -- "wrap the FE
 matrix as a per-entry callback for the existing
-``radia.stream_function.ACATruncatedSingularValueDecomposition`` (HACApK ACA+ + Method-3 TSVD)"
+``radia.stream_function.ACATruncatedSingularValueDecomposition`` (HACApK ACA+ + QR + TSVD)"
 -- has been implemented and validated:
 
   - ``demo_planar_uniform_fem_psi_aca.py``: M=25 x N_free=1773 FE
     matrix is built via the interim LinearForm path, wrapped as
     ``entry(i, j) -> float``, passed to ``ACATruncatedSingularValueDecomposition(M, N, entry,
-    modes=M, kmax=min(M,N), aca_eps=1e-10, method=3)``.
+    modes=M, kmax=min(M,N), aca_eps=1e-10, method='aca_qr_tsvd')``.
   - ``k_aca = 25`` (full-rank for M-bounded matrix), factorisation
     time 0.033 s.
   - Reconstruction matches direct lstsq to
@@ -1353,7 +1349,7 @@ The infrastructure mirrors the SA-25-020 "(ACA+)+TSVD + CMA-ES" pattern
 choices on the inner side.
 
   (e) ``--regularize l2_aca``: routes the L2 (Euclidean min-norm) solve
-      through ``radia.stream_function.ACATruncatedSingularValueDecomposition`` (HACApK ACA+ + Method-3
+      through ``radia.stream_function.ACATruncatedSingularValueDecomposition`` (HACApK ACA+ + QR +
       TSVD).  Validated 2026-05-30 on the planar uniform-Bz demo:
       RMS identical to ``np.linalg.lstsq`` (1.78 % vs 1.78 %) and Path-A
       cache-friendly.  Slightly slower at M=25 (1.12 s vs 0.92 s)
@@ -1576,7 +1572,7 @@ The constrained min-norm problem
 
 (S any SPD regularisation matrix on the free DOFs) admits a clean
 closed form on top of the ACA+TSVD ``A ~= U Sigma V^T`` (orthonormal V
-columns from method 3 recompression):
+columns from QR-based recompression):
 
     psi = (S^-1 V) . W^-1 . Sigma^-1 . U^T B,    W = V^T S^-1 V (k x k).
 

@@ -86,7 +86,7 @@ def run_case(N, modes, alpha=400.0, aca_eps=1.0e-8, seed=0):
     _N_EVAL = 0
     t0 = time.perf_counter()
     res = ACATruncatedSingularValueDecomposition(M, N, kernel, modes=modes, kmax=min(M, N),
-                   aca_eps=aca_eps, method=3)
+                   aca_eps=aca_eps, method='aca_qr_tsvd')
     t_aca = time.perf_counter() - t0
     n_eval_aca = _N_EVAL
     mem_aca = get_peak_memory_mb()

@@ -89,17 +89,13 @@ Radia delegates ACA+ entirely to HACApK via the entry-function override
 is unchanged when the override is null).  No ACA+ re-implementation in
 Radia.
 
-### Stage 2 — TSVD recompression (manuscript Method 2/3, SA-25-020)
+### Stage 2 -- QR and TSVD recompression
 
-Recompresses the rank-`k_aca` factors `C, D` to an explicit SVD of the
-low-rank approximation:
-
-    Method 3 (default, faster):
-        SVD(C) → Uc, Sc, VTc;   E := diag(Sc) · VTcᵀ · Dᵀ;
-        SVD(E) → UE, SE, VTE;   U := Uc · UE,  S := SE,  V := VTE.
-
-Two SVDs of `M × k_aca` and `k_aca × N` matrices; the full `M × N` SVD
-is never formed.
+The default `method='aca_qr_tsvd'` factors C = Qc Rc and D = Qd Rd
+with thin QR decompositions. Compute the SVD of the small matrix
+Rc Rd^T = U0 diag(S) V0^T. Keep the requested modes of U = Qc U0
+and V = Qd V0 to approximate C D^T by U diag(S) V^T.
+Use `method='dense'` for a direct SVD of the full matrix.
 
 ## Least-norm pseudo-inverse
 

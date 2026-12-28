@@ -87,7 +87,7 @@ def _design_stream_coil(radius, length, gradient, dsv, n_rings, n_wires,
         n_wires: Number of equal-current wire rings to contour into.
         modes: TSVD modes (0 = auto = min(M, N), clamped to ACA+ rank).
         aca_eps: ACA+ stopping tolerance.
-        method: TSVD recompression method (2 or 3).
+        method: ACA recompression method (aca_qr_tsvd).
 
     Returns:
         dict with keys k_aca, modes, n_wires, fitted_dBdz,
@@ -186,8 +186,8 @@ def Main():
                              "clamped to ACA+ rank)")
     parser.add_argument("--aca-eps", type=float, default=1e-8,
                         help="ACA+ stopping tolerance (default 1e-8)")
-    parser.add_argument("--method", type=int, default=3, choices=(2, 3),
-                        help="TSVD recompression method 2 or 3 (default 3)")
+    parser.add_argument("--method", default="aca_qr_tsvd", choices=("aca_qr_tsvd",),
+                        help="ACA recompression method (aca_qr_tsvd)")
 
     def run(args):
         return _design_stream_coil(
