@@ -96,6 +96,61 @@ relaxation, Anderson, or warm-start options, and a non-converged Newton solve
 raises instead of saving a partial state.  The nonlinear mixed Omega row has
 not been re-run on the Newton route.
 
+## Golden: coenergy bounds and quadrupole field from reduced A and mixed Omega (2026-12-29)
+
+Reduced A gives a lower and the mixed total/reduced Omega formulation an upper bound of the coenergy; the bracket and its
+equilibration are described in `../c_type_three_engine/README.md`. Both use the same second-order tetrahedral mesh with the
+Kelvin exterior, at 3 A/mm^2. The meshes are refined along the sharp iron edges, where the error of both sits:
+
+| Mesh | Edge size (mm) | Tetrahedra | Linear `mu_r = 1000`, lower / upper (J) | Width | Nonlinear, lower / upper (J) | Width |
+|---|---|---|---|---|---|---|
+| s064 | 4.81 | 230,588 | 8.84404 / 8.89808 | 0.607 % | 9.12080 / 9.17831 | 0.627 % |
+| s064e28 | 2.80 | 387,294 | 8.85238 / 8.88666 | 0.386 % | - | - |
+| s064e2 | 2.01 | 605,220 | 8.85603 / 8.88150 | 0.287 % | 9.13308 / 9.16040 | 0.298 % |
+| s064e14 | 1.42 | 987,052 | 8.86044 / 8.87502 | 0.164 % | - | - |
+| s064e1 | 1.00 | 1,578,976 | 8.86275 / 8.87188 | 0.103 % | 9.14014 / 9.15003 | 0.108 % |
+
+Every step raises the lower bound, lowers the upper bound and shrinks the width. The approved limit for the finest mesh is
+0.1 % after rounding to one decimal; both cases meet it. Uniform refinement (`coarse`, `s100`, `s080`, `s064`) is in the
+golden too. There the linear width rises once, from 0.747 to 0.751 % between the two coarsest meshes.
+
+The field is c2 of `B_y + i B_x` on the 15 mm circle. Reduced A and mixed Omega do not bound it, so the golden stores their
+mean on the finest mesh with an estimated spread:
+
+| | c2 at z = 0 (T) | c2 integrated over z = -150..150 mm (T m) |
+|---|---|---|
+| linear | 0.228275 +- 0.01 % | 0.0165759 +- 0.04 % |
+| nonlinear | 0.235079 +- 0.01 % | 0.0170806 +- 0.05 % |
+
+Difference of mixed Omega from reduced A:
+
+| Edge size (mm) | Linear, centre | Linear, integral | Nonlinear, centre | Nonlinear, integral |
+|---|---|---|---|---|
+| 5.74 | 0.057 % | 0.243 % | 0.054 % | 0.240 % |
+| 2.01 | 0.010 % | 0.094 % | 0.014 % | 0.099 % |
+| 1.98 (remeshed) | 0.010 % | 0.102 % | 0.014 % | 0.106 % |
+| 1.00 | 0.004 % | 0.033 % | 0.006 % | 0.034 % |
+
+Four times as many Gauss nodes along z change the integral on the finest mesh by less than 0.001 %. Harmonics are not part
+of the golden.
+
+Limits: the bounds hold up to mesh geometry, quadrature and solver tolerance. The two formulations share the coil field,
+geometry, mesh, B-H table, Kelvin map and finite element library, so an error there would not show in the bracket. The coil
+field was checked separately against an independent Biot-Savart sum; they agree within 1e-7 of the field.
+
+Files: `results/energy_bracket_golden.json` (records, versions, mesh sizes and hashes), `build_qmag_bracket_mesh.py`,
+`run_qmag_energy_bracket.py`, `qmag_energy_golden.py` (judgement and comparison) and `test_qmag_energy_bracket.py` (no solve).
+The meshes are not in the repository; the largest is 108 MB. To compare the present code with the golden:
+
+```powershell
+python build_qmag_bracket_mesh.py s064 --output-dir private-runtime-path
+python run_qmag_energy_bracket.py --mesh private-runtime-path --mesh-name s064 --mode linear --output private-runtime-path
+python qmag_energy_golden.py private-runtime-path
+```
+
+With 8 threads the nonlinear 1 mm mesh takes about 7.5 hours and 75 GB, `s064` linear about 1.2 hours. `coarse`, `s100`,
+`s080` and `s064` of the uniform series use `--source-bonus 8`, `s064e28` uses 5, all others the default 4.
+
 ## Multipole convergence: curved against straight pole faces, BDM1 against BDM2
 
 `B_perp(15 mm)` is dominated by the gradient and cannot tell a curved pole face
