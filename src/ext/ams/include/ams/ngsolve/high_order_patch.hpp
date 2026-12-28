@@ -15,8 +15,16 @@
 
 #include <comp.hpp>
 #include <sparsematrix.hpp>
-#if defined(__AVX2__)
+// The module is built at the SIMD width of the NGSolve wheel. This kernel shares
+// no SIMD type with NGSolve, so it alone uses AVX2 on x86-64.
+#if defined(__x86_64__) || defined(_M_X64)
 #include <immintrin.h>
+#define RADIA_PATCH_AVX2
+#endif
+#if defined(RADIA_PATCH_AVX2) && !defined(_MSC_VER)
+#define RADIA_PATCH_TARGET __attribute__((target("avx2")))
+#else
+#define RADIA_PATCH_TARGET
 #endif
 
 #ifdef _MSC_VER
@@ -42,7 +50,7 @@ struct Patch {
   size_t stored = 0;
   double growth = 1;
 
-  void Factor(const SparseMatrix<Complex>& matrix) {
+  RADIA_PATCH_TARGET void Factor(const SparseMatrix<Complex>& matrix) {
     const int n = int(dofs.size());
     double original_max = 0;
     std::vector<Complex> work(size_t(n) * n);
@@ -133,13 +141,13 @@ struct Patch {
           }
         };
         size_t col = row;
-#if defined(__AVX2__)
+#if defined(RADIA_PATCH_AVX2)
         const auto real_multiplier = _mm256_set1_pd(multiplier.real());
         const auto imag_multiplier = _mm256_set1_pd(multiplier.imag());
 #endif
         while (col < column.lower.size()) {
           const int j = column.lower[col].first;
-#if defined(__AVX2__)
+#if defined(RADIA_PATCH_AVX2)
           if (col + 1 < column.lower.size() && column.lower[col + 1].first == j + 1) {
             const auto entries = _mm256_loadu_pd(reinterpret_cast<const double*>(work_row + j));
             const auto pivots = _mm256_loadu_pd(reinterpret_cast<const double*>(pivot_entries.data() + col));
