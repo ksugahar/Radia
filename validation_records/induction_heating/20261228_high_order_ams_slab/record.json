@@ -74,8 +74,8 @@
  "timing_s": {
   "campaign": 348.5
  },
- "status": "current",
- "stale_reason": null,
+ "status": "stale",
+ "stale_reason": "The COCR solver now restarts from the true residual when the solution stops changing. The recorded validation predates this change.",
  "superseded_by": null,
  "private": false,
  "milestone": "High-order AMS on the linear conducting slab",
