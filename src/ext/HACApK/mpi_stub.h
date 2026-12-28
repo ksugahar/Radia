@@ -220,13 +220,6 @@ static inline double MPI_Wtime(void) {
 #endif
 }
 
-/* Abort - exit with error */
-static inline int MPI_Abort(MPI_Comm comm, int errorcode) {
-    (void)comm;
-    exit(errorcode);
-    return MPI_SUCCESS;  /* Never reached */
-}
-
 /* Irecv, Isend - no-op for single process */
 static inline int MPI_Irecv(void *buf, int count, MPI_Datatype datatype,
                             int source, int tag, MPI_Comm comm, MPI_Request *request) {

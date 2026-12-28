@@ -219,6 +219,10 @@ int ACAPlus(int M, int N, const EntryFn& entry,
     HACApK_clear_entry_func();
     g_stream_entry = nullptr;
     RadHACApKCallback::RethrowCallbackException();
+    if (kt == HACAPK_BUILD_ALLOCATION)
+        throw std::runtime_error("HACApK ACA+: workspace allocation failed");
+    if (kt == HACAPK_BUILD_ACA_NORM)
+        throw std::runtime_error("HACApK ACA+: norm mode must be 1, 2, or 3");
     return kt;
 }
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- H-matrix build failures raise Python exceptions and release partial matrices.
+
 ## 6.0.0
 
 Radia 6.0.0 needs the Netgen/NGSolve r24 pair and builds its native bindings with nanobind. The prepared HDiv GPU solves use FP32 matrices with FP64 sums by default, and take hexahedral sectors with rotation images. Lie maps go up to order 6 without the paraxial approximation. This version also corrects results that earlier versions returned without an error: read the next sections before you reuse stored results.

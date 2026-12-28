@@ -27,6 +27,8 @@ extern "C" {
  * C++ compatible type aliases
  * These provide cleaner names for C++ usage
  */
+const char *HACApK_build_error_message(int status);
+
 typedef st_cHACApK_cluster_t  HACApK_cluster;
 typedef st_cHACApK_leafmtx_t  HACApK_leafmtx;
 typedef st_cHACApK_leafmtxp_t HACApK_leafmtxp;

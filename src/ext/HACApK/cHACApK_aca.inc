@@ -51,7 +51,7 @@ int cHACApK_aca(
 {
   int *lrow_msk, *lcol_msk;
   double *prow, *pcol;
-  double *workspace, *row_bounds;
+  double *workspace = NULL, *row_bounds = NULL;
 
   double znrm, col_maxval, row_maxval, pivot, zeps;
   double approximation_norm = 0.0;
@@ -194,7 +194,11 @@ int cHACApK_aca(
   return k;
 
 error:
-  exit(EXIT_FAILURE);
+  free(lrow_msk);
+  free(lcol_msk);
+  free(workspace);
+  free(row_bounds);
+  return HACAPK_BUILD_ALLOCATION;
 }
 
 //***cHACApK_acaplus
@@ -214,14 +218,16 @@ int cHACApK_acaplus(
   double pACA_EPS)
 {
   int *lrow_msk,*lcol_msk;
-  double *pa_ref,*pb_ref;
+  double *pa_ref = NULL, *pb_ref = NULL;
   double *prow,*pcol;
-  double *workspace;  /* Pre-allocated workspace for cHACApK_calc_vec */
+  double *workspace = NULL;  /* Pre-allocated workspace for cHACApK_calc_vec */
 
   const double za_ACA_EPS=1.0e-30;
   double znrm,ACA_EPS,colnorm,rownorm,apxnorm,col_maxval,row_maxval,zinvmax,blknorm;
   int kacaplus,ntries,ntries_row,ntries_col,k,j_ref,i_ref,lstop_aca,i,j,il,it;
   // write(6,1000) 'nstrtl=',nstrtl,' nstrtt=',nstrtt,' ndl=',ndl,' ndt=',ndt
+  if (param[61] != 1 && param[61] != 2 && param[61] != 3)
+    return HACAPK_BUILD_ACA_NORM;
   znrm=znrmmat*sqrt((double)ndl*(double)ndt);
   if(param[61]==2 || param[61]==1) ACA_EPS=pACA_EPS;
   if(param[61]==3) ACA_EPS=pACA_EPS*znrm;
@@ -400,9 +406,6 @@ int cHACApK_acaplus(
           apxnorm = blknorm;
         } else if(param[61]==2 || param[61]==3) {
           apxnorm =znrm;
-        } else {
-          fprintf(stderr, "ERROR!:: invalid param[61]=%lf\n",param[61]);
-          exit(EXIT_FAILURE);
         }
       } else {
         if(blknorm < apxnorm * eps &&
@@ -443,6 +446,11 @@ int cHACApK_acaplus(
   //  if(nstrtt==         113) stop
   return kacaplus;
 error:
-  exit(EXIT_FAILURE);
+  free(lrow_msk);
+  free(lcol_msk);
+  free(pa_ref);
+  free(pb_ref);
+  free(workspace);
+  return HACAPK_BUILD_ALLOCATION;
 }
 

@@ -112,23 +112,15 @@ typedef st_cHACApK_lcontrol_t *st_cHACApK_lcontrol;
 // prototype of functions
 //
 
-extern void cHACApK_generate_frame_blrleaf(
-  st_cHACApK_leafmtxp st_leafmtxp,
-  int ibemv,
-  st_cHACApK_lcontrol st_ctl,
-  double **gmid_t,  // 2D array [ndim+1][nofc+1]
-  int lnmtx[4+1],
-  int nofc,
-  int nffc,
-  int ndim);
 
-extern void cHACApK_setcutthread(
-  int *lthr,
-  st_cHACApK_leafmtxp st_leafmtxp,
-  st_cHACApK_lcontrol st_ctl,
-  int64_t mem8,
-  int nthr,
-  int ktp);
+
+enum {
+  HACAPK_BUILD_ALLOCATION = -3,
+  HACAPK_BUILD_ACA_NORM = -4,
+  HACAPK_BUILD_TREE_DEPTH = -5,
+  HACAPK_BUILD_METHOD = -6,
+  HACAPK_BUILD_ADMISSIBILITY = -7
+};
 
 extern int cHACApK_RRQR(
   double *zaa, // zaa(ndl,kmax)
@@ -191,7 +183,7 @@ extern int cHACApK_acaplus(
   double znrmmat,
   double pACA_EPS);
 
-extern void cHACApK_fill_leafmtx_hyp(
+extern int cHACApK_fill_leafmtx_hyp(
   st_cHACApK_leafmtx *st_lf,
   int i_bemv,
   double *param,
@@ -201,10 +193,7 @@ extern void cHACApK_fill_leafmtx_hyp(
   int *lodl, // [nd]
   int *lodt, // [nd]
   int nd,
-  int nlf,
-  int *lnps,
-  int *lnpe,
-  int *lthr); // [0:]
+  int nlf); // [0:]
 
 /* Symmetric-fill mode: skip filling strictly-lower leaves (only matvec_sym-valid; see cHACApK_base.c).
  * Set to 1 around ONE BuildHMatrix of a symmetric-use manager, reset to 0 after. */
@@ -219,38 +208,8 @@ extern void cHACApK_set_point_radius(const double* radius);
 extern void cHACApK_set_element_bounds(const double* bounds);
 extern int cHACApK_has_element_bounds(void);
 
-extern void cHACApK_count_blrnmb(
-  st_cHACApK_cluster st_cltl,
-  st_cHACApK_cluster st_cltt,
-  double *param,
-  int *lpmd,
-  int *lnmtx,
-  int nofc,
-  int nffc,
-  int *p_ndpth);
 
-extern void cHACApK_count_blrleaf(
-  st_cHACApK_leafmtx *st_leafmtx,
-  st_cHACApK_cluster st_cltl,
-  st_cHACApK_cluster st_cltt,
-  double *param,
-  int *lpmd,
-  int *lnmtx,
-  int nofc,
-  int nffc,
-  int *p_ndpth);
 
-extern void cHACApK_generate_blrleaf(
-  st_cHACApK_leafmtx *st_leafmtx,
-  st_cHACApK_cluster st_cltl,
-  st_cHACApK_cluster st_cltt,
-  double *param,
-  int *lpmd,
-  int *lnmtx,
-  int nofc,
-  int nffc,
-  int *p_nlf,
-  int *p_ndpth);
 
 extern void cHACApK_count_lntmx(
   st_cHACApK_cluster st_cltl,
@@ -299,13 +258,13 @@ extern st_cHACApK_cluster cHACApK_generate_cluster(
   int ndim,
   int nson);
 
-extern void cHACApK_bndbox(
+extern int cHACApK_bndbox(
   st_cHACApK_cluster st_clt,
   double **zgmid_t, // 2D array [st_clt->ndim+1][nofc+1]
   int *lod,
   int nofc);
 
-extern void cHACApK_generate_cbitree(
+extern int cHACApK_generate_cbitree(
   st_cHACApK_cluster *st_clt,
   double **zgmid_t, // 2D array [ndim+1][md+1]
   double *param,

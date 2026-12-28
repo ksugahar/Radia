@@ -8521,8 +8521,10 @@ RadHACApKChargeGram::AcaGeometry(int leaf_size, double eta)
                                        m_n_elem, m_dof_offset.data(), m_n, leaf_size, eta)
         : HACApK_build_geometry_wrapper(geometry.matrix, geometry.control, m_coordinates.data(),
                                         m_n, leaf_size, eta);
-    if (result_code != 0)
-        throw std::runtime_error("HACApK ACA geometry construction failed");
+    if (result_code != 0) {
+        const char* message = HACApK_build_error_message(result_code);
+        throw std::runtime_error(message ? message : "HACApK ACA geometry construction failed");
+    }
     const auto* matrix = static_cast<const st_cHACApK_leafmtxp_t*>(geometry.matrix);
     const auto* ctl = static_cast<const st_cHACApK_lcontrol_t*>(geometry.control);
     std::pair<std::vector<int>, std::vector<int>> result;

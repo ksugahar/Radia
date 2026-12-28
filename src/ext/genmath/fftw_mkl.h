@@ -394,13 +394,6 @@ static inline void fftw_free(void* p) { free(p); }
 /* Size query */
 static inline size_t fftw_sizeof_fftw_real(void) { return sizeof(fftw_real); }
 
-/* Die function */
-static inline void fftw_die(const char* s)
-{
-	fprintf(stderr, "fftw: %s\n", s);
-	exit(1);
-}
-
 /* Wisdom functions (not supported with MKL - stubs) */
 static inline void fftw_forget_wisdom(void) {}
 static inline void fftw_export_wisdom(void (*emitter)(char c, void*), void* data) { (void)emitter; (void)data; }

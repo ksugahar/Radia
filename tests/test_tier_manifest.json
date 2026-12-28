@@ -7,6 +7,10 @@
     "src/radia/periodic_step_reuse.py": [
       "tests/test_periodic_step_reuse.py"
     ],
+    "src/ext/HACApK/": [
+      "tests/test_hacapk_errors.py",
+      "tests/test_native_process_termination.py"
+    ],
     "tools/check_native_module_abi.py": [
       "tests/test_native_module_abi.py"
     ],
@@ -41,6 +45,7 @@
     ],
     "src/radia/bem_loop_extension.py": [
       "tests/test_bem_loop_hacapk.py",
+      "tests/test_hacapk_errors.py",
       "tests/test_bem_strong_panel_impedance.py",
       "tests/test_bem_loop_work_pairings.py",
       "tests/test_bem_loop_panel_impedance.py",
@@ -696,6 +701,7 @@
         "tests/axifem/test_docs_notebook_evidence.py",
         "tests/test_license_distribution_contract.py",
         "tests/test_blas_provider_contract.py",
+        "tests/test_native_process_termination.py",
         "tests/test_radia_gpu_contract.py",
         "tests/test_gpu_sparse_entry.py"
       ]
@@ -1114,6 +1120,7 @@
         "tests/test_isochronous_topopt.py",
         "tests/test_panel_esim_complete_state.py",
         "tests/test_bem_loop_hacapk.py",
+        "tests/test_hacapk_errors.py",
         "tests/test_fin_prima.py",
         "tests/test_bem_strong_panel_impedance.py",
         "tests/test_peec_tet.py",

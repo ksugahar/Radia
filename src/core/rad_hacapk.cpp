@@ -358,6 +358,8 @@ bool RadHACApKBase::BuildHMatrix(const RadHACApKParams& params) {
     if (result != 0) {
         std::cerr << "[HACApK] Error: H-matrix build failed with code " << result << std::endl;
         FreeResources();
+        if (const char* message = HACApK_build_error_message(result))
+            throw std::runtime_error(message);
         return false;
     }
 

@@ -96,7 +96,6 @@ static inline void fftwnd_print_plan(fftwnd_plan p) { fftwnd_fprint_plan(stdout,
 static inline void* fftw_malloc(size_t n) { return malloc(n); }
 static inline void fftw_free(void* p) { free(p); }
 static inline size_t fftw_sizeof_fftw_real(void) { return sizeof(fftw_real); }
-static inline void fftw_die(const char* message) { fprintf(stderr,"NVPL FFT: %s\n",message); abort(); }
 static inline void fftw_forget_wisdom() { radia_nvpl_fft::fftwf_forget_wisdom(); }
 static inline void fftw_export_wisdom(void (*fn)(char,void*),void* data) { radia_nvpl_fft::fftwf_export_wisdom(fn,data); }
 static inline fftw_status fftw_import_wisdom(int (*fn)(void*),void* data) {

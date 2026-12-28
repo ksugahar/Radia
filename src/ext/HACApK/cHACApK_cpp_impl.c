@@ -349,6 +349,35 @@ void HACApK_reset_global_state(void) {
  * High-level wrapper: Build complete H-matrix
  *=========================================================================*/
 
+const char *HACApK_build_error_message(int status)
+{
+    switch (status) {
+    case HACAPK_BUILD_ALLOCATION: return "HACApK: matrix build allocation failed";
+    case HACAPK_BUILD_ACA_NORM: return "HACApK ACA+: norm mode must be 1, 2, or 3";
+    case HACAPK_BUILD_TREE_DEPTH: return "HACApK: cluster tree exceeds the maximum depth";
+    case HACAPK_BUILD_METHOD: return "HACApK: invalid low-rank approximation method";
+    case HACAPK_BUILD_ADMISSIBILITY: return "HACApK: admissibility mode must be 0 or 1";
+    default: return NULL;
+    }
+}
+
+static int discard_failed_build(int status, st_cHACApK_cluster tree,
+                                double **coordinates, int ndim, int *ordering,
+                                st_cHACApK_leafmtx *leaves, int count)
+{
+    for (int i = 1; i <= count; ++i) {
+        free(leaves[i]->a1);
+        free(leaves[i]->a2);
+        free(leaves[i]);
+    }
+    free(leaves);
+    cHACApK_free_st_clt(tree);
+    for (int i = 0; i <= ndim; ++i) free(coordinates[i]);
+    free(coordinates);
+    free(ordering);
+    return status;
+}
+
 static int build_hmatrix_uniform(
     void *leafmtxp_void,           /* st_cHACApK_leafmtxp* */
     void *ctl_void,                /* st_cHACApK_lcontrol* */
@@ -401,9 +430,9 @@ static int build_hmatrix_uniform(
     ctl->lsp = NULL;
     ctl->lnp = NULL;
 
-    if (!ctl->param || !ctl->lpmd || !ctl->lod || !ctl->lthr) {
+    if (!ctl->param || !ctl->lpmd || !ctl->time || !ctl->lod || !ctl->lthr) {
         fprintf(stderr, "[HACApK] Error: Memory allocation failed\n");
-        return -1;
+        return HACAPK_BUILD_ALLOCATION;
     }
 
     /* Set HACApK parameters */
@@ -438,7 +467,7 @@ static int build_hmatrix_uniform(
 
     /* Allocate 2D coordinate array for HACApK [ndim+1][nofc+1] */
     gmid_t = (double**)calloc((size_t)ndim + 1, sizeof(double*));
-    if (!gmid_t) return -1;
+    if (!gmid_t) return HACAPK_BUILD_ALLOCATION;
     for (il = 0; il <= ndim; il++) {
         gmid_t[il] = (double*)malloc(sizeof(double) * (nofc + 1));
         if (!gmid_t[il]) {
@@ -475,7 +504,7 @@ static int build_hmatrix_uniform(
     /* Build-phase wall clocks (ctl->time[90..92]: cluster tree + boxes, leaf generation + sort,
      * ACA+ fill) read back by RadHACApKBase::BuildHMatrix into the published stats. */
     double t_phase = matvec_wall_time();
-    cHACApK_generate_cbitree(&st_clt, gmid_t, ctl->param, ctl->lpmd, lodfc,
+    int status = cHACApK_generate_cbitree(&st_clt, gmid_t, ctl->param, ctl->lpmd, lodfc,
                               &ndpth, 0, 1, nofc, nofc, ndim, &nclst);
 
     if (print_level > 0) {
@@ -483,7 +512,9 @@ static int build_hmatrix_uniform(
     }
 
     /* Compute bounding boxes */
-    cHACApK_bndbox(st_clt, gmid_t, lodfc, nofc);
+    if (!status) status = cHACApK_bndbox(st_clt, gmid_t, lodfc, nofc);
+    if (status)
+        return discard_failed_build(status, st_clt, gmid_t, ndim, lodfc, NULL, 0);
     ctl->time[90] = matvec_wall_time() - t_phase;
 
     /* Map element ordering to DOF ordering */
@@ -499,6 +530,9 @@ static int build_hmatrix_uniform(
      *=========================================================================*/
     for (il = 0; il < 5; il++) lnmtx[il] = 0;
     ndpth = 0;
+    if (ctl->param[52] != 0 && ctl->param[52] != 1)
+        return discard_failed_build(HACAPK_BUILD_ADMISSIBILITY, st_clt,
+                                    gmid_t, ndim, lodfc, NULL, 0);
     cHACApK_count_lntmx(st_clt, st_clt, ctl->param, ctl->lpmd, lnmtx, nofc, nffc, &ndpth);
 
     nlf = lnmtx[1] + lnmtx[2];  /* Total leaves = low-rank + dense */
@@ -598,8 +632,6 @@ static int build_hmatrix_uniform(
      * lthr[nthr] = nlf + 1 (marks end)
      */
     {
-        int *lnps = (int*)calloc(nthr + 1, sizeof(int));
-        int *lnpe = (int*)calloc(nthr + 1, sizeof(int));
         int nlf_per_thread = nlf / nthr;
         int remainder = nlf % nthr;
         int start = 1;
@@ -609,9 +641,7 @@ static int build_hmatrix_uniform(
 
         for (il = 0; il < nthr; il++) {
             int this_thread_nlf = nlf_per_thread + (il < remainder ? 1 : 0);
-            lnps[il] = start;
-            lnpe[il] = start + this_thread_nlf - 1;
-            start = lnpe[il] + 1;
+            start += this_thread_nlf;
             ctl->lthr[il + 1] = start;  /* Next thread's start = current end + 1 */
         }
 
@@ -622,17 +652,16 @@ static int build_hmatrix_uniform(
             fflush(stdout);
         }
         t_phase = matvec_wall_time();
-        cHACApK_fill_leafmtx_hyp(st_leafmtx, i_bemv, ctl->param, znrmmat,
-                                  ctl->lpmd, lnmtx, ctl->lod, ctl->lod, nd, nlf,
-                                  lnps, lnpe, ctl->lthr);
+        status = cHACApK_fill_leafmtx_hyp(st_leafmtx, i_bemv, ctl->param, znrmmat,
+                                  ctl->lpmd, lnmtx, ctl->lod, ctl->lod, nd, nlf);
         ctl->time[92] = matvec_wall_time() - t_phase;
         if (print_level > 0) {
             printf("[HACApK] ACA+ fill completed\n");
             fflush(stdout);
         }
 
-        free(lnps);
-        free(lnpe);
+        if (status)
+            return discard_failed_build(status, st_clt, gmid_t, ndim, lodfc, st_leafmtx, nlf);
     }
     }
 
@@ -929,9 +958,9 @@ static int build_hmatrix_variable(
     ctl->lsp = NULL;
     ctl->lnp = NULL;
 
-    if (!ctl->param || !ctl->lpmd || !ctl->lod || !ctl->lthr) {
+    if (!ctl->param || !ctl->lpmd || !ctl->time || !ctl->lod || !ctl->lthr) {
         fprintf(stderr, "[HACApK] Error: Memory allocation failed\n");
-        return -1;
+        return HACAPK_BUILD_ALLOCATION;
     }
 
     /* Set HACApK parameters */
@@ -960,9 +989,13 @@ static int build_hmatrix_variable(
     ctl->lpmd[20] = nthr;
 
     /* Allocate 2D coordinate array for HACApK [ndim+1][nofc+1] */
-    gmid_t = (double**)malloc(sizeof(double*) * (ndim + 1));
+    gmid_t = (double**)calloc((size_t)ndim + 1, sizeof(double*));
+    if (!gmid_t) return HACAPK_BUILD_ALLOCATION;
     for (il = 0; il <= ndim; il++) {
         gmid_t[il] = (double*)malloc(sizeof(double) * (nofc + 1));
+        if (!gmid_t[il])
+            return discard_failed_build(HACAPK_BUILD_ALLOCATION, NULL, gmid_t,
+                                        ndim, NULL, NULL, 0);
     }
 
     /* Fill coordinates (1-based indexing) */
@@ -974,6 +1007,9 @@ static int build_hmatrix_variable(
 
     /* Allocate temporary element ordering array */
     lodfc = (int*)malloc(sizeof(int) * (nofc + 1));
+    if (!lodfc)
+        return discard_failed_build(HACAPK_BUILD_ALLOCATION, NULL, gmid_t,
+                                    ndim, NULL, NULL, 0);
     for (il = 1; il <= nofc; il++) {
         lodfc[il] = il;
     }
@@ -985,7 +1021,7 @@ static int build_hmatrix_variable(
     nclst = 0;
 
     const double cluster_start = matvec_wall_time();
-    cHACApK_generate_cbitree(&st_clt, gmid_t, ctl->param, ctl->lpmd, lodfc,
+    int status = cHACApK_generate_cbitree(&st_clt, gmid_t, ctl->param, ctl->lpmd, lodfc,
                               &ndpth, 0, 1, nofc, nofc, ndim, &nclst);
 
     if (print_level > 0) {
@@ -993,7 +1029,9 @@ static int build_hmatrix_variable(
     }
 
     /* Compute bounding boxes */
-    cHACApK_bndbox(st_clt, gmid_t, lodfc, nofc);
+    if (!status) status = cHACApK_bndbox(st_clt, gmid_t, lodfc, nofc);
+    if (status)
+        return discard_failed_build(status, st_clt, gmid_t, ndim, lodfc, NULL, 0);
     if (cHACApK_has_element_bounds()) ctl->time[90] = matvec_wall_time() - cluster_start;
 
     /*=========================================================================
@@ -1110,6 +1148,7 @@ static int build_hmatrix_variable(
             fprintf(stderr, "HACAPK_CAP element dofs=%d requested=%d capacity=%d\n",
                     total_dof, nlf, nlf_max);
     }
+    for (ip = nlf + 1; ip <= nlf_max; ++ip) free(st_leafmtx[ip]);
     /* Sort leaves for efficient traversal */
     cHACApK_sort_leafmtx(st_leafmtx, nlf);
     for (ip = 1; ip <= nlf; ++ip)
@@ -1128,8 +1167,6 @@ static int build_hmatrix_variable(
         g_hacapk_lod_size = total_dof;
 
         {
-            int *lnps = (int*)calloc(nthr + 1, sizeof(int));
-            int *lnpe = (int*)calloc(nthr + 1, sizeof(int));
             int nlf_per_thread = nlf / nthr;
             int remainder = nlf % nthr;
             int start = 1;
@@ -1138,18 +1175,13 @@ static int build_hmatrix_variable(
 
             for (il = 0; il < nthr; il++) {
                 int this_thread_nlf = nlf_per_thread + (il < remainder ? 1 : 0);
-                lnps[il] = start;
-                lnpe[il] = start + this_thread_nlf - 1;
-                start = lnpe[il] + 1;
+                start += this_thread_nlf;
                 ctl->lthr[il + 1] = start;
             }
 
-            cHACApK_fill_leafmtx_hyp(st_leafmtx, i_bemv, ctl->param, znrmmat,
-                                      ctl->lpmd, lnmtx, ctl->lod, ctl->lod, total_dof, nlf,
-                                      lnps, lnpe, ctl->lthr);
+            status = cHACApK_fill_leafmtx_hyp(st_leafmtx, i_bemv, ctl->param, znrmmat,
+                                      ctl->lpmd, lnmtx, ctl->lod, ctl->lod, total_dof, nlf);
 
-            free(lnps);
-            free(lnpe);
         }
 
         if (cHACApK_has_element_bounds()) ctl->time[92] = matvec_wall_time() - fill_start;
@@ -1157,6 +1189,8 @@ static int build_hmatrix_variable(
         /* Clear global lod after matrix fill */
         g_hacapk_lod = NULL;
         g_hacapk_lod_size = 0;
+        if (status)
+            return discard_failed_build(status, st_clt, gmid_t, ndim, lodfc, st_leafmtx, nlf);
     }
 
     /*=========================================================================
