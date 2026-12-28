@@ -1,0 +1,1327 @@
+{
+ "adoption_result": {
+  "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+  "verdict": "PASS",
+  "levels": [
+   {
+    "id": "H-m2-p1",
+    "parameters": {
+     "h_max_over_a": 0.10825317547305487,
+     "p": 1,
+     "metric_code": 0
+    },
+    "error": 0.04416423531243295,
+    "relative_residual": 8.940573080742541e-10,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   },
+   {
+    "id": "H-m2-p2",
+    "parameters": {
+     "h_max_over_a": 0.10825317547305487,
+     "p": 2,
+     "metric_code": 0
+    },
+    "error": 0.0009128210669639447,
+    "relative_residual": 6.81727965568695e-11,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   },
+   {
+    "id": "H-m2-p3",
+    "parameters": {
+     "h_max_over_a": 0.10825317547305487,
+     "p": 3,
+     "metric_code": 0
+    },
+    "error": 1.3169747075485107e-05,
+    "relative_residual": 7.660882295481044e-11,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   },
+   {
+    "id": "H-m4-p1",
+    "parameters": {
+     "h_max_over_a": 0.05412658773652743,
+     "p": 1,
+     "metric_code": 0
+    },
+    "error": 0.02165473561900062,
+    "relative_residual": 7.562484106323905e-11,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   },
+   {
+    "id": "H-m4-p2",
+    "parameters": {
+     "h_max_over_a": 0.05412658773652743,
+     "p": 2,
+     "metric_code": 0
+    },
+    "error": 0.00022518367352860518,
+    "relative_residual": 4.62764173360883e-11,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   },
+   {
+    "id": "H-m4-p3",
+    "parameters": {
+     "h_max_over_a": 0.05412658773652743,
+     "p": 3,
+     "metric_code": 0
+    },
+    "error": 1.629804825083146e-06,
+    "relative_residual": 3.828273794629318e-11,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   },
+   {
+    "id": "B-m2-p1",
+    "parameters": {
+     "h_max_over_a": 0.10825317547305487,
+     "p": 1,
+     "metric_code": 1
+    },
+    "error": 0.04416423531243295,
+    "relative_residual": 8.940573080742541e-10,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   },
+   {
+    "id": "B-m2-p2",
+    "parameters": {
+     "h_max_over_a": 0.10825317547305487,
+     "p": 2,
+     "metric_code": 1
+    },
+    "error": 0.0009128210669639447,
+    "relative_residual": 6.81727965568695e-11,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   },
+   {
+    "id": "B-m2-p3",
+    "parameters": {
+     "h_max_over_a": 0.10825317547305487,
+     "p": 3,
+     "metric_code": 1
+    },
+    "error": 1.3169747075485107e-05,
+    "relative_residual": 7.660882295481044e-11,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   },
+   {
+    "id": "B-m4-p1",
+    "parameters": {
+     "h_max_over_a": 0.05412658773652743,
+     "p": 1,
+     "metric_code": 1
+    },
+    "error": 0.02165473561900062,
+    "relative_residual": 7.562484106323905e-11,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   },
+   {
+    "id": "B-m4-p2",
+    "parameters": {
+     "h_max_over_a": 0.05412658773652743,
+     "p": 2,
+     "metric_code": 1
+    },
+    "error": 0.00022518367352860518,
+    "relative_residual": 4.62764173360883e-11,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   },
+   {
+    "id": "B-m4-p3",
+    "parameters": {
+     "h_max_over_a": 0.05412658773652743,
+     "p": 3,
+     "metric_code": 1
+    },
+    "error": 1.629804825083146e-06,
+    "relative_residual": 3.828273794629318e-11,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   },
+   {
+    "id": "J-m2-p1",
+    "parameters": {
+     "h_max_over_a": 0.10825317547305487,
+     "p": 1,
+     "metric_code": 2
+    },
+    "error": 0.002151724358085333,
+    "relative_residual": 8.940573080742541e-10,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   },
+   {
+    "id": "J-m2-p2",
+    "parameters": {
+     "h_max_over_a": 0.10825317547305487,
+     "p": 2,
+     "metric_code": 2
+    },
+    "error": 2.370793205439284e-05,
+    "relative_residual": 6.81727965568695e-11,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   },
+   {
+    "id": "J-m2-p3",
+    "parameters": {
+     "h_max_over_a": 0.10825317547305487,
+     "p": 3,
+     "metric_code": 2
+    },
+    "error": 2.2830358353819317e-07,
+    "relative_residual": 7.660882295481044e-11,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   },
+   {
+    "id": "J-m4-p1",
+    "parameters": {
+     "h_max_over_a": 0.05412658773652743,
+     "p": 1,
+     "metric_code": 2
+    },
+    "error": 0.0005257133283688288,
+    "relative_residual": 7.562484106323905e-11,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   },
+   {
+    "id": "J-m4-p2",
+    "parameters": {
+     "h_max_over_a": 0.05412658773652743,
+     "p": 2,
+     "metric_code": 2
+    },
+    "error": 2.853537462986004e-06,
+    "relative_residual": 4.62764173360883e-11,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   },
+   {
+    "id": "J-m4-p3",
+    "parameters": {
+     "h_max_over_a": 0.05412658773652743,
+     "p": 3,
+     "metric_code": 2
+    },
+    "error": 1.4508344316949133e-08,
+    "relative_residual": 3.828273794629318e-11,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   },
+   {
+    "id": "Z_back-m2-p1",
+    "parameters": {
+     "h_max_over_a": 0.10825317547305487,
+     "p": 1,
+     "metric_code": 3
+    },
+    "error": 0.05103002090360184,
+    "relative_residual": 8.940573080742541e-10,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   },
+   {
+    "id": "Z_back-m2-p2",
+    "parameters": {
+     "h_max_over_a": 0.10825317547305487,
+     "p": 2,
+     "metric_code": 3
+    },
+    "error": 0.001620089287284272,
+    "relative_residual": 6.81727965568695e-11,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   },
+   {
+    "id": "Z_back-m2-p3",
+    "parameters": {
+     "h_max_over_a": 0.10825317547305487,
+     "p": 3,
+     "metric_code": 3
+    },
+    "error": 2.7296128070122508e-05,
+    "relative_residual": 7.660882295481044e-11,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   },
+   {
+    "id": "Z_back-m4-p1",
+    "parameters": {
+     "h_max_over_a": 0.05412658773652743,
+     "p": 1,
+     "metric_code": 3
+    },
+    "error": 0.027330602473934446,
+    "relative_residual": 7.562484106323905e-11,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   },
+   {
+    "id": "Z_back-m4-p2",
+    "parameters": {
+     "h_max_over_a": 0.05412658773652743,
+     "p": 2,
+     "metric_code": 3
+    },
+    "error": 0.00039139772518922267,
+    "relative_residual": 4.62764173360883e-11,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   },
+   {
+    "id": "Z_back-m4-p3",
+    "parameters": {
+     "h_max_over_a": 0.05412658773652743,
+     "p": 3,
+     "metric_code": 3
+    },
+    "error": 3.278504022627098e-06,
+    "relative_residual": 3.828273794629318e-11,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   },
+   {
+    "id": "Z_front-m2-p1",
+    "parameters": {
+     "h_max_over_a": 0.10825317547305487,
+     "p": 1,
+     "metric_code": 4
+    },
+    "error": 0.05103002122387776,
+    "relative_residual": 8.940573080742541e-10,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   },
+   {
+    "id": "Z_front-m2-p2",
+    "parameters": {
+     "h_max_over_a": 0.10825317547305487,
+     "p": 2,
+     "metric_code": 4
+    },
+    "error": 0.0016200890677278551,
+    "relative_residual": 6.81727965568695e-11,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   },
+   {
+    "id": "Z_front-m2-p3",
+    "parameters": {
+     "h_max_over_a": 0.10825317547305487,
+     "p": 3,
+     "metric_code": 4
+    },
+    "error": 2.7296002833698873e-05,
+    "relative_residual": 7.660882295481044e-11,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   },
+   {
+    "id": "Z_front-m4-p1",
+    "parameters": {
+     "h_max_over_a": 0.05412658773652743,
+     "p": 1,
+     "metric_code": 4
+    },
+    "error": 0.027330602431758923,
+    "relative_residual": 7.562484106323905e-11,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   },
+   {
+    "id": "Z_front-m4-p2",
+    "parameters": {
+     "h_max_over_a": 0.05412658773652743,
+     "p": 2,
+     "metric_code": 4
+    },
+    "error": 0.0003913979377971502,
+    "relative_residual": 4.62764173360883e-11,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   },
+   {
+    "id": "Z_front-m4-p3",
+    "parameters": {
+     "h_max_over_a": 0.05412658773652743,
+     "p": 3,
+     "metric_code": 4
+    },
+    "error": 3.2784366495532193e-06,
+    "relative_residual": 3.828273794629318e-11,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   },
+   {
+    "id": "power-m2-p1",
+    "parameters": {
+     "h_max_over_a": 0.10825317547305487,
+     "p": 1,
+     "metric_code": 5
+    },
+    "error": 2.3503196645877708e-05,
+    "relative_residual": 8.940573080742541e-10,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   },
+   {
+    "id": "power-m2-p2",
+    "parameters": {
+     "h_max_over_a": 0.10825317547305487,
+     "p": 2,
+     "metric_code": 5
+    },
+    "error": 1.2343569081097458e-06,
+    "relative_residual": 6.81727965568695e-11,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   },
+   {
+    "id": "power-m2-p3",
+    "parameters": {
+     "h_max_over_a": 0.10825317547305487,
+     "p": 3,
+     "metric_code": 5
+    },
+    "error": 1.0214204761977554e-07,
+    "relative_residual": 7.660882295481044e-11,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   },
+   {
+    "id": "power-m4-p1",
+    "parameters": {
+     "h_max_over_a": 0.05412658773652743,
+     "p": 1,
+     "metric_code": 5
+    },
+    "error": 5.828191654309842e-06,
+    "relative_residual": 7.562484106323905e-11,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   },
+   {
+    "id": "power-m4-p2",
+    "parameters": {
+     "h_max_over_a": 0.05412658773652743,
+     "p": 2,
+     "metric_code": 5
+    },
+    "error": 1.0082862183403297e-07,
+    "relative_residual": 4.62764173360883e-11,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   },
+   {
+    "id": "power-m4-p3",
+    "parameters": {
+     "h_max_over_a": 0.05412658773652743,
+     "p": 3,
+     "metric_code": 5
+    },
+    "error": 6.333652345974004e-09,
+    "relative_residual": 3.828273794629318e-11,
+    "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+    "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+    "runtime_s": null,
+    "runtime_note": "Only the whole campaign was timed."
+   }
+  ]
+ },
+ "cases": [
+  {
+   "m": 2,
+   "p": 1,
+   "hmax_over_a": 0.10825317547305487,
+   "errors": {
+    "H": 0.04416423531243295,
+    "B": 0.04416423531243295,
+    "J": 0.002151724358085333,
+    "Z_back": 0.05103002090360184,
+    "Z_front": 0.05103002122387776,
+    "power": 2.3503196645877708e-05
+   },
+   "power_W": 1.3153165977164647e-05,
+   "iterations": 6,
+   "true_residual": 8.940573080742541e-10,
+   "direct_true_residual": 9.928654327112547e-16,
+   "parity": {
+    "A": 1.2724522750126283e-08,
+    "H": 8.026971815458757e-09,
+    "J": 1.2724522750126283e-08
+   }
+  },
+  {
+   "m": 2,
+   "p": 2,
+   "hmax_over_a": 0.10825317547305487,
+   "errors": {
+    "H": 0.0009128210669639447,
+    "B": 0.0009128210669639447,
+    "J": 2.370793205439284e-05,
+    "Z_back": 0.001620089287284272,
+    "Z_front": 0.0016200890677278551,
+    "power": 1.2343569081097458e-06
+   },
+   "power_W": 1.3152840607664106e-05,
+   "iterations": 7,
+   "true_residual": 6.81727965568695e-11,
+   "direct_true_residual": 1.3970305171273035e-15,
+   "parity": {
+    "A": 1.4708762912104966e-10,
+    "H": 7.417771950635333e-10,
+    "J": 1.4708762912104966e-10
+   }
+  },
+  {
+   "m": 2,
+   "p": 3,
+   "hmax_over_a": 0.10825317547305487,
+   "errors": {
+    "H": 1.3169747075485107e-05,
+    "B": 1.3169747075485107e-05,
+    "J": 2.2830358353819317e-07,
+    "Z_back": 2.7296128070122508e-05,
+    "Z_front": 2.7296002833698873e-05,
+    "power": 1.0214204761977554e-07
+   },
+   "power_W": 1.3152855499524082e-05,
+   "iterations": 7,
+   "true_residual": 7.660882295481044e-11,
+   "direct_true_residual": 1.9177808975492285e-15,
+   "parity": {
+    "A": 1.657116255438315e-10,
+    "H": 9.204942589204252e-10,
+    "J": 1.657116255438315e-10
+   }
+  },
+  {
+   "m": 4,
+   "p": 1,
+   "hmax_over_a": 0.05412658773652743,
+   "errors": {
+    "H": 0.02165473561900062,
+    "B": 0.02165473561900062,
+    "J": 0.0005257133283688288,
+    "Z_back": 0.027330602473934446,
+    "Z_front": 0.027330602431758923,
+    "power": 5.828191654309842e-06
+   },
+   "power_W": 1.3152933500354294e-05,
+   "iterations": 13,
+   "true_residual": 7.562484106323905e-11,
+   "direct_true_residual": 2.4858448840655727e-15,
+   "parity": {
+    "A": 1.3187865763580646e-08,
+    "H": 9.421124855892686e-10,
+    "J": 1.3187865763580646e-08
+   }
+  },
+  {
+   "m": 4,
+   "p": 2,
+   "hmax_over_a": 0.05412658773652743,
+   "errors": {
+    "H": 0.00022518367352860518,
+    "B": 0.00022518367352860518,
+    "J": 2.853537462986004e-06,
+    "Z_back": 0.00039139772518922267,
+    "Z_front": 0.0003913979377971502,
+    "power": 1.0082862183403297e-07
+   },
+   "power_W": 1.3152855516799383e-05,
+   "iterations": 14,
+   "true_residual": 4.62764173360883e-11,
+   "direct_true_residual": 2.824284331810138e-15,
+   "parity": {
+    "A": 2.5344181892234453e-09,
+    "H": 7.486930485899547e-10,
+    "J": 2.5344181892234453e-09
+   }
+  },
+  {
+   "m": 4,
+   "p": 3,
+   "hmax_over_a": 0.05412658773652743,
+   "errors": {
+    "H": 1.629804825083146e-06,
+    "B": 1.629804825083146e-06,
+    "J": 1.4508344316949133e-08,
+    "Z_back": 3.278504022627098e-06,
+    "Z_front": 3.2784366495532193e-06,
+    "power": 6.333652345974004e-09
+   },
+   "power_W": 1.3152856759678189e-05,
+   "iterations": 14,
+   "true_residual": 3.828273794629318e-11,
+   "direct_true_residual": 3.769258580906541e-15,
+   "parity": {
+    "A": 2.4683461154203647e-09,
+    "H": 5.950149672838426e-10,
+    "J": 2.4683461154203647e-09
+   }
+  }
+ ],
+ "checks": [
+  {
+   "name": "2/1/true_residual",
+   "actual": 8.940573080742541e-10,
+   "bound": 1e-06,
+   "status": "PASS"
+  },
+  {
+   "name": "2/1/direct_true_residual",
+   "actual": 9.928654327112547e-16,
+   "bound": 1e-06,
+   "status": "PASS"
+  },
+  {
+   "name": "parity/2/1/A",
+   "actual": 1.2724522750126283e-08,
+   "bound": 1e-06,
+   "status": "PASS"
+  },
+  {
+   "name": "parity/2/1/H",
+   "actual": 8.026971815458757e-09,
+   "bound": 1e-06,
+   "status": "PASS"
+  },
+  {
+   "name": "parity/2/1/J",
+   "actual": 1.2724522750126283e-08,
+   "bound": 1e-06,
+   "status": "PASS"
+  },
+  {
+   "name": "2/2/true_residual",
+   "actual": 6.81727965568695e-11,
+   "bound": 1e-06,
+   "status": "PASS"
+  },
+  {
+   "name": "2/2/direct_true_residual",
+   "actual": 1.3970305171273035e-15,
+   "bound": 1e-06,
+   "status": "PASS"
+  },
+  {
+   "name": "parity/2/2/A",
+   "actual": 1.4708762912104966e-10,
+   "bound": 1e-06,
+   "status": "PASS"
+  },
+  {
+   "name": "parity/2/2/H",
+   "actual": 7.417771950635333e-10,
+   "bound": 1e-06,
+   "status": "PASS"
+  },
+  {
+   "name": "parity/2/2/J",
+   "actual": 1.4708762912104966e-10,
+   "bound": 1e-06,
+   "status": "PASS"
+  },
+  {
+   "name": "2/3/true_residual",
+   "actual": 7.660882295481044e-11,
+   "bound": 1e-06,
+   "status": "PASS"
+  },
+  {
+   "name": "2/3/direct_true_residual",
+   "actual": 1.9177808975492285e-15,
+   "bound": 1e-06,
+   "status": "PASS"
+  },
+  {
+   "name": "parity/2/3/A",
+   "actual": 1.657116255438315e-10,
+   "bound": 1e-06,
+   "status": "PASS"
+  },
+  {
+   "name": "parity/2/3/H",
+   "actual": 9.204942589204252e-10,
+   "bound": 1e-06,
+   "status": "PASS"
+  },
+  {
+   "name": "parity/2/3/J",
+   "actual": 1.657116255438315e-10,
+   "bound": 1e-06,
+   "status": "PASS"
+  },
+  {
+   "name": "4/1/true_residual",
+   "actual": 7.562484106323905e-11,
+   "bound": 1e-06,
+   "status": "PASS"
+  },
+  {
+   "name": "4/1/direct_true_residual",
+   "actual": 2.4858448840655727e-15,
+   "bound": 1e-06,
+   "status": "PASS"
+  },
+  {
+   "name": "parity/4/1/A",
+   "actual": 1.3187865763580646e-08,
+   "bound": 1e-06,
+   "status": "PASS"
+  },
+  {
+   "name": "parity/4/1/H",
+   "actual": 9.421124855892686e-10,
+   "bound": 1e-06,
+   "status": "PASS"
+  },
+  {
+   "name": "parity/4/1/J",
+   "actual": 1.3187865763580646e-08,
+   "bound": 1e-06,
+   "status": "PASS"
+  },
+  {
+   "name": "4/2/true_residual",
+   "actual": 4.62764173360883e-11,
+   "bound": 1e-06,
+   "status": "PASS"
+  },
+  {
+   "name": "4/2/direct_true_residual",
+   "actual": 2.824284331810138e-15,
+   "bound": 1e-06,
+   "status": "PASS"
+  },
+  {
+   "name": "parity/4/2/A",
+   "actual": 2.5344181892234453e-09,
+   "bound": 1e-06,
+   "status": "PASS"
+  },
+  {
+   "name": "parity/4/2/H",
+   "actual": 7.486930485899547e-10,
+   "bound": 1e-06,
+   "status": "PASS"
+  },
+  {
+   "name": "parity/4/2/J",
+   "actual": 2.5344181892234453e-09,
+   "bound": 1e-06,
+   "status": "PASS"
+  },
+  {
+   "name": "4/3/true_residual",
+   "actual": 3.828273794629318e-11,
+   "bound": 1e-06,
+   "status": "PASS"
+  },
+  {
+   "name": "4/3/direct_true_residual",
+   "actual": 3.769258580906541e-15,
+   "bound": 1e-06,
+   "status": "PASS"
+  },
+  {
+   "name": "parity/4/3/A",
+   "actual": 2.4683461154203647e-09,
+   "bound": 1e-06,
+   "status": "PASS"
+  },
+  {
+   "name": "parity/4/3/H",
+   "actual": 5.950149672838426e-10,
+   "bound": 1e-06,
+   "status": "PASS"
+  },
+  {
+   "name": "parity/4/3/J",
+   "actual": 2.4683461154203647e-09,
+   "bound": 1e-06,
+   "status": "PASS"
+  },
+  {
+   "name": "finest/1/H",
+   "actual": 0.02165473561900062,
+   "status": "RECORDED_ONLY",
+   "scope": "APPROVAL-20261024-IH-AMS-F1-FROZEN-03: finest <=1% applies to p2/3 only"
+  },
+  {
+   "name": "h/2/4/1/H",
+   "actual": 1.0281959732119188,
+   "bound": 0.5,
+   "status": "PASS"
+  },
+  {
+   "name": "finest/2/H",
+   "actual": 0.00022518367352860518,
+   "bound": 0.01,
+   "status": "PASS"
+  },
+  {
+   "name": "h/2/4/2/H",
+   "actual": 2.019229856294232,
+   "bound": 1.5,
+   "status": "PASS"
+  },
+  {
+   "name": "finest/3/H",
+   "actual": 1.629804825083146e-06,
+   "bound": 0.01,
+   "status": "PASS"
+  },
+  {
+   "name": "h/2/4/3/H",
+   "actual": 3.0144565268971855,
+   "bound": 2.5,
+   "status": "PASS"
+  },
+  {
+   "name": "p_monotone/2/1/H",
+   "actual": [
+    0.04416423531243295,
+    0.0009128210669639447
+   ],
+   "bound": "strict decreasing",
+   "status": "PASS"
+  },
+  {
+   "name": "p_monotone/2/2/H",
+   "actual": [
+    0.0009128210669639447,
+    1.3169747075485107e-05
+   ],
+   "bound": "strict decreasing",
+   "status": "PASS"
+  },
+  {
+   "name": "p_monotone/4/1/H",
+   "actual": [
+    0.02165473561900062,
+    0.00022518367352860518
+   ],
+   "bound": "strict decreasing",
+   "status": "PASS"
+  },
+  {
+   "name": "p_ratio/1/H",
+   "actual": 0.01039881887687519,
+   "bound": 0.1767766952966369,
+   "status": "PASS"
+  },
+  {
+   "name": "p_monotone/4/2/H",
+   "actual": [
+    0.00022518367352860518,
+    1.629804825083146e-06
+   ],
+   "bound": "strict decreasing",
+   "status": "PASS"
+  },
+  {
+   "name": "p_ratio/2/H",
+   "actual": 0.007237668697487125,
+   "bound": 0.1767766952966369,
+   "status": "PASS"
+  },
+  {
+   "name": "finest/1/B",
+   "actual": 0.02165473561900062,
+   "status": "RECORDED_ONLY",
+   "scope": "APPROVAL-20261024-IH-AMS-F1-FROZEN-03: finest <=1% applies to p2/3 only"
+  },
+  {
+   "name": "h/2/4/1/B",
+   "actual": 1.0281959732119188,
+   "bound": 0.5,
+   "status": "PASS"
+  },
+  {
+   "name": "finest/2/B",
+   "actual": 0.00022518367352860518,
+   "bound": 0.01,
+   "status": "PASS"
+  },
+  {
+   "name": "h/2/4/2/B",
+   "actual": 2.019229856294232,
+   "bound": 1.5,
+   "status": "PASS"
+  },
+  {
+   "name": "finest/3/B",
+   "actual": 1.629804825083146e-06,
+   "bound": 0.01,
+   "status": "PASS"
+  },
+  {
+   "name": "h/2/4/3/B",
+   "actual": 3.0144565268971855,
+   "bound": 2.5,
+   "status": "PASS"
+  },
+  {
+   "name": "p_monotone/2/1/B",
+   "actual": [
+    0.04416423531243295,
+    0.0009128210669639447
+   ],
+   "bound": "strict decreasing",
+   "status": "PASS"
+  },
+  {
+   "name": "p_monotone/2/2/B",
+   "actual": [
+    0.0009128210669639447,
+    1.3169747075485107e-05
+   ],
+   "bound": "strict decreasing",
+   "status": "PASS"
+  },
+  {
+   "name": "p_monotone/4/1/B",
+   "actual": [
+    0.02165473561900062,
+    0.00022518367352860518
+   ],
+   "bound": "strict decreasing",
+   "status": "PASS"
+  },
+  {
+   "name": "p_ratio/1/B",
+   "actual": 0.01039881887687519,
+   "bound": 0.1767766952966369,
+   "status": "PASS"
+  },
+  {
+   "name": "p_monotone/4/2/B",
+   "actual": [
+    0.00022518367352860518,
+    1.629804825083146e-06
+   ],
+   "bound": "strict decreasing",
+   "status": "PASS"
+  },
+  {
+   "name": "p_ratio/2/B",
+   "actual": 0.007237668697487125,
+   "bound": 0.1767766952966369,
+   "status": "PASS"
+  },
+  {
+   "name": "finest/1/J",
+   "actual": 0.0005257133283688288,
+   "status": "RECORDED_ONLY",
+   "scope": "APPROVAL-20261024-IH-AMS-F1-FROZEN-03: finest <=1% applies to p2/3 only"
+  },
+  {
+   "name": "h/2/4/1/J",
+   "actual": 2.033145059436637,
+   "bound": 0.5,
+   "status": "PASS"
+  },
+  {
+   "name": "finest/2/J",
+   "actual": 2.853537462986004e-06,
+   "bound": 0.01,
+   "status": "PASS"
+  },
+  {
+   "name": "h/2/4/2/J",
+   "actual": 3.054546419106126,
+   "bound": 1.5,
+   "status": "PASS"
+  },
+  {
+   "name": "finest/3/J",
+   "actual": 1.4508344316949133e-08,
+   "bound": 0.01,
+   "status": "PASS"
+  },
+  {
+   "name": "h/2/4/3/J",
+   "actual": 3.9759987103518712,
+   "bound": 2.5,
+   "status": "PASS"
+  },
+  {
+   "name": "p_monotone/2/1/J",
+   "actual": [
+    0.002151724358085333,
+    2.370793205439284e-05
+   ],
+   "bound": "strict decreasing",
+   "status": "PASS"
+  },
+  {
+   "name": "p_monotone/2/2/J",
+   "actual": [
+    2.370793205439284e-05,
+    2.2830358353819317e-07
+   ],
+   "bound": "strict decreasing",
+   "status": "PASS"
+  },
+  {
+   "name": "p_monotone/4/1/J",
+   "actual": [
+    0.0005257133283688288,
+    2.853537462986004e-06
+   ],
+   "bound": "strict decreasing",
+   "status": "PASS"
+  },
+  {
+   "name": "p_ratio/1/J",
+   "actual": 0.0054279344064566415,
+   "bound": 0.1767766952966369,
+   "status": "PASS"
+  },
+  {
+   "name": "p_monotone/4/2/J",
+   "actual": [
+    2.853537462986004e-06,
+    1.4508344316949133e-08
+   ],
+   "bound": "strict decreasing",
+   "status": "PASS"
+  },
+  {
+   "name": "p_ratio/2/J",
+   "actual": 0.005084336373760898,
+   "bound": 0.1767766952966369,
+   "status": "PASS"
+  },
+  {
+   "name": "finest/1/Z_back",
+   "actual": 0.027330602473934446,
+   "status": "RECORDED_ONLY",
+   "scope": "APPROVAL-20261024-IH-AMS-F1-FROZEN-03: finest <=1% applies to p2/3 only"
+  },
+  {
+   "name": "h/2/4/1/Z_back",
+   "actual": 0.9008289698160664,
+   "bound": 0.5,
+   "status": "PASS"
+  },
+  {
+   "name": "finest/2/Z_back",
+   "actual": 0.00039139772518922267,
+   "bound": 0.01,
+   "status": "PASS"
+  },
+  {
+   "name": "h/2/4/2/Z_back",
+   "actual": 2.0493660498008364,
+   "bound": 1.5,
+   "status": "PASS"
+  },
+  {
+   "name": "finest/3/Z_back",
+   "actual": 3.278504022627098e-06,
+   "bound": 0.01,
+   "status": "PASS"
+  },
+  {
+   "name": "h/2/4/3/Z_back",
+   "actual": 3.0575867506152408,
+   "bound": 2.5,
+   "status": "PASS"
+  },
+  {
+   "name": "p_monotone/2/1/Z_back",
+   "actual": [
+    0.05103002090360184,
+    0.001620089287284272
+   ],
+   "bound": "strict decreasing",
+   "status": "PASS"
+  },
+  {
+   "name": "p_monotone/2/2/Z_back",
+   "actual": [
+    0.001620089287284272,
+    2.7296128070122508e-05
+   ],
+   "bound": "strict decreasing",
+   "status": "PASS"
+  },
+  {
+   "name": "p_monotone/4/1/Z_back",
+   "actual": [
+    0.027330602473934446,
+    0.00039139772518922267
+   ],
+   "bound": "strict decreasing",
+   "status": "PASS"
+  },
+  {
+   "name": "p_ratio/1/Z_back",
+   "actual": 0.014320859760135321,
+   "status": "RECORDED_ONLY"
+  },
+  {
+   "name": "p_monotone/4/2/Z_back",
+   "actual": [
+    0.00039139772518922267,
+    3.278504022627098e-06
+   ],
+   "bound": "strict decreasing",
+   "status": "PASS"
+  },
+  {
+   "name": "p_ratio/2/Z_back",
+   "actual": 0.008376400299828245,
+   "status": "RECORDED_ONLY"
+  },
+  {
+   "name": "finest/1/Z_front",
+   "actual": 0.027330602431758923,
+   "status": "RECORDED_ONLY",
+   "scope": "APPROVAL-20261024-IH-AMS-F1-FROZEN-03: finest <=1% applies to p2/3 only"
+  },
+  {
+   "name": "h/2/4/1/Z_front",
+   "actual": 0.9008289810970569,
+   "bound": 0.5,
+   "status": "PASS"
+  },
+  {
+   "name": "finest/2/Z_front",
+   "actual": 0.0003913979377971502,
+   "bound": 0.01,
+   "status": "PASS"
+  },
+  {
+   "name": "h/2/4/2/Z_front",
+   "actual": 2.0493650706108326,
+   "bound": 1.5,
+   "status": "PASS"
+  },
+  {
+   "name": "finest/3/Z_front",
+   "actual": 3.2784366495532193e-06,
+   "bound": 0.01,
+   "status": "PASS"
+  },
+  {
+   "name": "h/2/4/3/Z_front",
+   "actual": 3.057609779027548,
+   "bound": 2.5,
+   "status": "PASS"
+  },
+  {
+   "name": "p_monotone/2/1/Z_front",
+   "actual": [
+    0.05103002122387776,
+    0.0016200890677278551
+   ],
+   "bound": "strict decreasing",
+   "status": "PASS"
+  },
+  {
+   "name": "p_monotone/2/2/Z_front",
+   "actual": [
+    0.0016200890677278551,
+    2.7296002833698873e-05
+   ],
+   "bound": "strict decreasing",
+   "status": "PASS"
+  },
+  {
+   "name": "p_monotone/4/1/Z_front",
+   "actual": [
+    0.027330602431758923,
+    0.0003913979377971502
+   ],
+   "bound": "strict decreasing",
+   "status": "PASS"
+  },
+  {
+   "name": "p_ratio/1/Z_front",
+   "actual": 0.014320867561350746,
+   "status": "RECORDED_ONLY"
+  },
+  {
+   "name": "p_monotone/4/2/Z_front",
+   "actual": [
+    0.0003913979377971502,
+    3.2784366495532193e-06
+   ],
+   "bound": "strict decreasing",
+   "status": "PASS"
+  },
+  {
+   "name": "p_ratio/2/Z_front",
+   "actual": 0.008376223615292359,
+   "status": "RECORDED_ONLY"
+  },
+  {
+   "name": "finest/1/power",
+   "actual": 5.828191654309842e-06,
+   "status": "RECORDED_ONLY",
+   "scope": "APPROVAL-20261024-IH-AMS-F1-FROZEN-03: finest <=1% applies to p2/3 only"
+  },
+  {
+   "name": "h/2/4/1/power",
+   "actual": 2.011736764728294,
+   "bound": 0.5,
+   "status": "PASS"
+  },
+  {
+   "name": "finest/2/power",
+   "actual": 1.0082862183403297e-07,
+   "bound": 0.01,
+   "status": "PASS"
+  },
+  {
+   "name": "h/2/4/2/power",
+   "actual": 3.613782468449373,
+   "bound": 1.5,
+   "status": "PASS"
+  },
+  {
+   "name": "finest/3/power",
+   "actual": 6.333652345974004e-09,
+   "bound": 0.01,
+   "status": "PASS"
+  },
+  {
+   "name": "h/2/4/3/power",
+   "actual": 4.011395395583367,
+   "bound": 2.5,
+   "status": "PASS"
+  },
+  {
+   "name": "p_monotone/2/1/power",
+   "actual": [
+    2.3503196645877708e-05,
+    1.2343569081097458e-06
+   ],
+   "bound": "strict decreasing",
+   "status": "PASS"
+  },
+  {
+   "name": "p_monotone/2/2/power",
+   "actual": [
+    1.2343569081097458e-06,
+    1.0214204761977554e-07
+   ],
+   "bound": "strict decreasing",
+   "status": "PASS"
+  },
+  {
+   "name": "p_monotone/4/1/power",
+   "actual": [
+    5.828191654309842e-06,
+    1.0082862183403297e-07
+   ],
+   "bound": "strict decreasing",
+   "status": "PASS"
+  },
+  {
+   "name": "p_ratio/1/power",
+   "actual": 0.01730015548810445,
+   "status": "RECORDED_ONLY"
+  },
+  {
+   "name": "p_monotone/4/2/power",
+   "actual": [
+    1.0082862183403297e-07,
+    6.333652345974004e-09
+   ],
+   "bound": "strict decreasing",
+   "status": "PASS"
+  },
+  {
+   "name": "p_ratio/2/power",
+   "actual": 0.06281601623395579,
+   "status": "RECORDED_ONLY"
+  }
+ ],
+ "decision": "PASS"
+}

@@ -1,0 +1,1671 @@
+{
+ "schema": "radia.validation-record.v3",
+ "id": "induction_heating/20261228_high_order_ams_slab",
+ "kind": "acceptance",
+ "question": "Does HighOrderAMS meet the approved h/p, residual and parity gates on the linear slab?",
+ "outcome": "pass",
+ "source": {
+  "repo_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+  "dirty": false,
+  "native_sha256": {
+   "ams.pyd": "962e19673b322d3d03b540705534a29fbaa9a7deafb7689e61143effe7be2d0d"
+  },
+  "wheel_sha256": null,
+  "source_only": false,
+  "provenance": "exact"
+ },
+ "covered_paths": [
+  "src/ext/ams/include/ams/ngsolve/high_order_ams.hpp",
+  "src/ext/ams/include/ams/ngsolve/high_order_patch.hpp",
+  "src/ext/ams/include/ams/ngsolve/ams_solvers.hpp",
+  "src/ext/ams/include/ams/preconditioners/compact_ams.hpp",
+  "src/ext/ams/include/ams/preconditioners/compact_amg.hpp",
+  "src/ext/ams/include/ams/preconditioners/complex_compact_ams.hpp"
+ ],
+ "covered_sha256": {
+  "src/ext/ams/include/ams/ngsolve/ams_solvers.hpp": "e622dc71beedccfa65b1c36f35e4463567c04f2d355e0539c7f75fb979a0a08e",
+  "src/ext/ams/include/ams/ngsolve/high_order_ams.hpp": "76b240770ba6e030f6c7f83f0dd434f71f4419d31b0d480560613003825ed155",
+  "src/ext/ams/include/ams/ngsolve/high_order_patch.hpp": "a0f786a5e306ec609d903b46a350dfa5faf8bff62dc450516629f2b78e7d9b5e",
+  "src/ext/ams/include/ams/preconditioners/compact_amg.hpp": "8d3c4b02fce764b76c766245663542ca5a0bf44937efc407c047566a7db33808",
+  "src/ext/ams/include/ams/preconditioners/compact_ams.hpp": "ff7cc9cf0893dd78986bfa7d36e62b49276bb9f1c534f0a374211369e4a31774",
+  "src/ext/ams/include/ams/preconditioners/complex_compact_ams.hpp": "149e496a93081f36ee62ec18e10e0cb965c87459ac8d36ebf34ea62d5592b65e"
+ },
+ "entry": {
+  "script": "entry.py",
+  "script_sha256": "cede79f378a0e599f145c40396cca8d64fb88c2a332c8940795850ce08d6b569",
+  "command": [
+   "python",
+   "entry.py",
+   "--report",
+   "<owned-output>/gates.json"
+  ]
+ },
+ "environment": {
+  "host_role": "neutral-cpu",
+  "os": "Windows",
+  "python": "3.12.10",
+  "ngsolve": "6.2.2608-612-gfe9d0754d",
+  "threads": 1
+ },
+ "result": {
+  "path": "adoption-result.json",
+  "sha256": "2ac333ec0c8be60bd428a5095d4c066e20436bcf67038449e090e09c08af8820"
+ },
+ "key_values": {
+  "a_over_delta": {
+   "value": 2,
+   "unit": "1"
+  },
+  "maximum_true_residual": {
+   "value": 8.940573080742541e-10,
+   "unit": "1"
+  },
+  "maximum_same_matrix_parity": {
+   "value": 1.3187865763580646e-08,
+   "unit": "1"
+  }
+ },
+ "limits": {
+  "residual": 1e-06,
+  "same_matrix_parity": 1e-06,
+  "p2_p3_finest_error": 0.01,
+  "finest_field_adjacent_p_ratio": 0.1767766952966369
+ },
+ "timing_s": {
+  "campaign": 348.5
+ },
+ "status": "current",
+ "stale_reason": null,
+ "superseded_by": null,
+ "private": false,
+ "milestone": "High-order AMS on the linear conducting slab",
+ "claim": "HighOrderAMS passed the approved slab criterion at orders 1 to 3 with conductor gradients kept.",
+ "date": "2026-12-28",
+ "radia_version": "6.0.0",
+ "conditions": {
+  "problem": "Linear constant mu=4pi e-7H/m,sigma5e6S/m,delta1e-3m,a2delta,widthdelta/4,H0peak1000A/m; exp(+i omega t); exact tangent trace on all six faces",
+  "mesh": "Kuhn tetrahedra, m 2 and 4, nx=16m, ny=nz=m, full HCurl at orders 1 to 3",
+  "hardware": "CPU double precision, two processes with one thread each"
+ },
+ "comparison": {
+  "reference": "Canonical haus1989electromagnetic, ISBN9780132490207, section10.7; specialized analytic diffusion fields and flux/power identities",
+  "independence": "Analytic formulation is independent of assembled FE; same-matrix sparsecholesky checks algebraic solver parity only; H and B are proportional and not independent detectors"
+ },
+ "category": "adoption",
+ "supersedes": [],
+ "adoption": {
+  "feature": "radia.ams.HighOrderAMS: linear HCurl slab, orders 1-3, conductor gradients kept",
+  "criterion": {
+   "reference": {
+    "kind": "analytic",
+    "citation": "Haus and Melcher, Electromagnetic Fields and Energy (1989), ISBN9780132490207, section10.7; constant-coefficient diffusion specialized to the driven3D extrusion; manual symbolic derivation attached",
+    "bib_key": "haus1989electromagnetic",
+    "symbolic_verification": {
+     "path": "reference-verification.md",
+     "sha256": "58ebab55212e62e702d81b547974a591d1b9e5740bc40df44b614a97c84d3fe0"
+    }
+   },
+   "quantity": {
+    "name": "per-component relative errors of H/B/J, face impedance and Joule power",
+    "definition": "Every component is retained separately as metric_code; complete residual/parity and plateau gates are independently audited by entry.py and criterion.json",
+    "unit": "1"
+   },
+   "variables": {
+    "h_max_over_a": "Actual maximal tetrahedron edge over slab half-depth",
+    "p": "HCurl order; full space with gradients kept in the conductor at every order",
+    "metric_code": "H=0,B=1,J=2,Z_back=3,Z_front=4,power=5; held fixed within each series"
+   },
+   "levels": [
+    {
+     "id": "H-m2-p1",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 1,
+      "metric_code": 0
+     }
+    },
+    {
+     "id": "H-m2-p2",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 2,
+      "metric_code": 0
+     }
+    },
+    {
+     "id": "H-m2-p3",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 3,
+      "metric_code": 0
+     }
+    },
+    {
+     "id": "H-m4-p1",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 1,
+      "metric_code": 0
+     }
+    },
+    {
+     "id": "H-m4-p2",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 2,
+      "metric_code": 0
+     }
+    },
+    {
+     "id": "H-m4-p3",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 3,
+      "metric_code": 0
+     }
+    },
+    {
+     "id": "B-m2-p1",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 1,
+      "metric_code": 1
+     }
+    },
+    {
+     "id": "B-m2-p2",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 2,
+      "metric_code": 1
+     }
+    },
+    {
+     "id": "B-m2-p3",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 3,
+      "metric_code": 1
+     }
+    },
+    {
+     "id": "B-m4-p1",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 1,
+      "metric_code": 1
+     }
+    },
+    {
+     "id": "B-m4-p2",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 2,
+      "metric_code": 1
+     }
+    },
+    {
+     "id": "B-m4-p3",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 3,
+      "metric_code": 1
+     }
+    },
+    {
+     "id": "J-m2-p1",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 1,
+      "metric_code": 2
+     }
+    },
+    {
+     "id": "J-m2-p2",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 2,
+      "metric_code": 2
+     }
+    },
+    {
+     "id": "J-m2-p3",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 3,
+      "metric_code": 2
+     }
+    },
+    {
+     "id": "J-m4-p1",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 1,
+      "metric_code": 2
+     }
+    },
+    {
+     "id": "J-m4-p2",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 2,
+      "metric_code": 2
+     }
+    },
+    {
+     "id": "J-m4-p3",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 3,
+      "metric_code": 2
+     }
+    },
+    {
+     "id": "Z_back-m2-p1",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 1,
+      "metric_code": 3
+     }
+    },
+    {
+     "id": "Z_back-m2-p2",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 2,
+      "metric_code": 3
+     }
+    },
+    {
+     "id": "Z_back-m2-p3",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 3,
+      "metric_code": 3
+     }
+    },
+    {
+     "id": "Z_back-m4-p1",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 1,
+      "metric_code": 3
+     }
+    },
+    {
+     "id": "Z_back-m4-p2",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 2,
+      "metric_code": 3
+     }
+    },
+    {
+     "id": "Z_back-m4-p3",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 3,
+      "metric_code": 3
+     }
+    },
+    {
+     "id": "Z_front-m2-p1",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 1,
+      "metric_code": 4
+     }
+    },
+    {
+     "id": "Z_front-m2-p2",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 2,
+      "metric_code": 4
+     }
+    },
+    {
+     "id": "Z_front-m2-p3",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 3,
+      "metric_code": 4
+     }
+    },
+    {
+     "id": "Z_front-m4-p1",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 1,
+      "metric_code": 4
+     }
+    },
+    {
+     "id": "Z_front-m4-p2",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 2,
+      "metric_code": 4
+     }
+    },
+    {
+     "id": "Z_front-m4-p3",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 3,
+      "metric_code": 4
+     }
+    },
+    {
+     "id": "power-m2-p1",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 1,
+      "metric_code": 5
+     }
+    },
+    {
+     "id": "power-m2-p2",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 2,
+      "metric_code": 5
+     }
+    },
+    {
+     "id": "power-m2-p3",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 3,
+      "metric_code": 5
+     }
+    },
+    {
+     "id": "power-m4-p1",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 1,
+      "metric_code": 5
+     }
+    },
+    {
+     "id": "power-m4-p2",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 2,
+      "metric_code": 5
+     }
+    },
+    {
+     "id": "power-m4-p3",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 3,
+      "metric_code": 5
+     }
+    }
+   ],
+   "series": [
+    {
+     "id": "h-H-p1",
+     "level_ids": [
+      "H-m2-p1",
+      "H-m4-p1"
+     ],
+     "axis": "h_max_over_a",
+     "direction": "decreasing",
+     "rate_model": "log-ratio",
+     "minimum_rate": 0.5,
+     "monotonicity": "strict-decrease",
+     "finest_threshold": {
+      "operator": "recorded-only",
+      "reason": "APPROVAL-20261024-IH-AMS-F1-FROZEN-03: p1 finest accuracy is recorded only"
+     },
+     "expected_theory": {
+      "model": "Smooth constant-coefficient diffusion; h-field approximation O((h/delta)^p); functional cancellation can alter p ratios",
+      "norm": "Relative complex volume L2 for H/B/J; relative complex face E/H and mean Joule functional errors",
+      "source": "APPROVAL-20261023-IH-AMS-F1-FROZEN-01/02/03; prior a-priori estimate with |k|=sqrt(2)/delta",
+      "assumptions": "Homogeneous linear a/delta2 driven slab; fixed exact trace and geometry; h rates only between m2 and4",
+      "limitations": "Empirical approved lower rates p-0.5. p-ratio<=2sqrt(2)/16 only H/B/J at m4; functional ratios recorded, not rate gates."
+     }
+    },
+    {
+     "id": "h-H-p2",
+     "level_ids": [
+      "H-m2-p2",
+      "H-m4-p2"
+     ],
+     "axis": "h_max_over_a",
+     "direction": "decreasing",
+     "rate_model": "log-ratio",
+     "minimum_rate": 1.5,
+     "monotonicity": "strict-decrease",
+     "finest_threshold": {
+      "operator": "le",
+      "value": 0.01
+     },
+     "expected_theory": {
+      "model": "Smooth constant-coefficient diffusion; h-field approximation O((h/delta)^p); functional cancellation can alter p ratios",
+      "norm": "Relative complex volume L2 for H/B/J; relative complex face E/H and mean Joule functional errors",
+      "source": "APPROVAL-20261023-IH-AMS-F1-FROZEN-01/02/03; prior a-priori estimate with |k|=sqrt(2)/delta",
+      "assumptions": "Homogeneous linear a/delta2 driven slab; fixed exact trace and geometry; h rates only between m2 and4",
+      "limitations": "Empirical approved lower rates p-0.5. p-ratio<=2sqrt(2)/16 only H/B/J at m4; functional ratios recorded, not rate gates."
+     }
+    },
+    {
+     "id": "h-H-p3",
+     "level_ids": [
+      "H-m2-p3",
+      "H-m4-p3"
+     ],
+     "axis": "h_max_over_a",
+     "direction": "decreasing",
+     "rate_model": "log-ratio",
+     "minimum_rate": 2.5,
+     "monotonicity": "strict-decrease",
+     "finest_threshold": {
+      "operator": "le",
+      "value": 0.01
+     },
+     "expected_theory": {
+      "model": "Smooth constant-coefficient diffusion; h-field approximation O((h/delta)^p); functional cancellation can alter p ratios",
+      "norm": "Relative complex volume L2 for H/B/J; relative complex face E/H and mean Joule functional errors",
+      "source": "APPROVAL-20261023-IH-AMS-F1-FROZEN-01/02/03; prior a-priori estimate with |k|=sqrt(2)/delta",
+      "assumptions": "Homogeneous linear a/delta2 driven slab; fixed exact trace and geometry; h rates only between m2 and4",
+      "limitations": "Empirical approved lower rates p-0.5. p-ratio<=2sqrt(2)/16 only H/B/J at m4; functional ratios recorded, not rate gates."
+     }
+    },
+    {
+     "id": "p-H-m2",
+     "level_ids": [
+      "H-m2-p1",
+      "H-m2-p2",
+      "H-m2-p3"
+     ],
+     "axis": "p",
+     "direction": "increasing",
+     "rate_model": "log-per-unit",
+     "minimum_rate": 0,
+     "monotonicity": "strict-decrease",
+     "finest_threshold": {
+      "operator": "recorded-only",
+      "reason": "Finest h accuracy gate belongs to m4 only; m2 p-monotonicity still gates"
+     },
+     "expected_theory": {
+      "model": "Smooth constant-coefficient diffusion; h-field approximation O((h/delta)^p); functional cancellation can alter p ratios",
+      "norm": "Relative complex volume L2 for H/B/J; relative complex face E/H and mean Joule functional errors",
+      "source": "APPROVAL-20261023-IH-AMS-F1-FROZEN-01/02/03; prior a-priori estimate with |k|=sqrt(2)/delta",
+      "assumptions": "Homogeneous linear a/delta2 driven slab; fixed exact trace and geometry; h rates only between m2 and4",
+      "limitations": "Empirical approved lower rates p-0.5. p-ratio<=2sqrt(2)/16 only H/B/J at m4; functional ratios recorded, not rate gates."
+     }
+    },
+    {
+     "id": "p-H-m4",
+     "level_ids": [
+      "H-m4-p1",
+      "H-m4-p2",
+      "H-m4-p3"
+     ],
+     "axis": "p",
+     "direction": "increasing",
+     "rate_model": "log-per-unit",
+     "minimum_rate": 1.7328679513998633,
+     "monotonicity": "strict-decrease",
+     "finest_threshold": {
+      "operator": "le",
+      "value": 0.01
+     },
+     "expected_theory": {
+      "model": "Smooth constant-coefficient diffusion; h-field approximation O((h/delta)^p); functional cancellation can alter p ratios",
+      "norm": "Relative complex volume L2 for H/B/J; relative complex face E/H and mean Joule functional errors",
+      "source": "APPROVAL-20261023-IH-AMS-F1-FROZEN-01/02/03; prior a-priori estimate with |k|=sqrt(2)/delta",
+      "assumptions": "Homogeneous linear a/delta2 driven slab; fixed exact trace and geometry; h rates only between m2 and4",
+      "limitations": "Empirical approved lower rates p-0.5. p-ratio<=2sqrt(2)/16 only H/B/J at m4; functional ratios recorded, not rate gates."
+     }
+    },
+    {
+     "id": "h-B-p1",
+     "level_ids": [
+      "B-m2-p1",
+      "B-m4-p1"
+     ],
+     "axis": "h_max_over_a",
+     "direction": "decreasing",
+     "rate_model": "log-ratio",
+     "minimum_rate": 0.5,
+     "monotonicity": "strict-decrease",
+     "finest_threshold": {
+      "operator": "recorded-only",
+      "reason": "APPROVAL-20261024-IH-AMS-F1-FROZEN-03: p1 finest accuracy is recorded only"
+     },
+     "expected_theory": {
+      "model": "Smooth constant-coefficient diffusion; h-field approximation O((h/delta)^p); functional cancellation can alter p ratios",
+      "norm": "Relative complex volume L2 for H/B/J; relative complex face E/H and mean Joule functional errors",
+      "source": "APPROVAL-20261023-IH-AMS-F1-FROZEN-01/02/03; prior a-priori estimate with |k|=sqrt(2)/delta",
+      "assumptions": "Homogeneous linear a/delta2 driven slab; fixed exact trace and geometry; h rates only between m2 and4",
+      "limitations": "Empirical approved lower rates p-0.5. p-ratio<=2sqrt(2)/16 only H/B/J at m4; functional ratios recorded, not rate gates."
+     }
+    },
+    {
+     "id": "h-B-p2",
+     "level_ids": [
+      "B-m2-p2",
+      "B-m4-p2"
+     ],
+     "axis": "h_max_over_a",
+     "direction": "decreasing",
+     "rate_model": "log-ratio",
+     "minimum_rate": 1.5,
+     "monotonicity": "strict-decrease",
+     "finest_threshold": {
+      "operator": "le",
+      "value": 0.01
+     },
+     "expected_theory": {
+      "model": "Smooth constant-coefficient diffusion; h-field approximation O((h/delta)^p); functional cancellation can alter p ratios",
+      "norm": "Relative complex volume L2 for H/B/J; relative complex face E/H and mean Joule functional errors",
+      "source": "APPROVAL-20261023-IH-AMS-F1-FROZEN-01/02/03; prior a-priori estimate with |k|=sqrt(2)/delta",
+      "assumptions": "Homogeneous linear a/delta2 driven slab; fixed exact trace and geometry; h rates only between m2 and4",
+      "limitations": "Empirical approved lower rates p-0.5. p-ratio<=2sqrt(2)/16 only H/B/J at m4; functional ratios recorded, not rate gates."
+     }
+    },
+    {
+     "id": "h-B-p3",
+     "level_ids": [
+      "B-m2-p3",
+      "B-m4-p3"
+     ],
+     "axis": "h_max_over_a",
+     "direction": "decreasing",
+     "rate_model": "log-ratio",
+     "minimum_rate": 2.5,
+     "monotonicity": "strict-decrease",
+     "finest_threshold": {
+      "operator": "le",
+      "value": 0.01
+     },
+     "expected_theory": {
+      "model": "Smooth constant-coefficient diffusion; h-field approximation O((h/delta)^p); functional cancellation can alter p ratios",
+      "norm": "Relative complex volume L2 for H/B/J; relative complex face E/H and mean Joule functional errors",
+      "source": "APPROVAL-20261023-IH-AMS-F1-FROZEN-01/02/03; prior a-priori estimate with |k|=sqrt(2)/delta",
+      "assumptions": "Homogeneous linear a/delta2 driven slab; fixed exact trace and geometry; h rates only between m2 and4",
+      "limitations": "Empirical approved lower rates p-0.5. p-ratio<=2sqrt(2)/16 only H/B/J at m4; functional ratios recorded, not rate gates."
+     }
+    },
+    {
+     "id": "p-B-m2",
+     "level_ids": [
+      "B-m2-p1",
+      "B-m2-p2",
+      "B-m2-p3"
+     ],
+     "axis": "p",
+     "direction": "increasing",
+     "rate_model": "log-per-unit",
+     "minimum_rate": 0,
+     "monotonicity": "strict-decrease",
+     "finest_threshold": {
+      "operator": "recorded-only",
+      "reason": "Finest h accuracy gate belongs to m4 only; m2 p-monotonicity still gates"
+     },
+     "expected_theory": {
+      "model": "Smooth constant-coefficient diffusion; h-field approximation O((h/delta)^p); functional cancellation can alter p ratios",
+      "norm": "Relative complex volume L2 for H/B/J; relative complex face E/H and mean Joule functional errors",
+      "source": "APPROVAL-20261023-IH-AMS-F1-FROZEN-01/02/03; prior a-priori estimate with |k|=sqrt(2)/delta",
+      "assumptions": "Homogeneous linear a/delta2 driven slab; fixed exact trace and geometry; h rates only between m2 and4",
+      "limitations": "Empirical approved lower rates p-0.5. p-ratio<=2sqrt(2)/16 only H/B/J at m4; functional ratios recorded, not rate gates."
+     }
+    },
+    {
+     "id": "p-B-m4",
+     "level_ids": [
+      "B-m4-p1",
+      "B-m4-p2",
+      "B-m4-p3"
+     ],
+     "axis": "p",
+     "direction": "increasing",
+     "rate_model": "log-per-unit",
+     "minimum_rate": 1.7328679513998633,
+     "monotonicity": "strict-decrease",
+     "finest_threshold": {
+      "operator": "le",
+      "value": 0.01
+     },
+     "expected_theory": {
+      "model": "Smooth constant-coefficient diffusion; h-field approximation O((h/delta)^p); functional cancellation can alter p ratios",
+      "norm": "Relative complex volume L2 for H/B/J; relative complex face E/H and mean Joule functional errors",
+      "source": "APPROVAL-20261023-IH-AMS-F1-FROZEN-01/02/03; prior a-priori estimate with |k|=sqrt(2)/delta",
+      "assumptions": "Homogeneous linear a/delta2 driven slab; fixed exact trace and geometry; h rates only between m2 and4",
+      "limitations": "Empirical approved lower rates p-0.5. p-ratio<=2sqrt(2)/16 only H/B/J at m4; functional ratios recorded, not rate gates."
+     }
+    },
+    {
+     "id": "h-J-p1",
+     "level_ids": [
+      "J-m2-p1",
+      "J-m4-p1"
+     ],
+     "axis": "h_max_over_a",
+     "direction": "decreasing",
+     "rate_model": "log-ratio",
+     "minimum_rate": 0.5,
+     "monotonicity": "strict-decrease",
+     "finest_threshold": {
+      "operator": "recorded-only",
+      "reason": "APPROVAL-20261024-IH-AMS-F1-FROZEN-03: p1 finest accuracy is recorded only"
+     },
+     "expected_theory": {
+      "model": "Smooth constant-coefficient diffusion; h-field approximation O((h/delta)^p); functional cancellation can alter p ratios",
+      "norm": "Relative complex volume L2 for H/B/J; relative complex face E/H and mean Joule functional errors",
+      "source": "APPROVAL-20261023-IH-AMS-F1-FROZEN-01/02/03; prior a-priori estimate with |k|=sqrt(2)/delta",
+      "assumptions": "Homogeneous linear a/delta2 driven slab; fixed exact trace and geometry; h rates only between m2 and4",
+      "limitations": "Empirical approved lower rates p-0.5. p-ratio<=2sqrt(2)/16 only H/B/J at m4; functional ratios recorded, not rate gates."
+     }
+    },
+    {
+     "id": "h-J-p2",
+     "level_ids": [
+      "J-m2-p2",
+      "J-m4-p2"
+     ],
+     "axis": "h_max_over_a",
+     "direction": "decreasing",
+     "rate_model": "log-ratio",
+     "minimum_rate": 1.5,
+     "monotonicity": "strict-decrease",
+     "finest_threshold": {
+      "operator": "le",
+      "value": 0.01
+     },
+     "expected_theory": {
+      "model": "Smooth constant-coefficient diffusion; h-field approximation O((h/delta)^p); functional cancellation can alter p ratios",
+      "norm": "Relative complex volume L2 for H/B/J; relative complex face E/H and mean Joule functional errors",
+      "source": "APPROVAL-20261023-IH-AMS-F1-FROZEN-01/02/03; prior a-priori estimate with |k|=sqrt(2)/delta",
+      "assumptions": "Homogeneous linear a/delta2 driven slab; fixed exact trace and geometry; h rates only between m2 and4",
+      "limitations": "Empirical approved lower rates p-0.5. p-ratio<=2sqrt(2)/16 only H/B/J at m4; functional ratios recorded, not rate gates."
+     }
+    },
+    {
+     "id": "h-J-p3",
+     "level_ids": [
+      "J-m2-p3",
+      "J-m4-p3"
+     ],
+     "axis": "h_max_over_a",
+     "direction": "decreasing",
+     "rate_model": "log-ratio",
+     "minimum_rate": 2.5,
+     "monotonicity": "strict-decrease",
+     "finest_threshold": {
+      "operator": "le",
+      "value": 0.01
+     },
+     "expected_theory": {
+      "model": "Smooth constant-coefficient diffusion; h-field approximation O((h/delta)^p); functional cancellation can alter p ratios",
+      "norm": "Relative complex volume L2 for H/B/J; relative complex face E/H and mean Joule functional errors",
+      "source": "APPROVAL-20261023-IH-AMS-F1-FROZEN-01/02/03; prior a-priori estimate with |k|=sqrt(2)/delta",
+      "assumptions": "Homogeneous linear a/delta2 driven slab; fixed exact trace and geometry; h rates only between m2 and4",
+      "limitations": "Empirical approved lower rates p-0.5. p-ratio<=2sqrt(2)/16 only H/B/J at m4; functional ratios recorded, not rate gates."
+     }
+    },
+    {
+     "id": "p-J-m2",
+     "level_ids": [
+      "J-m2-p1",
+      "J-m2-p2",
+      "J-m2-p3"
+     ],
+     "axis": "p",
+     "direction": "increasing",
+     "rate_model": "log-per-unit",
+     "minimum_rate": 0,
+     "monotonicity": "strict-decrease",
+     "finest_threshold": {
+      "operator": "recorded-only",
+      "reason": "Finest h accuracy gate belongs to m4 only; m2 p-monotonicity still gates"
+     },
+     "expected_theory": {
+      "model": "Smooth constant-coefficient diffusion; h-field approximation O((h/delta)^p); functional cancellation can alter p ratios",
+      "norm": "Relative complex volume L2 for H/B/J; relative complex face E/H and mean Joule functional errors",
+      "source": "APPROVAL-20261023-IH-AMS-F1-FROZEN-01/02/03; prior a-priori estimate with |k|=sqrt(2)/delta",
+      "assumptions": "Homogeneous linear a/delta2 driven slab; fixed exact trace and geometry; h rates only between m2 and4",
+      "limitations": "Empirical approved lower rates p-0.5. p-ratio<=2sqrt(2)/16 only H/B/J at m4; functional ratios recorded, not rate gates."
+     }
+    },
+    {
+     "id": "p-J-m4",
+     "level_ids": [
+      "J-m4-p1",
+      "J-m4-p2",
+      "J-m4-p3"
+     ],
+     "axis": "p",
+     "direction": "increasing",
+     "rate_model": "log-per-unit",
+     "minimum_rate": 1.7328679513998633,
+     "monotonicity": "strict-decrease",
+     "finest_threshold": {
+      "operator": "le",
+      "value": 0.01
+     },
+     "expected_theory": {
+      "model": "Smooth constant-coefficient diffusion; h-field approximation O((h/delta)^p); functional cancellation can alter p ratios",
+      "norm": "Relative complex volume L2 for H/B/J; relative complex face E/H and mean Joule functional errors",
+      "source": "APPROVAL-20261023-IH-AMS-F1-FROZEN-01/02/03; prior a-priori estimate with |k|=sqrt(2)/delta",
+      "assumptions": "Homogeneous linear a/delta2 driven slab; fixed exact trace and geometry; h rates only between m2 and4",
+      "limitations": "Empirical approved lower rates p-0.5. p-ratio<=2sqrt(2)/16 only H/B/J at m4; functional ratios recorded, not rate gates."
+     }
+    },
+    {
+     "id": "h-Z_back-p1",
+     "level_ids": [
+      "Z_back-m2-p1",
+      "Z_back-m4-p1"
+     ],
+     "axis": "h_max_over_a",
+     "direction": "decreasing",
+     "rate_model": "log-ratio",
+     "minimum_rate": 0.5,
+     "monotonicity": "strict-decrease",
+     "finest_threshold": {
+      "operator": "recorded-only",
+      "reason": "APPROVAL-20261024-IH-AMS-F1-FROZEN-03: p1 finest accuracy is recorded only"
+     },
+     "expected_theory": {
+      "model": "Smooth constant-coefficient diffusion; h-field approximation O((h/delta)^p); functional cancellation can alter p ratios",
+      "norm": "Relative complex volume L2 for H/B/J; relative complex face E/H and mean Joule functional errors",
+      "source": "APPROVAL-20261023-IH-AMS-F1-FROZEN-01/02/03; prior a-priori estimate with |k|=sqrt(2)/delta",
+      "assumptions": "Homogeneous linear a/delta2 driven slab; fixed exact trace and geometry; h rates only between m2 and4",
+      "limitations": "Empirical approved lower rates p-0.5. p-ratio<=2sqrt(2)/16 only H/B/J at m4; functional ratios recorded, not rate gates."
+     }
+    },
+    {
+     "id": "h-Z_back-p2",
+     "level_ids": [
+      "Z_back-m2-p2",
+      "Z_back-m4-p2"
+     ],
+     "axis": "h_max_over_a",
+     "direction": "decreasing",
+     "rate_model": "log-ratio",
+     "minimum_rate": 1.5,
+     "monotonicity": "strict-decrease",
+     "finest_threshold": {
+      "operator": "le",
+      "value": 0.01
+     },
+     "expected_theory": {
+      "model": "Smooth constant-coefficient diffusion; h-field approximation O((h/delta)^p); functional cancellation can alter p ratios",
+      "norm": "Relative complex volume L2 for H/B/J; relative complex face E/H and mean Joule functional errors",
+      "source": "APPROVAL-20261023-IH-AMS-F1-FROZEN-01/02/03; prior a-priori estimate with |k|=sqrt(2)/delta",
+      "assumptions": "Homogeneous linear a/delta2 driven slab; fixed exact trace and geometry; h rates only between m2 and4",
+      "limitations": "Empirical approved lower rates p-0.5. p-ratio<=2sqrt(2)/16 only H/B/J at m4; functional ratios recorded, not rate gates."
+     }
+    },
+    {
+     "id": "h-Z_back-p3",
+     "level_ids": [
+      "Z_back-m2-p3",
+      "Z_back-m4-p3"
+     ],
+     "axis": "h_max_over_a",
+     "direction": "decreasing",
+     "rate_model": "log-ratio",
+     "minimum_rate": 2.5,
+     "monotonicity": "strict-decrease",
+     "finest_threshold": {
+      "operator": "le",
+      "value": 0.01
+     },
+     "expected_theory": {
+      "model": "Smooth constant-coefficient diffusion; h-field approximation O((h/delta)^p); functional cancellation can alter p ratios",
+      "norm": "Relative complex volume L2 for H/B/J; relative complex face E/H and mean Joule functional errors",
+      "source": "APPROVAL-20261023-IH-AMS-F1-FROZEN-01/02/03; prior a-priori estimate with |k|=sqrt(2)/delta",
+      "assumptions": "Homogeneous linear a/delta2 driven slab; fixed exact trace and geometry; h rates only between m2 and4",
+      "limitations": "Empirical approved lower rates p-0.5. p-ratio<=2sqrt(2)/16 only H/B/J at m4; functional ratios recorded, not rate gates."
+     }
+    },
+    {
+     "id": "p-Z_back-m2",
+     "level_ids": [
+      "Z_back-m2-p1",
+      "Z_back-m2-p2",
+      "Z_back-m2-p3"
+     ],
+     "axis": "p",
+     "direction": "increasing",
+     "rate_model": "log-per-unit",
+     "minimum_rate": 0,
+     "monotonicity": "strict-decrease",
+     "finest_threshold": {
+      "operator": "recorded-only",
+      "reason": "Finest h accuracy gate belongs to m4 only; m2 p-monotonicity still gates"
+     },
+     "expected_theory": {
+      "model": "Smooth constant-coefficient diffusion; h-field approximation O((h/delta)^p); functional cancellation can alter p ratios",
+      "norm": "Relative complex volume L2 for H/B/J; relative complex face E/H and mean Joule functional errors",
+      "source": "APPROVAL-20261023-IH-AMS-F1-FROZEN-01/02/03; prior a-priori estimate with |k|=sqrt(2)/delta",
+      "assumptions": "Homogeneous linear a/delta2 driven slab; fixed exact trace and geometry; h rates only between m2 and4",
+      "limitations": "Empirical approved lower rates p-0.5. p-ratio<=2sqrt(2)/16 only H/B/J at m4; functional ratios recorded, not rate gates."
+     }
+    },
+    {
+     "id": "p-Z_back-m4",
+     "level_ids": [
+      "Z_back-m4-p1",
+      "Z_back-m4-p2",
+      "Z_back-m4-p3"
+     ],
+     "axis": "p",
+     "direction": "increasing",
+     "rate_model": "log-per-unit",
+     "minimum_rate": 0,
+     "monotonicity": "strict-decrease",
+     "finest_threshold": {
+      "operator": "le",
+      "value": 0.01
+     },
+     "expected_theory": {
+      "model": "Smooth constant-coefficient diffusion; h-field approximation O((h/delta)^p); functional cancellation can alter p ratios",
+      "norm": "Relative complex volume L2 for H/B/J; relative complex face E/H and mean Joule functional errors",
+      "source": "APPROVAL-20261023-IH-AMS-F1-FROZEN-01/02/03; prior a-priori estimate with |k|=sqrt(2)/delta",
+      "assumptions": "Homogeneous linear a/delta2 driven slab; fixed exact trace and geometry; h rates only between m2 and4",
+      "limitations": "Empirical approved lower rates p-0.5. p-ratio<=2sqrt(2)/16 only H/B/J at m4; functional ratios recorded, not rate gates."
+     }
+    },
+    {
+     "id": "h-Z_front-p1",
+     "level_ids": [
+      "Z_front-m2-p1",
+      "Z_front-m4-p1"
+     ],
+     "axis": "h_max_over_a",
+     "direction": "decreasing",
+     "rate_model": "log-ratio",
+     "minimum_rate": 0.5,
+     "monotonicity": "strict-decrease",
+     "finest_threshold": {
+      "operator": "recorded-only",
+      "reason": "APPROVAL-20261024-IH-AMS-F1-FROZEN-03: p1 finest accuracy is recorded only"
+     },
+     "expected_theory": {
+      "model": "Smooth constant-coefficient diffusion; h-field approximation O((h/delta)^p); functional cancellation can alter p ratios",
+      "norm": "Relative complex volume L2 for H/B/J; relative complex face E/H and mean Joule functional errors",
+      "source": "APPROVAL-20261023-IH-AMS-F1-FROZEN-01/02/03; prior a-priori estimate with |k|=sqrt(2)/delta",
+      "assumptions": "Homogeneous linear a/delta2 driven slab; fixed exact trace and geometry; h rates only between m2 and4",
+      "limitations": "Empirical approved lower rates p-0.5. p-ratio<=2sqrt(2)/16 only H/B/J at m4; functional ratios recorded, not rate gates."
+     }
+    },
+    {
+     "id": "h-Z_front-p2",
+     "level_ids": [
+      "Z_front-m2-p2",
+      "Z_front-m4-p2"
+     ],
+     "axis": "h_max_over_a",
+     "direction": "decreasing",
+     "rate_model": "log-ratio",
+     "minimum_rate": 1.5,
+     "monotonicity": "strict-decrease",
+     "finest_threshold": {
+      "operator": "le",
+      "value": 0.01
+     },
+     "expected_theory": {
+      "model": "Smooth constant-coefficient diffusion; h-field approximation O((h/delta)^p); functional cancellation can alter p ratios",
+      "norm": "Relative complex volume L2 for H/B/J; relative complex face E/H and mean Joule functional errors",
+      "source": "APPROVAL-20261023-IH-AMS-F1-FROZEN-01/02/03; prior a-priori estimate with |k|=sqrt(2)/delta",
+      "assumptions": "Homogeneous linear a/delta2 driven slab; fixed exact trace and geometry; h rates only between m2 and4",
+      "limitations": "Empirical approved lower rates p-0.5. p-ratio<=2sqrt(2)/16 only H/B/J at m4; functional ratios recorded, not rate gates."
+     }
+    },
+    {
+     "id": "h-Z_front-p3",
+     "level_ids": [
+      "Z_front-m2-p3",
+      "Z_front-m4-p3"
+     ],
+     "axis": "h_max_over_a",
+     "direction": "decreasing",
+     "rate_model": "log-ratio",
+     "minimum_rate": 2.5,
+     "monotonicity": "strict-decrease",
+     "finest_threshold": {
+      "operator": "le",
+      "value": 0.01
+     },
+     "expected_theory": {
+      "model": "Smooth constant-coefficient diffusion; h-field approximation O((h/delta)^p); functional cancellation can alter p ratios",
+      "norm": "Relative complex volume L2 for H/B/J; relative complex face E/H and mean Joule functional errors",
+      "source": "APPROVAL-20261023-IH-AMS-F1-FROZEN-01/02/03; prior a-priori estimate with |k|=sqrt(2)/delta",
+      "assumptions": "Homogeneous linear a/delta2 driven slab; fixed exact trace and geometry; h rates only between m2 and4",
+      "limitations": "Empirical approved lower rates p-0.5. p-ratio<=2sqrt(2)/16 only H/B/J at m4; functional ratios recorded, not rate gates."
+     }
+    },
+    {
+     "id": "p-Z_front-m2",
+     "level_ids": [
+      "Z_front-m2-p1",
+      "Z_front-m2-p2",
+      "Z_front-m2-p3"
+     ],
+     "axis": "p",
+     "direction": "increasing",
+     "rate_model": "log-per-unit",
+     "minimum_rate": 0,
+     "monotonicity": "strict-decrease",
+     "finest_threshold": {
+      "operator": "recorded-only",
+      "reason": "Finest h accuracy gate belongs to m4 only; m2 p-monotonicity still gates"
+     },
+     "expected_theory": {
+      "model": "Smooth constant-coefficient diffusion; h-field approximation O((h/delta)^p); functional cancellation can alter p ratios",
+      "norm": "Relative complex volume L2 for H/B/J; relative complex face E/H and mean Joule functional errors",
+      "source": "APPROVAL-20261023-IH-AMS-F1-FROZEN-01/02/03; prior a-priori estimate with |k|=sqrt(2)/delta",
+      "assumptions": "Homogeneous linear a/delta2 driven slab; fixed exact trace and geometry; h rates only between m2 and4",
+      "limitations": "Empirical approved lower rates p-0.5. p-ratio<=2sqrt(2)/16 only H/B/J at m4; functional ratios recorded, not rate gates."
+     }
+    },
+    {
+     "id": "p-Z_front-m4",
+     "level_ids": [
+      "Z_front-m4-p1",
+      "Z_front-m4-p2",
+      "Z_front-m4-p3"
+     ],
+     "axis": "p",
+     "direction": "increasing",
+     "rate_model": "log-per-unit",
+     "minimum_rate": 0,
+     "monotonicity": "strict-decrease",
+     "finest_threshold": {
+      "operator": "le",
+      "value": 0.01
+     },
+     "expected_theory": {
+      "model": "Smooth constant-coefficient diffusion; h-field approximation O((h/delta)^p); functional cancellation can alter p ratios",
+      "norm": "Relative complex volume L2 for H/B/J; relative complex face E/H and mean Joule functional errors",
+      "source": "APPROVAL-20261023-IH-AMS-F1-FROZEN-01/02/03; prior a-priori estimate with |k|=sqrt(2)/delta",
+      "assumptions": "Homogeneous linear a/delta2 driven slab; fixed exact trace and geometry; h rates only between m2 and4",
+      "limitations": "Empirical approved lower rates p-0.5. p-ratio<=2sqrt(2)/16 only H/B/J at m4; functional ratios recorded, not rate gates."
+     }
+    },
+    {
+     "id": "h-power-p1",
+     "level_ids": [
+      "power-m2-p1",
+      "power-m4-p1"
+     ],
+     "axis": "h_max_over_a",
+     "direction": "decreasing",
+     "rate_model": "log-ratio",
+     "minimum_rate": 0.5,
+     "monotonicity": "strict-decrease",
+     "finest_threshold": {
+      "operator": "recorded-only",
+      "reason": "APPROVAL-20261024-IH-AMS-F1-FROZEN-03: p1 finest accuracy is recorded only"
+     },
+     "expected_theory": {
+      "model": "Smooth constant-coefficient diffusion; h-field approximation O((h/delta)^p); functional cancellation can alter p ratios",
+      "norm": "Relative complex volume L2 for H/B/J; relative complex face E/H and mean Joule functional errors",
+      "source": "APPROVAL-20261023-IH-AMS-F1-FROZEN-01/02/03; prior a-priori estimate with |k|=sqrt(2)/delta",
+      "assumptions": "Homogeneous linear a/delta2 driven slab; fixed exact trace and geometry; h rates only between m2 and4",
+      "limitations": "Empirical approved lower rates p-0.5. p-ratio<=2sqrt(2)/16 only H/B/J at m4; functional ratios recorded, not rate gates."
+     }
+    },
+    {
+     "id": "h-power-p2",
+     "level_ids": [
+      "power-m2-p2",
+      "power-m4-p2"
+     ],
+     "axis": "h_max_over_a",
+     "direction": "decreasing",
+     "rate_model": "log-ratio",
+     "minimum_rate": 1.5,
+     "monotonicity": "strict-decrease",
+     "finest_threshold": {
+      "operator": "le",
+      "value": 0.01
+     },
+     "expected_theory": {
+      "model": "Smooth constant-coefficient diffusion; h-field approximation O((h/delta)^p); functional cancellation can alter p ratios",
+      "norm": "Relative complex volume L2 for H/B/J; relative complex face E/H and mean Joule functional errors",
+      "source": "APPROVAL-20261023-IH-AMS-F1-FROZEN-01/02/03; prior a-priori estimate with |k|=sqrt(2)/delta",
+      "assumptions": "Homogeneous linear a/delta2 driven slab; fixed exact trace and geometry; h rates only between m2 and4",
+      "limitations": "Empirical approved lower rates p-0.5. p-ratio<=2sqrt(2)/16 only H/B/J at m4; functional ratios recorded, not rate gates."
+     }
+    },
+    {
+     "id": "h-power-p3",
+     "level_ids": [
+      "power-m2-p3",
+      "power-m4-p3"
+     ],
+     "axis": "h_max_over_a",
+     "direction": "decreasing",
+     "rate_model": "log-ratio",
+     "minimum_rate": 2.5,
+     "monotonicity": "strict-decrease",
+     "finest_threshold": {
+      "operator": "le",
+      "value": 0.01
+     },
+     "expected_theory": {
+      "model": "Smooth constant-coefficient diffusion; h-field approximation O((h/delta)^p); functional cancellation can alter p ratios",
+      "norm": "Relative complex volume L2 for H/B/J; relative complex face E/H and mean Joule functional errors",
+      "source": "APPROVAL-20261023-IH-AMS-F1-FROZEN-01/02/03; prior a-priori estimate with |k|=sqrt(2)/delta",
+      "assumptions": "Homogeneous linear a/delta2 driven slab; fixed exact trace and geometry; h rates only between m2 and4",
+      "limitations": "Empirical approved lower rates p-0.5. p-ratio<=2sqrt(2)/16 only H/B/J at m4; functional ratios recorded, not rate gates."
+     }
+    },
+    {
+     "id": "p-power-m2",
+     "level_ids": [
+      "power-m2-p1",
+      "power-m2-p2",
+      "power-m2-p3"
+     ],
+     "axis": "p",
+     "direction": "increasing",
+     "rate_model": "log-per-unit",
+     "minimum_rate": 0,
+     "monotonicity": "strict-decrease",
+     "finest_threshold": {
+      "operator": "recorded-only",
+      "reason": "Finest h accuracy gate belongs to m4 only; m2 p-monotonicity still gates"
+     },
+     "expected_theory": {
+      "model": "Smooth constant-coefficient diffusion; h-field approximation O((h/delta)^p); functional cancellation can alter p ratios",
+      "norm": "Relative complex volume L2 for H/B/J; relative complex face E/H and mean Joule functional errors",
+      "source": "APPROVAL-20261023-IH-AMS-F1-FROZEN-01/02/03; prior a-priori estimate with |k|=sqrt(2)/delta",
+      "assumptions": "Homogeneous linear a/delta2 driven slab; fixed exact trace and geometry; h rates only between m2 and4",
+      "limitations": "Empirical approved lower rates p-0.5. p-ratio<=2sqrt(2)/16 only H/B/J at m4; functional ratios recorded, not rate gates."
+     }
+    },
+    {
+     "id": "p-power-m4",
+     "level_ids": [
+      "power-m4-p1",
+      "power-m4-p2",
+      "power-m4-p3"
+     ],
+     "axis": "p",
+     "direction": "increasing",
+     "rate_model": "log-per-unit",
+     "minimum_rate": 0,
+     "monotonicity": "strict-decrease",
+     "finest_threshold": {
+      "operator": "le",
+      "value": 0.01
+     },
+     "expected_theory": {
+      "model": "Smooth constant-coefficient diffusion; h-field approximation O((h/delta)^p); functional cancellation can alter p ratios",
+      "norm": "Relative complex volume L2 for H/B/J; relative complex face E/H and mean Joule functional errors",
+      "source": "APPROVAL-20261023-IH-AMS-F1-FROZEN-01/02/03; prior a-priori estimate with |k|=sqrt(2)/delta",
+      "assumptions": "Homogeneous linear a/delta2 driven slab; fixed exact trace and geometry; h rates only between m2 and4",
+      "limitations": "Empirical approved lower rates p-0.5. p-ratio<=2sqrt(2)/16 only H/B/J at m4; functional ratios recorded, not rate gates."
+     }
+    }
+   ],
+   "failure_definition": "Any failed FROZEN01/02/03 gate: true iterative/direct residual or A/H/J same-matrix parity>1e-6; non-monotone error; h rate<p-0.5; p2/3 m4 error>0.01; m4 H/B/J adjacent-p ratio>2sqrt(2)/16. Unchanged h or unexplained/roundoff plateau is UNRESOLVED. Functional p ratios and p1 finest errors are recorded only. entry.py retains all102 original gate observations.",
+   "saturation_policy": "blocks-pass",
+   "residual_threshold": 1e-06,
+   "threshold_verification": {
+    "mode": "reviewer",
+    "review_ref": "HIGH-ORDER-AMS-SLAB-20261228"
+   }
+  },
+  "approval": {
+   "approved_by": "user",
+   "approved_on": "2026-12-28",
+   "approval_ref": "user-2026-12-28-ams-session-high-order-slab",
+   "criterion_sha256": "a1fa6c1c6e27ce6767cc7badc9ee532ae0241e700544ba536273fa1c667b60b3",
+   "rationale_sha256": "a6f45e26dd9ff598075f0fe0821cf045e55f844628fba83559562a17bbe174a2",
+   "scope_sha256": "5b217580450b77ff664b451493bbe65d8dd681bccc8197d680046d4d82137d6f"
+  },
+  "result": {
+   "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+   "verdict": "PASS",
+   "levels": [
+    {
+     "id": "H-m2-p1",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 1,
+      "metric_code": 0
+     },
+     "error": 0.04416423531243295,
+     "relative_residual": 8.940573080742541e-10,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    },
+    {
+     "id": "H-m2-p2",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 2,
+      "metric_code": 0
+     },
+     "error": 0.0009128210669639447,
+     "relative_residual": 6.81727965568695e-11,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    },
+    {
+     "id": "H-m2-p3",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 3,
+      "metric_code": 0
+     },
+     "error": 1.3169747075485107e-05,
+     "relative_residual": 7.660882295481044e-11,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    },
+    {
+     "id": "H-m4-p1",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 1,
+      "metric_code": 0
+     },
+     "error": 0.02165473561900062,
+     "relative_residual": 7.562484106323905e-11,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    },
+    {
+     "id": "H-m4-p2",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 2,
+      "metric_code": 0
+     },
+     "error": 0.00022518367352860518,
+     "relative_residual": 4.62764173360883e-11,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    },
+    {
+     "id": "H-m4-p3",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 3,
+      "metric_code": 0
+     },
+     "error": 1.629804825083146e-06,
+     "relative_residual": 3.828273794629318e-11,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    },
+    {
+     "id": "B-m2-p1",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 1,
+      "metric_code": 1
+     },
+     "error": 0.04416423531243295,
+     "relative_residual": 8.940573080742541e-10,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    },
+    {
+     "id": "B-m2-p2",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 2,
+      "metric_code": 1
+     },
+     "error": 0.0009128210669639447,
+     "relative_residual": 6.81727965568695e-11,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    },
+    {
+     "id": "B-m2-p3",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 3,
+      "metric_code": 1
+     },
+     "error": 1.3169747075485107e-05,
+     "relative_residual": 7.660882295481044e-11,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    },
+    {
+     "id": "B-m4-p1",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 1,
+      "metric_code": 1
+     },
+     "error": 0.02165473561900062,
+     "relative_residual": 7.562484106323905e-11,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    },
+    {
+     "id": "B-m4-p2",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 2,
+      "metric_code": 1
+     },
+     "error": 0.00022518367352860518,
+     "relative_residual": 4.62764173360883e-11,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    },
+    {
+     "id": "B-m4-p3",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 3,
+      "metric_code": 1
+     },
+     "error": 1.629804825083146e-06,
+     "relative_residual": 3.828273794629318e-11,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    },
+    {
+     "id": "J-m2-p1",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 1,
+      "metric_code": 2
+     },
+     "error": 0.002151724358085333,
+     "relative_residual": 8.940573080742541e-10,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    },
+    {
+     "id": "J-m2-p2",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 2,
+      "metric_code": 2
+     },
+     "error": 2.370793205439284e-05,
+     "relative_residual": 6.81727965568695e-11,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    },
+    {
+     "id": "J-m2-p3",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 3,
+      "metric_code": 2
+     },
+     "error": 2.2830358353819317e-07,
+     "relative_residual": 7.660882295481044e-11,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    },
+    {
+     "id": "J-m4-p1",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 1,
+      "metric_code": 2
+     },
+     "error": 0.0005257133283688288,
+     "relative_residual": 7.562484106323905e-11,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    },
+    {
+     "id": "J-m4-p2",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 2,
+      "metric_code": 2
+     },
+     "error": 2.853537462986004e-06,
+     "relative_residual": 4.62764173360883e-11,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    },
+    {
+     "id": "J-m4-p3",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 3,
+      "metric_code": 2
+     },
+     "error": 1.4508344316949133e-08,
+     "relative_residual": 3.828273794629318e-11,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    },
+    {
+     "id": "Z_back-m2-p1",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 1,
+      "metric_code": 3
+     },
+     "error": 0.05103002090360184,
+     "relative_residual": 8.940573080742541e-10,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    },
+    {
+     "id": "Z_back-m2-p2",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 2,
+      "metric_code": 3
+     },
+     "error": 0.001620089287284272,
+     "relative_residual": 6.81727965568695e-11,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    },
+    {
+     "id": "Z_back-m2-p3",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 3,
+      "metric_code": 3
+     },
+     "error": 2.7296128070122508e-05,
+     "relative_residual": 7.660882295481044e-11,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    },
+    {
+     "id": "Z_back-m4-p1",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 1,
+      "metric_code": 3
+     },
+     "error": 0.027330602473934446,
+     "relative_residual": 7.562484106323905e-11,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    },
+    {
+     "id": "Z_back-m4-p2",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 2,
+      "metric_code": 3
+     },
+     "error": 0.00039139772518922267,
+     "relative_residual": 4.62764173360883e-11,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    },
+    {
+     "id": "Z_back-m4-p3",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 3,
+      "metric_code": 3
+     },
+     "error": 3.278504022627098e-06,
+     "relative_residual": 3.828273794629318e-11,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    },
+    {
+     "id": "Z_front-m2-p1",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 1,
+      "metric_code": 4
+     },
+     "error": 0.05103002122387776,
+     "relative_residual": 8.940573080742541e-10,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    },
+    {
+     "id": "Z_front-m2-p2",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 2,
+      "metric_code": 4
+     },
+     "error": 0.0016200890677278551,
+     "relative_residual": 6.81727965568695e-11,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    },
+    {
+     "id": "Z_front-m2-p3",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 3,
+      "metric_code": 4
+     },
+     "error": 2.7296002833698873e-05,
+     "relative_residual": 7.660882295481044e-11,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    },
+    {
+     "id": "Z_front-m4-p1",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 1,
+      "metric_code": 4
+     },
+     "error": 0.027330602431758923,
+     "relative_residual": 7.562484106323905e-11,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    },
+    {
+     "id": "Z_front-m4-p2",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 2,
+      "metric_code": 4
+     },
+     "error": 0.0003913979377971502,
+     "relative_residual": 4.62764173360883e-11,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    },
+    {
+     "id": "Z_front-m4-p3",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 3,
+      "metric_code": 4
+     },
+     "error": 3.2784366495532193e-06,
+     "relative_residual": 3.828273794629318e-11,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    },
+    {
+     "id": "power-m2-p1",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 1,
+      "metric_code": 5
+     },
+     "error": 2.3503196645877708e-05,
+     "relative_residual": 8.940573080742541e-10,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    },
+    {
+     "id": "power-m2-p2",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 2,
+      "metric_code": 5
+     },
+     "error": 1.2343569081097458e-06,
+     "relative_residual": 6.81727965568695e-11,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    },
+    {
+     "id": "power-m2-p3",
+     "parameters": {
+      "h_max_over_a": 0.10825317547305487,
+      "p": 3,
+      "metric_code": 5
+     },
+     "error": 1.0214204761977554e-07,
+     "relative_residual": 7.660882295481044e-11,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "b33eafe38aee5ad1290efbb5980b9692d31550561a315f466bbe05fea30dd93a",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    },
+    {
+     "id": "power-m4-p1",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 1,
+      "metric_code": 5
+     },
+     "error": 5.828191654309842e-06,
+     "relative_residual": 7.562484106323905e-11,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    },
+    {
+     "id": "power-m4-p2",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 2,
+      "metric_code": 5
+     },
+     "error": 1.0082862183403297e-07,
+     "relative_residual": 4.62764173360883e-11,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    },
+    {
+     "id": "power-m4-p3",
+     "parameters": {
+      "h_max_over_a": 0.05412658773652743,
+      "p": 3,
+      "metric_code": 5
+     },
+     "error": 6.333652345974004e-09,
+     "relative_residual": 3.828273794629318e-11,
+     "source_sha": "745b6ef6ee7eb0e63dea414344dd9e15062dd1b7",
+     "mesh_sha256": "7d98e563e5f8a0143bb3163198b8abb9a2c1077a56db2a32a0a1024b6426f883",
+     "runtime_s": null,
+     "runtime_note": "Only the whole campaign was timed."
+    }
+   ],
+   "artifact_sha256": "2ac333ec0c8be60bd428a5095d4c066e20436bcf67038449e090e09c08af8820"
+  },
+  "protected_by": [
+   "tests/test_high_order_ams_slab.py"
+  ],
+  "rationale": {
+   "inference": "HighOrderAMS solves the slab system to the accuracy of the discretization at orders 1 to 3.",
+   "scope": "Linear homogeneous conducting slab, half thickness two skin depths, tetrahedra, gradients kept in the conductor. Not covered: nograds=True, prisms, permeable steel, coils and real shapes.",
+   "assumptions": [
+    {
+     "id": "reference.linear",
+     "kind": "reference-verification",
+     "statement": "The analytic fields hold for constant positive material values and the exact tangential trace on all faces.",
+     "evidence_refs": [
+      "artifact:result",
+      "record:induction_heating/20261024_ams_linear_slab"
+     ],
+     "invalidated_by": [
+      "reference.invalid"
+     ],
+     "recheck": "Review the derivation and run the case on the exact wheel."
+    }
+   ],
+   "depends_on": [
+    "reference.linear"
+   ],
+   "break_conditions": [
+    {
+     "id": "reference.invalid",
+     "condition": "The derivation, the problem data or the solver changes."
+    }
+   ]
+  }
+ }
+}

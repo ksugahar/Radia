@@ -1122,6 +1122,7 @@
         "tests/test_ams_smoother_only_rows.py",
         "tests/test_ams_solver_contract.py",
         "tests/test_high_order_ams.py",
+        "tests/test_high_order_ams_slab.py",
         "tests/test_vector_potential_bddc_ams.py",
         "tests/test_vector_potential_direct_inverse.py",
         "tests/test_bem_complete_reaction.py",
