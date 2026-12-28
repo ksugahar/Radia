@@ -32,3 +32,6 @@ if(WIN32)
   target_link_libraries(_hdiv_cuda PRIVATE Python3::SABIModule)
 endif()
 set_target_properties(_hdiv_cuda PROPERTIES PREFIX "" SUFFIX "${RADIA_PYTHON_SUFFIX}" LIBRARY_OUTPUT_DIRECTORY "${RADIA_OUTPUT}" RUNTIME_OUTPUT_DIRECTORY "${RADIA_OUTPUT}")
+
+include("${CMAKE_CURRENT_SOURCE_DIR}/../../../../src/ngsolve_simd.cmake")
+radia_check_ngsolve_simd(_hdiv_cuda)

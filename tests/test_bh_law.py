@@ -151,3 +151,30 @@ def test_spline_law_refuses_almost_equal_knots(knot):
     knots = np.array([0.0, 1.0, knot, 3.0])
     with pytest.raises(ValueError, match="1e-9 of their size"):
         _build_bh_spline_law(np.column_stack((knots, knots)))
+
+
+@pytest.mark.parametrize("use_diff", [False, True])
+@pytest.mark.parametrize("simd", [False, True])
+def test_polynomial_energy_derivatives(monkeypatch, use_diff, simd):
+    from netgen.csg import unit_cube
+
+    monkeypatch.setattr(ng.ngsglobals, "symbolic_integrator_uses_diff", use_diff)
+    mesh = ng.Mesh(unit_cube.GenerateMesh(maxh=2))
+    space = ng.L2(mesh, order=0)
+    u = space.TrialFunction()
+    g = ng.GridFunction(space)
+    g.vec[:] = 2.0
+    volume = ng.Integrate(ng.CF(1), mesh, element_wise=True).NumPy().copy()
+    for argument, coefficients, exact in (
+        (u, [0., 0., 0., 1.], (8, 12, 12)),
+        (u, [5., 0., 0., 1.], (13, 12, 12)),
+        (u*u, [0., 0., 1.], (16, 32, 48)),
+    ):
+        law = _PiecewisePolynomial(argument, np.array([0.]), np.array([coefficients]))
+        a = ng.BilinearForm(space, symmetric=True)
+        a += ng.SymbolicEnergy(law, simd_evaluate=simd)
+        residual = g.vec.CreateVector()
+        a.Apply(g.vec, residual)
+        a.AssembleLinearization(g.vec)
+        actual = (a.Energy(g.vec)/volume.sum(), residual[0]/volume[0], a.mat[0, 0]/volume[0])
+        np.testing.assert_allclose(actual, exact, rtol=1e-12, atol=0)

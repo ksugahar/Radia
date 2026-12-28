@@ -922,17 +922,15 @@ target_compile_definitions(ams PRIVATE
 	$<$<CONFIG:Release>:NDEBUG>
 )
 
+# Keep the SDK SIMD width for coefficient functions crossing the NGSolve ABI.
 if(MSVC)
 	target_compile_options(ams PRIVATE
-		/arch:AVX2
 		/O2
 		/fp:fast
 		/W0
 		/wd4244
 		/wd4267
 	)
-elseif(_RADIA_ARCH MATCHES "^(amd64|x86_64)$")
-	target_compile_options(ams PRIVATE -mavx2 -mfma)
 endif()
 
 # Intel MKL for BLAS/LAPACK (ams uses dense ops in AMG coarse solve)
@@ -1015,6 +1013,9 @@ add_custom_command(TARGET axifem POST_BUILD
 		"${CMAKE_SOURCE_DIR}/src/radia/axifem${RADIA_PYMOD_SUFFIX}"
 	COMMENT "Copying axifem${RADIA_PYMOD_SUFFIX} to src/radia"
 )
+
+include(src/ngsolve_simd.cmake)
+radia_check_ngsolve_simd(radia_core _radia_pybind peec_matrices ams hddm axifem)
 
 message(STATUS "axifem module configured (Henrotte axisymmetric FE)")
 
