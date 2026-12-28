@@ -947,7 +947,8 @@ def _expected_device_ledger(arguments):
         expected[("image_transforms", "H2D")] = _IMAGE_ROW_BYTES*arguments["image_masks"].size
     if arguments["compression"] == "aca":
         expected.update({("aca_permutation", "H2D"): 8*arguments["charge_host"].size,
-                         ("aca_dense_spans", "H2D"): None, ("dense_flag", "D2H"): 4})
+                         ("aca_host_starts", "H2D"): None, ("aca_dense_pair_spans", "H2D"): None,
+                         ("aca_pair_queue_counts", "D2H"): None, ("dense_flag", "D2H"): 4})
     return expected
 
 
@@ -1560,11 +1561,17 @@ def _prepare_device_components(path, order, native, *, aca, compression=_GRAM_CO
             "image_signs": image_terms["image_signs"],
             "image_rot_angle": image_terms.get("image_rotations", ()),
         }
-        _, gram, _ = build_charge_gram(
-            fes if periodic or removed else space, curve_order=curve_order if curve_order == 2 or deformation is not None else None,
-            excluded_boundaries=periodic, _materialize_mass=False, _build_hmatrix=False,
-            **plan_images,
-        )
+        if family == "affine-tet" and not (periodic or removed):
+            # The ACA partition needs only the host geometry. Reuse the staged
+            # inputs so the CPU does not construct the same charge basis twice.
+            from radia import _radia_pybind
+            gram = _radia_pybind._ChargeGramHMatrix(**dict(inputs, build=False, eps=1e-7))
+        else:
+            _, gram, _ = build_charge_gram(
+                fes if periodic or removed else space, curve_order=curve_order if curve_order == 2 or deformation is not None else None,
+                excluded_boundaries=periodic, _materialize_mass=False, _build_hmatrix=False,
+                **plan_images,
+            )
         permutation, blocks = gram._aca_geometry(aca["leaf_size"], aca["eta"])
         if not _two_stage_gram(arguments):   # only ACA on the matrix entries needs the tighter tolerance
             arguments["aca"]["eps"] = gram._effective_aca_tolerance(aca["eps"])

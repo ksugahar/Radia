@@ -553,47 +553,8 @@ __global__ void acaPackFactors(const AcaFactorPackSpan* spans,const double* sour
     for(std::size_t i=threadIdx.x;i<span.vCount;i+=blockDim.x)
         target[span.vTarget+i]=source[span.vSource+i];
 }
-struct AcaDenseSpan {std::size_t row,column,rows,columns,offset,first;};
-__global__ void acaDenseFill(FlatDevice d,const std::size_t* perm,const double* sigma,const AcaDenseSpan* spans,std::size_t count,
-                             std::size_t first,std::size_t entries,double* coefficients,int* invalid){
-    const auto g=first+std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;if(g>=first+entries)return;
-    std::size_t lo=0,hi=count;while(hi-lo>1){const auto mid=(lo+hi)/2;if(spans[mid].first<=g)lo=mid;else hi=mid;}
-    const auto& s=spans[lo];const auto local=g-s.first,i=local/s.columns,j=local%s.columns;
-    const auto a=perm[s.row+i],b=perm[s.column+j];
-    const double value=flatEntry(d,a,b,d.fp32Pairs)*((1./sigma[a])*(1./sigma[b]));
-    if(!isfinite(value))atomicExch(invalid,1);
-    coefficients[s.offset+i*s.columns+j]=value;
-}
-
-// The regular affine route and the graded route keep separate register footprints.
-// A work item is only an index into the resident coefficient array.
+// A work item of the graded rule: two charges and an index into the block storage.
 struct AcaTouchItem {std::size_t a,b,offset;};
-__global__ void acaDenseAffineRegular(FlatDevice d,const std::size_t* perm,const double* sigma,
-        const AcaDenseSpan* spans,std::size_t count,std::size_t first,std::size_t entries,
-        AcaTouchItem* touching,unsigned* touchCount,double* coefficients,int* invalid){
-    const auto g=first+std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;
-    if(g>=first+entries)return;
-    std::size_t lo=0,hi=count;
-    while(hi-lo>1){const auto mid=(lo+hi)/2;if(spans[mid].first<=g)lo=mid;else hi=mid;}
-    const auto& s=spans[lo];
-    const auto local=g-s.first,a=perm[s.row+local/s.columns],b=perm[s.column+local%s.columns];
-    const auto& qa=d.charges[a];const auto& qb=d.charges[b];
-    const double dx=qa.center[0]-qb.center[0],dy=qa.center[1]-qb.center[1],dz=qa.center[2]-qb.center[2];
-    const bool farPair=a!=b&&d.farFactor<1e29&&sqrt(dx*dx+dy*dy+dz*dz)>d.farFactor*(qa.size+qb.size);
-    if(!farPair&&flatP1Touch(d,qa,qb)){
-        std::size_t target=a,source=b;
-        flatCanonicalPair(d,target,source);
-        touching[atomicAdd(touchCount,1u)]={target,source,s.offset+local};
-        return;
-    }
-    if(d.fp32Pairs&&!farPair)atomicAdd(d.pairCounts,1ULL);
-    const double raw=farPair?0.5*(flatQuadDotFar(d,a,b)+flatQuadDotFar(d,b,a)):
-        a==b?flatQuadDot(d,a,a,d.fp32Pairs):0.5*(flatQuadDot(d,a,b,d.fp32Pairs)+flatQuadDot(d,b,a,d.fp32Pairs));
-    const double value=raw*((1./sigma[a])*(1./sigma[b]));
-    if(!isfinite(value))atomicExch(invalid,1);
-    coefficients[s.offset+local]=value;
-}
-
 template<int N,bool Face,bool Fp32>
 __device__ double acaDenseTouchDirection(const radia_hdiv_python::P1ChargeSource& target,
         const radia_hdiv_python::P1ChargeSource& source,const double* x,const double* w,
@@ -652,14 +613,61 @@ template<bool Fp32> __global__ void acaDenseAffineTouch(const radia_hdiv_python:
         if(lane==0){
             if constexpr(Fp32)atomicAdd(pairCounts,1ULL);
             const double value=raw*((1./sigma[work.a])*(1./sigma[work.b]));
-            if(!isfinite(value))atomicExch(invalid,1);
-            coefficients[work.offset]=value;
+            const double total=coefficients[work.offset]+=value;  // after the image terms of the pair
+            if(!isfinite(total))atomicExch(invalid,1);
         }
     }
 }
 
 // A dense leaf as a grid of directed host pairs.
 struct AcaPairSpan {std::size_t row,column,rows,columns,offset,firstPair,rowHost,columnHost,columnHosts;};
+// TET leaves, one host pair per thread. The pairs whose every term is far run first; the others go through a queue, so a
+// launch holds work of one kind. Dense leaves and the blocks that ACA reads take the same path.
+struct AcaFlatWork {const AcaPairSpan* spans;std::size_t count;const AcaHostStart* hosts;const std::size_t* perm;const double* sigma;double* out;int* invalid;};
+struct AcaFlatPair {FlatRun target,source;std::size_t offset,columns;};
+__device__ inline AcaFlatPair acaFlatPair(const AcaFlatWork& w,std::size_t item){
+    std::size_t lo=0,hi=w.count;while(hi-lo>1){const auto mid=(lo+hi)/2;if(w.spans[mid].firstPair<=item)lo=mid;else hi=mid;}
+    const AcaPairSpan& s=w.spans[lo];const auto local=item-s.firstPair;
+    const AcaHostStart t=w.hosts[s.rowHost+local/s.columnHosts],h=w.hosts[s.columnHost+local%s.columnHosts];
+    const auto row=max(t.start,s.row),column=max(h.start,s.column);
+    return {{w.perm+row,int(min(t.start+t.count,s.row+s.rows)-row)},{w.perm+column,int(min(h.start+h.count,s.column+s.columns)-column)},
+        s.offset+(row-s.row)*s.columns+(column-s.column),s.columns};
+}
+__device__ inline void acaFlatStore(const AcaFlatWork& w,const AcaFlatPair& p,const double* block){
+    for(int i=0;i<p.target.count;++i)for(int l=0;l<p.source.count;++l){
+        const double value=block[i*p.source.count+l]*((1./w.sigma[p.target.charge[i]])*(1./w.sigma[p.source.charge[l]]));
+        if(!isfinite(value))atomicExch(w.invalid,1);
+        w.out[p.offset+i*p.columns+l]=value;}
+}
+template<class Real> __global__ void acaFlatFar(FlatDevice d,AcaFlatWork w,std::size_t first,std::size_t items,std::size_t* queued,unsigned* nearCount){
+    const auto item=first+std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;if(item>=first+items)return;
+    const AcaFlatPair p=acaFlatPair(w,item);
+    if(flatOddMirrorZero(d,p.target.charge[0],p.source.charge[0]) ||
+       !flatHostsFar(d,d.charges[p.target.charge[0]],d.charges[p.source.charge[0]])){queued[atomicAdd(nearCount,1u)]=item;return;}
+    double block[flatHostCharges*flatHostCharges];for(int e=0;e<p.target.count*p.source.count;++e)block[e]=0.0;
+    flatDirectedBlock<Real>(d,p.target,p.source,nullptr,flatLow,1.0,false,block,p.source.count);
+    for(int k=0;k<d.imageCount;++k){const auto& m=d.images[k];const bool mirror=m.rotated==0.0;
+        flatDirectedBlock<Real>(d,p.target,p.source,&m,flatLow,mirror?m.sign:0.5*m.sign,false,block,p.source.count);
+        if(!mirror)flatDirectedBlock<Real>(d,p.source,p.target,&m,flatLow,0.5*m.sign,true,block,p.source.count);}
+    acaFlatStore(w,p,block);
+    if(d.fp32Pairs)atomicAdd(d.pairCounts,(unsigned long long)(p.target.count)*p.source.count);
+}
+constexpr unsigned acaFlatTouchCharges=9;  // a P1 host carries at most three charges
+template<class Real> __global__ void acaFlatNear(FlatDevice d,AcaFlatWork w,const std::size_t* queued,unsigned first,unsigned items,AcaTouchItem* touching,unsigned* touchCount){
+    const unsigned slot=blockIdx.x*blockDim.x+threadIdx.x;if(slot>=items)return;
+    const AcaFlatPair p=acaFlatPair(w,queued[first+slot]);
+    double block[flatHostCharges*flatHostCharges];
+    const bool graded=flatHostBlock<Real>(d,p.target,p.source,block);
+    acaFlatStore(w,p,block);
+    if(d.fp32Pairs&&!graded)  // entries by the precision of their direct term
+        atomicAdd(d.pairCounts+(flatDirectFp32(d,d.charges[p.target.charge[0]],d.charges[p.source.charge[0]])?0:1),(unsigned long long)(p.target.count)*p.source.count);
+    if(!graded)return;
+    for(int i=0;i<p.target.count;++i)for(int l=0;l<p.source.count;++l){
+        std::size_t a=p.target.charge[i],b=p.source.charge[l];flatCanonicalPair(d,a,b);
+        const auto at=atomicAdd(touchCount,1u);
+        if(at>=acaFlatTouchCharges*items){atomicExch(w.invalid,1);return;}
+        touching[at]={a,b,p.offset+i*p.columns+l};}
+}
 // All terms of one directed host pair. Each term, direct or image, reads the table when near; a far one evaluates its
 // tensor block once, where entry by entry it would repeat the double sum for every charge pair. A far image term folds
 // both directed blocks, like the entry route and the CPU GetHexSymBlock. Collective over the block.
@@ -758,10 +766,10 @@ class FlatAcaOracle {
     HostVector<std::size_t> hostAt{HostFaultAllocator<std::size_t>("aca.host-index")};Buffer<AcaHostStart> deviceHosts;
     Buffer<int> active;std::size_t statesBytes=0,reportBytes=0,activeCount=0,packBytes=0,peakPackBytes=0;
     // Upload the leaves of one batch, step them to the end and read back their (rank, status) pairs.
-    template<class Entry>HostVector<int> runLeaves(const Entry& entry,const HostVector<AcaLeafState>& states,double eps,Buffer<double>& work,std::size_t scratch){
+    template<class Entry>HostVector<int> runLeaves(const Entry& entry,const HostVector<AcaLeafState>& states,double eps,Buffer<double>& work,std::size_t scratch,bool cleared=false){
         const bool profile=std::getenv("RADIA_HDIV_ACA_PROFILE")!=nullptr;
         const auto transferStart=std::chrono::steady_clock::now();
-        check(cudaMemsetAsync(work.data,0,scratch*sizeof(double),stream));
+        if(!cleared)check(cudaMemsetAsync(work.data,0,scratch*sizeof(double),stream));
         Buffer<AcaLeafState> deviceStates;deviceStates.upload(states);statesBytes+=checkedProduct(states.size(),sizeof(AcaLeafState));
         double transferUs=profile?std::chrono::duration<double,std::micro>(
             std::chrono::steady_clock::now()-transferStart).count():0.0;
@@ -927,40 +935,60 @@ class FlatAcaOracle {
         }
         if(spanBytes)transfers.push_back({"hca_product_spans","H2D",spanBytes});
     }
-    void fillDenseEntries(const Plan& p,double* coefficients,const std::size_t* devicePermutation,cudaStream_t residentStream){
-        HostVector<AcaDenseSpan> spans{HostFaultAllocator<AcaDenseSpan>("aca.dense-spans")};std::size_t entries=0;
-        for(const auto& s:p.deferredDense){spans.push_back({s.row,s.column,s.rows,s.columns,s.offset,entries});entries+=checkedProduct(s.rows,s.columns);}
-        flatReserve(checkedProduct(spans.size(),sizeof(AcaDenseSpan)),"Flat ACA dense-span upload would exceed the GPU reserve");
-        Buffer<AcaDenseSpan> deviceSpans;deviceSpans.upload(spans);transfers.push_back({"aca_dense_spans","H2D",checkedProduct(spans.size(),sizeof(AcaDenseSpan))});
-        const FlatDevice device=prepared.device();constexpr std::size_t batch=std::size_t(1)<<16;
-        if(!device.curved&&!device.imageCount){
-            const auto capacity=std::min(batch,entries);
-            const auto queueBytes=checkedProduct(capacity,sizeof(AcaTouchItem))+sizeof(unsigned);
-            flatReserve(queueBytes,"Affine ACA dense work queue would exceed the GPU reserve");
-            ownedBytes=std::max(ownedBytes,flatSum(activeBytes,
-                flatSum(queueBytes,checkedProduct(spans.size(),sizeof(AcaDenseSpan)))));
-            Buffer<AcaTouchItem> touching;Buffer<unsigned> touchCount;
-            touching.allocate(capacity);touchCount.allocate(1);
-            const auto touchGrid=unsigned(4*processors());
-            for(std::size_t first=0;first<entries;first+=batch){
-                const auto here=std::min(batch,entries-first);
-                check(cudaMemsetAsync(touchCount.data,0,sizeof(unsigned),residentStream));
-                acaDenseAffineRegular<<<unsigned((here+127)/128),128,0,residentStream>>>(device,devicePermutation,sigma.data,
-                    deviceSpans.data,spans.size(),first,here,touching.data,touchCount.data,coefficients,prepared.invalid.data);
-                check(cudaGetLastError());
-                if(device.fp32Pairs)
-                    acaDenseAffineTouch<true><<<touchGrid,128,0,residentStream>>>(device.p1,sigma.data,touching.data,
-                        touchCount.data,coefficients,prepared.invalid.data,device.pairCounts);
-                else
-                    acaDenseAffineTouch<false><<<touchGrid,128,0,residentStream>>>(device.p1,sigma.data,touching.data,
-                        touchCount.data,coefficients,prepared.invalid.data,nullptr);
-                check(cudaGetLastError());check(cudaStreamSynchronize(residentStream));launches+=2;
-            }
-            return;
-        }
-        for(std::size_t first=0;first<entries;first+=batch){const auto here=std::min(batch,entries-first);
-            acaDenseFill<<<unsigned((here+127)/128),128,0,residentStream>>>(device,devicePermutation,sigma.data,deviceSpans.data,spans.size(),first,here,coefficients,prepared.invalid.data);
-            check(cudaGetLastError());check(cudaStreamSynchronize(residentStream));++launches;}
+    // Every host pair of the blocks, written row by row into out. Near pairs wait in a queue of one far launch.
+    std::size_t fillFlatPairs(HostVector<AcaPairSpan>& spans,const std::size_t* devicePermutation,double* out,cudaStream_t on){
+        std::size_t pairs=0;
+        for(auto& s:spans){s.rowHost=hostAt[s.row];s.columnHost=hostAt[s.column];s.columnHosts=hostAt[s.column+s.columns-1]+1-s.columnHost;
+            s.firstPair=pairs;pairs=flatSum(pairs,checkedProduct(hostAt[s.row+s.rows-1]+1-s.rowHost,s.columnHosts));}
+        constexpr std::size_t batch=std::size_t(1)<<19;constexpr unsigned nearBatch=1u<<15;
+        const auto capacity=std::min(batch,pairs),touchCapacity=std::min<std::size_t>(nearBatch,capacity)*acaFlatTouchCharges;
+        const auto bytes=flatSum(checkedProduct(spans.size(),sizeof(AcaPairSpan)),checkedProduct(capacity,sizeof(std::size_t))+touchCapacity*sizeof(AcaTouchItem)+2*sizeof(unsigned));
+        flatReserve(bytes,"TET host pair queue would exceed the GPU reserve");ownedBytes=std::max(ownedBytes,flatSum(activeBytes,bytes));
+        Buffer<AcaPairSpan> deviceSpans;deviceSpans.upload(spans);pairSpanBytes=flatSum(pairSpanBytes,checkedProduct(spans.size(),sizeof(AcaPairSpan)));
+        Buffer<std::size_t> queued;queued.allocate(capacity);Buffer<AcaTouchItem> touching;touching.allocate(touchCapacity);Buffer<unsigned> counts;counts.allocate(2);
+        const FlatDevice device=prepared.device();const AcaFlatWork work{deviceSpans.data,spans.size(),deviceHosts.data,devicePermutation,sigma.data,out,prepared.invalid.data};
+        const auto touchGrid=unsigned(4*processors());
+        const auto read=[&](int which){unsigned value=0;check(cudaMemcpyAsync(&value,counts.data+which,sizeof(value),cudaMemcpyDeviceToHost,on));
+            check(cudaStreamSynchronize(on));pairCountBytes=flatSum(pairCountBytes,sizeof(value));return value;};
+        for(std::size_t first=0;first<pairs;first+=batch){const auto here=std::min(batch,pairs-first);
+            check(cudaMemsetAsync(counts.data,0,sizeof(unsigned),on));
+            if(device.fp32Pairs)acaFlatFar<float><<<unsigned((here+127)/128),128,0,on>>>(device,work,first,here,queued.data,counts.data);
+            else acaFlatFar<double><<<unsigned((here+127)/128),128,0,on>>>(device,work,first,here,queued.data,counts.data);
+            check(cudaGetLastError());++launches;
+            const auto nearPairs=read(0);
+            for(unsigned item=0;item<nearPairs;item+=nearBatch){const auto count=std::min(nearBatch,nearPairs-item);
+                check(cudaMemsetAsync(counts.data+1,0,sizeof(unsigned),on));
+                if(device.fp32Pairs)acaFlatNear<float><<<(count+127)/128,128,0,on>>>(device,work,queued.data,item,count,touching.data,counts.data+1);
+                else acaFlatNear<double><<<(count+127)/128,128,0,on>>>(device,work,queued.data,item,count,touching.data,counts.data+1);
+                check(cudaGetLastError());++launches;
+                const auto touch=read(1);if(!touch)continue;
+                if(touch>touchCapacity)throw std::runtime_error("TET touching pair queue overflow");
+                if(device.fp32Pairs)acaDenseAffineTouch<true><<<touchGrid,128,0,on>>>(device.p1,sigma.data,touching.data,counts.data+1,out,prepared.invalid.data,device.pairCounts);
+                else acaDenseAffineTouch<false><<<touchGrid,128,0,on>>>(device.p1,sigma.data,touching.data,counts.data+1,out,prepared.invalid.data,nullptr);
+                check(cudaGetLastError());check(cudaStreamSynchronize(on));++launches;}}
+        return bytes;
+    }
+    std::size_t pairSpanBytes=0,pairCountBytes=0;
+    // A TET leaf is evaluated whole before its pivots, so one that would not fit a tile is halved between two hosts.
+    static constexpr std::size_t maxTileEntries=std::size_t(1)<<22;
+    void splitLargeLeaves(){
+        decltype(partition.blocks) blocks;
+        const auto split=[&](const auto& self,const auto& b)->void{
+            if(b.admissible&&b.rows>maxTileEntries/b.columns){const bool byRow=b.rows>=b.columns;
+                const auto start=byRow?b.row:b.column,count=byRow?b.rows:b.columns,cut=hostStarts[hostAt[start+count/2]].start;
+                if(cut>start){auto low=b,high=b;
+                    if(byRow){low.rows=cut-start;high.row=cut;high.rows=count-low.rows;}
+                    else{low.columns=cut-start;high.column=cut;high.columns=count-low.columns;}
+                    self(self,low);self(self,high);return;}}
+            blocks.push_back(b);};
+        for(const auto& b:partition.blocks)split(split,b);
+        partition.blocks=std::move(blocks);
+    }
+    void fillDenseFlat(const Plan& p,double* coefficients,const std::size_t* devicePermutation,cudaStream_t residentStream){
+        std::size_t hostBytes=0;uploadHosts(hostBytes);
+        HostVector<AcaPairSpan> spans{HostFaultAllocator<AcaPairSpan>("aca.dense-pair-spans")};
+        for(const auto& s:p.deferredDense)spans.push_back({s.row,s.column,s.rows,s.columns,s.offset,0,0,0,0});
+        fillFlatPairs(spans,devicePermutation,coefficients,residentStream);
     }
     // Host metadata only: the permuted hosts and, per dense leaf, its host ranges. Their product enumerates the work.
     std::size_t hostBlockEntries()const{const std::size_t maxCount=prepared.hexPrepared.order==2?27:8;return maxCount*maxCount;}
@@ -1041,6 +1069,7 @@ public:
         if(prepared.hex)fillSigmaHosts(device);
         else{acaSigma<<<unsigned((n+127)/128),128,0,stream>>>(device,sigma.data,prepared.invalid.data);check(cudaGetLastError());++launches;}
         if((invalidCode=prepared.flag(stream,transfers,"energy_flag"))!=0)throw std::runtime_error("Flat device Gram produced a nonfinite or nonpositive self-energy");
+        if(!prepared.hex){uploadHosts(live);splitLargeLeaves();}
         rankOf.assign(partition.blocks.size(),0);
         HostVector<std::size_t> admissible{HostFaultAllocator<std::size_t>("aca.admissible")};
         for(std::size_t b=0;b<partition.blocks.size();++b)if(partition.blocks[b].admissible)admissible.push_back(b);
@@ -1096,13 +1125,13 @@ public:
             // Bounded batch: U, V, residual row and used flags per leaf.
             HostVector<AcaLeafState> states{HostFaultAllocator<AcaLeafState>("aca.states")};std::size_t scratch=0;
             const bool useHosts=batchHost(admissible[first]);
+            HostVector<AcaPairSpan> tiles{HostFaultAllocator<AcaPairSpan>("aca.tile-spans")};
             const auto hostWork=useHosts?checkedProduct(hostStride,acaHostWarps):0;
             for(;first<admissible.size()&&batchHost(admissible[first])==useHosts;++first){const auto& b=partition.blocks[admissible[first]];
                 // The rank of a leaf cannot pass its smaller side.
                 const auto leafRank=std::min({maxRank,b.rows,b.columns});
                 const auto factorNeed=checkedProduct(b.rows+b.columns,leafRank)+b.columns+b.rows;
-                constexpr std::size_t maxTileEntries=65536;
-                const auto tileEntries=!useHosts&&b.columns&&b.rows<=maxTileEntries/b.columns?b.rows*b.columns:0;
+                const auto tileEntries=!useHosts&&b.columns&&b.rows<=(prepared.hex?65536:maxTileEntries)/b.columns?b.rows*b.columns:0;
                 const auto need=factorNeed+hostWork+tileEntries;
                 if(!states.empty()&&checkedProduct(scratch+need,sizeof(double))>batchScratchBytes)break;
                 AcaLeafState s{b.row,b.column,b.rows,b.columns,scratch,scratch+b.rows*leafRank,scratch+(b.rows+b.columns)*leafRank,
@@ -1112,10 +1141,13 @@ public:
                     s.rowHost=int(rowHost);s.rowHosts=int(hostAt[b.row+b.rows]-rowHost);s.columnHost=int(columnHost);s.columnHosts=int(hostAt[b.column+b.columns]-columnHost);
                     s.hostWork=scratch+need-hostWork;}
                 if(tileEntries)s.gramTile=scratch+factorNeed;
+                if(tileEntries&&!prepared.hex){s.gramTileReady=true;tiles.push_back({b.row,b.column,b.rows,b.columns,s.gramTile,0,0,0,0});}
                 states.push_back(s);scratch+=need;}
             const auto batchBytes=checkedProduct(scratch,sizeof(double))+checkedProduct(states.size(),sizeof(AcaLeafState)+2*sizeof(int));
             flatReserve(batchBytes,"Flat ACA batch scratch would exceed the GPU reserve");peakScratch=std::max(peakScratch,batchBytes);
             Buffer<double> work;work.allocate(scratch);
+            const bool cleared=!tiles.empty();
+            if(cleared){check(cudaMemsetAsync(work.data,0,scratch*sizeof(double),stream));peakScratch=std::max(peakScratch,flatSum(batchBytes,fillFlatPairs(tiles,perm.data,work.data,stream)));}
             HostVector<int> ranks;
             if(useHosts&&directHost){
                 stats.hexAcaSpecializedLeaves+=states.size();
@@ -1123,7 +1155,7 @@ public:
             }else if(useHosts)
                 ranks=runLeaves(AcaHostEntry<false>{prepared.hexPrepared.d,perm.data,sigma.data,deviceHosts.data,hostStride},states,options.eps,work,scratch);
             else
-                ranks=runLeaves(AcaGramEntry{device,perm.data,sigma.data},states,options.eps,work,scratch);
+                ranks=runLeaves(AcaGramEntry{device,perm.data,sigma.data},states,options.eps,work,scratch,cleared);
             const auto firstLeaf=first-states.size();std::size_t chunkCount=0;
             HostVector<Kept> batchKept{HostFaultAllocator<Kept>("aca.batch-kept")};
             for(std::size_t s=0;s<states.size();++s)keepFactors(ranks[2*s],ranks[2*s+1],admissible[firstLeaf+s],s,chunkCount,batchKept);
@@ -1172,11 +1204,13 @@ public:
         }
         const auto denseStarted=std::chrono::steady_clock::now();
         if(!p.deferredDense.empty()){
-            if(prepared.hex)fillDenseHosts(p,coefficients,devicePermutation,residentStream);else fillDenseEntries(p,coefficients,devicePermutation,residentStream);
+            if(prepared.hex)fillDenseHosts(p,coefficients,devicePermutation,residentStream);else fillDenseFlat(p,coefficients,devicePermutation,residentStream);
             if((invalidCode=prepared.flag(residentStream,transfers,"dense_flag"))!=0)throw std::runtime_error("Flat ACA dense leaf produced a nonfinite entry");
         }
         check(cudaMemcpyAsync(scale,sigma.data,n*sizeof(double),cudaMemcpyDeviceToDevice,residentStream));
         check(cudaStreamSynchronize(residentStream));
+        if(pairSpanBytes)transfers.push_back({"aca_dense_pair_spans","H2D",pairSpanBytes});
+        if(pairCountBytes)transfers.push_back({"aca_pair_queue_counts","D2H",pairCountBytes});
         prepared.readPairCounts(residentStream,transfers,pairCounts);
         stats.denseMicroseconds=std::size_t(std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-denseStarted).count());
     }

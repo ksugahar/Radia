@@ -12,8 +12,10 @@
 // deferred dense leaf (or the ACA leaves of hdiv_flat_aca.cuh) and never
 // leaves the device.
 #pragma once
+#include <algorithm>
 #include <climits>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include "hmatrix_resident.cuh"
 #include "hdiv_p1_diagonal_input.hpp"
@@ -137,6 +139,11 @@ struct FlatBlock {
             if((k==1&&expo[3*a+2]!=0)||expo[3*a]+expo[3*a+1]+expo[3*a+2]>limit)
                 throw std::invalid_argument("Flat device Gram supports cell degree <= 1 and face degree <= 2 only");
         }
+        // One density per monomial and host: the pair blocks and their queue are sized for it.
+        HostVector<std::uint64_t> densities{HostFaultAllocator<std::uint64_t>("flat.densities")};densities.reserve(n);
+        for(std::size_t a=0;a<n;++a)densities.push_back(64*(2*std::uint64_t(host[a])+kind[a])+16*expo[3*a]+4*expo[3*a+1]+expo[3*a+2]);
+        std::sort(densities.begin(),densities.end());
+        if(std::adjacent_find(densities.begin(),densities.end())!=densities.end())throw std::invalid_argument("Flat charge repeats a monomial of its host");
         // The device has no one-sided far rule; that diagnostic route stays CPU-only.
         const char* oneSided=std::getenv("RADIA_HDIV_HO_FAR_ONESIDED");
         if(oneSided&&oneSided[0]!='\0'&&oneSided[0]!='0')
@@ -384,6 +391,158 @@ __device__ inline bool flatFaceFixedByMirror(const FlatDevice& d, std::size_t in
         return false;
     const double* nodes = d.curved ? d.faceNodes + 18 * std::size_t(charge.host) : charge.vertices;
     return radia_hdiv_p1_diagonal::NodesFixedByReflection(mask, nodes, d.curved ? 6 : 3);
+}
+// An odd reflection cancels a fixed face exactly, including pairs on the far queue.
+__device__ inline bool flatOddMirrorZero(const FlatDevice& d,std::size_t a,std::size_t b){
+    if(d.imageCount!=1||d.images[0].sign!=-1.0||d.images[0].rotated)return false;
+    const auto& m=d.images[0];
+    const int mask=(m.flip[0]<0.0?1:0)|(m.flip[1]<0.0?2:0)|(m.flip[2]<0.0?4:0);
+    return flatFaceFixedByMirror(d,a,mask)||flatFaceFixedByMirror(d,b,mask);
+}
+// Integrate the common affine basis once per source host and target point.
+// Use the same scalar kernels as the single-charge rule, in local coordinates.
+constexpr int flatMomentCount = 1 + 3 + 9;
+__device__ inline void flatAffineMoments(const FlatCharge& q, int degree, const double* point, double* out)
+{
+    using rad_hdiv_cuda::PhiTet;
+    using rad_hdiv_cuda::TriPotential;
+    using rad_hdiv_cuda::TetMoment1;
+    using rad_hdiv_cuda::TriMoment1;
+    using rad_hdiv_cuda::TriMoment2;
+    double x[3], v[4][3];
+    for (int k = 0; k < 3; ++k) {
+        x[k] = point[k] - q.polyCenter[k];
+        for (int i = 0; i < (q.kind ? 3 : 4); ++i)
+            v[i][k] = q.vertices[3*i+k] - q.polyCenter[k];
+    }
+    out[0] = q.kind ? TriPotential(v, x) : PhiTet(v, x);
+    if (!degree) return;
+    double first[3];
+    if (q.kind) TriMoment1(v, x, first);
+    else TetMoment1(v, x, first);
+    for (int k = 0; k < 3; ++k) out[1+k] = first[k];
+    if (degree < 2) return;
+    // Only a triangular face can have quadratic densities.
+    double second[3][3];
+    TriMoment2(v, x, second);
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j) out[4+3*i+j] = second[i][j];
+}
+
+__device__ inline double flatMomentPotential(const FlatCharge& q, const double* moment)
+{
+    double value = q.a * moment[0];
+    if (q.degree >= 1)
+        for (int i = 0; i < 3; ++i) value += q.b[i] * moment[1+i];
+    if (q.degree >= 2)
+        for (int i = 0; i < 9; ++i) value += q.c[i] * moment[4+i];
+    return value;
+}
+
+// Charges of one host as a run of the permuted order, and the block of two runs: every charge of a host shares its points,
+// and one evaluation of the host's moments serves all of its densities. The rules are those of flatEntry, host by host.
+constexpr int flatHostCharges=6;  // BDM2: 4 per cell, 6 per face
+struct FlatRun {const std::size_t* charge;int count;};
+enum FlatRule:int {flatLow,flatHigh,flatPotential,flatCurvedTouch};
+// FP32 closed forms of BDM2 hosts cancel too much. Pairs whose bounding spheres are apart take the high rules on both hosts
+// instead, which have nothing to cancel; the closer ones evaluate the closed form in FP64. The P1 rules are too coarse for
+// the tensor product, so P1 retains analytic moments with FP32 outer products.
+__device__ inline bool flatHighModes(const FlatDevice& d,const FlatCharge& a,const FlatCharge& b){
+    return !d.curved&&(a.kind==0?d.cellNonP1:d.faceNonP1)[a.host]&&(b.kind==0?d.cellNonP1:d.faceNonP1)[b.host];
+}
+// One direction: the rule of the target against the source, scaled and added to out[target][source] or its transpose.
+// Opposite sectors can cancel almost completely. Split both operands so that
+// each quadrature product stays FP32 while its first-order errors enter the FP64 sum.
+__device__ inline double flatSectorProduct(double weight,double inverse){
+    const float w=float(weight),r=float(inverse),p=w*r;
+    return double(p)+double(fmaf(w,r,-p))+double(float(weight-w)*r)+double(w*float(inverse-r));
+}
+// Closed forms lose digits by cancellation, especially on rotated sectors. Evaluate them in FP64.
+// Real selects the quadrature products. Every sum is FP64.
+template<class Real> __device__ inline void flatDirectedBlock(const FlatDevice& d,FlatRun t,FlatRun s,const HexImage* image,FlatRule rule,double factor,bool transposed,double* out,int stride){
+    const auto first=t.charge[0],source=s.charge[0];const auto& q=d.charges[source];
+    const std::size_t width=rule==flatLow?d.lowStride:d.stride;
+    const double* P=(rule==flatLow?d.lowPoints:d.points)+3*width*first;const double* W=rule==flatLow?d.lowWeights:d.weights;
+    const int points=(rule==flatLow?d.lowCount:d.outerCount)[first];
+    bool compensate=false;
+    if(sizeof(Real)==sizeof(float)&&rule<=flatHigh&&d.imageCount&&flatHighModes(d,d.charges[first],q)){
+        for(int i=0;i<d.imageCount;++i)if(d.images[i].rotated){compensate=true;break;}
+    }
+    constexpr int moments=flatMomentCount;
+    double sum[flatHostCharges*moments]={};int degree=0,columns=s.count;
+    if(rule==flatPotential){for(int l=0;l<s.count;++l)degree=max(degree,d.charges[s.charge[l]].degree);columns=degree==0?1:degree==1?4:moments;}
+    const double* Y=P;const int sourcePoints=rule<=flatHigh?(rule==flatLow?d.lowCount:d.outerCount)[source]:0;
+    if(rule<=flatHigh)Y=(rule==flatLow?d.lowPoints:d.points)+3*width*source;
+    for(int k=0;k<points;++k){double x[3]={P[3*k],P[3*k+1],P[3*k+2]},inner[moments]={};
+        if(image)hexImagePoint(*image,P+3*k,x);
+        if(rule==flatPotential)flatAffineMoments(q,degree,x,inner);
+        else if(rule==flatCurvedTouch){const auto exponent=[&](int i,int c){return d.charges[s.charge[i]].expo[c];};
+            if(q.kind)rad_hdiv_cuda::CurvedTriPotentialMoments(reinterpret_cast<const double(*)[3]>(d.faceNodes+18*std::size_t(q.host)),x,d.gl,d.gw,d.nq,true,s.count,exponent,inner);
+            else rad_hdiv_cuda::CurvedTetPotentialMoments(reinterpret_cast<const double(*)[3]>(d.cellNodes+30*std::size_t(q.host)),x,d.gl,d.gw,d.nq,true,s.count,exponent,inner);}
+        else for(int j=0;j<sourcePoints;++j){
+            const double dx=x[0]-Y[3*j],dy=x[1]-Y[3*j+1],dz=x[2]-Y[3*j+2];
+            if(compensate){
+                const double norm2=dx*dx+dy*dy+dz*dz;
+                if(!(norm2>0.0))continue;
+                const double inverse=1.0/sqrt(norm2);
+                for(int l=0;l<s.count;++l)inner[l]+=flatSectorProduct(W[width*s.charge[l]+j],inverse);
+                continue;
+            }
+            const Real X=Real(dx),Z=Real(dy),U=Real(dz),square=X*X+Z*Z+U*U;if(!(square>Real(0)))continue;
+            const Real inverse=Real(1)/sqrt(square);for(int l=0;l<s.count;++l)inner[l]+=Real(W[width*s.charge[l]+j])*inverse;}
+        for(int i=0;i<t.count;++i){const double w=W[width*t.charge[i]+k];for(int c=0;c<columns;++c)sum[i*columns+c]+=
+            rule==flatPotential ? Real(w)*Real(inner[c]) : w*inner[c];}
+    }
+    factor*=0.07957747154594766788;
+    for(int i=0;i<t.count;++i)for(int l=0;l<s.count;++l){const auto& c=d.charges[s.charge[l]];
+        const double value=rule==flatPotential?flatMomentPotential(c,sum+i*columns):sum[i*columns+l];
+        out[transposed?l*stride+i:i*stride+l]+=factor*value;}
+}
+__device__ inline bool flatApart(const FlatCharge& a,const FlatCharge& b,const HexImage* m,double factor){
+    double c[3]={a.center[0],a.center[1],a.center[2]};if(m)hexImagePoint(*m,a.center,c);
+    const double dx=c[0]-b.center[0],dy=c[1]-b.center[1],dz=c[2]-b.center[2];
+    return sqrt(dx*dx+dy*dy+dz*dz)>factor*(a.size+b.size);
+}
+// Whether the direct term of a pair on the FP32 route has an FP32 integrand.
+__device__ inline bool flatDirectFp32(const FlatDevice& d,const FlatCharge& a,const FlatCharge& b){
+    if(d.farFactor<1e29&&flatApart(a,b,nullptr,d.farFactor))return true;
+    return d.curved?!curvedHostsTouch(a,b):!flatHighModes(d,a,b)||flatApart(a,b,nullptr,1.0);
+}
+// out: t.count rows of s.count. Returns true when the direct term takes the graded P1 rule and the caller has to add it.
+template<class Real> __device__ inline bool flatHostBlock(const FlatDevice& d,FlatRun t,FlatRun s,double* out){
+    const auto& a=d.charges[t.charge[0]];const auto& b=d.charges[s.charge[0]];const int stride=s.count;
+    bool graded=false;for(int e=0;e<t.count*stride;++e)out[e]=0.0;
+    if(flatOddMirrorZero(d,t.charge[0],s.charge[0]))return false;
+    const bool split=sizeof(Real)==sizeof(float)&&flatHighModes(d,a,b);
+    const auto one=[&](FlatRun x,FlatRun y,const HexImage* image,FlatRule rule,double factor,bool transposed){
+        if(split&&rule==flatPotential)flatDirectedBlock<double>(d,x,y,image,rule,factor,transposed,out,stride);
+        else flatDirectedBlock<Real>(d,x,y,image,rule,factor,transposed,out,stride);};
+    const auto both=[&](const HexImage* image,FlatRule ab,FlatRule ba,double factor){one(t,s,image,ab,0.5*factor,false);one(s,t,image,ba,0.5*factor,true);};
+    const double dx=a.center[0]-b.center[0],dy=a.center[1]-b.center[1],dz=a.center[2]-b.center[2];
+    if(d.farFactor<1e29&&sqrt(dx*dx+dy*dy+dz*dz)>d.farFactor*(a.size+b.size))flatDirectedBlock<Real>(d,t,s,nullptr,flatLow,1.0,false,out,stride);
+    else if(d.curved){if(curvedHostsTouch(a,b))both(nullptr,flatCurvedTouch,flatCurvedTouch,1.0);else flatDirectedBlock<Real>(d,t,s,nullptr,flatHigh,1.0,false,out,stride);}
+    else if(flatP1Touch(d,a,b))graded=true;
+    else if(split&&flatApart(a,b,nullptr,1.0))one(t,s,nullptr,flatHigh,1.0,false);
+    else both(nullptr,flatPotential,flatPotential,1.0);
+    for(int k=0;k<d.imageCount;++k){const auto& m=d.images[k];const bool mirror=m.rotated==0.0;
+        const bool farAb=flatImageFar(d,a,b,m),farBa=mirror?farAb:flatImageFar(d,b,a,m);
+        if(!d.curved&&((!farAb&&flatP1TouchImage(d,a,b,m))||(!farBa&&flatP1TouchImage(d,b,a,m)))){
+            for(int i=0;i<t.count;++i)for(int l=0;l<stride;++l){std::size_t x=t.charge[i],y=s.charge[l];flatCanonicalPair(d,x,y);out[i*stride+l]+=m.sign*flatImageTerm(d,x,y,m);}
+            continue;}
+        const bool touchAb=d.curved&&!farAb&&curvedImageTouch(a,b,m);
+        const bool apartAb=split&&flatApart(a,b,&m,1.0),apartBa=split&&(mirror?apartAb:flatApart(b,a,&m,1.0));
+        const auto rule=[&](bool useLow,bool touch,bool apart){return useLow?flatLow:d.curved?(touch?flatCurvedTouch:flatHigh):apart?flatHigh:flatPotential;};
+        if(mirror&&(farAb||apartAb||(d.curved&&!touchAb)))flatDirectedBlock<Real>(d,t,s,&m,farAb?flatLow:flatHigh,m.sign,false,out,stride);
+        else both(&m,rule(farAb,touchAb,apartAb),rule(farBa,d.curved&&!farBa&&curvedImageTouch(b,a,m),apartBa),m.sign);
+    }
+    return graded;
+}
+// Every term of the pair takes the low rule.
+__device__ inline bool flatHostsFar(const FlatDevice& d,const FlatCharge& a,const FlatCharge& b){
+    const double dx=a.center[0]-b.center[0],dy=a.center[1]-b.center[1],dz=a.center[2]-b.center[2];
+    if(!(d.farFactor<1e29&&sqrt(dx*dx+dy*dy+dz*dz)>d.farFactor*(a.size+b.size)))return false;
+    for(int k=0;k<d.imageCount;++k)if(!flatImageFar(d,a,b,d.images[k])||!flatImageFar(d,b,a,d.images[k]))return false;
+    return true;
 }
 __device__ inline double flatEntry(const FlatDevice& d,std::size_t a,std::size_t b,bool fp32=false){
     if(d.hex){

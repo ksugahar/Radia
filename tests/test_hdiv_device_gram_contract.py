@@ -444,16 +444,17 @@ def test_diagnostic_entries_stay_off_the_construction_path():
 def test_device_aca_source_downloads_only_integer_metadata():
     source = (HDIV / "hdiv_flat_aca.cuh").read_text(encoding="utf-8")
     downloads = re.findall(r"cudaMemcpy\w*\(([^;]*)DeviceToHost", source)
-    assert len(downloads) == 3, downloads
+    assert len(downloads) == 4, downloads
     sources = {d.split(",")[1]: d for d in downloads}
-    assert set(sources) == {"active.data", "report.data", "counters.data"}, downloads
+    assert set(sources) == {"active.data", "report.data", "counters.data", "counts.data+which"}, downloads
+    assert "unsigned value=0" in source and "value,counts.data+which,sizeof(value)" in sources["counts.data+which"]
     assert all("sizeof(int)" in sources[name] for name in ("active.data", "report.data"))
     assert "unsigned long long measured[acaProfileFields]" in source
     assert "measured,counters.data,sizeof(measured)" in sources["counters.data"]
     assert 'std::getenv("RADIA_HDIV_ACA_PROFILE")' in source
     assert "if(profile)acaPrintProfile(" in source
     assert re.search(r"Buffer<int> active;", source) and re.search(r"Buffer<int> report;", source)
-    report = source[source.index("__global__ void acaReport"):source.index("struct AcaDenseSpan")]
+    report = source[source.index("__global__ void acaReport"):source.index("struct AcaTouchItem")]
     assert "frobenius2" not in report and "maxAbs" not in report, "ACA report leaks norms"
     assert "cudaMemcpyHostToDevice" not in source and "cudaMemcpyToSymbol" not in source
 
