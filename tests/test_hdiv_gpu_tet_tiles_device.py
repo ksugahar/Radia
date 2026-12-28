@@ -53,7 +53,8 @@ def test_tet_tile_storage_and_action(tmp_path, curve_order):
             operator.close()
 
 
-@pytest.mark.parametrize("nonlinear", [False, True, "ball"], ids=["mirror", "saturated", "ball"])
+@pytest.mark.parametrize("nonlinear", [False, True, "ball", "ball2", "curved2"],
+                         ids=["mirror", "saturated", "ball", "ball2", "curved2"])
 def test_tet_patch_solve_matches_cpu(tmp_path, monkeypatch, request, nonlinear):
     """Compare mean M and external B, and count patch solves at the native boundary."""
     if not os.environ.get("RADIA_HDIV_NATIVE_TEST_DIR"):
@@ -70,10 +71,11 @@ def test_tet_patch_solve_matches_cpu(tmp_path, monkeypatch, request, nonlinear):
     from . import test_hdiv_gpu_images_tet_device as tet
 
     monkeypatch.setattr(hdiv_gpu, "_checked_mesh_snapshot", tet._unchecked_snapshot)
-    ball = nonlinear == "ball"
+    ball = nonlinear in ("ball", "ball2", "curved2")
+    curve = 2 if nonlinear == "curved2" else 1
     if ball:
-        path = tet._occ(tmp_path / "ball.vol", Sphere(Pnt(0, 0, 0), .02), .01)
-        order = 1
+        path = tet._occ(tmp_path / "ball.vol", Sphere(Pnt(0, 0, 0), .02), .014 if curve == 2 else .01, curve=curve)
+        order = 1 if nonlinear == "ball" else 2
     else:
         shape = Box(Pnt(.004, -.01, -.01), Pnt(.024, .01, .01))
         path = tet._occ(tmp_path / "box.vol", shape, .012)
@@ -81,6 +83,8 @@ def test_tet_patch_solve_matches_cpu(tmp_path, monkeypatch, request, nonlinear):
     images = {} if nonlinear else dict(image="-x")
     applied = np.array([0., 0., 2e6 if nonlinear else 1e5])
     probes = np.array([[.031, .003, .007], [.002, .04, .003], [.005, .005, .028], [-.033, .01, .016]])
+    if curve == 2:
+        images["curve_order"] = curve
     material = dict(bh_table=tet._BH, nl_tol=1e-6) if nonlinear else dict(mu_r=500.)
     radia._test_reset_registry()
     with ng.TaskManager():
@@ -99,10 +103,13 @@ def test_tet_patch_solve_matches_cpu(tmp_path, monkeypatch, request, nonlinear):
         matrix = assembly["hmatrix"]
         assert matrix["tiled"] == 1
         if ball:
-            # The affine builder uses this flag for both tiles and patch factors.
+            # The tetrahedral builder uses this flag for both tiles and patch factors.
             args = dict(device._gram_arguments)
             assert args["fp32_pairs"] and matrix["dense_leaves"] > 1
             patches = args.pop("patch_dofs")
+            if order == 2:
+                # The central vertex needs several rows of whole tetrahedra.
+                assert 384 < patches.shape[1] <= 512
             # Isolate patch storage by rebuilding the same operator without patches.
             bare = type(device._operator).from_flat_charges(**args, dofs=device.dofs, backend="gpu")
             try:

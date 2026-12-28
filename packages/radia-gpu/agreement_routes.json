@@ -990,6 +990,69 @@
       "pytest_node": "tests/test_native_python_interface_gpu.py::test_cuda_flat_charge_diagnostic_rejects_fractional_image_masks",
       "criterion": "Expected host-side exception before CUDA work",
       "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-aca-tet-tiles-affine",
+      "module": "_hdiv_cuda",
+      "entry": "_ResidentHDiv.apply",
+      "cpu_oracle": "CPU exact normalized charge Gram and charge map",
+      "pytest_node": "tests/test_hdiv_gpu_tet_tiles_device.py::test_tet_tile_storage_and_action[1]",
+      "criterion": "ACA_OPERATOR_REL and exact padded tile bytes",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-aca-tet-tiles-curved",
+      "module": "_hdiv_cuda",
+      "entry": "_ResidentHDiv.apply",
+      "cpu_oracle": "CPU exact normalized charge Gram and charge map",
+      "pytest_node": "tests/test_hdiv_gpu_tet_tiles_device.py::test_tet_tile_storage_and_action[2]",
+      "criterion": "ACA_OPERATOR_REL and exact padded tile bytes",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-aca-tet-tiles-mirror",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.Solve",
+      "cpu_oracle": "radia.Solve and radia.Field",
+      "pytest_node": "tests/test_hdiv_gpu_tet_tiles_device.py::test_tet_patch_solve_matches_cpu[mirror]",
+      "criterion": "linear M <= 1e-4 and B <= 1e-5 relative",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-aca-tet-tiles-saturated",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivNonlinear.Solve",
+      "cpu_oracle": "radia.Solve and radia.Field",
+      "pytest_node": "tests/test_hdiv_gpu_tet_tiles_device.py::test_tet_patch_solve_matches_cpu[saturated]",
+      "criterion": "nonlinear M <= 1e-3 and B <= 1e-5 relative",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-aca-tet-tiles-ball",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivNonlinear.Solve",
+      "cpu_oracle": "radia.Solve and radia.Field",
+      "pytest_node": "tests/test_hdiv_gpu_tet_tiles_device.py::test_tet_patch_solve_matches_cpu[ball]",
+      "criterion": "nonlinear M <= 1e-3 and B <= 1e-5 relative",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-aca-tet-tiles-ball2",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivNonlinear.Solve",
+      "cpu_oracle": "radia.Solve and radia.Field",
+      "pytest_node": "tests/test_hdiv_gpu_tet_tiles_device.py::test_tet_patch_solve_matches_cpu[ball2]",
+      "criterion": "nonlinear M <= 1e-3 and B <= 1e-5 relative",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-aca-tet-tiles-curved2",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivNonlinear.Solve",
+      "cpu_oracle": "radia.Solve and radia.Field",
+      "pytest_node": "tests/test_hdiv_gpu_tet_tiles_device.py::test_tet_patch_solve_matches_cpu[curved2]",
+      "criterion": "nonlinear M <= 1e-3 and B <= 1e-5 relative",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
     }
   ]
 }
