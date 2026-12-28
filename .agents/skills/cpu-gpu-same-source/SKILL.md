@@ -51,7 +51,13 @@ quadrature rules, tolerances and physical constants are often repeated there.
 To compare two copies without a GPU, compile the device function as host code
 and give both the same inputs. Include cases near each threshold: touching and
 near pairs, thin elements, elements away from the origin, very small and very
-large sizes, rotated elements.
+large sizes, rotated elements. Include invalid input too: `std::min` and
+`std::fmin` treat NaN differently, so one side can return a plausible number
+where the other returns NaN.
+
+Compare decisions as well as formulas: stopping rules, step control and rank
+limits. Test them where the change is as small as the rounding error of the
+quantity that is compared.
 
 ## Joining two copies
 
