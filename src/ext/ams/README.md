@@ -220,3 +220,41 @@ own.  Use the top-level Radia `Build.ps1` / `CMakeLists.txt`.
 
 MPL 2.0.  See [LICENSE](LICENSE).  Forked from
 [JP-MARs/sparseSolv](https://github.com/JP-MARs/sparseSolv) (also MPL 2.0).
+
+## Experimental high-order AMS
+
+`radia.ams.HighOrderAMS` solves complex symmetric HCurl eddy-current volume
+forms of orders 1 through 3 on tetrahedral and prismatic meshes, including
+mixed meshes. Use a plain complex HCurl space. The real curl and mass terms
+and the imaginary conductive mass term must define a sectorial system. All
+imaginary material terms must have one sign throughout the form, including
+when several terms share an integrator. Unsupported forms can fail during setup. The sign check is not
+complete: a successful setup does not confirm the material signs. Use fixed coefficients, homogeneous constraints and an
+undeformed mesh. The solver checks curved geometry and rejects stale geometry.
+`Iterations`, `TrueResidual` and the solve time describe the last solve attempt,
+including failed attempts. The residual is NaN until measured.
+The space may omit higher-order gradients, retain them in selected domains,
+or retain them everywhere.
+
+Assemble the form with full matrix storage (`symmetric=False`) and without
+static condensation. Pass a finite scalar complex right-hand side on the
+same space. The solver projects out constrained entries and checks the true
+relative residual on the free unknowns of the original system. An
+inconsistent source or a solve that misses the tolerance raises an exception.
+Reassemble and construct a fresh solver after changing material coefficients,
+the mesh, or constraints.
+
+```python
+from ngsolve import TaskManager
+from radia.ams import HighOrderAMS
+
+with TaskManager():
+    form.Assemble()
+    solver = HighOrderAMS(form, Tolerance=1e-8, MaxIterations=1000)
+    solution.vec.data = solver.Solve(source.vec)
+```
+
+Reuse the solver for additional right-hand sides on the same assembled form.
+`Iterations`, `TrueResidual`, and `Report` expose the latest solve statistics.
+Surface and skeleton integrals, wrapped spaces, and other element types are
+unsupported.

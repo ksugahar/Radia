@@ -66,6 +66,7 @@ These results can be wrong, and those versions gave no error or warning. Recalcu
 ### Changes
 
 - Experimental HDDM solver for linear, current-driven complex HCurl eddy-current problems. Import it with `from radia.hddm import HDDM`. Supports orders up to 3 in one process on Windows and Linux.
+- Experimental `radia.ams.HighOrderAMS` solver for complex symmetric HCurl eddy-current volume forms of orders 1–3 on tetrahedra and prisms, with sectorial material terms and finite scalar complex right-hand sides.
 - Add `radia.meshed_current.CorrectCoilCurrent`. It makes a given coil current density consistent for curl-curl solvers, also in coils cut by symmetry planes, and in curved or mixed elements. It reports the part it removes and raises when this part is large. Coils that the mesh does not follow are accepted when the integration points resolve them, with a warning when a finer rule differs by more than 0.1 %. A layer so thin that it lies between all integration points is not always detected: compare the ampere turns.
 - Fix the arc potentials and the beam maps named above.
 - Sampled-field maps use canonical `py`, which includes the normalized axial-gauge vector potential. The fit samples 25 points per plane instead of 9. Reports include `field_taylor_t_per_m_power` and `reference_vertical_force_residual_per_m`. The latter gives the omitted constant vertical force per segment, positive toward increasing mechanical `py`. `FourthOrderLieMapFromTrackedOrbit` clips terms of the new fit below its noise.

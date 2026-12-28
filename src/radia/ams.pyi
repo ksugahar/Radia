@@ -5,9 +5,10 @@ Compact AMS preconditioners for HCurl eddy-current problems,
 and COCR/GMRES Krylov solvers.
 """
 
-from ngsolve import BaseMatrix, BaseVector, BitArray, FESpace
+from ngsolve import BaseMatrix, BaseVector, BilinearForm, BitArray, FESpace
 
 __all__ = [
+    "HighOrderAMS",
     "AMSSolverResult",
     "AMSSolverD",
     "AMSSolverC",
@@ -25,6 +26,23 @@ __all__ = [
     "AMGPreconditioner",
     "HasAMS",
 ]
+
+class HighOrderAMS:
+    """Experimental HCurl eddy-current solver for orders 1–3 on tets and prisms.
+
+    Accepts fixed sectorial volume material terms and finite scalar complex sources.
+    Solve statistics describe the last attempt. TrueResidual is NaN until measured.
+    """
+
+    def __init__(self, Form: BilinearForm, Tolerance: float = 1e-8,
+                 MaxIterations: int = 1000) -> None: ...
+    def Solve(self, rhs: BaseVector) -> BaseVector: ...
+    @property
+    def Iterations(self) -> int: ...
+    @property
+    def TrueResidual(self) -> float: ...
+    @property
+    def Report(self) -> dict[str, int | float]: ...
 
 # =============================================================================
 # Result type

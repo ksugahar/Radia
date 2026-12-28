@@ -19,6 +19,7 @@
 
 #include "../../../lib/rad_nanobind_array.h"
 #include "ams/ngsolve/piecewise_polynomial.hpp"
+#include "ams/ngsolve/high_order_ams.hpp"
 
 namespace py = nanobind;
 
@@ -68,6 +69,29 @@ NB_MODULE(ams, m) {
               "Based on JP-MARs/sparseSolv (https://github.com/JP-MARs/sparseSolv)";
 
     ngla::ExportAMSBindings(m);
+    using radia::high_order_ams::HighOrderAMS;
+    py::class_<HighOrderAMS>(m, "HighOrderAMS",
+        "Experimental solver for complex symmetric HCurl volume eddy-current forms "
+        "of orders 1 through 3 on tetrahedra and prisms, with fixed sectorial material terms and finite scalar complex right-hand sides.")
+        .def(py::init<const ngcomp::BilinearForm&, double, int>(),
+             py::arg("Form"), py::arg("Tolerance") = 1e-8,
+             py::arg("MaxIterations") = 1000)
+        .def("Solve", &HighOrderAMS::Solve, py::arg("rhs"))
+        .def_ro("Iterations", &HighOrderAMS::iterations)
+        .def_ro("TrueResidual", &HighOrderAMS::true_residual)
+        .def_prop_ro("Report", [](const HighOrderAMS& solver) {
+            py::dict report;
+            report["iterations"] = solver.iterations;
+            report["true_residual"] = solver.true_residual;
+            report["setup_seconds"] = solver.setup_seconds;
+            report["solve_seconds"] = solver.solve_seconds;
+            report["unknowns"] = solver.unknowns;
+            report["patches"] = solver.patch_count;
+            report["largest_patch"] = solver.largest_patch;
+            report["stored_factor_entries"] = solver.stored_entries;
+            report["growth"] = solver.growth;
+            return report;
+        });
     m.def("_PiecewisePolynomial", [](
         std::shared_ptr<ngfem::CoefficientFunction> x,
         radia::ConstNumpyArray<double> knots,
