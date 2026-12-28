@@ -528,6 +528,7 @@ NB_MODULE(_hdiv_cuda,m) {
           hexSpecializations["reused_directions"]=a.hexReusedDirections;
           hexSpecializations["aca_specialized_leaves"]=a.hexAcaSpecializedLeaves;
           d["hex_specializations"]=hexSpecializations;return d;})
+      .def("_single_leaf_symmetric",&DeviceOperator::singleLeafSymmetric,py::call_guard<py::gil_scoped_release>())
       .def("apply",[](DeviceOperator& self,Array<double> x){
           std::size_t bytes=0;auto input=snapshot(x,bytes);radia_hmatrix_cuda::HostVector<double> output;
           {py::gil_scoped_release release;output=self.apply(input);}

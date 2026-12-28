@@ -400,6 +400,12 @@ public:
     // Patch blocks read the packed coefficients: call this before storeTiles.
     template<class Table> void preparePatches(const Plan& p,const Table& table,int width,bool single);
     std::size_t tileTaskBytes()const{return tiles.taskBytes;}
+    bool singleLeafSymmetric(){
+        valid();
+        if(count!=1 || deferredDenseLeaves!=1 || !tiles || deferredDenseCoefficients!=checkedProduct(n,n))
+            throw std::invalid_argument("Symmetry diagnostic requires one full tiled dense leaf");
+        return tiles.singleLeafSymmetric(stream);
+    }
     std::size_t tileCoefficientBytes()const{return tiles.coefficientBytes;}
     std::size_t packedCoefficientBytes()const{return coefficients.size*sizeof(double);}
     void assemble(const AnalyticBlock& block){

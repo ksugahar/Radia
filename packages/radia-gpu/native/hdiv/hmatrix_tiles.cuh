@@ -90,6 +90,20 @@ __global__ void reduceTiles(std::size_t n, const unsigned* offsets, const unsign
     output[permutation[i]] = scale[permutation[i]]*value.get();
 }
 
+// Diagnostic for a single dense leaf. Compare the actual tile bits, including signed zeros.
+template<class Real>
+__global__ void checkTileSymmetry(const Real* data, std::size_t n, int* mismatch)
+{
+    for (std::size_t e = blockIdx.x*blockDim.x + threadIdx.x; e < n*n; e += gridDim.x*blockDim.x) {
+        const auto i = e/n, j = e%n;
+        if (i >= j) continue;
+        const Real a = data[i/32*32*n + 32*j + i%32], b = data[j/32*32*n + 32*i + j%32];
+        if constexpr (sizeof(Real) == sizeof(float)) {
+            if (__float_as_uint(a) != __float_as_uint(b)) atomicExch(mismatch, 1);
+        } else if (__double_as_longlong(a) != __double_as_longlong(b)) atomicExch(mismatch, 1);
+    }
+}
+
 class TiledLeaves {
     HostVector<HostUnique<Buffer<float>>> factors;
     std::size_t factorBytes = 0;
@@ -108,6 +122,20 @@ class TiledLeaves {
 public:
     std::size_t coefficientBytes = 0, taskBytes = 0, copyBytes = 0, partialCount = 0;   // partialCount: output slots of all tiles
     explicit operator bool() const { return coefficientBytes != 0; }
+
+    bool singleLeafSymmetric(cudaStream_t stream) const
+    {
+        Buffer<int> flag;
+        flag.allocate(1);
+        check(cudaMemsetAsync(flag.data, 0, sizeof(int), stream));
+        if (single.data) checkTileSymmetry<<<128, 128, 0, stream>>>(single.data, n, flag.data);
+        else checkTileSymmetry<<<128, 128, 0, stream>>>(wide.data, n, flag.data);
+        check(cudaGetLastError());
+        int mismatch;
+        check(cudaMemcpyAsync(&mismatch, flag.data, sizeof(int), cudaMemcpyDeviceToHost, stream));
+        check(cudaStreamSynchronize(stream));
+        return mismatch == 0;
+    }
 
     template<class Batches> void convertFactors(Batches& batches, cudaStream_t stream)
     {

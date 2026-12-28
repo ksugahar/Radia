@@ -1,6 +1,6 @@
 """Guards: ACA tetrahedra store the requested width and apply the correct tile addresses.
 
-Assumes: one dense ACA leaf on a small sphere. The CPU computes its own charge map
+Assumes: a single dense leaf and a sphere with retained ACA factors. The CPU computes its own charge map
 and exact normalized Gram. The action detector is the existing tetrahedral ACA limit.
 """
 import os
@@ -14,29 +14,41 @@ pytestmark = pytest.mark.gpu_device
 
 
 @pytest.mark.parametrize("curve_order", [1, 2])
-def test_tet_tile_storage_and_action(tmp_path, curve_order):
+def test_tet_tile_storage_and_action(tmp_path, curve_order, request):
     if not os.environ.get("RADIA_HDIV_NATIVE_TEST_DIR"):
         pytest.skip("Optional GPU lane requires RADIA_HDIV_NATIVE_TEST_DIR")
-    import ngsolve as ng
-    from netgen.occ import OCCGeometry, Pnt, Sphere
-    from radia._gpu import hdiv_gpu
     from radia._gpu.gpu import _native
 
     cuda = _native("_hdiv_cuda")
-    path = tmp_path / "ball.vol"
-    mesh = ng.Mesh(OCCGeometry(Sphere(Pnt(0, 0, 0), .05)).GenerateMesh(maxh=.04))
+    _check_tile_action(request, tmp_path / "ball.vol", cuda, 1, curve_order)
+    if curve_order == 1:
+        _check_tile_action(request, tmp_path / "compressed.vol", cuda, 2, curve_order)
+
+
+def _check_tile_action(request, path, cuda, order, curve_order):
+    import ngsolve as ng
+    from netgen.occ import OCCGeometry, Pnt, Sphere
+    from radia._gpu import hdiv_gpu
+
+    dense = order == 1
+    radius, maxh = (.05, .04) if dense else (.02, .01)
+    mesh = ng.Mesh(OCCGeometry(Sphere(Pnt(0, 0, 0), radius)).GenerateMesh(maxh=maxh))
     with ng.TaskManager():
         if curve_order == 2:
             mesh.Curve(2)
         mesh.ngmesh.Save(str(path))
-    _, mapping, gram = _plain(path, 1, curve_order, cuda)
+    table, mapping, gram = _plain(path, order, curve_order, cuda)
+    corners = table["cell_vertices"].reshape(-1, 4 if curve_order == 1 else 10, 3)[:, :4]
+    volumes = np.abs(np.linalg.det(corners[:, 1:] - corners[:, :1]))
+    assert volumes.min() < volumes.max()
+    asymmetric = []
     gram.build_exact_dense_normalized_gram(maximum_memory_mb=2048)
     x = np.random.default_rng(129).standard_normal(mapping.shape[1])
     expected = mapping.T @ np.asarray(gram.ApplySymmetric(np.ascontiguousarray(mapping @ x)))
     for precision, width in (("fp32", 4), ("fp64", 8)):
         with ng.TaskManager():
             setup = hdiv_gpu._prepare_device_components(
-                path, 1, cuda, aca=dict(hdiv_gpu.GRAM_ACA_PRESET, leaf_size=4096),
+                path, order, cuda, aca=dict(hdiv_gpu.GRAM_ACA_PRESET, leaf_size=4096) if dense else None,
                 curve_order=curve_order, precision=precision)
         args = setup["charge_gram"]
         assert "patch_dofs" in args
@@ -45,12 +57,21 @@ def test_tet_tile_storage_and_action(tmp_path, curve_order):
         try:
             stats = hdiv_gpu._checked_device_assembly(operator.assembly(), args)["hmatrix"]
             n = mapping.shape[0]
-            assert stats["dense_leaves"] == 1 and stats["tiled"] == 1
-            assert stats["coefficient_bytes"] == width * n * ((n + 31) // 32 * 32)
+            assert stats["tiled"] == 1
+            if dense:
+                assert stats["dense_leaves"] == 1
+                assert stats["coefficient_bytes"] == width * n * ((n + 31) // 32 * 32)
+                if not operator._single_leaf_symmetric():
+                    asymmetric.append(precision)
+            else:
+                assert stats["lowrank_leaves"] > 0
             relative = np.linalg.norm(operator.apply(x) - expected) / np.linalg.norm(expected)
+            request.node.user_properties.append((f"action_{order}_{precision}", float(relative)))
+            request.node.user_properties.append((f"lowrank_{order}_{precision}", stats["lowrank_leaves"]))
             assert relative <= ACA_OPERATOR_REL, (precision, curve_order, relative)
         finally:
             operator.close()
+    assert not asymmetric, (curve_order, asymmetric)
 
 
 @pytest.mark.parametrize("nonlinear", [False, True, "ball", "ball2", "curved2"],
@@ -102,6 +123,8 @@ def test_tet_patch_solve_matches_cpu(tmp_path, monkeypatch, request, nonlinear):
         assert stats["arithmetic"]["matrix"] == "fp32" and assembly["compression"] == "aca"
         matrix = assembly["hmatrix"]
         assert matrix["tiled"] == 1
+        if images.get("image"):
+            assert device._operator._single_leaf_symmetric()
         if ball:
             # The tetrahedral builder uses this flag for both tiles and patch factors.
             args = dict(device._gram_arguments)

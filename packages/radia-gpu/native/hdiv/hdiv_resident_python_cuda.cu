@@ -346,6 +346,11 @@ public:
         return out;
     }
     Assembly assembly()override {std::lock_guard<std::mutex> lock(mutex);return record;}
+    bool singleLeafSymmetric()override {
+        std::lock_guard<std::mutex> lock(mutex);
+        if(!resident)throw std::runtime_error("Operator is closed");
+        return resident->singleLeafSymmetric();
+    }
     Stats stats()override {
         std::lock_guard<std::mutex> lock(mutex);
         return {dimension,resident?resident->ownedBytes:0,resident?resident->applications:0,!resident};

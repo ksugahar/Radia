@@ -624,14 +624,26 @@ struct AcaPairSpan {std::size_t row,column,rows,columns,offset,firstPair,rowHost
 // TET leaves, one host pair per thread. The pairs whose every term is far run first; the others go through a queue, so a
 // launch holds work of one kind. Dense leaves and the blocks that ACA reads take the same path.
 struct AcaFlatWork {const AcaPairSpan* spans;std::size_t count;const AcaHostStart* hosts;const std::size_t* perm;const double* sigma;double* out;int* invalid;};
-struct AcaFlatPair {FlatRun target,source;std::size_t offset,columns;};
+// The two directed quadrature sums can round differently. Copy the upper
+// triangle after every direct, image and graded term, before patch extraction.
+__global__ void acaMirrorDiagonal(AcaFlatWork w){
+    for(std::size_t k=blockIdx.x;k<w.count;k+=gridDim.x){
+        const auto& s=w.spans[k];
+        if(s.row!=s.column)continue;
+        for(std::size_t e=threadIdx.x;e<s.rows*s.columns;e+=blockDim.x){
+            const auto i=e/s.columns,j=e%s.columns;
+            if(i>j)w.out[s.offset+e]=w.out[s.offset+j*s.columns+i];
+        }
+    }
+}
+struct AcaFlatPair {FlatRun target,source;std::size_t offset,columns;bool lower;};
 __device__ inline AcaFlatPair acaFlatPair(const AcaFlatWork& w,std::size_t item){
     std::size_t lo=0,hi=w.count;while(hi-lo>1){const auto mid=(lo+hi)/2;if(w.spans[mid].firstPair<=item)lo=mid;else hi=mid;}
     const AcaPairSpan& s=w.spans[lo];const auto local=item-s.firstPair;
     const AcaHostStart t=w.hosts[s.rowHost+local/s.columnHosts],h=w.hosts[s.columnHost+local%s.columnHosts];
     const auto row=max(t.start,s.row),column=max(h.start,s.column);
     return {{w.perm+row,int(min(t.start+t.count,s.row+s.rows)-row)},{w.perm+column,int(min(h.start+h.count,s.column+s.columns)-column)},
-        s.offset+(row-s.row)*s.columns+(column-s.column),s.columns};
+        s.offset+(row-s.row)*s.columns+(column-s.column),s.columns,s.row==s.column && row>column};
 }
 __device__ inline void acaFlatStore(const AcaFlatWork& w,const AcaFlatPair& p,const double* block){
     for(int i=0;i<p.target.count;++i)for(int l=0;l<p.source.count;++l){
@@ -642,6 +654,7 @@ __device__ inline void acaFlatStore(const AcaFlatWork& w,const AcaFlatPair& p,co
 template<class Real> __global__ void acaFlatFar(FlatDevice d,AcaFlatWork w,std::size_t first,std::size_t items,std::size_t* queued,unsigned* nearCount){
     const auto item=first+std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;if(item>=first+items)return;
     const AcaFlatPair p=acaFlatPair(w,item);
+    if(p.lower)return; // skip whole host blocks below the diagonal, including near work
     if(flatOddMirrorZero(d,p.target.charge[0],p.source.charge[0]) ||
        !flatHostsFar(d,d.charges[p.target.charge[0]],d.charges[p.source.charge[0]])){queued[atomicAdd(nearCount,1u)]=item;return;}
     double block[flatHostCharges*flatHostCharges];for(int e=0;e<p.target.count*p.source.count;++e)block[e]=0.0;
@@ -966,6 +979,10 @@ class FlatAcaOracle {
                 if(device.fp32Pairs)acaDenseAffineTouch<true><<<touchGrid,128,0,on>>>(device.p1,sigma.data,touching.data,counts.data+1,out,prepared.invalid.data,device.pairCounts);
                 else acaDenseAffineTouch<false><<<touchGrid,128,0,on>>>(device.p1,sigma.data,touching.data,counts.data+1,out,prepared.invalid.data,nullptr);
                 check(cudaGetLastError());check(cudaStreamSynchronize(on));++launches;}}
+        if(std::any_of(spans.begin(),spans.end(),[](const AcaPairSpan& s){return s.row==s.column;})){
+            acaMirrorDiagonal<<<unsigned(std::min<std::size_t>(spans.size(),65535)),128,0,on>>>(work);
+            check(cudaGetLastError());++launches;
+        }
         return bytes;
     }
     std::size_t pairSpanBytes=0,pairCountBytes=0;
