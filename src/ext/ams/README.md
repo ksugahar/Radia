@@ -247,6 +247,11 @@ in the element size at every polynomial order. Resolve the skin depth and
 compare the heat on two meshes. A higher order alone may improve the current
 and the heat only a little.
 
+**Warning:** the solver cannot detect this loss of accuracy. With
+`nograds=True` in a conductor and the vector potential as the only unknown,
+the iteration converges, the true residual is small and no exception is raised.
+Check the current on the same mesh with the conductor gradients kept.
+
 Keep the gradients in the conductors when you need high-order accuracy of the
 current, or when you prescribe nonzero tangential boundary values:
 
