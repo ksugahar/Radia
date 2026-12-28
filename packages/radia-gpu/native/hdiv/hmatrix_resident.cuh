@@ -389,7 +389,7 @@ public:
         if(tiles.partialCount>partial.size){ownedBytes+=(tiles.partialCount-partial.size)*sizeof(double);partial.release();partial.allocate(tiles.partialCount);}
     }
     // Patch blocks read the packed coefficients: call this before storeTiles.
-    template<class Table> void preparePatches(const Plan& p,const Table& table,int width);
+    template<class Table> void preparePatches(const Plan& p,const Table& table,int width,bool single);
     std::size_t tileTaskBytes()const{return tiles.taskBytes;}
     std::size_t tileCoefficientBytes()const{return tiles.coefficientBytes;}
     std::size_t packedCoefficientBytes()const{return coefficients.size*sizeof(double);}

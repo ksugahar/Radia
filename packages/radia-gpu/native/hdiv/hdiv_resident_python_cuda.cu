@@ -249,12 +249,12 @@ public:
             oracle.record("charge_basis","H2D",raw.size()*sizeof(double));
         }
         resident->materializeDeferred(plan,oracle);
+        if(!flat.patchDofs.empty()){
+            resident->preparePatches(plan,flat.patchDofs,flat.patchWidth,flat.fp32Pairs);
+            oracle.transfers.push_back({"patch_tables","H2D",resident->patches->indexUploadBytes});
+            oracle.transfers.push_back({"patch_charge_indices","D2H",resident->patches->indexDownloadBytes});
+        }
         if constexpr(std::is_same_v<Oracle,radia_hmatrix_cuda::HexTwoStageOracle>){
-            if(!flat.patchDofs.empty()){
-                resident->preparePatches(plan,flat.patchDofs,flat.patchWidth);
-                oracle.record("patch_tables","H2D",resident->patches->indexUploadBytes);
-                oracle.record("patch_charge_indices","D2H",resident->patches->indexDownloadBytes);
-            }
             resident->storeTiles(plan,flat.fp32Pairs);
             if(resident->tileTaskBytes())oracle.record("matrix_tiles","H2D",resident->tileTaskBytes());
         }
@@ -1016,9 +1016,8 @@ public:
         };
         const bool patch=options.preconditioner==3,chebyshev=options.preconditioner==1||options.preconditioner==2;
         if(patch){
-            // One assembled tangent holds the whole response only without a vertex rule.
-            if(!op.patches||vertices)throw std::invalid_argument("Patch preconditioning requires prepared patches and one material rule");
-            context->factorPatches(*op.patches,stream,epoch);
+            if(!op.patches)throw std::invalid_argument("Patch preconditioning requires prepared patches");
+            context->factorPatches(*op.patches,stream,epoch,vertices?vertices->context.get():nullptr,vertexEpoch);
         }
         const auto result=solveMaterialOperand(op,mass,rhs,1.,options.tolerance,options.maximumIterations,
             nullptr,false,options.preconditioner==2,chebyshev,options.degree,

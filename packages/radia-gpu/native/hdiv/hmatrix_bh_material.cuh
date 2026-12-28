@@ -328,11 +328,15 @@ public:
     }
     std::size_t assembledTangentEpoch() const { return assembledEpoch; }
     // Factor the caller's patches with the assembled tangent of this epoch.
-    void factorPatches(radia_hmatrix_cuda::PatchPreconditioner& patches,cudaStream_t stream,std::size_t epoch)
+    void factorPatches(radia_hmatrix_cuda::PatchPreconditioner& patches,cudaStream_t stream,std::size_t epoch,
+                       const MappedMaterial* vertices=nullptr,std::size_t vertexEpoch=0)
     {
         if(!matrixFree||!epoch||epoch!=assembledEpoch)
             throw std::invalid_argument("Stale assembled Newton tangent");
-        patches.factor(M,frozenValues.data,1.,stream);
+        if(vertices&&(!vertices->matrixFree||!vertexEpoch||vertexEpoch!=vertices->assembledEpoch))
+            throw std::invalid_argument("Stale assembled vertex tangent");
+        patches.factor(M,frozenValues.data,1.,stream,vertices?&vertices->M:nullptr,
+                       vertices?vertices->frozenValues.data:nullptr);
     }
     // The shared Newton driver can evaluate trials between tangent solves.
     // Its explicitly selected Jacobian lives in frozenValues, independent of

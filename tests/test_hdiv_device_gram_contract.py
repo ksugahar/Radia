@@ -108,6 +108,14 @@ def ledger(arguments, *extra, drop=()):
                 transfer_ledger=rows + [dict(payload=p, direction=d, bytes=b) for p, d, b in extra])
 
 
+def test_wide_vertex_patches_cover_every_dof_once_per_star():
+    stars = {0: set(range(1098)), 1: set(range(512)), 2: set()}
+    rows = list(hdiv_gpu._vertex_patches(stars))
+    assert [len(row) for row in rows] == [366, 366, 366, 512]
+    assert sum(rows[:3], []) == sorted(stars[0])
+    assert rows[3] == sorted(stars[1])
+
+
 def test_charge_budget_requires_the_named_terms_of_the_selected_storage():
     arguments = gram(staged())
     accepted = hdiv_gpu._checked_device_assembly(ledger(arguments), arguments)["charge_budget"]
@@ -237,8 +245,9 @@ def test_scope_check_budget_is_returned_as_an_owned_checked_copy(monkeypatch):
     monkeypatch.setattr(hdiv_gpu, "_device_charge_tables", lambda *a: calls.append("charge-tables") or (None, None))
     monkeypatch.setattr(hdiv_gpu, "_device_gram_arguments", lambda *a: dict(family="tet"))
     monkeypatch.setattr(hdiv_gpu, "_fe_sources", lambda mesh, fes: dict(dofs=fes.ndof))
+    monkeypatch.setattr(hdiv_gpu, "_preconditioner_patches", lambda *a: calls.append("patches"))
     setup = hdiv_gpu._prepare_device_components("mesh.vol", 2, native, aca=None, compression="dense")
-    assert calls == ["mesh", "evaluation-staging", "material-scope", "charge-staging", "charge-tables"], calls
+    assert calls == ["mesh", "evaluation-staging", "material-scope", "charge-staging", "charge-tables", "patches"], calls
     assert setup["material_budget"]["limiting_term"] == "incidence" and setup["material_budget"]["total_bytes"] == 910
     published["terms"]["incidence"] = 1
     assert setup["material_budget"]["terms"]["incidence"] == 400, "budget must be an owned copy"

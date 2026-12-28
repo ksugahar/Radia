@@ -949,6 +949,8 @@ def _expected_device_ledger(arguments):
         expected.update({("aca_permutation", "H2D"): 8*arguments["charge_host"].size,
                          ("aca_host_starts", "H2D"): None, ("aca_dense_pair_spans", "H2D"): None,
                          ("aca_pair_queue_counts", "D2H"): None, ("dense_flag", "D2H"): 4})
+    if "patch_dofs" in arguments:
+        expected.update({("patch_tables", "H2D"): None, ("patch_charge_indices", "D2H"): None})
     return expected
 
 
@@ -1551,8 +1553,9 @@ def _prepare_device_components(path, order, native, *, aca, compression=_GRAM_CO
     if deformation is not None and images is not None:
         images.check_sector(mesh)
     space = images.reduced_space(mesh, order) if periodic or removed else (fes if deformation is None else ng.HDiv(mesh, order=order))
-    if _two_stage_gram(arguments):
-        arguments["patch_dofs"] = _preconditioner_patches(mesh, space, periodic)
+    if _two_stage_gram(arguments) or family in ("affine-tet", "curved-tet"):
+        arguments["patch_dofs"] = _preconditioner_patches(
+            mesh, space, periodic, quadratic_tet=order == 2 and family in ("affine-tet", "curved-tet"))
     if compression == _GRAM_COMPRESSION:
         from radia.vim._vim import build_charge_gram
         # Images change the clusters of mapped HEX hosts only; the other families keep one plan with and without them.
@@ -1733,12 +1736,45 @@ def _without_removed_dofs(classes, dofs, tables, numbering):
             np.ascontiguousarray(zeroed))
 
 
-def _preconditioner_patches(mesh, space, periodic):
+def _vertex_patches(around):
+    """Split oversized stars in DOF order into the fewest balanced rows the GPU can factor."""
+    for dofs in around.values():
+        if dofs:
+            ordered = sorted(dofs)
+            count = (len(ordered) + 511) // 512
+            for i in range(count):
+                yield ordered[i*len(ordered)//count:(i+1)*len(ordered)//count]
+
+
+def _element_stars(mesh, space, root):
+    """Group whole tetrahedra at each merged vertex, preferring neighbours that share DOFs."""
+    import ngsolve as ng
+    stars = {}
+    for element in mesh.Elements(ng.VOL):
+        cell = frozenset(d for d in space.GetDofNrs(element) if d >= 0)
+        if cell:
+            for vertex in dict.fromkeys(root(v.nr) for v in element.vertices):
+                stars.setdefault(vertex, []).append(cell)
+    for cells in stars.values():
+        while cells:
+            block = set(cells.pop(0))
+            while cells:
+                # The mesh traversal order breaks ties deterministically.
+                k = max(range(len(cells)), key=lambda j: len(block & cells[j]))
+                if len(block | cells[k]) > 512:
+                    break
+                block.update(cells.pop(k))
+            yield block
+
+
+def _preconditioner_patches(mesh, space, periodic, *, quadratic_tet=False):
     """Degrees of freedom of the additive patch preconditioner, one row per patch, -1 in unused slots.
 
     A patch holds the face DOFs around one vertex, or all DOFs of one cell. Vertices at one point, as on the two sides
     of a material interface, and the two images of a periodic vertex share their patch: split there, the PCG needs
-    several times more iterations.
+    several times more iterations. Stars above 512 DOFs are split after merging. For quadratic tetrahedra with
+    such stars, use whole elements throughout the mesh so the face and interior modes stay coupled even at
+    patch boundaries during saturation. These stars already include every cell.
     """
     import numpy as np
     import ngsolve as ng
@@ -1761,8 +1797,11 @@ def _preconditioner_patches(mesh, space, periodic):
     for face in mesh.faces:
         for vertex in face.vertices:
             around.setdefault(root(vertex.nr), set()).update(face_dofs[face.nr])
-    patches = [dofs for dofs in around.values() if dofs]
-    patches += [{dof for dof in space.GetDofNrs(element) if dof >= 0} for element in mesh.Elements(ng.VOL)]
+    if quadratic_tet and any(len(dofs) > 512 for dofs in around.values()):
+        patches = list(_element_stars(mesh, space, root))
+    else:
+        patches = list(_vertex_patches(around))
+        patches += [{dof for dof in space.GetDofNrs(element) if dof >= 0} for element in mesh.Elements(ng.VOL)]
     width = max(map(len, patches))
     table = np.full((len(patches), width + width%2), -1, dtype=np.int32)
     for row, dofs in zip(table, patches):
