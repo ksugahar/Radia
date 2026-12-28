@@ -14,7 +14,7 @@ was 5-40% at mu_r 1e3-1e4.
 
 Harness: a faithful mirror of radia.SolveHysteresis's Hantila iteration with one
 lever -- before every material evaluation the element-averaged magnetization
-is polluted by an exact-loop field (seeded z0 in ker(B), element-averaged):
+is polluted by an exact-loop field (a discrete curl in ker(B), element-averaged):
 
     M_fed = M_el + eps * (rms(M_el)/rms(L_el)) * L_el
 
@@ -65,7 +65,6 @@ NX = 3
 H0 = 2.0e5
 N_RAMP, N_BRANCH = 4, 8
 EPS_LIST = [0.0, 0.05, 0.1, 0.2, 0.3]
-SEED = 20260713
 
 
 def _load_play():
@@ -120,14 +119,24 @@ def _run_harness(mesh, h_steps, material, eps_loop,
     P = sp.vstack(blocks).tocsr()
     PT = P.T.tocsr()
 
-    # exact loop field (seeded direction in ker(B)), element-averaged
-    Bd = np.asarray(Bc.todense())
-    s_ = np.linalg.svd(Bd, compute_uv=False)
-    rank = int(np.sum(s_ > s_.max() * max(Bd.shape) * np.finfo(float).eps))
-    _, _, vt = np.linalg.svd(Bd, full_matrices=True)
-    Z = vt[rank:].T
-    rng = np.random.default_rng(SEED)
-    z0 = Z @ rng.standard_normal(Z.shape[1])
+    # Curl of the lowest-order edge function along +z at x=y=-1/6 in
+    # the middle z layer. This circulates around the four incident hexes.
+    # Its edge circulation is +1 before M_rms/L_rms rescales the injection.
+    edges = ng.HCurl(mesh, order=0)
+    potential = ng.GridFunction(edges)
+    for edge in mesh.edges:
+        a, b = sorted((mesh[v].point for v in edge.vertices), key=lambda point: point[2])
+        if np.allclose(a, (-1/6, -1/6, -1/6)) and np.allclose(b, (-1/6, -1/6, 1/6)):
+            dof, = edges.GetDofNrs(edge)
+            orientation = mesh[edge.vertices[0]].point[2] < mesh[edge.vertices[1]].point[2]
+            potential.vec[dof] = 1.0 if orientation else -1.0
+            break
+    else:
+        raise AssertionError("The interior loop edge is missing")
+    loop = ng.GridFunction(fes)
+    loop.Set(ng.curl(potential))
+    z0 = loop.vec.FV().NumPy()
+    assert np.linalg.norm(Bc @ z0) < 1e-12 * np.linalg.norm(z0)
     L_el = (P @ z0).reshape(3, n_el).T / vol_el[:, None]
     L_rms = float(np.sqrt(np.mean(np.sum(L_el ** 2, axis=1))))
 
@@ -192,7 +201,7 @@ def test_loop_pollution_corrupts_binput_hysteresis():
         description="Controlled loop injection into the B-input constitutive law "
                     "(collocation failure mode reproduced on the loop-free HDiv solver)",
         timestamp=datetime.now().isoformat(), platform_class=platform.system(),
-        nx=NX, H0_A_per_m=H0, seed=SEED, eps_cases=[])
+        nx=NX, H0_A_per_m=H0, loop="positive-z interior edge at (-1/6, -1/6), middle layer", eps_cases=[])
 
     with ng.TaskManager():
         mesh = MakeStructured3DMesh(hexes=True, nx=NX, ny=NX, nz=NX,
