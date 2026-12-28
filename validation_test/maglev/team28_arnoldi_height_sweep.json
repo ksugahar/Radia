@@ -1,6 +1,6 @@
 {
   "schema": "radia.team28-arnoldi-height-sweep.v1",
-  "created_at_utc": "2026-12-28T15:16:34.377322+00:00",
+  "created_at_utc": "2026-12-28T18:43:28.050456+00:00",
   "platform_class": "Windows",
   "versions": {
     "python": "3.12.10",
@@ -12,7 +12,7 @@
     "docs/maglev/demos/team28/team28_arnoldi_force.py": "0113e6cb57a00ac687f6fe2812950c720859e284b98ee5ff816eb4cc59ed7c26",
     "validation_test/maglev/team28_arnoldi_height_sweep.py": "10772befb98fda7977265983e0fd1d1a8bbd4c471e92187adf1a64bc9d6223b1",
     "validation_test/maglev/team28_reference.json": "3562cd78badbc2fedeb5a0ad1f52f51b352097a55811e27f33b1129569578679",
-    "validation_test/maglev/team28_axisym_fem_height_sweep.json": "26c5c2bf98efcbc352ecbf6050dac34176b30f9bbfde7c8546129b48ba29941c"
+    "validation_test/maglev/team28_axisym_fem_height_sweep.json": "e4f433601ce43830c879db237e5151fa047c6bd70c8ed8efd2e084257dac25f4"
   },
   "method": "axisymmetric mixed phi-B, p=2; block Krylov K_m(K^-1 N, K^-1 F) orthonormalised by modified Gram-Schmidt and congruence projection; one fresh mesh per height",
   "force_note": "legacy_N is the TEAM 28 integral Re[B_r J_t] = 2x the physical time-averaged force; the lift is -legacy_N/2",
@@ -411,38 +411,38 @@
     0.0447
   ],
   "max_abs_reduced_minus_lab_N": 0.00046776086547106743,
-  "max_abs_reduced_minus_full_fem_sweep_N": 0.00044914383286531745,
+  "max_abs_reduced_minus_full_fem_sweep_N": 0.0004790168057288713,
   "disk_weight_N": 1.055,
   "equilibrium_dZ_mm": 0.23857341166901955,
   "equilibrium_abs_height_mm": 11.03857341166902,
   "lab_equilibrium_dZ_mm": 0.23937554206418094,
   "published_stationary_height_mm": 11.3,
   "solve_seconds": [
-    4.136228200048208,
-    4.013264800072648,
-    4.144339199992828,
-    4.059343599947169,
-    4.003810300026089,
-    4.052994400030002,
-    3.97068989998661,
-    4.151112399995327,
-    3.9206775999628007,
-    4.055961100035347,
-    4.154921300010756,
-    4.227208399912342,
-    4.027635800070129,
-    4.043021099991165,
-    3.91486470005475,
-    4.054378099972382,
-    4.135590499965474,
-    4.13754120003432,
-    3.9397019000025466,
-    4.059978599892929,
-    3.8712715000147,
-    4.21221579995472,
-    3.9722436000593007,
-    4.034868899965659,
-    4.029950299998745
+    4.059340999927372,
+    3.9150517999660224,
+    4.04903049999848,
+    3.950676399981603,
+    3.9708340000361204,
+    4.001552399946377,
+    3.9659397000214085,
+    4.089874199940823,
+    3.8816508000018075,
+    3.9921764000318944,
+    4.112425900064409,
+    4.212457399931736,
+    4.035483399988152,
+    3.934748200001195,
+    3.8210802000248805,
+    3.973356799921021,
+    4.036134400055744,
+    4.128701700014062,
+    3.930777100031264,
+    4.0839393000351265,
+    3.894686899962835,
+    4.119552999967709,
+    3.9535818999866024,
+    4.048371899989434,
+    3.9486547999549657
   ],
   "checks": {
     "selected_order_below_selection_error_at_every_height": true,
@@ -453,5 +453,5 @@
     "lift_monotonically_nonincreasing": true
   },
   "pass": true,
-  "elapsed_s": 101.84990229993127
+  "elapsed_s": 100.13104559993371
 }

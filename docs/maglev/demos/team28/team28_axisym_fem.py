@@ -2,8 +2,9 @@
 full-FEM levitation-force solve (ground-truth baseline for the reduced-model
 verification).
 
-Uses the regular flux function phi = r² w and retains the
-infinite-element shell for the open boundary.
+Solves A_phi with the quadratic Henrotte element (radia.axifem) and keeps the
+infinite-element shell for the open boundary.  The 3 mm disk is meshed at 1 mm,
+because its mesh size sets the error of the force.
 
 Historical reference recorded with the old solver (Fz1 vs dZ): at dZ=0 (disk bottom at 10.8mm)
 F_z = -2.1928 N  (sign convention: NEGATIVE F_z = upward lift).  Disk
@@ -18,9 +19,10 @@ from numpy import pi, linspace
 from netgen.occ import MoveTo, Glue, OCCGeometry
 import numpy as np
 from ngsolve import (
-    BilinearForm, CF, GridFunction, H1, Integrate, LinearForm,
+    BilinearForm, CF, GridFunction, Integrate, LinearForm,
     Mesh, TaskManager, dx, grad, x,
 )
+from radia.axifem import H1Henrotte
 
 # ----- TEAM 28 geometry (meters), exactly as the lab material -----
 domain_a = 0.120          # outer air radius
@@ -37,6 +39,7 @@ N1, I1 = 960, 20.0        # coil 1: 960 turns, +20 A
 N2, I2 = 576, 20.0        # coil 2: 576 turns, -20 A (counter-wound)
 SIGMA_AL = 3.4e7          # disk conductivity [S/m]
 FREQ = 50.0
+DISK_MAXH = 0.001         # mesh size in the 3 mm disk [m]
 mu0 = 4 * pi * 1e-7
 
 
@@ -61,6 +64,7 @@ def build_mesh(disk_bottom_m=aluminium_z):
         .Rectangle(coil_2_w, coil_2_h).Face(); coil_2.bc('Coil_2')
     al = MoveTo(0, disk_bottom_m).Rectangle(aluminium_w, aluminium_h).Face()
     al.bc('Al')
+    al.faces.maxh = DISK_MAXH
     shape = Glue(semicircle + [coil_1, coil_2, al])
     for edge in shape.edges:
         if edge.name == "outer" and abs(edge.center.x) < 1e-12:
@@ -90,24 +94,26 @@ def solve_force_pair(dz_m=0.0):
     )
     sigma = mesh.MaterialCF({"Al": SIGMA_AL}, default=0.0)
     omega = 2 * pi * FREQ
-    fes = H1(mesh, order=2, dirichlet="outer", complex=True)
+    fes = H1Henrotte(mesh, order=2, dirichlet="axis|outer", complex=True)
     u, v = fes.TnT()
 
-    # phi = r² w gives A_phi = r w and removes radial divisions from B.
-    def flux_density(w):
-        gradient = grad(w)
-        return CF((-x * gradient[1], 2 * w + x * gradient[0]))
+    # The unknown is A_phi; the basis vanishes on the axis, where A_phi / r is finite.
+    def flux_density(a_phi):
+        gradient = grad(a_phi)
+        return CF((-gradient[1], gradient[0] + a_phi / x))
+
+    volume = dx(bonus_intorder=4)
 
     a = BilinearForm(fes, symmetric=True)
     a += (nu * x * (flux_density(u) * flux_density(v))
-          + 1j * omega * sigma * x**3 * u * v) * dx
+          + 1j * omega * sigma * x * u * v) * volume
     source = mesh.MaterialCF(
         {"Coil_1": I1 * N1 / (coil_1_w * coil_1_h),
          "Coil_2": -I2 * N2 / (coil_2_w * coil_2_h)},
         default=0.0,
     )
     f = LinearForm(fes)
-    f += source * x**2 * v * dx
+    f += source * x * v * volume
 
     solution = GridFunction(fes)
     free = fes.FreeDofs()
@@ -127,8 +133,8 @@ def solve_force_pair(dz_m=0.0):
             if not np.isfinite(relative) or relative > 1e-6:
                 raise RuntimeError(f"axisymmetric free-DOF residual {relative:.3e} exceeds 1e-6")
         br = flux_density(solution)[0]
-        jt = -1j * omega * sigma * x * solution
-        disk = dx(mesh.Materials("Al"))
+        jt = -1j * omega * sigma * solution
+        disk = dx(mesh.Materials("Al"), bonus_intorder=4)
         legacy = Integrate((br * jt).real * 2 * pi * x * disk, mesh)
         physical = -0.5 * Integrate(
             (br.real * jt.real + br.imag * jt.imag) * 2 * pi * x * disk, mesh

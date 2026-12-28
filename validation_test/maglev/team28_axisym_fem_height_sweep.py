@@ -1,6 +1,6 @@
 """TEAM 28 full-FEM force-height sweep (the reduced-model-free reference curve).
 
-Every height is a fresh axisymmetric mesh and a full solve in w (phi = r^2 w) of
+Every height is a fresh axisymmetric mesh and a full Henrotte solve of
 docs/maglev/demos/team28/team28_axisym_fem.py; no reduced model is involved.
 The stored lab regression (legacy integral, lab .mat Fz1) is an independent
 second FEM route on the same heights.
@@ -91,7 +91,7 @@ def run():
                 hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
             for path in (MODEL, Path(__file__).resolve())
         },
-        "method": "axisymmetric full FEM in w (phi = r^2 w), H1 p=2, layered-nu "
+        "method": "axisymmetric full FEM in A_phi, Henrotte p=2, 1 mm disk mesh, layered-nu "
                   "infinite-element shell, one fresh mesh per height",
         "height_datum": "dZ offset from the 10.8 mm disk-bottom position",
         "force_note": "legacy_N is the TEAM 28 integral Re[B_r J_t] = 2x the physical "
