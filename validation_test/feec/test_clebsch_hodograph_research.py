@@ -1499,7 +1499,7 @@ def test_endpack_cobake():
     assert 2e-4 < d["shim_delta_m"] < 7e-4, d                    # ~0.4 mm shim
 
 
-def test_endpack_cobake_loft():
+def test_endpack_cobake_loft(monkeypatch):
     """The PRECISION construction of the co-bake: the pole gap face
     z(x,s)=g/2-delta(x/w)^2+lift(s) built as a SMOOTH OCC ThruSections loft
     through per-x-station cross-section wires, NOT the x-prism staircase of
@@ -1515,6 +1515,14 @@ def test_endpack_cobake_loft():
     pytest.importorskip("ngsolve")
     pytest.importorskip("netgen.occ")
     import endpack_cobake_loft as cl
+    build_mesh = cl.build_cobake_loft
+
+    def build_full_resolution_mesh(*args, **kwargs):
+        # Use the full-mode loft mesh size. This does not establish mesh convergence.
+        kwargs["maxh_air"] = 0.04
+        return build_mesh(*args, **kwargs)
+
+    monkeypatch.setattr(cl, "build_cobake_loft", build_full_resolution_mesh)
     d = cl.cobake_loft_design(fast=True, with_staircase=True)
 
     # the headline: the smooth loft meshes shim & baseline at the SAME density,
