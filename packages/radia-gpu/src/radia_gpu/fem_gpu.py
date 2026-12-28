@@ -581,7 +581,8 @@ def SolveOnCentralProcessingUnit(fes, coefficients, rhs, *, lift=None, precondit
             import radia.ams  # noqa: F401  (registers radia_ams)
             pre = ng.Preconditioner(form, "bddc", coarsetype="radia_ams", coarseflags={"cycles": 3 if cycles is None else int(cycles)})
         else:
-            pre = ng.Preconditioner(form, "bddc", coarsetype="h1amg")
+            import radia.ams  # noqa: F401  (registers radia_amg)
+            pre = ng.Preconditioner(form, "bddc", coarsetype="radia_amg")
     form.Assemble()
     matrix = form.mat
     f = matrix.CreateRowVector()

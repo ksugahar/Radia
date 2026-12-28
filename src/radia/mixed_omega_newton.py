@@ -229,7 +229,7 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
         tangent += integrator
     preconditioner = None
     if linear_solver == "cg" and Backend == "cpu" and condense_matching_trace:
-        preconditioner = ng.Preconditioner(tangent, "h1amg")
+        preconditioner = ng.Preconditioner(tangent, "radia_amg")
     residual = rhs.CreateVector()
     trial = solution.vec.CreateVector()
     step = solution.vec.CreateVector()

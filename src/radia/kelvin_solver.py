@@ -2330,10 +2330,10 @@ def SolveMagnetostaticMatchingTraceTotalReducedOmega(
     values at shared junctions raise; no boundary projection is performed.
     This option cannot be combined with the homogeneous boundary/gauge
     selectors. Choose ``solver="cg", cg_preconditioner="h1amg"`` for
-    NGSolve H1-AMG, or ``"local"`` for its local preconditioner. AMG setup
+    Radia AMG on the CPU, or ``"local"`` for the local preconditioner. AMG setup
     happens during assembly and is included in the assembly timing.
     ``"bddc_h1amg"`` uses element-wise BDDC for the high-order modes and
-    H1-AMG on the vertex wirebasket (``wb_withedges=False``).
+    Radia AMG on the CPU vertex wirebasket (``wb_withedges=False``).
 
     ``Backend="gpu"`` with ``solver="cg", cg_preconditioner="bddc_h1amg"`` builds
     the form and the preconditioner on the device: AMG at order 1 and BDDC with
@@ -2442,10 +2442,11 @@ def SolveMagnetostaticMatchingTraceTotalReducedOmega(
     preconditioner = None
     if solver == "cg" and Backend == "cpu":
         from ngsolve import Preconditioner
+        # Keep the public selectors while using full-space AMG on the CPU.
         if cg_preconditioner == "bddc_h1amg":
-            preconditioner = Preconditioner(a_bf, "bddc", coarsetype="h1amg")
+            preconditioner = Preconditioner(a_bf, "bddc", coarsetype="radia_amg")
         else:
-            preconditioner = Preconditioner(a_bf, cg_preconditioner)
+            preconditioner = Preconditioner(a_bf, "radia_amg" if cg_preconditioner == "h1amg" else "local")
     f_lf = LinearForm(fes)
     if source_rhs_reduced is None:
         f_lf += mu_cf * H_s * grad(v) * dx(

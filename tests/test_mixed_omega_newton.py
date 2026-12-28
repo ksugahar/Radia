@@ -59,6 +59,30 @@ def run(case, **options):
         return solve(mesh, source, potential, 1., (3., 0., 0.), **args)
 
 
+def test_matching_trace_newton_uses_complete_cpu_amg(serial_case, monkeypatch):
+    """Guards: initial and tangent CG use the pinned-pair full-space AMG."""
+    from ngsolve import krylovspace
+
+    original = krylovspace.CGSolver
+    preconditioners = []
+
+    def capture(*args, **kwargs):
+        preconditioners.append(type(kwargs["pre"]).__name__)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(krylovspace, "CGSolver", capture)
+    with ng.TaskManager():
+        threads = ng.GetNumThreads()
+    try:
+        ng.SetNumThreads(2)
+        result = run(serial_case, order=2, condense_matching_trace=True, linear_solver="cg")
+    finally:
+        ng.SetNumThreads(threads)
+    stats = result["nonlinear_stats"]
+    assert stats["converged"]
+    assert preconditioners == ["AMGPreconditionerImpl"] * (1 + len(stats["history"]))
+
+
 @pytest.mark.parametrize('order', [1, 2])
 def test_newton_solves_the_quadrature_law_and_reduces_the_residual(case, order):
     result = run(case, order=order)
@@ -422,7 +446,7 @@ def test_cpu_amg_rebuilds_for_each_newton_step(case, monkeypatch, condensed):
     history = result["nonlinear_stats"]["history"]
     assert len(history) == direct["nonlinear_stats"]["iterations"] > 1
     if condensed:
-        assert matrices and set(matrices) == {"h1amg"}
+        assert matrices and set(matrices) == {"radia_amg"}
     else:
         # One setup for the initial linear solve, then one per Newton tangent.
         assert len(matrices) == 1 + len(history)
