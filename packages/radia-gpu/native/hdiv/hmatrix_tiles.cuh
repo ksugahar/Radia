@@ -20,14 +20,19 @@ __device__ __forceinline__ double widen(float v)
     return __hiloint2double(int((u & 0x80000000u) | (((u & 0x7fffffffu) >> 3) + 0x38000000u)), int(u << 29));
 }
 
-// from: the packed directions; to: their tiled addresses, where a dense block keeps its first column in tmp and
-// the width of its joined range in partial.
+__global__ void castFactorBatch(const double* source, float* target, std::size_t count)
+{
+    const auto i = std::size_t(blockIdx.x)*blockDim.x + threadIdx.x;
+    if (i < count) target[i] = float(source[i]);
+}
+
+// Joined dense ranges use tmp for their column offset and partial for their width.
 template<class Real>
-__global__ void copyToTiles(const Direction* from, const Direction* to, const double* packed, Real* tiles)
+__global__ void copyToTiles(const Direction* from, const Direction* to, const double* packed, Real* tiles, bool separate)
 {
     const Direction d = from[blockIdx.x], e = to[blockIdx.x];
     if (d.rank) {
-        if (d.transpose) return;   // both directions of a low-rank leaf share the factors
+        if (separate || d.transpose) return;   // both directions of a low-rank leaf share the factors
         const std::size_t n = d.rank*(d.inputs + d.outputs);
         for (std::size_t i = threadIdx.x; i < n; i += 128) tiles[e.a + i] = Real(packed[d.a + i]);
         return;
@@ -38,6 +43,14 @@ __global__ void copyToTiles(const Direction* from, const Direction* to, const do
     }
 }
 
+// factor 2 carries the device address of a converted slice in a instead of
+// an offset in c. Both forms use the same warp product and FP64 reduction.
+template<class Real>
+__device__ inline const Real* tileStart(const Tile& t, const Real* c)
+{
+    return t.factor == 2 ? reinterpret_cast<const Real*>(t.a) : c + t.a;
+}
+
 template<class Real>
 __global__ void projectTiles(const Tile* tiles, std::size_t count, const Real* c, const double* input, double* tmp)
 {
@@ -46,7 +59,7 @@ __global__ void projectTiles(const Tile* tiles, std::size_t count, const Real* c
     const Tile t = tiles[w];
     const unsigned lane = threadIdx.x%32;
     double v = 0.0;
-    for (unsigned j = lane; j < t.inputs; j += 32) v = fma(widen(c[t.a + j]), input[t.x + j], v);
+    for (unsigned j = lane; j < t.inputs; j += 32) v = fma(widen(tileStart(t, c)[j]), input[t.x + j], v);
     for (int h = 16; h; h >>= 1) v += __shfl_down_sync(0xffffffffu, v, h);
     if (!lane) tmp[t.out] = v;
 }
@@ -60,7 +73,7 @@ __global__ void applyTiles(const Tile* tiles, std::size_t count, const Real* c, 
     const Tile t = tiles[w];
     const unsigned lane = threadIdx.x%32;
     if (lane >= t.outputs) return;
-    const Real* a = c + t.a + lane;
+    const Real* a = tileStart(t, c) + lane;
     double v = 0.0;
     if (t.factor) for (unsigned j = 0; j < t.inputs; ++j) v = fma(widen(a[std::size_t(j)*t.stride]), tmp[t.x + j], v);
     else for (unsigned j = 0; j < t.inputs; ++j) v = fma(widen(a[std::size_t(j)*32]), input[columns[t.x + j]], v);
@@ -78,6 +91,8 @@ __global__ void reduceTiles(std::size_t n, const unsigned* offsets, const unsign
 }
 
 class TiledLeaves {
+    HostVector<HostUnique<Buffer<float>>> factors;
+    std::size_t factorBytes = 0;
     Buffer<float> single;
     Buffer<double> wide;
     Buffer<Tile> projections, products;
@@ -94,6 +109,24 @@ public:
     std::size_t coefficientBytes = 0, taskBytes = 0, copyBytes = 0, partialCount = 0;   // partialCount: output slots of all tiles
     explicit operator bool() const { return coefficientBytes != 0; }
 
+    template<class Batches> void convertFactors(Batches& batches, cudaStream_t stream)
+    {
+        for (auto& batch : batches) {
+            const auto bytes = checkedProduct(batch->size, sizeof(float));
+            std::size_t free, total;
+            check(cudaMemGetInfo(&free, &total));
+            if (!fitsAboveReserve(free, total, bytes))
+                throw std::runtime_error("ACA factor conversion would exceed the GPU reserve");
+            auto dst = makeHostUnique<Buffer<float>>("tiles.factor-batch");
+            dst->allocate(batch->size);
+            castFactorBatch<<<unsigned((batch->size+255)/256), 256, 0, stream>>>(batch->data, dst->data, batch->size);
+            check(cudaGetLastError());
+            check(cudaStreamSynchronize(stream));
+            batch->release();
+            factors.push_back(std::move(dst));
+            factorBytes = checkedSum({factorBytes, bytes});
+        }
+    }
     // False: FP64 tiles do not fit beside the packed FP64 coefficients, which then stay in use.
     bool build(const Plan& plan, bool fp32, const Direction* packedDirections, const double* packed, cudaStream_t stream)
     {
@@ -105,20 +138,29 @@ public:
         HostVector<Tile> projection, product;
         HostVector<std::pair<Tile, std::size_t>> work;                 // task and its first output
         HostVector<unsigned> column;
-        std::size_t used = 0, a = 0, b = 0;
+        const bool separate = !plan.sources.empty();
+        if (separate && (!fp32 || factors.empty())) throw std::logic_error("Missing FP32 factor batches");
+        std::size_t used = 0, a = 0, b = 0, factor = 0;
         for (std::size_t k = 0; k < to.size(); ++k) {
             Direction& d = to[k];
             if (!d.rank) { auto& range = ranges[{d.output, d.outputs}]; range.inputs += d.inputs; range.members.push_back(k); continue; }
             if (d.transpose) { d.a = a; d.b = b; }   // follows its forward direction in the plan
-            else {
+            else if (separate) {
+                const auto& slice = plan.sources.at(factor++);
+                const auto* base = factors.at(slice.batch)->data;
+                a = d.a = reinterpret_cast<std::uintptr_t>(base + slice.v);
+                b = d.b = reinterpret_cast<std::uintptr_t>(base + slice.u);
+            } else {
                 d.b = used + (d.b - d.a);
                 d.a = used;
                 used += (d.rank*(d.inputs + d.outputs) + 31)/32*32;
                 a = d.a; b = d.b;
             }
-            for (std::size_t q = 0; q < d.rank; ++q) projection.push_back({(d.transpose ? d.b : d.a) + d.inputs*q, d.input, d.tmp + q, unsigned(d.inputs), 1u, 1u, 0u});
+            const unsigned kind = separate ? 2u : 1u;
+            const std::size_t step = separate ? sizeof(float) : 1;
+            for (std::size_t q = 0; q < d.rank; ++q) projection.push_back({(d.transpose ? d.b : d.a) + step*d.inputs*q, d.input, d.tmp + q, unsigned(d.inputs), 1u, 1u, kind});
             for (std::size_t i = 0; i < d.outputs; i += 32)
-                work.push_back({Tile{(d.transpose ? d.a : d.b) + i, d.tmp, 0, unsigned(d.rank), unsigned(std::min<std::size_t>(32, d.outputs - i)), unsigned(d.outputs), 1u}, d.output + i});
+                work.push_back({Tile{(d.transpose ? d.a : d.b) + step*i, d.tmp, 0, unsigned(d.rank), unsigned(std::min<std::size_t>(32, d.outputs - i)), unsigned(d.outputs), kind}, d.output + i});
         }
         for (auto& [key, range] : ranges) {
             const std::size_t outputs = key.second, start = used, firstColumn = column.size();
@@ -167,19 +209,19 @@ public:
         Buffer<Direction> target;
         target.upload(to);
         const unsigned count = unsigned(to.size());
-        if (fp32) { single.allocate(used); copyToTiles<<<count, 128, 0, stream>>>(packedDirections, target.data, packed, single.data); }
-        else { wide.allocate(used); copyToTiles<<<count, 128, 0, stream>>>(packedDirections, target.data, packed, wide.data); }
+        if (fp32) { single.allocate(used); copyToTiles<<<count, 128, 0, stream>>>(packedDirections, target.data, packed, single.data, separate); }
+        else { wide.allocate(used); copyToTiles<<<count, 128, 0, stream>>>(packedDirections, target.data, packed, wide.data, false); }
         check(cudaGetLastError());
         check(cudaStreamSynchronize(stream));
         partialCount = slot;
-        coefficientBytes = bytes;
+        coefficientBytes = checkedSum({bytes, factorBytes});
         taskBytes = tasks;
         return true;
     }
     // input: normalized vector in leaf order; output: in charge order.
     void apply(const double* input, double* tmp, double* partial, const std::size_t* permutation, const double* scale, double* output, cudaStream_t stream)
     {
-        if (single.data) run(single.data, input, tmp, partial, stream); else run(wide.data, input, tmp, partial, stream);
+        if (single.data || factorBytes) run(single.data, input, tmp, partial, stream); else run(wide.data, input, tmp, partial, stream);
         reduceTiles<<<unsigned((n + 255)/256), 256, 0, stream>>>(n, rows.data, slots.data, permutation, scale, partial, output);
         check(cudaGetLastError());
     }

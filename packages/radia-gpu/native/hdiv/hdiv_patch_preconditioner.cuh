@@ -12,7 +12,7 @@ namespace radia_hmatrix_cuda {
 constexpr std::size_t patchWidthLimit = 512;
 constexpr unsigned patchThreads = 128;
 
-struct PatchLeaf { std::size_t row, column, rows, columns, rank, a, b; };
+struct PatchLeaf { std::size_t row, column, rows, columns, rank, a, b; const double* base; };
 struct PatchCharges { std::size_t charges, rows, items, scratch; int count; };   // offsets into the tables below
 struct PatchGramTables {
     const PatchLeaf* leaves;
@@ -35,7 +35,7 @@ __device__ inline double patchGramEntry(const PatchGramTables& t, std::size_t i,
     if (s >= leaf.columns) { found = false; return 0.0; }
     if (!leaf.rank) return t.coefficients[leaf.a + r*leaf.columns + s];
     double v = 0.0;
-    for (std::size_t q = 0; q < leaf.rank; ++q) v += t.coefficients[leaf.b + r + leaf.rows*q]*t.coefficients[leaf.a + s + leaf.columns*q];
+    for (std::size_t q = 0; q < leaf.rank; ++q) v += leaf.base[leaf.b + r + leaf.rows*q]*leaf.base[leaf.a + s + leaf.columns*q];
     return v;
 }
 
@@ -214,7 +214,7 @@ public:
                         const DeviceMap& transposedCharges, cudaStream_t stream, bool single)
         : n(transposedCharges.rows), count(inputWidth > 0 ? input.size()/inputWidth : 0)
     {
-        if (!count || input.size() != count*inputWidth || !coefficients || input.size() > std::size_t(std::numeric_limits<int>::max())/2 ||
+        if (!count || input.size() != count*inputWidth || (!coefficients && plan.sources.empty()) || input.size() > std::size_t(std::numeric_limits<int>::max())/2 ||
             plan.n > std::size_t(std::numeric_limits<int>::max()))
             throw std::invalid_argument("Invalid patch table");
         HostVector<int> table, widthOf(count);
@@ -254,7 +254,17 @@ public:
         }
 
         HostVector<PatchLeaf> leaves;
-        for (const auto& d : plan.directions) if (!d.transpose) leaves.push_back({d.output, d.input, d.outputs, d.inputs, d.rank, d.a, d.b});
+        std::size_t factor = 0;
+        for (const auto& d : plan.directions) if (!d.transpose) {
+            PatchLeaf leaf{d.output, d.input, d.outputs, d.inputs, d.rank, d.a, d.b, coefficients};
+            if (d.rank && !plan.sources.empty()) {
+                const auto& source = plan.sources.at(factor++);
+                leaf.base = source.base;
+                leaf.a = source.v;
+                leaf.b = source.u;
+            }
+            leaves.push_back(leaf);
+        }
         std::sort(leaves.begin(), leaves.end(), [](const PatchLeaf& u, const PatchLeaf& v) { return u.column < v.column; });
         HostVector<std::size_t> coverAt(plan.n + 1, 0);
         for (const auto& leaf : leaves) for (std::size_t i = 0; i < leaf.rows; ++i) ++coverAt[leaf.row + i + 1];

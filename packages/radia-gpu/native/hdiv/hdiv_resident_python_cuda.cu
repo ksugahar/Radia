@@ -254,9 +254,13 @@ public:
             oracle.transfers.push_back({"patch_tables","H2D",resident->patches->indexUploadBytes});
             oracle.transfers.push_back({"patch_charge_indices","D2H",resident->patches->indexDownloadBytes});
         }
-        if constexpr(std::is_same_v<Oracle,radia_hmatrix_cuda::HexTwoStageOracle>){
+        if(std::is_same_v<Oracle,radia_hmatrix_cuda::HexTwoStageOracle> ||
+           (flat.compression=="aca" && (flat.family=="affine-tet" || flat.family=="curved-tet"))){
+            if constexpr(std::is_same_v<Oracle,radia_hmatrix_cuda::FlatAcaOracle>){
+                if(!plan.sources.empty())oracle.convertFactors(*resident);
+            }
             resident->storeTiles(plan,flat.fp32Pairs);
-            if(resident->tileTaskBytes())oracle.record("matrix_tiles","H2D",resident->tileTaskBytes());
+            if(resident->tileTaskBytes())oracle.transfers.push_back({"matrix_tiles","H2D",resident->tileTaskBytes()});
         }
         resident->setupPeakOwnedBytes=resident->ownedBytes+(oracleLive?oracle.ownedBytes+builder.scratchBytes:std::max(oracle.ownedBytes,builder.scratchBytes));
         record={flat.family=="mixed"?"device-mixed":flat.family=="hex"?"device-hex":flat.family=="curved-tet"?"device-curved-tet":"device-flat-tet",plan.n,resident->setupPeakOwnedBytes,oracle.launches+builder.launches,{}};
@@ -883,6 +887,10 @@ std::shared_ptr<DeviceOperator> createFlat(const FlatInput& input,const ChargeMa
         const auto materialize=[&](auto& oracle){
         oracle.compress(useFmm);
         auto plan=radia_hmatrix_cuda::packLeaves(n,oracle.template leaves<LeafInput>(),oracle.permutation(),radia_hmatrix_cuda::HostVector<double>(n,1.));
+        if constexpr(std::is_same_v<std::decay_t<decltype(oracle)>,radia_hmatrix_cuda::FlatAcaOracle>){
+            if(input.fp32Pairs && input.compression=="aca" && (input.family=="affine-tet" || input.family=="curved-tet"))
+                oracle.borrowFactors(plan);
+        }
         auto result=std::allocate_shared<Operator>(owner,plan,oracle,true,input,charges,budget);
         if(useFmm)result->setPointFmm(*fmm,input,n);
         const auto& s=oracle.stats;
@@ -911,7 +919,12 @@ std::shared_ptr<DeviceOperator> createFlat(const FlatInput& input,const ChargeMa
         if(block.fp32Pairs&&block.hex&&block.hostTypes.empty())
             throw std::invalid_argument("FP32 on a pure HEX mesh requires gram_compression 'aca' or 'dense'");
         radia_hmatrix_cuda::FlatAcaOracle oracle(block,options,std::move(shared));
-        return materialize(oracle);
+        auto result=materialize(oracle);
+        if(input.compression=="aca"&&!block.hex){
+            result->record.counters.push_back({"coefficient_bytes",result->coefficientBytes()});
+            result->record.counters.push_back({"tiled",result->tiled()});
+        }
+        return result;
     }
     throw std::invalid_argument("Flat charge Gram compression must be explicit 'dense', 'aca' or 'hca'");
 }

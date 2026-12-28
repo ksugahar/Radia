@@ -103,7 +103,8 @@ def ledger(arguments, *extra, drop=()):
     rows = [dict(payload=p, direction=d, bytes=8 if b is None else b)
             for (p, d), b in hdiv_gpu._expected_device_ledger(arguments).items() if p not in drop]
     return dict(route=hdiv_gpu._gram_route(arguments["family"]), charges=int(arguments["charge_host"].size),
-                compression=arguments["compression"], hmatrix={k: 0 for k in hdiv_gpu._ACA_COUNTERS},
+                compression=arguments["compression"], hmatrix=dict.fromkeys(hdiv_gpu._ACA_COUNTERS, 0) |
+                (dict(tiled=1, coefficient_bytes=256) if arguments["compression"] == "aca" else {}),
                 charge_budget=charge_budget(arguments["compression"]),
                 transfer_ledger=rows + [dict(payload=p, direction=d, bytes=b) for p, d, b in extra])
 
@@ -114,6 +115,20 @@ def test_wide_vertex_patches_cover_every_dof_once_per_star():
     assert [len(row) for row in rows] == [366, 366, 366, 512]
     assert sum(rows[:3], []) == sorted(stars[0])
     assert rows[3] == sorted(stars[1])
+
+
+def test_tet_tile_ledger_rejects_missing_duplicate_and_fallback():
+    arguments = gram(staged())
+    for name, direction in (("matrix_tiles", "H2D"), ("aca_dense_pair_spans", "H2D"),
+                            ("aca_pair_queue_counts", "D2H"), ("aca_host_starts", "H2D")):
+        for bad in (ledger(arguments, drop=(name,)), ledger(arguments, (name, direction, 4))):
+            with pytest.raises(RuntimeError, match="ledger"):
+                hdiv_gpu._checked_device_assembly(bad, arguments)
+    packed = ledger(arguments, drop=("matrix_tiles",))
+    packed["hmatrix"]["tiled"] = 0
+    hdiv_gpu._checked_device_assembly(dict(packed), arguments)
+    with pytest.raises(RuntimeError, match="not stored as tiles"):
+        hdiv_gpu._checked_device_assembly(packed, dict(arguments, fp32_pairs=True))
 
 
 def test_charge_budget_requires_the_named_terms_of_the_selected_storage():

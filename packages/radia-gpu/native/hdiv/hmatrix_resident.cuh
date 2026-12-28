@@ -51,7 +51,11 @@ struct DeferredDenseSpan {std::size_t row,column,rows,columns,offset;};
 // Device-generated low-rank leaf of known rank: a1 at a (columns x rank), a2 at b (rows x rank).
 struct DeferredLowrankSpan {std::size_t row,column,rows,columns,rank,a,b;};
 struct CoefficientUpload {std::size_t destination,source,count;};
+// During FP32 tetrahedral assembly only. The oracle owns the original FP64
+// batches through patch assembly. Entries follow deferredLowrank order.
+struct FactorSource { const double* base; std::size_t batch, v, u; };
 struct Plan {
+    HostVector<FactorSource> sources;
     std::size_t n=0,tmpCount=0,partialCount=0;
     std::size_t coefficientCount=0;
     HostVector<Direction> directions{HostFaultAllocator<Direction>("plan.directions")};
@@ -325,6 +329,7 @@ public:
                 if(factors<dense)++storageSavingLowrankLeafCount;
             }
         }
+        if(!p.sources.empty())storedCoefficientCount=checkedSum({storedCoefficientCount,lowrankFactorCoefficientCount});
         if(count>2147483647u||n>std::size_t(2147483647u)*256)throw std::invalid_argument("CUDA grid range exceeded");
         auto bytes=[&](std::size_t size,std::size_t width){auto b=checkedProduct(size,width);if(b>std::numeric_limits<std::size_t>::max()-ownedBytes)throw std::overflow_error("Device allocation overflow");ownedBytes+=b;};
         bytes(count,sizeof(Direction));bytes(p.coefficientCount,sizeof(double));bytes(n,sizeof(double));
@@ -376,6 +381,10 @@ public:
         valid(true);if(materialized||(p.deferredDense.empty()&&p.deferredLowrank.empty())||p.n!=n||p.coefficientCount!=coefficients.size)throw std::invalid_argument("Invalid deferred materialization state");
         oracle.fillDense(p,coefficients.data,permutation.data,scale.data,stream);
         check(cudaStreamSynchronize(stream));materialized=true;
+    }
+    template<class Batches> void convertFactors(Batches& batches){
+        valid();
+        tiles.convertFactors(batches,stream);
     }
     // Store the finished coefficients as FP32 or FP64 tiles and release the packed ones. FP64 coefficients stay packed
     // when both forms do not fit; tileCoefficientBytes() is then zero.

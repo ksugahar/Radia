@@ -1187,6 +1187,36 @@ public:
             result.push_back(std::move(leaf));}
         return result;
     }
+    // Keep the two factor slices at their original addresses. Only dense
+    // entries need space in the resident FP64 buffer. Directions for both
+    // halves of a symmetric leaf share its compact offset.
+    void borrowFactors(Plan& p){
+        if(kept.empty())return;
+        if(!compressed || kept.size()!=p.deferredLowrank.size() || !p.uploads.empty())
+            throw std::invalid_argument("Invalid ACA factor plan");
+        std::size_t dense=0, leaf=0, offset=0;
+        for(auto& d:p.directions)if(!d.rank){
+            if(!d.transpose){
+                auto& span=p.deferredDense.at(leaf++);
+                if(span.offset!=d.a)throw std::invalid_argument("Dense ACA leaf order mismatch");
+                span.offset=offset=dense;
+                dense=flatSum(dense,checkedProduct(span.rows,span.columns));
+            }
+            d.a=offset;
+        }
+        if(leaf!=p.deferredDense.size() || flatSum(dense,stats.factorCoefficients)!=p.coefficientCount)
+            throw std::invalid_argument("Invalid ACA coefficient count");
+        p.coefficientCount=dense;
+        for(const auto& k:kept){
+            const auto& chunk=*chunks.at(k.chunk);
+            const auto& b=partition.blocks[k.block];
+            if(flatSum(k.u,checkedProduct(b.rows,k.rank))!=k.v ||
+               flatSum(k.v,checkedProduct(b.columns,k.rank))>chunk.size)
+                throw std::invalid_argument("Invalid ACA factor slices");
+            p.sources.push_back({chunk.data,k.chunk,k.v,k.u});
+        }
+    }
+    void convertFactors(Resident& resident){resident.convertFactors(chunks);launches+=chunks.size();}
     void fillDense(const Plan& p,double* coefficients,const std::size_t* devicePermutation,double* scale,cudaStream_t residentStream){
         if(!compressed)throw std::runtime_error("ACA oracle is not compressed");
         const auto n=block.charges();
@@ -1197,6 +1227,7 @@ public:
         for(std::size_t k=0;k<kept.size();++k){const auto& span=p.deferredLowrank[k];const auto& b=partition.blocks[kept[k].block];
             if(span.row!=b.row||span.column!=b.column||span.rows!=b.rows||span.columns!=b.columns||span.rank!=kept[k].rank)
                 throw std::invalid_argument("ACA low-rank span mismatch");
+            if(!p.sources.empty())continue; // validated above, no second FP64 copy
             const auto* chunk=chunks[kept[k].chunk]->data;
             // HACApK layout: a1 = V (columns x rank), a2 = U (rows x rank), column-major.
             check(cudaMemcpyAsync(coefficients+span.a,chunk+kept[k].v,span.columns*span.rank*sizeof(double),cudaMemcpyDeviceToDevice,residentStream));

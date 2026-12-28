@@ -198,9 +198,9 @@ class PreparedHDivNonlinear:
       bounded chunks. The charge-map binding retains its snapshot checks.
 
     ``Precision="fp32"`` is the default. On a pure HEX mesh (order 1 or 2) the
-    pair products and the matrix coefficients are FP32. On a mesh with
-    tetrahedra the products of direct touching and near tetrahedral pairs are
-    FP32. Sums and inner products are always FP64. A mesh that FP32 does not
+    pair products and the matrix coefficients are FP32. On pure tetrahedral
+    meshes ACA stores FP32 tiles and uses FP64 for sensitive integrals.
+    Dense tetrahedral and mixed meshes keep FP64 coefficients. Sums and inner products are always FP64. A mesh that FP32 does not
     take raises and is never computed in FP64 instead: select
     ``Precision="fp64"``.
     """
@@ -835,10 +835,14 @@ def _two_stage_gram(arguments):
             and (arguments.get("fp32_pairs", False) or int(arguments["charge_exponents"].max()) == 2))
 
 
+def _tet_aca(arguments):
+    return arguments["family"] in ("affine-tet", "curved-tet") and arguments["compression"] == "aca"
+
+
 def _gram_arithmetic(arguments, lattice_fp32=False):
     """Precision of the near pair products and of the stored matrix. Sums and inner products are always FP64."""
     products = lattice_fp32 or bool(arguments.get("fp32_pairs", False))
-    matrix = lattice_fp32 or products and _two_stage_gram(arguments)
+    matrix = lattice_fp32 or products and (_two_stage_gram(arguments) or _tet_aca(arguments))
     return dict(pair_products="fp32" if products else "fp64", matrix="fp32" if matrix else "fp64")
 
 
@@ -948,7 +952,8 @@ def _expected_device_ledger(arguments):
     if arguments["compression"] == "aca":
         expected.update({("aca_permutation", "H2D"): 8*arguments["charge_host"].size,
                          ("aca_host_starts", "H2D"): None, ("aca_dense_pair_spans", "H2D"): None,
-                         ("aca_pair_queue_counts", "D2H"): None, ("dense_flag", "D2H"): 4})
+                         ("aca_pair_queue_counts", "D2H"): None, ("dense_flag", "D2H"): 4,
+                         ("matrix_tiles", "H2D"): None})
     if "patch_dofs" in arguments:
         expected.update({("patch_tables", "H2D"): None, ("patch_charge_indices", "D2H"): None})
     return expected
@@ -1033,14 +1038,18 @@ def _checked_device_assembly(assembly, arguments):
                            % (assembly.get("compression"), arguments["compression"]))
     counters = assembly.get("hmatrix")
     two_stage = _two_stage_gram(arguments)
-    want_counters = {"aca": _ACA_COUNTERS + (("kernel_rank_sum", "coefficient_bytes", "tiled") if two_stage else ()),
+    tiles = two_stage or _tet_aca(arguments)
+    extra = (("kernel_rank_sum",) if two_stage else ()) + (("coefficient_bytes", "tiled") if tiles else ())
+    want_counters = {"aca": _ACA_COUNTERS + extra,
                      _GRAM_EXPANSION: _HCA_COUNTERS}.get(arguments["compression"])
     if want_counters is not None and (set(counters) != set(want_counters) or not all(
             type(v) is int and v >= 0 for v in counters.values())):
         raise RuntimeError("HDiv ACA Gram counters rejected: %r" % (counters,))
     assembly["charge_budget"] = _checked_charge_budget(assembly.get("charge_budget"), arguments["compression"])
     expected = _expected_device_ledger(arguments)
-    if two_stage and arguments["compression"] == "aca" and not counters["tiled"]:   # FP64 coefficients stayed packed
+    if tiles and arguments["compression"] == "aca" and (counters["tiled"] > 1 or not counters["coefficient_bytes"]):
+        raise RuntimeError("Invalid HDiv matrix storage counters")
+    if tiles and arguments["compression"] == "aca" and not counters["tiled"]:   # FP64 coefficients stayed packed
         if arguments.get("fp32_pairs"):
             raise RuntimeError("FP32 HDiv coefficients were not stored as tiles")
         del expected["matrix_tiles", "H2D"]
