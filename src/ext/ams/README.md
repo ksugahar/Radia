@@ -234,26 +234,8 @@ undeformed mesh. The solver checks curved geometry and rejects stale geometry.
 `Iterations`, `TrueResidual` and the solve time describe the last solve attempt,
 including failed attempts. The residual is NaN until measured.
 The space may omit higher-order gradients, retain them in selected domains,
-or retain them everywhere. Use `nograds=True` by default:
-
-```python
-fes = HCurl(mesh, order=2, complex=True, dirichlet="outer", nograds=True)
-```
-
-This space is fast, also with thin boundary layers. In nonconducting regions
-the omitted gradients only change the gauge. In conductors they carry part of
-the electric field: without them the current density converges at first order
-in the element size at every polynomial order. Resolve the skin depth and
-compare the heat on two meshes. A higher order alone may improve the current
-and the heat only a little.
-
-**Warning:** the solver cannot detect this loss of accuracy. With
-`nograds=True` in a conductor and the vector potential as the only unknown,
-the iteration converges, the true residual is small and no exception is raised.
-Check the current on the same mesh with the conductor gradients kept.
-
-Keep the gradients in the conductors when you need high-order accuracy of the
-current, or when you prescribe nonzero tangential boundary values:
+or retain them everywhere. For eddy currents at order 2 or 3, keep them in the
+conductors and omit them elsewhere by default:
 
 ```python
 keep = [int(material in conducting) for material in mesh.GetMaterials()]
@@ -261,8 +243,25 @@ fes = HCurl(mesh, order=2, complex=True, dirichlet="outer",
             gradientdomains=keep)
 ```
 
-Thin boundary layers under wide elements can then raise the iteration count.
-Try experimental `radia.hddm` there.
+In nonconducting regions the omitted gradients only change the gauge. In
+conductors they carry part of the electric field when the vector potential is
+the only unknown. Thin boundary layers under wide elements can raise the
+iteration count. Try experimental `radia.hddm` there.
+
+`nograds=True` omits the higher-order gradients everywhere. It is much faster
+on thin layers, but the current density in a conductor then converges at first
+order in the element size at every polynomial order. Use it when the total
+heat is enough and the mesh resolves the skin depth, and compare the heat on
+two meshes. Do not use it at order 2 or 3 with nonzero tangential boundary
+values, which can spoil the magnetic field.
+
+**Warning:** the solver cannot detect this loss of accuracy. With
+`nograds=True` in a conductor and the vector potential as the only unknown,
+the iteration converges, the true residual is small and no exception is raised.
+Check the current on the same mesh with the conductor gradients kept.
+
+At the lowest order, `order=1, nograds=True` is the ordinary edge element and
+remains the default.
 
 Assemble the form with full matrix storage (`symmetric=False`) and without
 static condensation. Pass a finite scalar complex right-hand side on the

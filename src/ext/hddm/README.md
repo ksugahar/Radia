@@ -4,9 +4,9 @@ HDDM solves complex symmetric HCurl eddy-current systems for linear,
 current-driven frequency-domain models. It partitions the element graph
 with METIS and solves the interface system iteratively. It is experimental.
 At orders 1 to 3 try
-`radia.ams.HighOrderAMS` with `nograds=True` first. HDDM is an alternative when
-the gradients must stay in a conductor and the AMS iteration count grows, as
-with wide elements on thin layers.
+`radia.ams.HighOrderAMS` first, with the gradients kept in conductors. HDDM is
+an alternative on the same space when the AMS iteration count grows, as with
+wide elements on thin layers.
 
 ```python
 from ngsolve import TaskManager
