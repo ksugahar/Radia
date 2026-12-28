@@ -39,8 +39,6 @@ import types
 import numpy as np
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-_SRC = os.path.abspath(os.path.join(_HERE, "..", "..", "src"))
-sys.path.insert(0, _SRC)
 
 from radia.panels.calc_streamfunction import (         # noqa: E402
     _build_problem, _solve_and_metrics, _surface_triangles, _char_len,

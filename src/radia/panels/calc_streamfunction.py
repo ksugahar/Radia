@@ -54,7 +54,6 @@ import numpy as np
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, _HERE)                                   # calc_common
-sys.path.insert(0, os.path.join(_HERE, "..", ".."))         # src/radia package root
 sys.path.insert(0, os.path.join(_HERE, ".."))               # src/radia
 
 from calc_common import ComputeMain  # noqa: E402

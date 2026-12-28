@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -57,6 +58,7 @@ def test_magnetic_conductor_disk_identity_and_reference_are_frozen():
     assert (RESULT.parent / "build_magnetic_conductor_disk_hex.py").is_file()
 
 
+@pytest.mark.skipif(os.name != "nt", reason="fingerprints name the Windows modules")
 def test_execution_identity_covers_direct_python_and_native_operators():
     fingerprints = _load_validation_driver()._source_fingerprints()
 
