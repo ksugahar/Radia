@@ -61,7 +61,7 @@ def charge_inputs():
 def _subset(kw):
     cells = np.asarray(kw["cell_verts"]).reshape(-1, 4, 3)
     faces = np.asarray(kw["face_verts"]).reshape(-1, 3, 3)
-    kind, host = np.asarray(kw["charge_kind"]), np.asarray(kw["charge_host"])
+    kind, host, expo = (np.asarray(kw[k]) for k in ("charge_kind", "charge_host", "charge_expo"))
     corner = {tuple(v) for v in cells[0]}
     keep = [i for i in range(len(kind)) if (kind[i] == 0 and host[i] == 0) or
             (kind[i] == 1 and sum(tuple(v) in corner for v in faces[host[i]]) >= 2)]
@@ -98,7 +98,7 @@ def test_on_plane_image_doubles_direct_entries(charge_inputs):
     image = _rp._ChargeGramHMatrix(**kw, image_masks=np.array([1], dtype=np.int32),
                                    image_signs=np.array([1.0]))
     faces = np.asarray(kw["face_verts"]).reshape(-1, 3, 3)
-    kind, host = np.asarray(kw["charge_kind"]), np.asarray(kw["charge_host"])
+    kind, host, expo = (np.asarray(kw[k]) for k in ("charge_kind", "charge_host", "charge_expo"))
     on_plane = [i for i in range(len(kind)) if kind[i] == 1 and np.all(faces[host[i], :, 0] == 0.0)]
     assert on_plane, "fixture lost its faces on the x=0 mirror plane"
     for i in on_plane:
@@ -242,11 +242,11 @@ def test_host_block_route_takes_graded_rule_on_mixed_degree_mesh(charge_inputs, 
     kw = dict(charge_inputs)
     if images:
         kw.update(image_masks=np.array(images[0], dtype=np.int32), image_signs=np.array(images[1]))
-    kind, host = np.asarray(kw["charge_kind"]), np.asarray(kw["charge_host"])
+    kind, host, expo = (np.asarray(kw[k]) for k in ("charge_kind", "charge_host", "charge_expo"))
     modified = int(host[kind == 1].max())
-    mixed = dict(kw, charge_kind=np.append(kind, 1).astype(kind.dtype),
-                 charge_host=np.append(host, modified).astype(host.dtype),
-                 charge_expo=np.append(np.asarray(kw["charge_expo"]), [2, 0, 0]).astype(np.asarray(kw["charge_expo"]).dtype))
+    mixed = dict(kw, charge_kind=np.r_[kind, np.array([1], dtype=kind.dtype)],
+                 charge_host=np.r_[host, np.array([modified], dtype=host.dtype)],
+                 charge_expo=np.r_[np.ravel(expo), np.array([2, 0, 0], dtype=expo.dtype)])
     block = _rp._ChargeGramHMatrix(**mixed)
     assert block.stats()["ho_analytic_block_available"] == 1.0, "fixture no longer reaches the host-block route"
     scalar = _rp._ChargeGramHMatrix(**kw)
