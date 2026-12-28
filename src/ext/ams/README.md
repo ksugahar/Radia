@@ -248,20 +248,24 @@ conductors they carry part of the electric field when the vector potential is
 the only unknown. Thin boundary layers under wide elements can raise the
 iteration count. Try experimental `radia.hddm` there.
 
-`nograds=True` omits the higher-order gradients everywhere. It is much faster
-on thin layers, but the current density in a conductor then converges at first
-order in the element size at every polynomial order. Use it when the total
-heat is enough and the mesh resolves the skin depth, and compare the heat on
-two meshes. Do not use it at order 2 or 3 with nonzero tangential boundary
-values, which can spoil the magnetic field.
+`nograds=True` omits the higher-order gradients everywhere. For a
+vector-potential-only eddy current solve, keep these gradients in conductors
+when current density or total heat matters. On stretched tetrahedra, refining
+through the skin depth alone can leave a large error in both quantities.
+Validate a reduced space against one with conductor gradients on the same
+mesh. At order 2 or 3, nonzero tangential boundary values can also make
+gradient removal spoil the magnetic field.
 
 **Warning:** the solver cannot detect this loss of accuracy. With
 `nograds=True` in a conductor and the vector potential as the only unknown,
 the iteration converges, the true residual is small and no exception is raised.
 Check the current on the same mesh with the conductor gradients kept.
 
-At the lowest order, `order=1, nograds=True` is the ordinary edge element and
-remains the default.
+At order 1, `nograds=True` selects the ordinary lowest-order edge element and
+remains the default. The same current and heat limitations apply when it is
+the only field space in a conductor: change the element size along the surface
+as well as through the skin depth and compare the heat. When accuracy matters,
+use order 2 or higher with the conductor gradients kept.
 
 Assemble the form with full matrix storage (`symmetric=False`) and without
 static condensation. Pass a finite scalar complex right-hand side on the

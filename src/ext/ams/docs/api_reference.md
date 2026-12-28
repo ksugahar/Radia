@@ -36,10 +36,11 @@ undeformed mesh. The solver checks curved geometry and rejects stale geometry.
 `Iterations`, `TrueResidual` and the solve time describe the last solve attempt,
 including failed attempts. The residual is NaN until measured.
 The space may omit higher-order gradients, retain them in selected domains,
-or retain them everywhere. For eddy currents at order 2
-or 3, keep them in conductors with `gradientdomains` by default. Without gradients the current density in a
-conductor converges at first order in the element size at every polynomial
-order: see the solver README.
+or retain them everywhere. For vector-potential-only eddy currents at
+orders 1 through 3, keep them in conductors with `gradientdomains`.
+Refining stretched tetrahedra through the skin depth alone can leave
+significant errors in current density and total heat when gradients are
+omitted. Check a reduced space against the full conductor space.
 
 Assemble the form with full matrix storage (`symmetric=False`) and without
 static condensation. Pass a finite scalar complex right-hand side on the
