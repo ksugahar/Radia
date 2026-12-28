@@ -107,6 +107,13 @@ class PEECHACApKSolver:
         heights = np.ascontiguousarray(heights, dtype=np.float64)
         sigmas = np.ascontiguousarray(sigmas, dtype=np.float64)
 
+        for name, dimensions in (("lengths", lengths), ("widths", widths), ("heights", heights)):
+            if not np.all(np.isfinite(dimensions) & (dimensions > 0)):
+                raise ValueError(f"PEEC filament {name} must be finite and positive")
+        for name, vectors in (("centers", centers), ("directions", directions)):
+            if not np.all(np.isfinite(vectors)):
+                raise ValueError(f"PEEC filament {name} must be finite")
+
         self.Backend = Backend
         if Backend == "gpu":
             if eta != -1.0 or max_rank != -1:

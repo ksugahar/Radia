@@ -188,7 +188,13 @@ public:
             throw std::invalid_argument("Panel must have 3 or 4 vertices");
         }
 
+        for (const auto& vertex : verts) {
+            if (!std::isfinite(vertex.x) || !std::isfinite(vertex.y) || !std::isfinite(vertex.z))
+                throw std::invalid_argument("PEEC panel vertices must be finite");
+        }
         PEECPanel panel(verts);
+        if (!std::isfinite(panel.area) || panel.area <= 0.0)
+            throw std::invalid_argument("PEEC panel area must be finite and positive");
         builder_->AddPanel(panel);
         matrices_built_ = false;
     }

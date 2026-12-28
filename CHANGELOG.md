@@ -3,6 +3,7 @@
 ## Unreleased
 
 - H-matrix build failures raise Python exceptions and release partial matrices.
+- PEEC builders raise on invalid segment geometry before assembling inductance or generating face panels.
 
 ## 6.0.0
 

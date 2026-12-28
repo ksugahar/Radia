@@ -173,11 +173,30 @@ void PEECMatrixBuilder::SetLastSegmentWidthDir(double x, double y, double z) {
 
 PEECMatrixBuilder::~PEECMatrixBuilder() {}
 
+namespace {
+void ValidateSegmentGeometry(const PEECSegment& segment) {
+    for (double dimension : {segment.length, segment.width, segment.height}) {
+        if (!std::isfinite(dimension) || dimension <= 0.0)
+            throw std::invalid_argument("PEEC segment dimensions must be finite and positive");
+    }
+    const auto& center = segment.center;
+    if (!std::isfinite(center.x) || !std::isfinite(center.y) || !std::isfinite(center.z))
+        throw std::invalid_argument("PEEC segment center must be finite");
+    const auto& direction = segment.direction;
+    const double norm = std::hypot(direction.x, direction.y, direction.z);
+    if (!std::isfinite(norm) || norm == 0.0)
+        throw std::invalid_argument("PEEC segment direction must be finite and nonzero");
+}
+}  // namespace
+
 void PEECMatrixBuilder::AddSegment(const PEECSegment& segment) {
+    ValidateSegmentGeometry(segment);
     segments_.push_back(segment);
 }
 
 void PEECMatrixBuilder::AddSegments(const std::vector<PEECSegment>& segments) {
+    for (const auto& segment : segments)
+        ValidateSegmentGeometry(segment);
     segments_.insert(segments_.end(), segments.begin(), segments.end());
 }
 
@@ -269,7 +288,7 @@ void PEECMatrixBuilder::AddConnectedSegment(int node_from, int node_to,
     int n_nodes = static_cast<int>(nodes_.size());
     if (node_from < 0 || node_from >= n_nodes ||
         node_to < 0 || node_to >= n_nodes) {
-        return;  // Invalid node IDs
+        throw std::invalid_argument("Invalid PEEC segment node IDs");
     }
 
     const TVector3d& p1 = nodes_[node_from].position;
@@ -288,7 +307,8 @@ void PEECMatrixBuilder::AddConnectedSegment(int node_from, int node_to,
     dir.z = p2.z - p1.z;
     double len = std::sqrt(dir.x*dir.x + dir.y*dir.y + dir.z*dir.z);
 
-    if (len < 1e-15) return;  // Zero-length segment
+    if (!std::isfinite(len) || len < 1e-15)
+        throw std::invalid_argument("PEEC segment node separation is invalid");
 
     dir.x /= len;
     dir.y /= len;
@@ -300,7 +320,7 @@ void PEECMatrixBuilder::AddConnectedSegment(int node_from, int node_to,
     seg.nwinc = (nwinc > 0) ? nwinc : 1;
     seg.nhinc = (nhinc > 0) ? nhinc : 1;
     seg.parent_segment = -1;
-    segments_.push_back(seg);
+    AddSegment(seg);
 }
 
 void PEECMatrixBuilder::ExpandFilaments() {
@@ -2605,7 +2625,8 @@ std::vector<PEECSegment> CreateWireSegments(
     dir.z = end.z - start.z;
 
     double totalLen = std::sqrt(dir.x*dir.x + dir.y*dir.y + dir.z*dir.z);
-    if (totalLen < 1e-15 || n_segments < 1) return segments;
+    if (!std::isfinite(totalLen) || totalLen < 1e-15 || n_segments < 1)
+        throw std::invalid_argument("PEEC wire separation or segment count is invalid");
 
     // Normalize direction
     dir.x /= totalLen;
@@ -2638,13 +2659,15 @@ std::vector<PEECSegment> CreateLoopSegments(
 {
     std::vector<PEECSegment> segments;
 
-    if (radius < 1e-15 || n_segments < 3) return segments;
+    if (!std::isfinite(radius) || radius < 1e-15 || n_segments < 3)
+        throw std::invalid_argument("PEEC loop radius or segment count is invalid");
 
     // Create local coordinate system
     // normal is z-axis, find x and y axes
     TVector3d n = normal;
     double nLen = std::sqrt(n.x*n.x + n.y*n.y + n.z*n.z);
-    if (nLen < 1e-15) return segments;
+    if (!std::isfinite(nLen) || nLen < 1e-15)
+        throw std::invalid_argument("PEEC loop normal is invalid");
     n.x /= nLen; n.y /= nLen; n.z /= nLen;
 
     // Find a vector not parallel to normal
@@ -2722,7 +2745,6 @@ void PEECMatrixBuilder::GenerateFacePanels(int mode, double eps_r) {
 
     for (int seg_idx = 0; seg_idx < static_cast<int>(segments_.size()); ++seg_idx) {
         const auto& seg = segments_[seg_idx];
-        if (seg.length <= 0 || seg.width <= 0 || seg.height <= 0) continue;
 
         TVector3d dir = seg.direction;
         double half_L = seg.length * 0.5;

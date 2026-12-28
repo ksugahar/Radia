@@ -1,0 +1,213 @@
+{
+  "native_root": "packages/radia-gpu/native",
+  "extensions": [
+    ".cu",
+    ".cuh",
+    ".cpp",
+    ".hpp",
+    ".inc",
+    ".h",
+    ".cc",
+    ".cxx",
+    ".inl"
+  ],
+  "reviewed_files": [
+    "packages/radia-gpu/native/ams_amg_kernels.cuh",
+    "packages/radia-gpu/native/ams_core.cuh",
+    "packages/radia-gpu/native/ams_python.cpp",
+    "packages/radia-gpu/native/ams_python_cuda.cu",
+    "packages/radia-gpu/native/csr_pcg_cuda.cuh",
+    "packages/radia-gpu/native/csr_pcg_host.hpp",
+    "packages/radia-gpu/native/csr_pcg_python.cpp",
+    "packages/radia-gpu/native/csr_pcg_python_cuda.cu",
+    "packages/radia-gpu/native/fem/fem_amg.cuh",
+    "packages/radia-gpu/native/fem/fem_ams.cuh",
+    "packages/radia-gpu/native/fem/fem_api.hpp",
+    "packages/radia-gpu/native/fem/fem_bddc.cuh",
+    "packages/radia-gpu/native/fem/fem_device.cuh",
+    "packages/radia-gpu/native/fem/fem_elements.cuh",
+    "packages/radia-gpu/native/fem/fem_krylov.cuh",
+    "packages/radia-gpu/native/fem/fem_python.cpp",
+    "packages/radia-gpu/native/fem/fem_python_cuda.cu",
+    "packages/radia-gpu/native/hdiv/analytic_matrix_build.cuh",
+    "packages/radia-gpu/native/hdiv/classic_field.cuh",
+    "packages/radia-gpu/native/hdiv/hdiv_aca_diagnostic.cuh",
+    "packages/radia-gpu/native/hdiv/hdiv_assembly_profile.cuh",
+    "packages/radia-gpu/native/hdiv/hdiv_charge_staging.hpp",
+    "packages/radia-gpu/native/hdiv/hdiv_curved_gram.cuh",
+    "packages/radia-gpu/native/hdiv/hdiv_curved_moments.cuh",
+    "packages/radia-gpu/native/hdiv/hdiv_device_reserve.hpp",
+    "packages/radia-gpu/native/hdiv/hdiv_field_tree.cuh",
+    "packages/radia-gpu/native/hdiv/hdiv_flat_aca.cuh",
+    "packages/radia-gpu/native/hdiv/hdiv_flat_charge_map.cuh",
+    "packages/radia-gpu/native/hdiv/hdiv_flat_diagnostic.cuh",
+    "packages/radia-gpu/native/hdiv/hdiv_flat_evaluation.cuh",
+    "packages/radia-gpu/native/hdiv/hdiv_flat_expansion.cuh",
+    "packages/radia-gpu/native/hdiv/hdiv_flat_field.cuh",
+    "packages/radia-gpu/native/hdiv/hdiv_flat_gram.cuh",
+    "packages/radia-gpu/native/hdiv/hdiv_fmm_plan.hpp",
+    "packages/radia-gpu/native/hdiv/hdiv_fmm_prototype.cpp",
+    "packages/radia-gpu/native/hdiv/hdiv_hex_field.cuh",
+    "packages/radia-gpu/native/hdiv/hdiv_hex_gram.cuh",
+    "packages/radia-gpu/native/hdiv/hdiv_hex_staging.hpp",
+    "packages/radia-gpu/native/hdiv/hdiv_hex_two_stage.cuh",
+    "packages/radia-gpu/native/hdiv/hdiv_inverse_bh.hpp",
+    "packages/radia-gpu/native/hdiv/hdiv_mapped_field.cuh",
+    "packages/radia-gpu/native/hdiv/hdiv_material_python.cpp",
+    "packages/radia-gpu/native/hdiv/hdiv_material_staging.hpp",
+    "packages/radia-gpu/native/hdiv/hdiv_mixed_staging.hpp",
+    "packages/radia-gpu/native/hdiv/hdiv_patch_preconditioner.cuh",
+    "packages/radia-gpu/native/hdiv/hdiv_resident_python.cpp",
+    "packages/radia-gpu/native/hdiv/hdiv_resident_python_api.hpp",
+    "packages/radia-gpu/native/hdiv/hdiv_resident_python_cuda.cu",
+    "packages/radia-gpu/native/hdiv/hmatrix_bh_material.cuh",
+    "packages/radia-gpu/native/hdiv/hmatrix_host_fault.hpp",
+    "packages/radia-gpu/native/hdiv/hmatrix_inverse_bh.cuh",
+    "packages/radia-gpu/native/hdiv/hmatrix_material_solver.cuh",
+    "packages/radia-gpu/native/hdiv/hmatrix_nonlinear_material.cuh",
+    "packages/radia-gpu/native/hdiv/hmatrix_resident.cuh",
+    "packages/radia-gpu/native/hdiv/hmatrix_tiles.cuh",
+    "packages/radia-gpu/native/hdiv/radia_field_exact.cuh",
+    "packages/radia-gpu/native/peec_bem/bem_flat_entries.cuh",
+    "packages/radia-gpu/native/peec_bem/bem_p1_entries.cuh",
+    "packages/radia-gpu/native/peec_bem/carrier_lift.cuh",
+    "packages/radia-gpu/native/peec_bem/device_aca.cuh",
+    "packages/radia-gpu/native/peec_bem/device_aca_partial.cuh",
+    "packages/radia-gpu/native/peec_bem/filament_coupling.cuh",
+    "packages/radia-gpu/native/peec_bem/loop_border.cuh",
+    "packages/radia-gpu/native/peec_bem/loop_reaction.cuh",
+    "packages/radia-gpu/native/peec_bem/loop_system.cuh",
+    "packages/radia-gpu/native/peec_bem/loop_work_terms.cuh",
+    "packages/radia-gpu/native/peec_bem/panel_esim.cuh",
+    "packages/radia-gpu/native/peec_bem/peec_bem_binding.cu",
+    "packages/radia-gpu/native/peec_bem/peec_filament_entry_fixed.cuh",
+    "packages/radia-gpu/native/peec_bem/peec_hacapk_binding.cu",
+    "packages/radia-gpu/native/peec_bem/projected_poisson.cuh",
+    "packages/radia-gpu/native/peec_bem/resident_batched_matrix.cuh",
+    "packages/radia-gpu/native/peec_bem/resident_cohomology.cuh",
+    "packages/radia-gpu/native/peec_bem/resident_gmres.cuh",
+    "packages/radia-gpu/native/peec_bem/resident_matrix.cuh",
+    "packages/radia-gpu/native/peec_bem/resident_peec_fixed.cuh",
+    "packages/radia-gpu/native/peec_bem/resident_proximity_fixed.cuh",
+    "packages/radia-gpu/native/peec_bem/series_bundle_fixed.cuh",
+    "packages/radia-gpu/native/peec_bem/sibc_operator.cuh",
+    "packages/radia-gpu/native/peec_bem/surface_heat.cuh",
+    "packages/radia-gpu/native/peec_bem/surface_p1.cuh",
+    "packages/radia-gpu/native/peec_bem/weak_genus_zero.cuh",
+    "packages/radia-gpu/native/peec_bem/weak_reaction.cuh",
+    "packages/radia-gpu/native/peec_bem/weak_workpiece.cuh",
+    "packages/radia-gpu/native/peec_fin_cuda.cu",
+    "packages/radia-gpu/native/peec_fin_host.hpp",
+    "packages/radia-gpu/native/peec_fin_python.cpp",
+    "packages/radia-gpu/native/resident_amg_cuda.cu",
+    "packages/radia-gpu/native/resident_amg_host.hpp",
+    "packages/radia-gpu/native/resident_amg_python.cpp",
+    "packages/radia-gpu/native/snapshot.hpp"
+  ],
+  "shared_includes": [
+    [
+      "src/core/rad_hacapk_hdiv.cpp",
+      "packages/radia-gpu/native/hdiv/hdiv_flat_gram.cuh",
+      "hdiv_p1_diagonal_math.inc"
+    ],
+    [
+      "src/core/rad_hacapk_hdiv.cpp",
+      "packages/radia-gpu/native/hdiv/hdiv_hex_gram.cuh",
+      "hdiv_typed_host_math.inc"
+    ],
+    [
+      "src/core/rad_hacapk_hdiv.cpp",
+      "packages/radia-gpu/native/hdiv/hdiv_hex_gram.cuh",
+      "rad_hdiv_hex_pair.h"
+    ],
+    [
+      "src/core/rad_hacapk_hdiv.cpp",
+      "packages/radia-gpu/native/hdiv/hdiv_hex_two_stage.cuh",
+      "rad_hdiv_hex_split.h"
+    ],
+    [
+      "src/core/rad_hacapk_hdiv.cpp",
+      "packages/radia-gpu/native/hdiv/hdiv_curved_gram.cuh",
+      "rad_hdiv_quadrature.h"
+    ],
+    [
+      "src/core/rad_hdiv_reduced_material.h",
+      "packages/radia-gpu/native/hdiv/hmatrix_inverse_bh.cuh",
+      "rad_hdiv_inverse_material.h"
+    ],
+    [
+      "src/core/rad_hdiv_vim.cpp",
+      "packages/radia-gpu/native/hdiv/radia_field_exact.cuh",
+      "rad_hdiv_field_math.inc"
+    ],
+    [
+      "src/core/rad_hdiv_field_evaluator.h",
+      "packages/radia-gpu/native/hdiv/hdiv_mapped_field.cuh",
+      "rad_hdiv_mapped_field.h"
+    ],
+    [
+      "src/core/rad_hdiv_field_evaluator.h",
+      "packages/radia-gpu/native/hdiv/radia_field_exact.cuh",
+      "rad_field_cloud_kernel.h"
+    ],
+    [
+      "src/core/rad_hdiv_field_evaluator.cpp",
+      "packages/radia-gpu/native/hdiv/hdiv_field_tree.cuh",
+      "rad_hdiv_field_tree.h"
+    ],
+    [
+      "src/core/rad_rectangular_block.cpp",
+      "packages/radia-gpu/native/hdiv/classic_field.cuh",
+      "rad_classic_current_block_kernel.h"
+    ],
+    [
+      "src/core/rad_polyhedron.cpp",
+      "packages/radia-gpu/native/hdiv/classic_field.cuh",
+      "rad_classic_hexahedron_kernel.h"
+    ],
+    [
+      "src/core/rad_hdiv_field_evaluator.cpp",
+      "packages/radia-gpu/native/hdiv/radia_field_exact.cuh",
+      "rad_field_source_kernel.inc"
+    ],
+    [
+      "src/core/rad_bem_galerkin.cpp",
+      "packages/radia-gpu/native/peec_bem/weak_genus_zero.cuh",
+      "rad_bem_galerkin.cpp"
+    ]
+  ],
+  "shared_python_imports": [
+    [
+      "src/radia/vim/_hdiv_material_operator.py",
+      "._planar_energy",
+      "_PlanarEnergy"
+    ],
+    [
+      "packages/radia-gpu/src/radia_gpu/hdiv_gpu.py",
+      "radia.vim._planar_energy",
+      "_PlanarEnergy"
+    ]
+  ],
+  "different_algorithms": {
+    "Far ACA": "CPU HACApK and CUDA block reductions on shared partitions. Compare dense entry error and tolerance rather than pivot identity.",
+    "Two-stage far ACA": "Host serial callbacks and CUDA cooperative pivoting over sample points. Compare projected block error and rank cap fallback.",
+    "Two-stage recompression": "Host QR/SVD and bounded CUDA workspace. Both truncate at squared tail <=0.49*eps^2*total and retain at least one mode. CPU point ACA cap 200 at :8180, CUDA cap min(160, rows, columns, maxRank) at :987. Both use 0.3*eps for point ACA.",
+    "Load assembly": "CPU FE linear form and device rule-map reduction. Compare projected RHS including quadrature weights and ordering.",
+    "HDiv preconditioning": "CPU mass and regional Jacobi versus resident Chebyshev and patches. Compare attained true residual.",
+    "FE elements and assembly": "NGSolve owns CPU FE assembly. Device uses explicit element kernels. Compare local matrices and constraints.",
+    "AMS/AMG": "CPU and resident CUDA hierarchies need agreement on operator and true residual rather than hierarchy identity."
+  },
+  "duplicated_formulas": {
+    "Curved Gram evaluation and accumulation": "The GPU caches mapped source moments while the CPU evaluates its own mapped loops.",
+    "Cyclic Gram routing": "The GPU uses a fixed-face shortcut for a restricted image configuration.",
+    "Uncapped Newton Armijo and residual stop": "The CPU checks an energy increment while the GPU compares total energies.",
+    "BEM P2 basis": "Each backend evaluates the same basis in its local geometry helper.",
+    "BEM P2 basis gradient": "Each backend evaluates the same derivatives in its local geometry helper.",
+    "BEM P2 geometry": "Each backend maps geometry using its local vector representation.",
+    "BEM P1 quadrature accumulation": "Each backend accumulates layer terms in its own quadrature loop.",
+    "PEEC filament mutual and dispatch": "The CPU also handles volume and oriented-box dispatch.",
+    "BEM P2 topology and orientation helpers": "Each backend permutes local vertices and midside nodes in its own topology helper.",
+    "PEEC rectangular self inductance": "Each backend currently owns a copy of the rectangular self term.",
+    "PEEC circular self inductance": "Each backend currently owns a copy of the circular self term."
+  }
+}

@@ -1,6 +1,21 @@
 {
   "schema": "radia.test-tier-manifest.v1",
   "impact_rules": {
+    "src/radia/peec_hacapk_solver.py": [
+      "tests/test_peec_segment_geometry.py"
+    ],
+    "src/lib/rad_peec_matrices_api.cpp": [
+      "tests/test_peec_segment_geometry.py"
+    ],
+    "src/core/rad_peec_matrices.cpp": [
+      "tests/test_peec_segment_geometry.py"
+    ],
+    "packages/radia-gpu/native/": [
+      "tests/test_cpu_gpu_formula_sources.py"
+    ],
+    "tests/cpu_gpu_formula_sources.json": [
+      "tests/test_cpu_gpu_formula_sources.py"
+    ],
     "src/radia/flux_seeding.py": [
       "tests/test_flux_seeding.py"
     ],
@@ -702,6 +717,7 @@
         "tests/test_license_distribution_contract.py",
         "tests/test_blas_provider_contract.py",
         "tests/test_native_process_termination.py",
+        "tests/test_cpu_gpu_formula_sources.py",
         "tests/test_radia_gpu_contract.py",
         "tests/test_gpu_sparse_entry.py"
       ]
@@ -1041,6 +1057,7 @@
         "tests/test_partial_collection_is_refused.py",
         "tests/test_particle_tracking.py",
         "tests/test_particle_tracks_msh_export.py",
+        "tests/test_peec_segment_geometry.py",
         "tests/test_peec_collinear_mutual.py",
         "tests/test_peec_cross_section_model.py",
         "tests/test_peec_fembem.py",
