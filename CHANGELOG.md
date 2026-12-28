@@ -4,6 +4,7 @@
 
 - The stream coil CLI uses the supported `aca_qr_tsvd` method by default.
 - Streamfunction design preserves the constant-potential gauge after field compression.
+- Greedy coil design applies the connector weight to the length of the field-aware connections.
 
 ## 6.0.0
 

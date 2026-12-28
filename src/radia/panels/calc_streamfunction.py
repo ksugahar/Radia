@@ -1698,11 +1698,15 @@ def _sheet_chain_orders(loops, sheets, gaps, seed):
 
 
 def _field_aware_chain(loops, signs, mpts, target_flat, vector_b,
-                       n_cut=None, passes=None, *, sheets=None):
+                       n_cut=None, passes=None, *, sheets=None,
+                       connector_cost=0.0):
     """Field-aware single-stroke chain (geometry-independent): visit the
     sign-aligned contour loops in a good order, then choose each loop's
     ENTRY/EXIT point (the cut) by coordinate descent to minimise the full
     one-current WIRE field error ``min_I ||I*(loops + connectors) - B||``.
+
+    A positive connector_cost adds the actual connector length times
+    that cost to the relative field error for both cuts and visit order.
 
     Cut-opt RESOLUTION (``n_cut`` candidate cuts/loop, ``passes`` descent
     rounds) is AUTO-scaled with the loop count when not given: more loops ->
@@ -1775,15 +1779,20 @@ def _field_aware_chain(loops, signs, mpts, target_flat, vector_b,
         cuts = [0] * len(L)
         conn_f = [np.zeros(ncomp) for _ in range(max(0, len(L) - 1))]
 
+        lengths = np.zeros(len(conn_f))
+
         def set_conn(i):
             if 0 <= i < len(L) - 1:
-                conn_f[i] = fld(rot(L[i], cuts[i])[0],
-                                rot(L[i + 1], cuts[i + 1])[0])
+                a, b = L[i][cuts[i]], L[i + 1][cuts[i + 1]]
+                conn_f[i] = fld(a, b)
+                if connector_cost:
+                    lengths[i] = np.linalg.norm(b - a)
 
         def wire_err():
             ct = loops_field + (np.sum(conn_f, axis=0) if conn_f else 0.0)
             I = _best_fit_current(ct, target_flat)
-            return float(np.linalg.norm(I * ct - target_flat) / den)
+            error = float(np.linalg.norm(I * ct - target_flat) / den)
+            return error + connector_cost * lengths.sum() if connector_cost else error
 
         for i in range(len(L) - 1):
             set_conn(i)
@@ -3349,13 +3358,17 @@ def RunManufacture(args):
         # single-current error when it happens -- NOT the connectors.
         n_open = sum(1 for p in loops
                      if np.linalg.norm(p[0] - p[-1]) > 1e-9)
+        connector_cost = 0.0
+        if getattr(args, "greedy_turns", 0) and coil_diag > 0:
+            connector_cost = max(0.0, float(getattr(args, "greedy_connector_weight", 0.0))) / coil_diag
         if args.chain == "nn":
             chain, n_conn, conn_len = _single_stroke_chain(loops_signed)
         else:                                  # field_aware (default)
             chain, n_conn, conn_len = _field_aware_chain(
                 loops, signs, P["mpts"], target_flat, vector_b,
                 n_cut=(int(args.chain_ncut) or None),
-                passes=(int(args.chain_passes) or None), sheets=loop_sheets)
+                passes=(int(args.chain_passes) or None), sheets=loop_sheets,
+                connector_cost=connector_cost)
         chain = _dedupe(chain)
         t2 = time.perf_counter()
 

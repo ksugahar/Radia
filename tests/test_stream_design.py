@@ -31,3 +31,18 @@ def test_compressed_constant_potential():
     np.testing.assert_allclose((corrected.U * corrected.S) @ corrected.V.T, field)
     with pytest.raises(ValueError, match="Constant potential"):
         _project_constant_potential(base, field + np.eye(2), null)
+
+
+def test_cost_shortens_actual_connector():
+    from radia.panels.calc_streamfunction import _field_aware_chain, _wire_field_flat
+
+    square = np.array([[0., 0., 0.], [1., 0., 0.], [1., 1., 0.],
+                       [0., 1., 0.], [0., 0., 0.]])
+    loops = [square, square + [3., 0., 0.]]
+    points = np.array([[0.5, 0.5, 1.], [3.2, 0.6, 1.]])
+    target = _wire_field_flat(np.vstack(loops), points, True)
+    args = (loops, [1., 1.], points, target, True)
+    _, _, baseline = _field_aware_chain(*args)
+    _, _, weighted = _field_aware_chain(*args, connector_cost=10.)
+    assert weighted < baseline
+    assert weighted == pytest.approx(2.)
