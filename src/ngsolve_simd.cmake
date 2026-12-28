@@ -27,16 +27,21 @@ function(radia_check_ngsolve_simd)
 endfunction()
 
 if(CMAKE_SCRIPT_MODE_FILE)
+    # A library can also hold explicit widths. Read the default width from the
+    # virtual interface that the modules implement.
     if(WIN32)
         set(options /exports)
+        set(interface "[?]Evaluate@CoefficientFunction@ngfem@@[^\n]*SIMD@N[^\n]*")
         set(pattern "SIMD@N[$]0([137])@ngcore")
     else()
         set(options -D -C --defined-only)
+        set(interface "ngfem::CoefficientFunction::Evaluate[(][^\n]*SIMD<double[^\n]*")
         set(pattern "ngcore::SIMD<double, ([248])>")
     endif()
     execute_process(COMMAND "${TOOL}" ${options} "${LIB}"
         OUTPUT_VARIABLE exports COMMAND_ERROR_IS_FATAL ANY)
-    string(REGEX MATCHALL "${pattern}" symbols "${exports}")
+    string(REGEX MATCHALL "${interface}" functions "${exports}")
+    string(REGEX MATCHALL "${pattern}" symbols "${functions}")
     list(REMOVE_DUPLICATES symbols)
     list(LENGTH symbols count)
     if(NOT count EQUAL 1)
