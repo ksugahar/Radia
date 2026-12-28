@@ -8,8 +8,6 @@ import os
 import numpy as np
 import pytest
 
-from .test_hdiv_gpu_images_tet_device import ACA_OPERATOR_REL, _plain
-
 pytestmark = pytest.mark.gpu_device
 
 
@@ -26,6 +24,7 @@ def test_tet_tile_storage_and_action(tmp_path, curve_order, request):
 
 
 def _check_tile_action(request, path, cuda, order, curve_order):
+    from .test_hdiv_gpu_images_tet_device import ACA_OPERATOR_REL, _plain
     import ngsolve as ng
     from netgen.occ import OCCGeometry, Pnt, Sphere
     from radia._gpu import hdiv_gpu
