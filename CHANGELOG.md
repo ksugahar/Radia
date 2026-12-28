@@ -2,10 +2,6 @@
 
 ## Unreleased
 
-- The stream coil CLI uses the supported `aca_qr_tsvd` method by default.
-- Streamfunction design preserves the constant-potential gauge after field compression.
-- Greedy coil design applies the connector weight to the length of the field-aware connections.
-
 ## 6.0.0
 
 Radia 6.0.0 needs the Netgen/NGSolve r24 pair and builds its native bindings with nanobind. The prepared HDiv GPU solves use FP32 matrices with FP64 sums by default, and take hexahedral sectors with rotation images. Lie maps go up to order 6 without the paraxial approximation. This version also corrects results that earlier versions returned without an error: read the next sections before you reuse stored results.
@@ -71,6 +67,9 @@ These results can be wrong, and those versions gave no error or warning. Recalcu
 
 ### Changes
 
+- The stream coil CLI runs again with its default options. It uses the method `aca_qr_tsvd`; the numbers 2 and 3 are no longer accepted.
+- Coil design with a stream function no longer stops with an error when the compression of the field operator slightly disturbs the constant potential. The original operator is checked instead.
+- Greedy coil design applies the connector weight also to the length of the connections when it chooses their order and position.
 - Experimental HDDM solver for linear, current-driven complex HCurl eddy-current problems. Import it with `from radia.hddm import HDDM`. Supports orders up to 3 in one process on Windows and Linux.
 - Experimental `radia.ams.HighOrderAMS` solver for complex symmetric HCurl eddy-current volume forms of orders 1–3 on tetrahedra and prisms, with sectorial material terms and finite scalar complex right-hand sides.
 - Add `radia.meshed_current.CorrectCoilCurrent`. It makes a given coil current density consistent for curl-curl solvers, also in coils cut by symmetry planes, and in curved or mixed elements. It reports the part it removes and raises when this part is large. Coils that the mesh does not follow are accepted when the integration points resolve them, with a warning when a finer rule differs by more than 0.1 %. A layer so thin that it lies between all integration points is not always detected: compare the ampere turns.
