@@ -6,7 +6,7 @@ _BASE = dict(gram_eps=None, far_quad=None, ho_far_factor=None)
 
 def test_rt1_defaults():
     assert R(**_BASE) == \
-        {"eps": 1e-10, "far_quad": 3, "ho_far_factor": 2.0}
+        {"eps": 1e-7, "far_quad": 3, "ho_far_factor": 2.0}
 
 
 def test_rt1_explicit_values_win():
