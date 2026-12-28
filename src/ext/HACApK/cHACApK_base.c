@@ -103,6 +103,23 @@ void cHACApK_set_element_bounds(const double* bounds) { g_element_bounds = bound
 int cHACApK_has_element_bounds(void) { return g_element_bounds != NULL; }
 void cHACApK_set_point_radius(const double* radius) { g_point_radius = radius; }
 
+//***min
+static int min(
+  int i1,
+  int i2)
+{
+  return i1<i2 ? i1 : i2;
+}
+
+//***max
+static int max(
+  int i1,
+  int i2)
+{
+  return i1>i2 ? i1 : i2;
+}
+
+
 //***cHACApK_RRQR
 int cHACApK_RRQR(
   double *zaa, // zaa(ndl,kmax)
