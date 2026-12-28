@@ -309,9 +309,10 @@ def test_policy_twins_define_the_same_ci_notebook_contract():
             "passes on them; release when changes accumulate") in normalized
     assert ("The exact Windows wheel also passes the small CPU/GPU agreement tests on the build host's "
             "workstation GPU") in normalized
+    assert "for 6.0.0, on an A100 started only for this check" in normalized
     assert "Wisteria-A results can provide additional evidence after access approval" in normalized
     assert "There is no Windows GPU distribution" not in normalized
-    assert "The bundled CUDA parts are tested on sm_75 only; newer GPUs run from PTX" in normalized
+    assert "The bundled CUDA parts are tested on sm_75; newer GPUs run from PTX" in normalized
     # Hosts appear by role only; the role-to-host map is private configuration.
     assert ("Deployment follows release: radia is never an editable install; the build host runs a "
             "non-editable wheel rebuilt automatically from `main`") in normalized
@@ -419,6 +420,7 @@ def test_agent_policies_stay_compact_and_share_one_policy_body():
     assert not re.search(r"\b\d{1,3}(?:\.\d{1,3}){3}\b", policy), "IPv4 address in public policy"
     assert "### Tests For AI-Authored Code" in policy
     assert "Investigations remain in Git" in policy
+    assert "An improvement that helps both CPU and GPU goes into both routes" in policy
     # User decision 2026-11-16: Radia-owned MEX kernels stay TaskManager-free
     # (no include, link or use); only the four NGSolve fork lanes inherit it.
     assert "Radia-owned MEX kernels never include, link or use TaskManager" in simulink_policy
