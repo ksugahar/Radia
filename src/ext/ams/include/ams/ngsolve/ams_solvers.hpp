@@ -439,7 +439,6 @@ public:
         // with the square of the right-hand side.
         double relative = 1.0;
         double confirmed = std::numeric_limits<double>::infinity();
-        double stagnation_residual = 1.0;
         bool restored = false;
         // ||b - A x|| / ||b|| computed with the given matrix; leaves b - A x in r
         auto true_relative = [&](const BaseVector& x) {
@@ -448,6 +447,7 @@ public:
             project(r_d, n);
             return std::sqrt(std::abs(InnerProduct<SCAL>(*r, *r, true))) / rhs_norm;
         };
+        double breakdown_residual = 1.0;
         const char* reason = "iteration limit reached";
         for (int j = 0; j < maxiter_; ++j) {
             // qt = M^{-1} * q  (preconditioner apply - dominant cost)
@@ -456,33 +456,44 @@ public:
             // mu = qt^T * q (unconjugated)
             SCAL mu = InnerProduct<SCAL>(*qt, *q, false);
 
-            if (!usable(mu) || !usable(rho)) { reason = "breakdown"; break; }
-
-            SCAL alpha = rho / mu;
+            const SCAL alpha = usable(mu) && usable(rho) ? rho / mu : SCAL(0);
+            if (!usable(alpha)) {
+                // Recompute the residual before an unusable step can modify x.
+                iterations_ = j + 1;
+                relative = true_relative(sol);
+                if (finite(relative) && relative <= tol_) {
+                    if (RestoreScale<SCAL>(sol, *qt, unscale, [&](const BaseVector& x) {
+                            relative = true_relative(x);
+                            return finite(relative) && relative <= tol_;
+                        })) return;
+                    restored = true;
+                    reason = "solution outside the range of double precision";
+                    break;
+                }
+                if (!finite(relative) || relative >= breakdown_residual) {
+                    reason = "breakdown without improvement in the true residual";
+                    break;
+                }
+                breakdown_residual = relative;
+                rho = start_recurrence();
+                continue;
+            }
 
             auto update = [=](size_t i) {
-                const SCAL old = sol_d[i];
                 sol_d[i] += alpha * p_d[i];
                 r_d[i]   -= alpha * q_d[i];
                 rt_d[i]  -= alpha * qt_d[i];
-                return old != sol_d[i];
             };
 
             // Compute the Hermitian residual norm while the updated value is hot.
             double res;
-            bool changed;
             if constexpr (std::is_same_v<SCAL, Complex>) {
-                struct UpdateResult { double squared_norm; bool changed; };
-                const auto result = ParallelReduce(n, [&](size_t i) {
-                    const bool moved = update(i);
-                    return UpdateResult{std::norm(r_d[i]), moved};
-                }, [](UpdateResult a, UpdateResult b) {
-                    return UpdateResult{a.squared_norm + b.squared_norm, a.changed || b.changed};
-                }, UpdateResult{0.0, false});
-                res = std::sqrt(result.squared_norm);
-                changed = result.changed;
+                res = std::sqrt(ParallelReduce(n, [&](size_t i) {
+                    update(i);
+                    return std::norm(r_d[i]);
+                }, std::plus<double>{}, 0.0));
             } else {
-                changed = ParallelReduce(n, update, std::logical_or<bool>{}, false);
+                ParallelFor(n, update);
                 res = std::sqrt(std::abs(InnerProduct<SCAL>(*r, *r, true)));
             }
 
@@ -493,7 +504,7 @@ public:
             relative = res / rhs_norm;
             iterations_ = j + 1;
             if (!finite(relative)) { reason = "residual is not finite"; break; }
-            if (relative <= tol_ || !changed) {
+            if (relative <= tol_) {
                 relative = true_relative(sol);
                 if (finite(relative) && relative <= tol_) {
                     if (RestoreScale<SCAL>(sol, *qt, unscale, [&](const BaseVector& x) {
@@ -505,18 +516,8 @@ public:
                     break;
                 }
                 if (!finite(relative)) { reason = "residual is not finite"; break; }
-                if (!changed) {
-                    // The recurrence can still evolve after x stops changing.
-                    // Restart from the explicitly computed residual if x improved.
-                    if (relative >= stagnation_residual) {
-                        reason = "no progress in the true residual";
-                        break;
-                    }
-                    stagnation_residual = relative;
-                } else {
-                    if (relative > 0.5 * confirmed) { reason = "limit of the accuracy reached"; break; }
-                    confirmed = relative;
-                }
+                if (relative > 0.5 * confirmed) { reason = "limit of the accuracy reached"; break; }
+                confirmed = relative;
                 rho = start_recurrence();
                 continue;
             }
