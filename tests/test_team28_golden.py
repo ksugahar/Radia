@@ -1,6 +1,6 @@
 """Golden test: the axisymmetric full-FEM TEAM 28 levitation force.
 
-Locks the full-FEM (mixed phi-B, infinite-element shell) solve of
+Locks the full-FEM (phi = r^2 w, infinite-element shell) solve of
 docs/maglev/demos/team28/team28_axisym_fem.py at dZ=0:
   - the legacy lab integral matches the lab ground truth -2.1928 N (band 0.5%);
   - it is an upward lift of order 2 N;

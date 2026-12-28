@@ -236,7 +236,7 @@ isomorphic H-matrix.
 
 | File | What |
 |---|---|
-| `team28_axisym_fem.py` | Repo-clean port of the lab full-FEM axisymmetric TEAM 28 solve (mixed phi-B + anisotropic-nu infinite shell). The old solver reproduced the reference force to **0.01%** at dZ=0. The solve is disabled pending an axis-regular formulation. |
+| `team28_axisym_fem.py` | Repo-clean port of the lab full-FEM axisymmetric TEAM 28 solve (regular flux function phi = r^2 w + layered-nu infinite shell). It has no division by the radius and reproduces the reference force to **0.02%** at dZ=0. |
 | `team28_arnoldi_force.py`  | Arnoldi-Galerkin projection at one height: builds K, N, F, shows the reduced force converging to full-FEM (golden). |
 | `validation_test/maglev/team28_hcurl_eddy_bubble.py` | Recomputes the p=6 face/cycle/SIBC policy for the 3-D HCurl-VIM route. |
 | `validation_test/maglev/team28_hcurl_vim_force.py` | Builds the p=6 3-D HCurl parent, applies topology-aware Eddy Bubble reduction, assembles the epsilon-free analytic tetrahedron VIM interaction, and verifies Lorentz force on three meshes plus an outer-quadrature check. |
