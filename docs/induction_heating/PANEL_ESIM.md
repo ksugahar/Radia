@@ -39,7 +39,7 @@ measurement temperature and the temperature where f(T) is normalized to
 
 ## Rotating workpieces of revolution
 
-Use `python -m radia.panels.calc_ih case.json` for the regular PEEC窶摘SIM
+Use `python -m radia.panels.calc_ih case.json` for the regular PEEC-ESIM
 heating workflow. Python callers invoke
 `radia.ih_workflow.SolveIHESIMHeat(case)` inside their NGSolve
 `TaskManager` region. The workflow checks the

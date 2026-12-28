@@ -283,8 +283,8 @@ def SolveProximityIterative(
         history.append((it, R_now, float(diff_norm),
                          float(np.linalg.norm(H_mag2_prox.max() ** 0.5))))
         if verbose:
-            print(f"  iter {it:2d}: R={R_now*1e3:.4f} mΩ, "
-                  f"||ΔZ||/||Z||={diff_norm:.4f}, "
+            print(f"  iter {it:2d}: R={R_now*1e3:.4f} mOhm, "
+                  f"||dZ||/||Z||={diff_norm:.4f}, "
                   f"max|H_prox|={H_mag2_prox.max()**0.5:.2f} A/m")
         converged = bool(diff_norm < tol)
         if converged or it + 1 == max_iter:

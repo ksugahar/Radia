@@ -1,4 +1,4 @@
-"""Headless panel entry for the regular PEEC窶摘SIM heating workflow."""
+"""Headless panel entry for the regular PEEC-ESIM heating workflow."""
 
 import argparse
 import json

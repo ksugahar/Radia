@@ -1807,7 +1807,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
     delta_L_nH = float(delta_L_complex.real) * 1e9
     delta_R_mOhm = -float(delta_L_complex.imag) * omega * 1e3
     ReportProgress("BEM",
-        f"P_wp={P_wp:.4e} W ΔL={delta_L_nH:+.3f} nH ΔR={delta_R_mOhm:+.4f} mΩ")
+        f"P_wp={P_wp:.4e} W dL={delta_L_nH:+.3f} nH dR={delta_R_mOhm:+.4f} mOhm")
 
     # 9. Optional .msh output
     msh_file = ""
@@ -3375,10 +3375,10 @@ def BuildArgumentParser():
     parser.add_argument("--coupling-mode", default="weak",
                         choices=["weak", "strong"],
                         help="weak: one-way coil->wp with back-reacted Telegen "
-                             "ΔL (coil current NOT recomputed).  strong: "
+                             "delta L (coil current NOT recomputed).  strong: "
                              "iterative CoupledBEMSolver (per-DOF back-reaction; "
                              "coil current recomputed against the workpiece "
-                             "reaction field, so ΔL includes the wp magnetic-"
+                             "reaction field, so delta L includes the wp magnetic-"
                              "energy term and P_wp is self-consistent.  Supports "
                              "bem-a, or experimental peec with "
                              "--no-peec-proximity).")
