@@ -16,10 +16,11 @@ Two limits of the oracle, handled explicitly:
 import gzip
 from pathlib import Path
 
-import gmsh
 import numpy as np
 import ngsolve as ng
 import pytest
+
+gmsh = pytest.importorskip("gmsh", reason="Native reader validation requires the optional gmsh package")
 from netgen.occ import Box, Cylinder, Glue, OCCGeometry, Pnt, WorkPlane, Z
 
 from radia.gmsh_post_export import GmshPostExport

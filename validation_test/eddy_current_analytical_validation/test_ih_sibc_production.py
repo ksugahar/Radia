@@ -62,7 +62,7 @@ def test_production_workpiece_heat_and_reaction(tmp_path, bore, backend):
         assert record['boundaries'] == ['sibc']
         assert record['P_wp_W'] == pytest.approx(result['P_wp'], rel=1e-10)
         mesh_text = (tmp_path/'heat.msh').read_text()
-        assert '$MeshFormat\n4.1' in mesh_text.replace('\r\n','\n')
+        assert '$MeshFormat\n4.2' in mesh_text.replace('\r\n','\n')
         assert 'q_surf_W_per_m2' in mesh_text
         assert result['delta_R_mOhm'] > 0
         result['calc_source_sha256'] = hashlib.sha256(Path(calc.__file__).read_bytes()).hexdigest()

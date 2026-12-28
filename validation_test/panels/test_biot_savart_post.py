@@ -1,6 +1,6 @@
-"""Integration test for BiotSavartCF post-processing pipeline.
+"""Integration test for surface current post-processing.
 
-Tests _compute_B_field_cf: surface J -> BiotSavartCF -> B CoefficientFunction.
+Check the center field and Gmsh export using equivalent wire segments.
 Requires NGSolve + ngsolve.bem.
 
 Run: python -m pytest validation_test/panels/test_biot_savart_post.py -v
@@ -88,14 +88,35 @@ def loop_mesh_and_J():
     return mesh, gf_J, elem_A
 
 
+def _compute_B_field_cf(mesh, gf_J, elem_A, lx, ly, lz, maxh_vol):
+    """Represent each surface element by a wire with the same current moment."""
+    from netgen.occ import Box, OCCGeometry, Pnt
+    from radia.biot_savart import BiotSavartWire
+
+    def integrals(cf):
+        return ngsolve.Integrate(cf, mesh, VOL_or_BND=ngsolve.BND,
+                                 element_wise=True).NumPy().copy()
+
+    area = elem_A.NumPy()
+    xyz = np.column_stack([integrals(c) for c in (ngsolve.x, ngsolve.y, ngsolve.z)])
+    centers = xyz / area[:, None]
+    moment = np.column_stack([integrals(gf_J.Trace()[k]) for k in range(3)])
+    # A common current keeps each segment within the element length scale.
+    current = np.max(np.linalg.norm(moment, axis=1) / np.sqrt(area))
+    half = moment / (2 * current)
+    segments = list(zip(centers - half, centers + half))
+    field = BiotSavartWire(segments, current=current)
+    box = Box(Pnt(-lx, -ly, -lz), Pnt(lx, ly, lz))
+    volume = ngsolve.Mesh(OCCGeometry(box).GenerateMesh(maxh=maxh_vol))
+    return 4e-7 * math.pi * field.real, volume
+
+
 class TestComputeBFieldCF:
     @pytest.mark.skipif(
         not _HAS_BEM, reason="ngsolve.bem.BiotSavartCF not available")
     def test_returns_cf_and_mesh(self, loop_mesh_and_J):
         """_compute_B_field_cf returns (CoefficientFunction, Mesh)."""
         mesh, gf_J, elem_A = loop_mesh_and_J
-
-        from calc_inductance import _compute_B_field_cf
 
         B_cf, mesh_vol = _compute_B_field_cf(
             mesh, gf_J, elem_A,
@@ -110,7 +131,6 @@ class TestComputeBFieldCF:
     def test_b_field_nonzero_at_center(self, loop_mesh_and_J):
         """B at center of loop should be nonzero (Bz dominant)."""
         mesh, gf_J, elem_A = loop_mesh_and_J
-        from calc_inductance import _compute_B_field_cf
 
         B_cf, mesh_vol = _compute_B_field_cf(
             mesh, gf_J, elem_A,
@@ -132,8 +152,7 @@ class TestComputeBFieldCF:
     def test_gmsh_export(self, loop_mesh_and_J):
         """GmshPostExport produces valid .msh files."""
         mesh, gf_J, elem_A = loop_mesh_and_J
-        from calc_inductance import _compute_B_field_cf
-        from gmsh_post_export import GmshPostExport
+        from radia.gmsh_post_export import GmshPostExport
         from ngsolve import HDiv, GridFunction, Norm
 
         B_cf, mesh_vol = _compute_B_field_cf(

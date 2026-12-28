@@ -108,7 +108,7 @@ def test_carrier_sensitivity(geometry, request, monkeypatch):
         widths=widths, quadrature_power_relative_error=quadrature_error,
         elapsed_s=time.perf_counter()-started,platform_class=platform.system(),
         ngsolve=ng.__version__, production_module=Path(loop.__file__).resolve().relative_to(
-            Path(__file__).resolve().parents[2]).as_posix())
+            Path(loop.__file__).resolve().parents[1]).as_posix())
     if os.getenv('QT_EVIDENCE_DIR'):
         path = Path(os.environ['QT_EVIDENCE_DIR']); path.mkdir(parents=True,exist_ok=True)
         (path/f'qt_{geometry}.json').write_text(json.dumps(evidence,indent=2),encoding='utf-8')

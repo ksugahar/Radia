@@ -110,6 +110,7 @@ def _assemble(tmp):
 
 @pytest.fixture(scope="module")
 def assembled(tmp_path_factory, _taskmanager):
+    pytest.importorskip("nanocct", reason="STEP coil extraction requires the build123d extra")
     return _assemble(tmp_path_factory.mktemp("ih_physics"))
 
 

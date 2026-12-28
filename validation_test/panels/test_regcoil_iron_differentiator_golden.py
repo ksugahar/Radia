@@ -46,6 +46,8 @@ _RUN = (
 def test_iron_differentiator_free_space_misses():
     env = os.environ.copy()
     env["PYTHONIOENCODING"] = "utf-8"
+    env["PYTHONPATH"] = os.pathsep.join(filter(None, (
+        os.path.join(REPO, "packages", "radia-mcp", "src"), env.get("PYTHONPATH"))))
     r = subprocess.run([sys.executable, "-c", _RUN], capture_output=True,
                        text=True, env=env, timeout=1200)
     if r.returncode != 0:

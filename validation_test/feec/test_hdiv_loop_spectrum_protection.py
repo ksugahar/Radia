@@ -21,13 +21,12 @@ their eigenvalue is invariant to Gram compression error).
 
 Runtime ~2-4 min (dense generalized eigensolve at 5616 dof, twice) -- the
 validation_test lane.  Correctness only; no timing claims (validation runtime per Benchmark
-Policy).  Results saved to loop_spectrum_protection.json.
+Policy).  Results saved in the pytest temporary directory.
 """
 import json
 import platform
 import sys
 from datetime import datetime
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -41,7 +40,6 @@ from ngsolve.meshes import MakeStructured3DMesh         # noqa: E402
 
 from radia.vim._vim import build_charge_gram            # noqa: E402
 
-HERE = Path(__file__).resolve().parent
 NX = 6
 X = 1.0 / 200.0                     # mu0 * nu_rev of the goldens' synthetic play (mu_r = 200)
 NU0 = X / (1.0 - X)
@@ -57,7 +55,7 @@ def _densify_N(B, H, n):
     return 0.5 * (N + N.T)
 
 
-def test_loop_eigenvalue_protected_from_compression():
+def test_loop_eigenvalue_protected_from_compression(tmp_path):
     results = dict(
         description="HDiv charge-Gram loop-eigenvalue protection vs ACA compression",
         timestamp=datetime.now().isoformat(), platform_class=platform.system(),
@@ -125,7 +123,7 @@ def test_loop_eigenvalue_protected_from_compression():
 
         results.update(ndof=int(n), nloop=int(nloop))
 
-    (HERE / "loop_spectrum_protection.json").write_text(json.dumps(results, indent=1))
+    (tmp_path / "loop_spectrum_protection.json").write_text(json.dumps(results, indent=1))
 
 
 if __name__ == "__main__":

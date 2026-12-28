@@ -10,9 +10,10 @@ from pathlib import Path
 import sys
 import types
 
-import gmsh
 import numpy as np
 import pytest
+
+gmsh = pytest.importorskip("gmsh", reason="Native reader validation requires the optional gmsh package")
 
 
 ROOT = Path(__file__).resolve().parents[2]

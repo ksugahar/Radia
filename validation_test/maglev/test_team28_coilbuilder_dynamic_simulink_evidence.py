@@ -36,7 +36,11 @@ def test_dynamic_simulink_result_is_validated_and_replayable():
     assert contract["force_family_snapshot_count"] == 25
     assert contract["eddy_state_order"] == 3
     for relative_path in payload["result_files"]:
-        assert (REPO_ROOT / relative_path).is_file()
+        # Older receipts predate the MATLAB package move.
+        path = REPO_ROOT / relative_path
+        if relative_path == f"matlab/{MODEL.name}":
+            path = MODEL
+        assert path.is_file()
 
 
 def test_dynamic_model_is_nonempty_and_uses_the_validated_family():

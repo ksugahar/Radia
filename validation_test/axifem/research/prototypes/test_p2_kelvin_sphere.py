@@ -34,6 +34,7 @@ sys.path.insert(0, r"S:/Radia/01_GitHub/src/radia")
 
 from math import pi, sqrt as msqrt
 import time
+import pytest
 import numpy as np
 import scipy.sparse as sp
 import scipy.linalg as sla
@@ -47,6 +48,7 @@ from ngsolve import (
 from radia.axifem import (
     H1Henrotte, AxiHenrotteStiffnessBFI, AxiHenrotteSigmaMassBFI,
 )
+pytest.importorskip("radia_mcp.cubit", reason="Kelvin helpers require the optional radia_mcp.cubit package")
 from radia_mcp.cubit.kelvin import add_kelvin_2d_axisym
 from radia.kelvin_source import KelvinPermeabilityFactor, BuildMaterialCoefficientFunction
 

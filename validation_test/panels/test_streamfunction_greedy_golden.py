@@ -63,7 +63,7 @@ def _run(coil, evalv, extra):
     return json.loads(lines[-1])
 
 
-def _assert_monotone_improving(r, max_turns):
+def _assert_monotone_improving(r, max_turns, target=None):
     assert r.get("greedy_turns") is True
     tr = r["greedy_trace"]
     assert 1 <= len(tr) <= max_turns
@@ -72,6 +72,12 @@ def _assert_monotone_improving(r, max_turns):
     for i in range(1, len(tr)):
         assert tr[i]["rms"] <= tr[i - 1]["rms"] + 1e-9, \
             f"greedy not monotone at turn {i}: {tr[i-1]['rms']} -> {tr[i]['rms']}"
+    if target is not None:
+        # Stop on the first qualifying turn, including turn one.
+        assert all(t["rms"] > target for t in tr[:-1])
+        if len(tr) == 1:
+            assert tr[0]["rms"] <= target
+            return
     # and the coil genuinely improved from the first turn
     assert tr[-1]["rms"] < tr[0]["rms"], "greedy made no progress"
 
@@ -104,8 +110,8 @@ def test_greedy_target_stops_early(sample_vols):
     r = _run(coil, evalv, ["--greedy-turns", "12", "--greedy-dict", "contour",
                            "--greedy-target", "0.6"])
     assert "error" not in r, f"greedy target error: {r.get('error')}"
-    _assert_monotone_improving(r, 12)
-    # met the spec early (turn 2 ~ 0.59 < 0.6) -> stopped well before the budget
+    _assert_monotone_improving(r, 12, target=0.6)
+    # The first qualifying turn can also be the first turn.
     assert r["greedy_final_rms"] <= 0.6 + 1e-9
     assert r["n_turns_used"] < 12
 

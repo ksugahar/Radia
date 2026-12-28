@@ -19,6 +19,8 @@ from pathlib import Path
 
 import pytest
 
+pytest.importorskip("radia_mcp.cubit", reason="Kelvin helpers require the optional radia_mcp.cubit package")
+
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 

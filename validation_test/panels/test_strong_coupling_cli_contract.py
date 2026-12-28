@@ -29,7 +29,7 @@ def test_argparse_accepts_strong_and_knobs():
 
 
 
-def test_strong_accepts_peec_coil():
+def test_strong_accepts_peec_coil(monkeypatch):
     """strong now supports the peec coil (CoupledPEECBEMSolver) as well as
     bem-a; the coil-solver guard no longer rejects peec (2026-07-15).  With
     dummy inputs the run still errors -- but DOWNSTREAM (STEP read), not at
@@ -44,7 +44,13 @@ def test_strong_accepts_peec_coil():
     # peec passes the coil-solver guard and proceeds to the coil build,
     # which raises on the dummy STEP -- proving it got PAST the guard
     # (the old contract returned an error dict rejecting peec here).
-    with pytest.raises(Exception) as exc:
+    from radia import coil_from_cad
+
+    def missing_step(path, **kwargs):
+        raise FileNotFoundError(path)
+
+    monkeypatch.setattr(coil_from_cad, "FilamentsFromSTEP", missing_step)
+    with pytest.raises(FileNotFoundError) as exc:
         ci.RunInductance(ns)
     msg = str(exc.value)
     assert "requires --coil-solver bem-a" not in msg

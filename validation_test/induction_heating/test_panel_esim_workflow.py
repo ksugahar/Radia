@@ -37,7 +37,7 @@ def test_panel_esim_workflow_preserves_heat_and_panel_identity(tmp_path, monkeyp
         z0 = (1+1j)*np.sqrt(2*np.pi*1000*4e-7*np.pi/(2*5.8e7))
 
         class PrescribedCell:
-            def solve(self, h):
+            def Solve(self, h):
                 return {'Z': z0*(1+.2*h/(1+h)), 'converged': True}
 
         # Explicit complete identity for this prescribed constitutive substitute.
@@ -81,6 +81,8 @@ def test_panel_esim_workflow_preserves_heat_and_panel_identity(tmp_path, monkeyp
             args.impedance_model = 'sibc'
             args.esim_per_panel = False
         if not converges:
+            # Exercise the outer iteration limit independently of table construction.
+            args.esim_panel_evaluator = "direct"
             args.esim_max_iter = 1
             args.esim_tol = 1e-10
             with pytest.raises(RuntimeError, match='ESIM did not converge'):

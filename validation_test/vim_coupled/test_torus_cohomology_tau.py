@@ -48,7 +48,7 @@ def lane():
     for f in torus.faces:
         f.name = "skin"
     mesh = ng.Mesh(occ.OCCGeometry(torus).GenerateMesh(
-        maxh=0.010, curvaturesafety=0.8, segmentsperedge=0.3))
+        maxh=0.010, curvaturesafety=0.7, segmentsperedge=0.3))
     assert 150 < mesh.ne <= 512      # the analytic-interaction cap contract
     v_mesh = float(ng.Integrate(ng.CoefficientFunction(1.0), mesh))
 

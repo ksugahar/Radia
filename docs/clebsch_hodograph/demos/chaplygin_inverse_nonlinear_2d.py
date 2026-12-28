@@ -123,6 +123,18 @@ def _newton_ls(a, model, shift, gfu, fes, maxit=80, tol=1e-14):
                     trial_energy = a.Energy(gfu.vec)
                     if trial_energy < energy and trial_energy <= energy - 1e-4 * t * slope:
                         break
+                    # Near a least-squares floor, independently assembled energies
+                    # lose the decrease to cancellation. Integrate the directional
+                    # derivative along the segment by Simpson's rule instead.
+                    if mu == 0 and trial_energy >= energy and slope < np.spacing(1.0):
+                        a.Apply(gfu.vec, linear_residual)
+                        end = linear_residual.InnerProduct(du)
+                        gfu.vec.data = u0 - (t / 2) * du
+                        a.Apply(gfu.vec, linear_residual)
+                        mid = linear_residual.InnerProduct(du)
+                        gfu.vec.data = u0 - t * du
+                        if (slope + 4 * mid + end) / 6 >= 1e-4 * slope:
+                            break
                     t *= 0.5
                 else:
                     descent = False

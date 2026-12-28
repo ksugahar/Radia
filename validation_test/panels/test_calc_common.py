@@ -42,7 +42,7 @@ class TestProgress:
 
 
 class TestCalcMain:
-    def _run_calc_main(self, solve_func, extra_args=None, cli_args=None):
+    def _run_calc_main(self, solve_func, extra_args=None, cli_args=None, expect_error=False):
         """Helper: run ComputeMain capturing stdout/stderr."""
         parser = argparse.ArgumentParser()
         if extra_args:
@@ -60,7 +60,12 @@ class TestCalcMain:
         try:
             sys.stdout = stdout_buf
             sys.stderr = stderr_buf
-            ComputeMain(solve_func, parser)
+            if expect_error:
+                with pytest.raises(SystemExit) as exc:
+                    ComputeMain(solve_func, parser)
+                assert exc.value.code == 1
+            else:
+                ComputeMain(solve_func, parser)
         finally:
             sys.stdout = old_stdout
             sys.stderr = old_stderr
@@ -86,7 +91,7 @@ class TestCalcMain:
         def solve(args):
             raise ValueError("test error")
 
-        stdout, stderr = self._run_calc_main(solve)
+        stdout, stderr = self._run_calc_main(solve, expect_error=True)
         result = json.loads(stdout.strip())
         assert "error" in result
         assert "test error" in result["error"]

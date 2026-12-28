@@ -43,6 +43,7 @@ if PANELS not in sys.path:
 # ==========================================================
 
 def test_sym_sideset_name_canonical():
+    pytest.importorskip("radia_mcp.cubit", reason="Symmetry helper requires radia_mcp.cubit")
     from radia_mcp.cubit.kelvin import sym_sideset_name
     assert sym_sideset_name("x", "bn=0") == "sym_bn=0_x"
     assert sym_sideset_name("y", "ht=0") == "sym_ht=0_y"
@@ -50,12 +51,14 @@ def test_sym_sideset_name_canonical():
 
 
 def test_sym_sideset_name_rejects_bad_axis():
+    pytest.importorskip("radia_mcp.cubit", reason="Symmetry helper requires radia_mcp.cubit")
     from radia_mcp.cubit.kelvin import sym_sideset_name
     with pytest.raises(ValueError, match="axis"):
         sym_sideset_name("w", "bn=0")
 
 
 def test_sym_sideset_name_rejects_bad_bc():
+    pytest.importorskip("radia_mcp.cubit", reason="Symmetry helper requires radia_mcp.cubit")
     from radia_mcp.cubit.kelvin import sym_sideset_name
     with pytest.raises(ValueError, match="bc"):
         sym_sideset_name("x", "sym_tangential")
@@ -64,6 +67,7 @@ def test_sym_sideset_name_rejects_bad_bc():
 
 
 def test_parse_sym_label_canonical_roundtrip():
+    pytest.importorskip("radia_mcp.cubit", reason="Symmetry helper requires radia_mcp.cubit")
     from radia_mcp.cubit.kelvin import sym_sideset_name, parse_sym_label
     for axis in ("x", "y", "z"):
         for bc in ("bn=0", "ht=0"):
@@ -73,12 +77,14 @@ def test_parse_sym_label_canonical_roundtrip():
 
 def test_parse_sym_label_legacy():
     """Legacy axis-less labels survive for pre-2026-04-25 samples."""
+    pytest.importorskip("radia_mcp.cubit", reason="Symmetry helper requires radia_mcp.cubit")
     from radia_mcp.cubit.kelvin import parse_sym_label
     assert parse_sym_label("sym_tangential") == ("", "bn=0")
     assert parse_sym_label("sym_normal") == ("", "ht=0")
 
 
 def test_parse_sym_label_non_sym():
+    pytest.importorskip("radia_mcp.cubit", reason="Symmetry helper requires radia_mcp.cubit")
     from radia_mcp.cubit.kelvin import parse_sym_label
     for label in ("", "air", "kelvin_int", "GND", "iron",
                   "sym_bogus_x", "sym_bn=0_w", None, 42):
@@ -91,6 +97,7 @@ def test_parse_sym_label_non_sym():
 
 def test_reduction_and_symmetry_are_mutually_exclusive():
     """Passing both symmetry= and reduction= must raise early."""
+    pytest.importorskip("radia_mcp.cubit", reason="Symmetry helper requires radia_mcp.cubit")
     from radia_mcp.cubit.kelvin import add_kelvin_cubit
     with pytest.raises(ValueError, match="mutually exclusive"):
         add_kelvin_cubit(R=0.1, symmetry=["z"],
@@ -101,6 +108,7 @@ def test_reduction_eighth_all_bn_rejected():
     """1/8 reduction with all 3 planes set to bn=0 means B parallel to
     three mutually perpendicular planes, which forces B = 0 everywhere.
     Must fail loud with a physics-aware message."""
+    pytest.importorskip("radia_mcp.cubit", reason="Symmetry helper requires radia_mcp.cubit")
     from radia_mcp.cubit.kelvin import add_kelvin_cubit
     with pytest.raises(ValueError, match="physically impossible"):
         add_kelvin_cubit(
@@ -117,6 +125,7 @@ def test_reduction_eighth_with_ht_axis_validates(monkeypatch):
     model query raises, proving validation let the call through.
     """
     import types
+    pytest.importorskip("radia_mcp.cubit", reason="Symmetry helper requires radia_mcp.cubit")
     from radia_mcp.cubit.kelvin import add_kelvin_cubit
 
     class _Reached(RuntimeError):
@@ -137,18 +146,21 @@ def test_reduction_eighth_with_ht_axis_validates(monkeypatch):
 
 
 def test_reduction_empty_rejected():
+    pytest.importorskip("radia_mcp.cubit", reason="Symmetry helper requires radia_mcp.cubit")
     from radia_mcp.cubit.kelvin import add_kelvin_cubit
     with pytest.raises(ValueError, match="reduction dict is empty"):
         add_kelvin_cubit(R=0.1, reduction={})
 
 
 def test_reduction_invalid_bc_rejected():
+    pytest.importorskip("radia_mcp.cubit", reason="Symmetry helper requires radia_mcp.cubit")
     from radia_mcp.cubit.kelvin import add_kelvin_cubit
     with pytest.raises(ValueError, match="bn=0|ht=0"):
         add_kelvin_cubit(R=0.1, reduction={"x": "sym_normal"})
 
 
 def test_reduction_invalid_axis_rejected():
+    pytest.importorskip("radia_mcp.cubit", reason="Symmetry helper requires radia_mcp.cubit")
     from radia_mcp.cubit.kelvin import add_kelvin_cubit
     with pytest.raises(ValueError, match="axis"):
         add_kelvin_cubit(R=0.1, reduction={"w": "bn=0"})
@@ -157,6 +169,7 @@ def test_reduction_invalid_axis_rejected():
 def test_reduction_offset_dir_conflict_rejected():
     """If the user sets offset_dir along a reduction axis, the Kelvin
     sphere would poke through the symmetry plane -- must fail loud."""
+    pytest.importorskip("radia_mcp.cubit", reason="Symmetry helper requires radia_mcp.cubit")
     from radia_mcp.cubit.kelvin import add_kelvin_cubit
     with pytest.raises(ValueError, match="conflicts with reduction"):
         add_kelvin_cubit(
@@ -166,6 +179,7 @@ def test_reduction_offset_dir_conflict_rejected():
 
 
 def test_reduction_type_rejected():
+    pytest.importorskip("radia_mcp.cubit", reason="Symmetry helper requires radia_mcp.cubit")
     from radia_mcp.cubit.kelvin import add_kelvin_cubit
     with pytest.raises(TypeError, match="must be a dict"):
         add_kelvin_cubit(R=0.1, reduction=["x"])
