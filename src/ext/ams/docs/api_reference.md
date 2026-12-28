@@ -23,7 +23,7 @@ from radia.ams import (
 )
 ```
 
-## Experimental high-order AMS
+## High-order AMS
 
 `radia.ams.HighOrderAMS` solves complex symmetric HCurl eddy-current volume
 forms of orders 1 through 3 on tetrahedral and prismatic meshes, including
@@ -36,7 +36,9 @@ undeformed mesh. The solver checks curved geometry and rejects stale geometry.
 `Iterations`, `TrueResidual` and the solve time describe the last solve attempt,
 including failed attempts. The residual is NaN until measured.
 The space may omit higher-order gradients, retain them in selected domains,
-or retain them everywhere.
+or retain them everywhere. Without gradients the current density in a
+conductor converges at first order in the element size at every polynomial
+order: see the solver README.
 
 Assemble the form with full matrix storage (`symmetric=False`) and without
 static condensation. Pass a finite scalar complex right-hand side on the

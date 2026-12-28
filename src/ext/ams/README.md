@@ -221,7 +221,7 @@ own.  Use the top-level Radia `Build.ps1` / `CMakeLists.txt`.
 MPL 2.0.  See [LICENSE](LICENSE).  Forked from
 [JP-MARs/sparseSolv](https://github.com/JP-MARs/sparseSolv) (also MPL 2.0).
 
-## Experimental high-order AMS
+## High-order AMS
 
 `radia.ams.HighOrderAMS` solves complex symmetric HCurl eddy-current volume
 forms of orders 1 through 3 on tetrahedral and prismatic meshes, including
@@ -236,8 +236,15 @@ including failed attempts. The residual is NaN until measured.
 The space may omit higher-order gradients, retain them in selected domains,
 or retain them everywhere. Start with `HCurl(..., nograds=True)`: with
 gradients kept in the conductor, thin boundary layers raise the iteration
-count. Omitting them changes the discrete solution, so check the heat on a
-finer mesh or against a space that keeps them.
+count.
+
+Omitting the gradients limits the accuracy inside conductors. The current
+density then converges at first order in the element size at every polynomial
+order, so refine the mesh there: a higher order alone may improve the current
+and the heat only a little. Keep the gradients in the conductor with
+`gradientdomains` when you need high-order accuracy of the current. Also keep
+them when you prescribe nonzero tangential boundary values, because the
+interpolated values can otherwise spoil the magnetic field.
 
 Assemble the form with full matrix storage (`symmetric=False`) and without
 static condensation. Pass a finite scalar complex right-hand side on the

@@ -28,7 +28,7 @@ __all__ = [
 ]
 
 class HighOrderAMS:
-    """Experimental HCurl eddy-current solver for orders 1–3 on tets and prisms.
+    """HCurl eddy-current solver for orders 1–3 on tets and prisms.
 
     Accepts fixed sectorial volume material terms and finite scalar complex sources.
     Solve statistics describe the last attempt. TrueResidual is NaN until measured.

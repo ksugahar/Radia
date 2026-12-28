@@ -71,7 +71,7 @@ NB_MODULE(ams, m) {
     ngla::ExportAMSBindings(m);
     using radia::high_order_ams::HighOrderAMS;
     py::class_<HighOrderAMS>(m, "HighOrderAMS",
-        "Experimental solver for complex symmetric HCurl volume eddy-current forms "
+        "Solver for complex symmetric HCurl volume eddy-current forms "
         "of orders 1 through 3 on tetrahedra and prisms, with fixed sectorial material terms and finite scalar complex right-hand sides.")
         .def(py::init<const ngcomp::BilinearForm&, double, int>(),
              py::arg("Form"), py::arg("Tolerance") = 1e-8,
