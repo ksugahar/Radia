@@ -34,6 +34,8 @@ Reference:
     electromagnetics," IJNME, vol. 14, pp. 423-440, 1979.
 """
 
+from radia._region_names import exact_keys, exact_pattern, material_values_by_label
+
 import hashlib
 import json
 
@@ -367,10 +369,12 @@ class ScalarPotentialSolver:
     mesh : ngsolve.Mesh
         FEM mesh with material labels.
     iron_domains : str or list of str
-        Material name(s) for iron regions.
+        Iron material labels or NGSolve patterns. An existing label is
+        matched exactly. Other strings are resolved as patterns.
     mu_r : float
         Default relative permeability for iron (used when mu_r_dict not given).
     mu_r_dict : dict, optional
+        Keys follow the same label and pattern rules as iron_domains.
         Per-domain mu_r, e.g. {'iron': 1000, 'steel': 500}.
         Overrides mu_r and iron_domains when provided.
     order : int
@@ -391,15 +395,15 @@ class ScalarPotentialSolver:
 
         # Material setup
         if mu_r_dict is not None:
-            self._mu_r_dict = dict(mu_r_dict)
-            self.iron_domains = list(mu_r_dict.keys())
+            properties = mu_r_dict
             self.mu_r = max(mu_r_dict.values())
         else:
             if isinstance(iron_domains, str):
                 iron_domains = [iron_domains]
-            self.iron_domains = iron_domains
             self.mu_r = float(mu_r)
-            self._mu_r_dict = {d: float(mu_r) for d in self.iron_domains}
+            properties = {label: self.mu_r for label in iron_domains}
+        self._mu_r_dict = material_values_by_label(mesh, properties)
+        self.iron_domains = list(self._mu_r_dict)
 
         # Kelvin transform
         self._kelvin_region = kelvin_region
@@ -469,7 +473,7 @@ class ScalarPotentialSolver:
         H_voxel = CF(tuple(H_voxel_cfs))
         # Project into H1 GridFunctions (smooth, C0-continuous)
         # Exclude Kelvin region from projection (source = 0 there)
-        phys_region = '|'.join(
+        phys_region = exact_pattern(
             m for m in set(self.mesh.GetMaterials())
             if m != self._kelvin_region)
 
@@ -610,7 +614,7 @@ class ScalarPotentialSolver:
         Parameters
         ----------
         dirichlet : str
-            Boundary label for Dirichlet BC (phi=0).
+            NGSolve full-match boundary pattern for Dirichlet BC (phi=0).
             'default' uses all outer boundaries.
         """
         from ngsolve import (GridFunction, BilinearForm, LinearForm,
@@ -631,7 +635,7 @@ class ScalarPotentialSolver:
         # Bilinear form
         a = BilinearForm(fes)
         for mat in all_mats:
-            a += mu_cf * grad(phi) * grad(v) * dx(mat)
+            a += mu_cf * grad(phi) * grad(v) * dx(exact_pattern((mat,)))
 
         # BDDC preconditioner for large problems
         pre = None
@@ -644,7 +648,7 @@ class ScalarPotentialSolver:
         f = LinearForm(fes)
         mu_contrast = mu_cf - MU_0
         for mat in self.iron_domains:
-            f += mu_contrast * self._H_source_cf * grad(v) * dx(mat)
+            f += mu_contrast * self._H_source_cf * grad(v) * dx(exact_pattern((mat,)))
         f.Assemble()
 
         # Solve
@@ -672,7 +676,7 @@ class ScalarPotentialSolver:
         Parameters
         ----------
         dirichlet : str
-            Boundary label for Dirichlet BC on outer boundary.
+            NGSolve full-match boundary pattern for Dirichlet BC on outer boundary.
         """
         from ngsolve import (H1, GridFunction, BilinearForm, LinearForm,
                              grad, dx, CF, x, y, z, sqrt, Preconditioner)
@@ -680,7 +684,7 @@ class ScalarPotentialSolver:
         if self._H_source_cf is None:
             raise RuntimeError("Set source field first (SetSourceFromRadia)")
 
-        iron_re = '|'.join(self.iron_domains)
+        iron_re = exact_pattern(self.iron_domains)
 
         if dirichlet == 'default':
             V_full = H1(self.mesh, order=self.order, dirichlet='.*')
@@ -700,11 +704,11 @@ class ScalarPotentialSolver:
 
         # Air region
         for mat in air_mats:
-            a += MU_0 * grad(phi_r) * grad(v_f) * dx(mat)
+            a += MU_0 * grad(phi_r) * grad(v_f) * dx(exact_pattern((mat,)))
 
         # Iron region
         for dom, mu_r_val in self._mu_r_dict.items():
-            a += (MU_0 * mu_r_val) * grad(psi) * grad(v_i) * dx(dom)
+            a += (MU_0 * mu_r_val) * grad(psi) * grad(v_i) * dx(exact_pattern((dom,)))
 
         # Coupling penalty
         penalty = 1e3 * self.mu_r * MU_0
@@ -715,7 +719,7 @@ class ScalarPotentialSolver:
         if self._kelvin_region:
             kelvin_weight = self._build_kelvin_weight(x, y, z, sqrt)
             a += MU_0 * kelvin_weight * grad(phi_r) * grad(v_f) * dx(
-                self._kelvin_region)
+                exact_pattern((self._kelvin_region,)))
 
         pre = None
         use_iterative = X.ndof > 200_000
@@ -726,10 +730,10 @@ class ScalarPotentialSolver:
         # Source: H_s in air only
         f = LinearForm(X)
         for mat in air_mats:
-            f += MU_0 * self._H_source_cf * grad(v_f) * dx(mat)
+            f += MU_0 * self._H_source_cf * grad(v_f) * dx(exact_pattern((mat,)))
         if self._kelvin_region and kelvin_weight is not None:
             f += MU_0 * kelvin_weight * self._H_source_cf * grad(v_f) * dx(
-                self._kelvin_region)
+                exact_pattern((self._kelvin_region,)))
         f.Assemble()
 
         gf = GridFunction(X, name='two_potential')
@@ -794,7 +798,7 @@ class ScalarPotentialSolver:
         Parameters
         ----------
         dirichlet : str
-            Boundary label for Dirichlet BC (default: 'GND').
+            NGSolve full-match boundary pattern for Dirichlet BC (default: 'GND').
             MUST NOT include the iron-air boundary (strict Dirichlet
             there kills demagnetization).
         iron_boundary : str
@@ -832,10 +836,10 @@ class ScalarPotentialSolver:
             bnds = self.mesh.GetBoundaries()
             for candidate in ['iron_surf', 'cylinder', 'iron']:
                 if candidate in bnds:
-                    iron_boundary = candidate
+                    iron_boundary = exact_pattern((candidate,))
                     break
             else:
-                iron_re = '|'.join(self.iron_domains)
+                iron_re = exact_pattern(self.iron_domains)
                 iron_boundary = iron_re
 
         # --- Material CF with Kelvin metric ---
@@ -868,7 +872,7 @@ class ScalarPotentialSolver:
                     if m not in self.iron_domains
                     and m != self._kelvin_region]
         for mat in air_mats:
-            f += mu_cf * grad(gfOmega) * grad(psi) * dx(mat)
+            f += mu_cf * grad(gfOmega) * grad(psi) * dx(exact_pattern((mat,)))
         normal = -specialcf.normal(self.mesh.dim)
         f += (normal * Bs_cf) * psi * ds(iron_boundary)
         f.Assemble()
@@ -880,7 +884,7 @@ class ScalarPotentialSolver:
         # --- Build per-material B field ---
         zero_vec = CF((0.0, 0.0, 0.0))
         fes_air = H1(self.mesh, order=self.order,
-                      definedon='|'.join(air_mats +
+                      definedon=exact_pattern(air_mats +
                                          [self._kelvin_region]))
         Oxr = GridFunction(fes_air)
         Oxr.Set(Omega_s_cf, BND,
@@ -1026,7 +1030,7 @@ class ScalarPotentialSolver:
         relax : float
             Under-relaxation (0=full step, 0.3=30% damping).
         dirichlet : str
-            Boundary label for Dirichlet BC.
+            NGSolve full-match boundary pattern for Dirichlet BC.
         verbose : bool
             Print iteration progress.
         """
@@ -1078,7 +1082,7 @@ class ScalarPotentialSolver:
         maxiter : int
             Maximum Newton iterations.
         dirichlet : str
-            Boundary label for Dirichlet BC.
+            NGSolve full-match boundary pattern for Dirichlet BC.
         verbose : bool
             Print iteration progress.
         """
@@ -1134,19 +1138,19 @@ class ScalarPotentialSolver:
         # Air regions: linear energy mu_0/2 * |H|^2
         for mat in air_mats:
             a += SymbolicEnergy(MU_0 / 2 * H2,
-                                definedon=self.mesh.Materials(mat))
+                                definedon=self.mesh.Materials(exact_pattern((mat,))))
 
         # Iron regions: nonlinear energy w(|H|)
         for mat in iron_mats:
             a += SymbolicEnergy(w_H(sqrt(H2 + 1e-12)),
-                                definedon=self.mesh.Materials(mat))
+                                definedon=self.mesh.Materials(exact_pattern((mat,))))
 
         # Kelvin exterior domain: linear with weight
         if self._kelvin_region:
             kelvin_weight = self._build_kelvin_weight(x, y, z, sqrt)
             a += SymbolicEnergy(
                 MU_0 / 2 * kelvin_weight * H2,
-                definedon=self.mesh.Materials(self._kelvin_region))
+                definedon=self.mesh.Materials(exact_pattern((self._kelvin_region,))))
 
         # BDDC preconditioner
         c = Preconditioner(a, type='bddc', inverse='sparsecholesky')
@@ -1249,7 +1253,7 @@ class ScalarPotentialSolver:
         alpha : float
             Polarization parameter (>= max susceptibility). Default 500.
         dirichlet : str
-            Boundary label for Dirichlet BC.
+            NGSolve full-match boundary pattern for Dirichlet BC.
         verbose : bool
             Print iteration progress.
         relax : float
@@ -1313,12 +1317,12 @@ class ScalarPotentialSolver:
         # Iron: mu_0*(1+alpha), Air: mu_0
         a = BilinearForm(fes)
         for mat in iron_mats:
-            a += MU_0 * (1 + alpha) * grad(phi_trial) * grad(v) * dx(mat)
+            a += MU_0 * (1 + alpha) * grad(phi_trial) * grad(v) * dx(exact_pattern((mat,)))
         for mat in air_mats:
-            a += MU_0 * grad(phi_trial) * grad(v) * dx(mat)
+            a += MU_0 * grad(phi_trial) * grad(v) * dx(exact_pattern((mat,)))
         if self._kelvin_region and kelvin_weight is not None:
             a += MU_0 * kelvin_weight * grad(phi_trial) * grad(v) * dx(
-                self._kelvin_region)
+                exact_pattern((self._kelvin_region,)))
 
         pre = None
         use_iterative = fes.ndof > 200_000
@@ -1340,13 +1344,13 @@ class ScalarPotentialSolver:
             # RHS: mu_0*(1+alpha)*H_s [iron] + mu_0*H_s [air] + mu_0*R [iron]
             f = LinearForm(fes)
             for mat in iron_mats:
-                f += MU_0 * (1 + alpha) * self._H_source_cf * grad(v) * dx(mat)
-                f += MU_0 * R_gf * grad(v) * dx(mat)
+                f += MU_0 * (1 + alpha) * self._H_source_cf * grad(v) * dx(exact_pattern((mat,)))
+                f += MU_0 * R_gf * grad(v) * dx(exact_pattern((mat,)))
             for mat in air_mats:
-                f += MU_0 * self._H_source_cf * grad(v) * dx(mat)
+                f += MU_0 * self._H_source_cf * grad(v) * dx(exact_pattern((mat,)))
             if self._kelvin_region and kelvin_weight is not None:
                 f += MU_0 * kelvin_weight * self._H_source_cf * grad(v) * dx(
-                    self._kelvin_region)
+                    exact_pattern((self._kelvin_region,)))
             f.Assemble()
 
             # Solve (LHS pre-assembled)
@@ -1612,10 +1616,10 @@ class ScalarPotentialSolver:
             # Assemble with current mu_gf
             a = BilinearForm(fes)
             for mat in phys_mats:
-                a += mu_gf * grad(phi_trial) * grad(v) * dx(mat)
+                a += mu_gf * grad(phi_trial) * grad(v) * dx(exact_pattern((mat,)))
             if self._kelvin_region and kelvin_weight is not None:
                 a += MU_0 * kelvin_weight * grad(phi_trial) * grad(v) * dx(
-                    self._kelvin_region)
+                    exact_pattern((self._kelvin_region,)))
 
             pre = None
             use_iterative = fes.ndof > 200_000
@@ -1626,7 +1630,7 @@ class ScalarPotentialSolver:
             f = LinearForm(fes)
             mu_contrast = mu_gf - MU_0
             for mat in self.iron_domains:
-                f += mu_contrast * self._H_source_cf * grad(v) * dx(mat)
+                f += mu_contrast * self._H_source_cf * grad(v) * dx(exact_pattern((mat,)))
             f.Assemble()
 
             # Solve
@@ -1697,7 +1701,7 @@ class ScalarPotentialSolver:
             self._B_cf = mu_gf * H_cf
         else:
             mu_total = self.mesh.MaterialCF(
-                {self._kelvin_region: MU_0 * kelvin_weight}, default=mu_gf)
+                exact_keys({self._kelvin_region: MU_0 * kelvin_weight}), default=mu_gf)
             self._B_cf = mu_total * H_cf
 
         return phi_gf
@@ -1736,7 +1740,7 @@ class ScalarPotentialSolver:
     def _build_mu_cf(self):
         """Build domain-wise mu CoefficientFunction (linear)."""
         iron_dict = {d: MU_0 * mr for d, mr in self._mu_r_dict.items()}
-        return self.mesh.MaterialCF(iron_dict, default=MU_0)
+        return self.mesh.MaterialCF(exact_keys(iron_dict), default=MU_0)
 
     def _make_h1_space(self, dirichlet):
         """Create the NGSolve-native H1 space for the configured domain."""
@@ -1762,7 +1766,7 @@ class ScalarPotentialSolver:
     def _build_domain_indicator(self):
         """Build indicator CF: 1.0 in iron, 0.0 elsewhere."""
         iron_dict = {d: 1.0 for d in self.iron_domains}
-        return self.mesh.MaterialCF(iron_dict, default=0.0)
+        return self.mesh.MaterialCF(exact_keys(iron_dict), default=0.0)
 
     def _compute_physical_bbox(self):
         """Compute bounding box of physical (non-Kelvin) domains."""

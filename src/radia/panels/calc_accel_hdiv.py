@@ -86,9 +86,10 @@ def BuildMirrorSymmetryFromMeshLabels(boundaries):
         for bc, sign in (("bn=0", "+"), ("ht=0", "-")):
             prefix = f"sym_{bc}_"
             if label.startswith(prefix):
-                axis = label[len(prefix):].lower()
-                if axis in ("x", "y", "z"):
-                    sign_by_axis[axis] = sign
+                axis = label[len(prefix):]
+                if axis not in ("x", "y", "z"):
+                    raise ValueError(f"Invalid symmetry boundary {label!r}; expected {prefix}<x|y|z>")
+                sign_by_axis[axis] = sign
                 break
     return "".join(f"{sign_by_axis[a]}{a}"
                    for a in ("x", "y", "z") if a in sign_by_axis)
@@ -150,9 +151,8 @@ def _extract_elements_from_mesh(mesh, material_name="yoke"):
     from ngsolve.fem import ET
 
     elements = []
-    target = material_name.lower()
     for el in mesh.Elements(VOL):
-        if el.mat.lower() != target:
+        if el.mat != material_name:
             continue
         # NGSolve element type -> Radia polyhedron type
         if el.type == ET.TET:

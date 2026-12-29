@@ -23,6 +23,8 @@ B-H update reads the peak |B| = sqrt(|B_r|^2 + |B_z|^2).
 """
 from __future__ import annotations
 
+from radia._region_names import exact_keys
+
 import argparse
 import json
 import math
@@ -328,9 +330,9 @@ def RunAxisymmetricLinear(args):
     sigma_d = {"workpiece": args.sigma,
                "coil": 0.0,
                "air": 0.0}
-    mu_cf = mesh.MaterialCF({k: v * _MU0 for k, v in mu_r_d.items()},
+    mu_cf = mesh.MaterialCF(exact_keys({k: v * _MU0 for k, v in mu_r_d.items()}),
                              default=_MU0)
-    sigma_cf = mesh.MaterialCF(sigma_d, default=0.0)
+    sigma_cf = mesh.MaterialCF(exact_keys(sigma_d), default=0.0)
 
     # Coil source: J_phi = I / A_coil in the coil region only.
     A_coil = 2e-3 * 2e-3      # 2x2 mm cross-section

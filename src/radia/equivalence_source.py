@@ -212,7 +212,7 @@ class NearFieldSource:
                     Pass None for magnetostatic problems.
             gf_H:   GridFunction or CoefficientFunction for H (A/m).
                     Must be provided.
-            surface_label: BND label of the extraction surface.
+            surface_label: NGSolve boundary pattern for the extraction surface.
                     Must be CLOSED and enclose all primary sources.
             omega:  Angular frequency (rad/s); 0 means static.
             quadrature_order: 1 (the only implemented mode) = per-element

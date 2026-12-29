@@ -84,15 +84,15 @@ def SolveEddyVectorPotentialScalarPotential(mesh, *, conductor, source, sink, fr
 
     Args:
         mesh: NGSolve mesh whose volume regions include ``conductor``.
-        conductor: material name of the conducting region.
-        source, sink: boundary names of the two terminal caps.
+        conductor: NGSolve material pattern of the conducting region.
+        source, sink: NGSolve boundary patterns of the two terminal caps.
         frequency_hz: drive frequency; must be positive.
         sigma: conductivity of ``conductor`` in S/m.
         order: HCurl / H1 polynomial order.  Two is the useful minimum; the
             skin profile is exponential and low order needs many more
             elements to reach the same error.
         mu_r: relative permeability of every region.
-        outer: boundary name carrying the flux-parallel truncation.
+        outer: NGSolve boundary pattern carrying the flux-parallel truncation.
         condense: use static condensation.
         solver: direct sparse solver passed to ``.Inverse``.
 

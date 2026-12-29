@@ -26,11 +26,13 @@ one expression serves the assembly and the checks. The boundary must be star-sha
 """
 from __future__ import annotations
 
+from radia._region_names import exact_keys
+
 import math
 
 import numpy as np
 
-from .kelvin_material import MU_0, NU_0, _is_kelvin_material
+from .kelvin_material import MU_0, NU_0
 
 
 def _checked_positive(value, name):
@@ -139,7 +141,7 @@ def EvaluateStarKelvinPhysicalMagneticField(h_computational, points, boundary, c
     return -np.linalg.solve(np.swapaxes(jacobian, -1, -2), np.asarray(h_computational, dtype=float)[..., None])[..., 0]
 
 
-def StarKelvinMuCoefficientFunction(mesh, boundary, center, mu_0=MU_0, kelvin_mats=("kelvin",), mu_r_by_material=None, kelvin_match_exact=False):
+def StarKelvinMuCoefficientFunction(mesh, boundary, center, mu_0=MU_0, kelvin_mats=("kelvin.*",), mu_r_by_material=None):
     """Fully Kelvin-aware permeability tensor for the ``mu_cf`` argument of the mixed Omega solvers.
 
     Kelvin materials take ``mu'`` about ``center``; the others take ``mu_0 mu_r I``. Unknown material names and a
@@ -160,14 +162,17 @@ def StarKelvinMuCoefficientFunction(mesh, boundary, center, mu_0=MU_0, kelvin_ma
     if unknown:
         raise ValueError(f"mu_r_by_material names are not mesh materials: {unknown}; available: {sorted(set(names))}")
     values = {}
+    from ._region_names import _kelvin_material_labels
+
+    kelvin_labels = _kelvin_material_labels(mesh, kelvin_mats)
     for name in names:
-        if _is_kelvin_material(name, kelvin_mats, exact=kelvin_match_exact):
+        if name in kelvin_labels:
             if name in relative_mu:
                 raise ValueError(f"mu_r_by_material must not override Kelvin material {name!r}")
             values[name] = exterior
             continue
         values[name] = mu_0*_checked_positive(relative_mu.get(name, 1.0), f"mu_r_by_material[{name!r}]")*ng.Id(3)
-    return mesh.MaterialCF(values, default=mu_0*ng.Id(3))
+    return mesh.MaterialCF(exact_keys(values), default=mu_0*ng.Id(3))
 
 
 def _star_kelvin_source_h_cf(field, boundary, center):

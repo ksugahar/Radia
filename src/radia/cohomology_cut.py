@@ -44,6 +44,8 @@ Reference:
     2013.  (The radia.cohomology engine realises the same H^1 cut basis via the combinatorial Hodge Laplacian.)
 """
 
+from radia._region_names import exact_keys, exact_pattern, material_values_by_label
+
 import numpy as np
 
 MU_0 = 4 * np.pi * 1e-7
@@ -143,7 +145,7 @@ class CohomologyCutSolver:
         order : int
             H1 polynomial order (default: 2).
         dirichlet : str
-            Boundary label for Dirichlet BC (phi=0).
+            NGSolve full-match boundary pattern for Dirichlet BC (phi=0).
         kelvin_region : str or None
             Material name for the Kelvin transform shell region.
             If set, applies weight (R/r)^2 to the bilinear form there.
@@ -185,13 +187,13 @@ class CohomologyCutSolver:
             all_mats = list(set(self._mesh.GetMaterials()))
             phys_mats = [m for m in all_mats if m != kelvin_region]
             for mat in phys_mats:
-                a += self._mu_cf * grad(phi) * grad(v) * dx(mat)
+                a += self._mu_cf * grad(phi) * grad(v) * dx(exact_pattern((mat,)))
             # Kelvin exterior domain: weight = (R/r)^2 (3D Kelvin transform)
             cx, cy, cz = kelvin_center if kelvin_center else (0, 0, 0)
             r_cf = sqrt((x - cx)**2 + (y - cy)**2 + (z - cz)**2)
             R = kelvin_radius
             kelvin_weight = (R * R) / (r_cf * r_cf + 1e-30)
-            a += MU_0 * kelvin_weight * grad(phi) * grad(v) * dx(kelvin_region)
+            a += MU_0 * kelvin_weight * grad(phi) * grad(v) * dx(exact_pattern((kelvin_region,)))
         else:
             a += self._mu_cf * grad(phi) * grad(v) * dx
 
@@ -209,7 +211,7 @@ class CohomologyCutSolver:
             for k, NI_k in enumerate(NI_list):
                 if abs(NI_k) > 0:
                     for mat in phys_mats:
-                        f += NI_k * self._mu_cf * self._h_basis[k] * grad(v) * dx(mat)
+                        f += NI_k * self._mu_cf * self._h_basis[k] * grad(v) * dx(exact_pattern((mat,)))
         else:
             for k, NI_k in enumerate(NI_list):
                 if abs(NI_k) > 0:
@@ -256,9 +258,9 @@ class CohomologyCutSolver:
         order : int
             H1 polynomial order.
         dirichlet : str
-            Boundary label for Dirichlet BC.
+            NGSolve full-match boundary pattern for Dirichlet BC.
         iron_domain : str
-            Material name for iron region.
+            Iron material label or NGSolve pattern. Existing labels match exactly.
         tol : float
             Convergence tolerance.
         maxiter : int
@@ -275,6 +277,8 @@ class CohomologyCutSolver:
         bh = np.array(bh_data)
         H_data, B_data = bh[:, 0], bh[:, 1]
 
+        iron_labels = material_values_by_label(self._mesh, {iron_domain: None})
+        iron_selector = exact_pattern(iron_labels)
         fes = H1(self._mesh, order=order, dirichlet=dirichlet)
 
         self._phi_gf = GridFunction(fes, name='phi_total')
@@ -313,9 +317,9 @@ class CohomologyCutSolver:
                 if abs(NI_k) > 0:
                     H_source = H_source + NI_k * self._h_basis[k]
             H_cf = -grad(self._phi_gf) + H_source
-            H_mag_sq = Integrate(InnerProduct(H_cf, H_cf) * dx(iron_domain),
+            H_mag_sq = Integrate(InnerProduct(H_cf, H_cf) * dx(iron_selector),
                                  self._mesh)
-            vol_iron = Integrate(CF(1) * dx(iron_domain), self._mesh)
+            vol_iron = Integrate(CF(1) * dx(iron_selector), self._mesh)
             H_avg = np.sqrt(H_mag_sq / max(vol_iron, 1e-30))
 
             B_interp = np.interp(H_avg, H_data, B_data)
@@ -394,5 +398,6 @@ class CohomologyCutSolver:
             from ngsolve import CF
             return CF(MU_0)
 
-        iron_dict = {name: MU_0 * mu_r for name, mu_r in mu_r_dict.items()}
-        return self._mesh.MaterialCF(iron_dict, default=MU_0)
+        iron_dict = material_values_by_label(
+            self._mesh, {name: MU_0 * mu_r for name, mu_r in mu_r_dict.items()})
+        return self._mesh.MaterialCF(exact_keys(iron_dict), default=MU_0)

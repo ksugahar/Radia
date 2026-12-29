@@ -27,6 +27,8 @@ Part of Radia project
 """
 
 from radia._residual_gate import RELATIVE_LIMIT
+from radia._region_names import exact_pattern
+
 import numpy as np
 import time
 
@@ -245,7 +247,7 @@ class CoupledPEECBody:
 
         # Create FEM system (shared across groups)
         fes = H1(self.body_mesh, order=self.fem_order, complex=True,
-                  dirichlet=self.surface_label)
+                  dirichlet=exact_pattern((self.surface_label,)))
         u, v = fes.TnT()
         a = BilinearForm(grad(u) * grad(v) * dx + k_sq * u * v * dx)
         a.Assemble()
@@ -258,7 +260,7 @@ class CoupledPEECBody:
 
             # Set Dirichlet BC: Hz_total = Hz_inc_j on boundary
             gfu.Set(self._hz_inc_gfs[j],
-                    definedon=self.body_mesh.Boundaries(self.surface_label))
+                    definedon=self.body_mesh.Boundaries(exact_pattern((self.surface_label,))))
 
             _apply_dirichlet_inverse(a.mat, inv, fes, gfu)
 
@@ -356,7 +358,7 @@ class CoupledPEECBody:
         k_sq = 1j * omega * mu * self.body_sigma
 
         fes = H1(self.body_mesh, order=self.fem_order, complex=True,
-                  dirichlet=self.surface_label)
+                  dirichlet=exact_pattern((self.surface_label,)))
         u, v = fes.TnT()
         a = BilinearForm(grad(u) * grad(v) * dx + k_sq * u * v * dx)
         a.Assemble()
@@ -364,7 +366,7 @@ class CoupledPEECBody:
 
         gfu = GridFunction(fes)
         gfu.Set(self._hz_inc_gfs[group_idx],
-                definedon=self.body_mesh.Boundaries(self.surface_label))
+                definedon=self.body_mesh.Boundaries(exact_pattern((self.surface_label,))))
         _apply_dirichlet_inverse(a.mat, inv, fes, gfu)
 
         volume = self._body_volume

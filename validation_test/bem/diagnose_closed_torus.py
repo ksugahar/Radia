@@ -3,6 +3,8 @@
 This is a diagnostic, not an inductance acceptance test. No .vol is written.
 """
 from __future__ import annotations
+
+from radia._region_names import exact_pattern
 import argparse
 import ast
 import hashlib
@@ -33,7 +35,7 @@ def run(notebook, output):
             raise RuntimeError(f"Diagnostic exceeds bounded dense budget: {space.ndof}")
         label = sorted(set(mesh.GetBoundaries()))[0]
         trial, test = space.TnT()
-        operator = LaplaceSL(trial.Trace()*ng.ds(label))*test.Trace()*ng.ds(label)
+        operator = LaplaceSL(trial.Trace()*ng.ds(exact_pattern((label,))))*test.Trace()*ng.ds(exact_pattern((label,)))
         matrix = namespace["extract_dense"](operator.mat, space.ndof)*4e-7*np.pi
     assert np.isfinite(matrix).all()
     singular = np.linalg.svd(matrix, compute_uv=False)

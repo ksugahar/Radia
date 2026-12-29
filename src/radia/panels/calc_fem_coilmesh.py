@@ -24,6 +24,8 @@ Output: JSON to stdout.  L, P_total, P_coil, P_wp, I_out (pre-scale).
 """
 from __future__ import annotations
 
+from radia._region_names import exact_keys, exact_pattern
+
 import argparse
 import math
 import os
@@ -329,13 +331,13 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
     kx, ky, kz = kelvin_center
     nu_dict = {}
     for m in materials:
-        if "kelvin" in m.lower():
+        if m == "kelvin":
             dxk, dyk, dzk = x - kx, y - ky, z - kz
             rp_sq = dxk * dxk + dyk * dyk + dzk * dzk + 1e-20
             nu_dict[m] = NU_0 * rp_sq / a_kelvin ** 2
         else:
             nu_dict[m] = NU_0  # non-magnetic coil + air share NU_0
-    nu_cf = mesh.MaterialCF(nu_dict, default=NU_0)
+    nu_cf = mesh.MaterialCF(exact_keys(nu_dict), default=NU_0)
 
     # Compound FES: HCurl(A) x H1(phi on coil), gauged by a spanning tree.
     #
@@ -353,8 +355,8 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
     fesA_base = SurfaceImpedanceHCurl(mesh, fes_order, wp_region, complex=True)
     fesA = Periodic(fesA_base) if has_kelvin_periodic else fesA_base
     fesPhi = H1(mesh, order=fes_order, complex=True,
-                definedon=mesh.Materials(coil_mat),
-                dirichlet=f"{source_bnd}|{sink_bnd}")
+                definedon=mesh.Materials(exact_pattern((coil_mat,))),
+                dirichlet=exact_pattern((source_bnd, sink_bnd)))
     fes = fesA * fesPhi
     (A, phi), (N, psi) = fes.TnT()
     free_dofs = _tree_gauged_free_dofs(
@@ -375,7 +377,7 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
         a_bf += nu_cf * curl(A) * curl(N) * dx(bonus_intorder=4)
         a_bf += robin_coeff * A.Trace() * N.Trace() * ds(definedon=wp_region)
         a_bf += s * coil_sigma * (A + grad(phi)) * (N + grad(psi)) * \
-                dx(coil_mat)
+                dx(exact_pattern((coil_mat,)))
         with TaskManager():
             a_bf.Assemble()
         return a_bf
@@ -383,10 +385,10 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
     # Test function psi_n for I_out volume-integral extraction
     # (geometry-only, independent of Z_s_wp).
     fes_psi_n = H1(mesh, order=1, complex=True,
-                    definedon=mesh.Materials(coil_mat),
-                    dirichlet=sink_bnd)
+                    definedon=mesh.Materials(exact_pattern((coil_mat,))),
+                    dirichlet=exact_pattern((sink_bnd,)))
     gf_psi_n = GridFunction(fes_psi_n)
-    gf_psi_n.Set(CF(1), definedon=mesh.Boundaries(source_bnd))
+    gf_psi_n.Set(CF(1), definedon=mesh.Boundaries(exact_pattern((source_bnd,))))
 
     # Pre-compute wp surface (geometry-only); used inside the loop for
     # H_t_rms_wp and in the post-step.
@@ -446,7 +448,7 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
 
         # Reset Dirichlet lift each iteration
         gfu.vec[:] = 0
-        gf_phi.Set(CF(1), definedon=mesh.Boundaries(source_bnd))
+        gf_phi.Set(CF(1), definedon=mesh.Boundaries(exact_pattern((source_bnd,))))
 
         ReportProgress("FEM", f"solve ({solver}, iter {iteration})")
         t0 = time.perf_counter()
@@ -468,7 +470,7 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
         J_coil = -s * coil_sigma * (gf_A + grad(gf_phi))
         I_out_pre = complex(Integrate(
             J_coil * grad(gf_psi_n), mesh,
-            definedon=mesh.Materials(coil_mat)))
+            definedon=mesh.Materials(exact_pattern((coil_mat,)))))
         if abs(I_out_pre) < 1e-20:
             raise RuntimeError(
                 f"FEM I_out is zero at Karl iter {iteration}; A-V setup "
@@ -598,7 +600,7 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
         a_bf = _assemble_a_bf(robin_final)
         t_asm += time.perf_counter() - t0
         gfu.vec[:] = 0
-        gf_phi.Set(CF(1), definedon=mesh.Boundaries(source_bnd))
+        gf_phi.Set(CF(1), definedon=mesh.Boundaries(exact_pattern((source_bnd,))))
         t0 = time.perf_counter()
         with TaskManager():
             rhs = gfu.vec.CreateVector()
@@ -611,7 +613,7 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
         J_coil = -s * coil_sigma * (gf_A + grad(gf_phi))
         I_out_pre = complex(Integrate(
             J_coil * grad(gf_psi_n), mesh,
-            definedon=mesh.Materials(coil_mat)))
+            definedon=mesh.Materials(exact_pattern((coil_mat,)))))
         if abs(I_out_pre) < 1e-20:
             raise RuntimeError("FEM I_out is zero on final re-solve.")
         scale = complex(I_target) / I_out_pre
@@ -654,7 +656,7 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
             + J_coil[1].real ** 2 + J_coil[1].imag ** 2
             + J_coil[2].real ** 2 + J_coil[2].imag ** 2)
     P_coil = 0.5 / coil_sigma * float(Integrate(
-        J_sq, mesh, definedon=mesh.Materials(coil_mat),
+        J_sq, mesh, definedon=mesh.Materials(exact_pattern((coil_mat,))),
         order=10).real)
     ReportProgress("FEM",
              f"P_coil (volumetric |J|^2/sigma) = {P_coil:.3e} W")

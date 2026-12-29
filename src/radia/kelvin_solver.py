@@ -23,6 +23,10 @@ two-sphere Kelvin geometry built via
 
 from __future__ import annotations
 
+from radia._region_names import (
+    exact_keys, exact_pattern, _kelvin_material_labels, _resolve_region_patterns,
+)
+
 from radia._residual_gate import RELATIVE_LIMIT
 import math
 import time
@@ -36,7 +40,7 @@ from ngsolve import (H1, HCurl, BilinearForm, LinearForm, GridFunction,
                       curl, dx, ds, grad, InnerProduct, Conj, Integrate,
                       NumberSpace)
 
-from radia.kelvin_material import MakeKelvinMuCoefficientFunction, MakeKelvinReluctivityCoefficientFunction, MU_0, NU_0, _is_kelvin_material
+from radia.kelvin_material import MakeKelvinMuCoefficientFunction, MakeKelvinReluctivityCoefficientFunction, MU_0, NU_0
 
 
 def _scalar_lift_operator_action(space, potential, mu_cf, region, *, bonus_intorder):
@@ -63,6 +67,18 @@ def _scalar_lift_operator_action(space, potential, mu_cf, region, *, bonus_intor
     operator.Assemble()
     action.data = operator.mat * potential.vec
     return action
+
+
+def _boundary_labels(mesh, pattern, argument):
+    return _resolve_region_patterns(
+        () if pattern is None else (pattern,), mesh.GetBoundaries(), mesh.Boundaries, argument)
+
+
+def _codimension_pattern(mesh, pattern, argument, getter, selector):
+    if not pattern:
+        return pattern
+    return exact_pattern(_resolve_region_patterns(
+        pattern, getattr(mesh, getter)(), getattr(mesh, selector), argument))
 
 
 def _constrains_point_gauge(mesh, selector, dirichlet_bbbnd):
@@ -130,7 +146,7 @@ def _check_mixed_omega_component_gauges(mesh, spaces, reduced_materials, interfa
         join(nodes)
     multiplier_free = multiplier.FreeDofs()
     for face in mesh.Elements(ng.BND):
-        if face.mat != interface_boundary or not any(
+        if face.mat not in interface_boundary or not any(
                 d >= 0 and multiplier_free[d] for d in multiplier.GetDofNrs(face)):
             continue
         for vertex in face.vertices:
@@ -244,7 +260,9 @@ def ProjectSourceInterfacePotential(
     that trace directly from ``H_s`` without relying on ``rad.Field(..., "phi")``
     or choosing an arbitrary branch sheet through the total-potential region.
 
-    The returned potential is defined only on ``interface_boundary`` and is
+    The returned potential is defined only on ``interface_boundary``
+    (a full-match NGSolve pattern, or ``radia.exact_pattern((label,))``
+    for a literal label) and is
     suitable as ``source_potential`` for
     :func:`SolveMagnetostaticMixedTotalReducedOmegaKelvin`.  Its additive
     constant is fixed by a negligible surface mass gauge.  A non-small residual
@@ -258,9 +276,7 @@ def ProjectSourceInterfacePotential(
 
     if inverse != "sparsecholesky":
         raise ValueError("source projection requires inverse='sparsecholesky'")
-    if interface_boundary not in mesh.GetBoundaries():
-        raise ValueError(
-            f"interface_boundary={interface_boundary!r} is not a mesh boundary")
+    interface_labels = _boundary_labels(mesh, interface_boundary, "interface_boundary")
     if int(order) < 1:
         raise ValueError("order must be positive")
     if relative_tolerance is not None and (
@@ -269,7 +285,7 @@ def ProjectSourceInterfacePotential(
     if gauge_epsilon <= 0.0 or not math.isfinite(gauge_epsilon):
         raise ValueError("gauge_epsilon must be positive and finite")
 
-    interface_selector = mesh.Boundaries(interface_boundary)
+    interface_selector = mesh.Boundaries(exact_pattern(interface_labels))
     fes = Compress(H1(mesh, order=int(order), definedon=interface_selector))
     potential, test = fes.TnT()
     d_interface = ds(definedon=interface_selector)
@@ -359,7 +375,7 @@ def _project_source_physical_potential(
             f"{unknown}"
         )
 
-    physical_selector = mesh.Materials("|".join(names))
+    physical_selector = mesh.Materials(exact_pattern(names))
     fes = Compress(H1(mesh, order=int(order), definedon=physical_selector))
     potential, test = fes.TnT()
     d_physical = dx(definedon=physical_selector)
@@ -527,12 +543,12 @@ def OutwardSourceFluxForm(mesh, H_s, signs, test_trace, *, materials, order,
     """
     from ngsolve import specialcf
 
-    sign = mesh.BoundaryCF(dict(signs), default=0.0)
-    measure = ds(definedon=mesh.Boundaries("|".join(sorted(signs))),
+    sign = mesh.BoundaryCF(exact_keys(dict(signs)), default=0.0)
+    measure = ds(definedon=mesh.Boundaries(exact_pattern(sorted(signs))),
                  bonus_intorder=int(bonus_intorder))
     outward = sign * InnerProduct(H_s, specialcf.normal(mesh.dim))
     source_fes = Compress(H1(mesh, order=int(order),
-                                definedon=mesh.Materials("|".join(materials))))
+                                definedon=mesh.Materials(exact_pattern(materials))))
     _, _, _, components = _hodge_vertex_gauges(mesh, source_fes, set(materials), None)
     source_test = source_fes.TestFunction()
     raw = LinearForm(source_fes)
@@ -768,13 +784,13 @@ def _balance_surface_source_load(mesh, fes, load, test, signs, component_dofs,
     Compute compatibility from the actual load and H1 boundary measure instead.
     This changes the RHS only; the stiffness and exact vertex gauge stay intact.
     """
-    measure = ds(definedon=mesh.Boundaries("|".join(sorted(signs))),
+    measure = ds(definedon=mesh.Boundaries(exact_pattern(sorted(signs))),
                  bonus_intorder=int(bonus_intorder))
     boundary_mass = LinearForm(fes)
     boundary_mass += test.Trace() * measure
     boundary_mass.Assemble()
     from ngsolve import specialcf, IfPos
-    outward = mesh.BoundaryCF(dict(signs), default=0.0) * InnerProduct(
+    outward = mesh.BoundaryCF(exact_keys(dict(signs)), default=0.0) * InnerProduct(
         H_s, specialcf.normal(mesh.dim))
     absolute_flux = LinearForm(fes)
     absolute_flux += IfPos(outward, outward, -outward) * test.Trace() * measure
@@ -860,23 +876,15 @@ def ProjectSourceTotalHodge(
         raise ValueError(
             "the source projection needs a positive tangential_tolerance: "
             "it detects a coil that links the iron")
-    names = tuple(str(name) for name in total_source_materials)
-    if not names or len(names) != len(set(names)) or any(not name for name in names):
-        raise ValueError(
-            "total_source_materials must contain unique non-empty names")
+    names = _resolve_region_patterns(
+        total_source_materials, mesh.GetMaterials(), mesh.Materials, "total_source_materials")
+    if not names:
+        raise ValueError("total_source_materials must select at least one material")
     if int(order) < 1:
         raise ValueError("order must be positive")
     if isinstance(bonus_intorder, bool) or int(bonus_intorder) != bonus_intorder or bonus_intorder < 0:
         raise ValueError("bonus_intorder must be a nonnegative integer")
-    actual = {str(name) for name in mesh.GetMaterials()}
-    unknown = sorted(set(names) - actual)
-    if unknown:
-        raise ValueError(
-            "total_source_materials contains mesh materials that are absent: "
-            f"{unknown}"
-        )
-
-    selector = mesh.Materials("|".join(names))
+    selector = mesh.Materials(exact_pattern(names))
     fes = Compress(H1(mesh, order=int(order), definedon=selector))
     free_dofs, gauge_vertices, gauge_dofs, component_dofs = _hodge_vertex_gauges(
         mesh, fes, set(names), gauge_vertices)
@@ -888,8 +896,8 @@ def ProjectSourceTotalHodge(
     from ngsolve import specialcf
     signs = MaterialSetBoundarySigns(mesh, names)
     normal = specialcf.normal(mesh.dim)
-    normal_flux = mesh.BoundaryCF(dict(signs), default=0.0) * InnerProduct(H_s, normal)
-    d_boundary = ds(definedon=mesh.Boundaries("|".join(sorted(signs))),
+    normal_flux = mesh.BoundaryCF(exact_keys(dict(signs)), default=0.0) * InnerProduct(H_s, normal)
+    d_boundary = ds(definedon=mesh.Boundaries(exact_pattern(sorted(signs))),
                     bonus_intorder=int(bonus_intorder))
     f_lf += -normal_flux * test.Trace() * d_boundary
     a_bf.Assemble()
@@ -972,7 +980,7 @@ def SolveFullVectorPotentialKelvin(mesh, J_source_cf, R_K, offset,
                          dirichlet_bbnd="GND",
                          gauge_eps=1e-6,
                          bonus_intorder=4,
-                         kelvin_mats=("kelvin",),
+                         kelvin_mats=("kelvin.*",),
                          inverse="sparsecholesky"):
     """Full-A 3D HCurl FEM with Sugahara Kelvin convention.
 
@@ -986,7 +994,7 @@ def SolveFullVectorPotentialKelvin(mesh, J_source_cf, R_K, offset,
         J_source_cf: vector CF for J_src (A/m^2).
         R_K, offset: Kelvin sphere parameters (matching those used in
             ``AddKelvinExteriorDomain``).
-        source_material: mesh material name carrying the volume current
+        source_material: NGSolve material pattern selecting the volume current
             (default ``"coil"``).
         nu_0: vacuum reluctivity (default 1/mu_0).
         order: HCurl polynomial order.
@@ -995,23 +1003,31 @@ def SolveFullVectorPotentialKelvin(mesh, J_source_cf, R_K, offset,
         gauge_eps: mass regularization coefficient to fix the HCurl
             gauge (factor of nu_0 scaled).
         bonus_intorder: extra quadrature order for the Kelvin domain.
-        kelvin_mats: substrings identifying Kelvin exterior materials
-            (forwarded to ``MakeKelvinReluctivityCoefficientFunction``).
+        kelvin_mats: full-match NGSolve material patterns. Each must match
+            at least one label. For literal labels use
+            ``radia.exact_pattern((label,))``. The same pattern contract
+            applies to ``dirichlet_bbnd``. Pass an empty Dirichlet selector
+            for a mass-gauged mesh with no prescribed edge condition.
         inverse: NGSolve sparse solver name.
 
     Returns:
         dict with keys ``gfu`` (GridFunction, total A), ``fes``
         (Periodic HCurl space), ``nu_cf`` (Kelvin-modulated nu CF).
     """
-    nu_cf = MakeKelvinReluctivityCoefficientFunction(mesh, R_K, offset, nu_0=nu_0,
-                                kelvin_mats=kelvin_mats)
+    kelvin_labels = _kelvin_material_labels(mesh, kelvin_mats)
+    nu_cf = MakeKelvinReluctivityCoefficientFunction(
+        mesh, R_K, offset, nu_0=nu_0, _kelvin_labels=kelvin_labels)
+    dirichlet_bbnd = _codimension_pattern(
+        mesh, dirichlet_bbnd, "dirichlet_bbnd", "GetBBoundaries", "BBoundaries")
     fes = Periodic(HCurl(mesh, order=order, dirichlet_bbnd=dirichlet_bbnd))
     u, v = fes.TnT()
     a_bf = BilinearForm(fes)
     a_bf += nu_cf * curl(u) * curl(v) * dx(bonus_intorder=bonus_intorder)
     a_bf += gauge_eps * nu_0 * u * v * dx
     f_lf = LinearForm(fes)
-    f_lf += J_source_cf * v * dx(source_material)
+    source_labels = _resolve_region_patterns(
+        source_material, mesh.GetMaterials(), mesh.Materials, "source_material")
+    f_lf += J_source_cf * v * dx(exact_pattern(source_labels))
 
     gfu = _assemble_and_solve(a_bf, f_lf, fes, inverse=inverse)
     return {"gfu": gfu, "fes": fes, "nu_cf": nu_cf}
@@ -1023,7 +1039,7 @@ def SolveReducedVectorPotentialKelvin(mesh, A_s_cf, R_K, offset,
                             dirichlet_bbnd="GND",
                             gauge_eps=1e-6,
                             bonus_intorder=4,
-                            kelvin_mats=("kelvin",),
+                            kelvin_mats=("kelvin.*",),
                             inverse="sparsecholesky"):
     """Reduced-A 3D HCurl FEM: A = A_r + A_s with external A_s.
 
@@ -1055,8 +1071,11 @@ def SolveReducedVectorPotentialKelvin(mesh, A_s_cf, R_K, offset,
         dict with keys ``gfu_r`` (reduced A_r GridFunction),
         ``fes``, ``nu_cf``, ``A_s_cf`` (passthrough for convenience).
     """
-    nu_cf = MakeKelvinReluctivityCoefficientFunction(mesh, R_K, offset, nu_0=nu_0,
-                                kelvin_mats=kelvin_mats)
+    kelvin_labels = _kelvin_material_labels(mesh, kelvin_mats)
+    nu_cf = MakeKelvinReluctivityCoefficientFunction(
+        mesh, R_K, offset, nu_0=nu_0, _kelvin_labels=kelvin_labels)
+    dirichlet_bbnd = _codimension_pattern(
+        mesh, dirichlet_bbnd, "dirichlet_bbnd", "GetBBoundaries", "BBoundaries")
     fes = Periodic(HCurl(mesh, order=order, dirichlet_bbnd=dirichlet_bbnd))
     u, v = fes.TnT()
     a_bf = BilinearForm(fes)
@@ -1068,9 +1087,9 @@ def SolveReducedVectorPotentialKelvin(mesh, A_s_cf, R_K, offset,
     # is a Kelvin pullback (Convention A): the pullback satisfies nu'
     # Maxwell, not nu_0 Maxwell, breaking the (nu - nu_0) simplification.
     # See docs/kelvin/KELVIN_TRANSFORMATION.md section 7.5.
-    kelvin_mat_str = "|".join(kelvin_mats)
-    f_lf += -nu_cf * curl(A_s_cf) * curl(v) \
-        * dx(kelvin_mat_str, bonus_intorder=bonus_intorder)
+    if kelvin_labels:
+        f_lf += -nu_cf * curl(A_s_cf) * curl(v) \
+            * dx(exact_pattern(kelvin_labels), bonus_intorder=bonus_intorder)
 
     gfu_r = _assemble_and_solve(a_bf, f_lf, fes, inverse=inverse)
     return {"gfu_r": gfu_r, "fes": fes, "nu_cf": nu_cf, "A_s_cf": A_s_cf}
@@ -1079,7 +1098,7 @@ def SolveReducedVectorPotentialKelvin(mesh, A_s_cf, R_K, offset,
 def SolveMagnetostaticReducedVectorPotentialKelvin(
         mesh, A_s, R_K, offset, *, mu_r_by_material,
         nu_0=NU_0, order=1, dirichlet_bbnd="GND", gauge_eps=1e-6,
-        bonus_intorder=4, kelvin_mats=("kelvin",), inverse="sparsecholesky"):
+        bonus_intorder=4, kelvin_mats=("kelvin.*",), inverse="sparsecholesky"):
     """Solve the linear reduced-A magnetostatic problem with iron and Kelvin.
 
     This is the production three-dimensional route for a compact external
@@ -1109,11 +1128,14 @@ def SolveMagnetostaticReducedVectorPotentialKelvin(
             scalar relative permeability. Kelvin materials are rejected by
             :func:`MakeKelvinReluctivityCoefficientFunction` because their metric is prescribed.
     """
+    kelvin_labels = _kelvin_material_labels(mesh, kelvin_mats)
     nu_source_cf = MakeKelvinReluctivityCoefficientFunction(
-        mesh, R_K, offset, nu_0=nu_0, kelvin_mats=kelvin_mats)
+        mesh, R_K, offset, nu_0=nu_0, _kelvin_labels=kelvin_labels)
     nu_cf = MakeKelvinReluctivityCoefficientFunction(
-        mesh, R_K, offset, nu_0=nu_0, kelvin_mats=kelvin_mats,
+        mesh, R_K, offset, nu_0=nu_0, _kelvin_labels=kelvin_labels,
         mu_r_by_material=mu_r_by_material)
+    dirichlet_bbnd = _codimension_pattern(
+        mesh, dirichlet_bbnd, "dirichlet_bbnd", "GetBBoundaries", "BBoundaries")
     fes = Periodic(HCurl(mesh, order=order, dirichlet_bbnd=dirichlet_bbnd))
     u, v = fes.TnT()
     a_bf = BilinearForm(fes)
@@ -1141,7 +1163,7 @@ def SolveMagnetostaticReducedVectorPotentialKelvin(
 def SolveMagnetostaticReducedOmegaKelvin(
         mesh, H_s, R_K, offset, *, mu_r_by_material,
         order=1, dirichlet_bbbnd="GND", bonus_intorder=4,
-        kelvin_mats=("kelvin",), inverse="sparsecholesky"):
+        kelvin_mats=("kelvin.*",), inverse="sparsecholesky"):
     """Retired plain reduced-Omega Kelvin entry point; always raises.
 
     The legacy exterior/interface convention is not validated. Use
@@ -1449,7 +1471,7 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
         mesh, H_s, source_potential, R_K, offset, *, mu_r_by_material=None,
         reduced_materials, total_materials, interface_boundary,
         order=1, dirichlet_bbbnd="GND", bonus_intorder=4,
-        kelvin_mats=("kelvin",), inverse="sparsecholesky",
+        kelvin_mats=("kelvin.*",), inverse="sparsecholesky",
         interface_constraint_scale=None, total_dirichlet_cf=None,
         mu_cf=None, kelvin_interface_boundary=None,
         kelvin_source_potential=None, kelvin_source_h=None,
@@ -1460,7 +1482,7 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
         reduced_dirichlet_boundary=None, total_dirichlet_boundary=None,
         interface_multiplier_dirichlet_boundary=None,
         reduced_zero_normal_boundary=None, surface_dirichlet=None,
-        kelvin_match_exact=False,
+        _kelvin_labels=None,
         reduced_source_load="volume", load_source_h=None,
         current_free_total_source_boxes=None, linear_solver="direct"):
     """Solve the mixed total/reduced Omega formulation.
@@ -1545,7 +1567,10 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             Ignored when ``mu_cf`` is supplied by a nonlinear outer iteration.
         reduced_materials: exact material names for the source enclosure.
         total_materials: exact names for iron, ordinary air, and Kelvin.
-        interface_boundary: named source/total internal boundary.
+        interface_boundary: full-match NGSolve pattern for the source/total
+            internal boundary. Material partitions, flux and Dirichlet
+            selectors, including ``kelvin_mats``, use the same pattern syntax.
+            Use ``radia.exact_pattern((label,))`` for a literal label.
         kelvin_interface_boundary: inner physical Kelvin boundary that is
             periodically paired with the Kelvin exterior.  Supply this with
             ``kelvin_source_potential`` when a reduced material touches the
@@ -1578,11 +1603,11 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             is zero normal flux. Supply ``reduced_flux_boundary`` with it.
         total_normal_flux: analogous outward normal B for the total region.
             Supply ``total_flux_boundary`` with it.
-        reduced_dirichlet_boundary: physical boundary where the reduced
+        reduced_dirichlet_boundary: NGSolve boundary pattern for the surface where the reduced
             correction potential is zero (not the total scalar potential).
-        total_dirichlet_boundary: physical boundary where the total scalar
+        total_dirichlet_boundary: NGSolve boundary pattern for the surface where the total scalar
             potential is zero. These selectors do not identify the two fields.
-        interface_multiplier_dirichlet_boundary: optional boundary on which
+        interface_multiplier_dirichlet_boundary: optional NGSolve boundary pattern on which
             the interface constraint is already fixed by essential traces.
             Use only after checking the intersecting interface DOFs.
         reduced_source_load: ``"volume"`` (default) assembles
@@ -1608,14 +1633,15 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
     if reduced_source_load == "surface_flux" and source_rhs_reduced is not None:
         raise ValueError("source_rhs_reduced replaces the reduced load; do not combine it "
                          "with reduced_source_load='surface_flux'")
-    reduced_materials = tuple(reduced_materials)
-    total_materials = tuple(total_materials)
+    reduced_materials = _resolve_region_patterns(
+        reduced_materials, mesh.GetMaterials(), mesh.Materials, "reduced_materials")
+    total_materials = _resolve_region_patterns(
+        total_materials, mesh.GetMaterials(), mesh.Materials, "total_materials")
+    kelvin_labels = (_kelvin_material_labels(mesh, kelvin_mats)
+                     if _kelvin_labels is None else _kelvin_labels)
     current_free_total_certificate = None
     if current_free_total_source_boxes is not None:
-        if any(
-            _is_kelvin_material(name, kelvin_mats, exact=kelvin_match_exact)
-            for name in total_materials
-        ):
+        if set(total_materials).intersection(kelvin_labels):
             raise ValueError(
                 "current-free support certificate cannot cover transformed Kelvin "
                 "total materials"
@@ -1638,9 +1664,7 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
         raise ValueError(
             "reduced_materials and total_materials must partition mesh materials; "
             f"missing={missing}, unknown={unknown}")
-    if interface_boundary not in mesh.GetBoundaries():
-        raise ValueError(
-            f"interface_boundary={interface_boundary!r} is not a mesh boundary")
+    interface_labels = _boundary_labels(mesh, interface_boundary, "interface_boundary")
     if kelvin_source_h is not None and kelvin_source_potential is not None:
         raise ValueError(
             "supply either kelvin_source_h (the exact pulled-back exterior "
@@ -1651,11 +1675,8 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
         raise ValueError(
             "kelvin_interface_boundary and one exterior source representation "
             "must be supplied together")
-    if (kelvin_interface_boundary is not None
-            and kelvin_interface_boundary not in mesh.GetBoundaries()):
-        raise ValueError(
-            f"kelvin_interface_boundary={kelvin_interface_boundary!r} is not "
-            "a mesh boundary")
+    kelvin_interface_labels = _boundary_labels(
+        mesh, kelvin_interface_boundary, "kelvin_interface_boundary")
     if interface_constraint_scale is None:
         # Stiffness entries scale as mu * L; interface trace entries scale as
         # L^2.  This balancing does not alter the constraint, only the saddle
@@ -1665,39 +1686,29 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
         raise ValueError("interface_constraint_scale must be positive and finite")
     if (reduced_normal_flux is None) != (reduced_flux_boundary is None):
         raise ValueError("reduced_normal_flux and reduced_flux_boundary must be supplied together")
-    if reduced_flux_boundary is not None:
-        flux_names = str(reduced_flux_boundary).split("|")
-        if not flux_names or not set(flux_names) <= set(mesh.GetBoundaries()):
-            raise ValueError("reduced_flux_boundary must name existing boundaries")
     if (total_normal_flux is None) != (total_flux_boundary is None):
         raise ValueError("total_normal_flux and total_flux_boundary must be supplied together")
-    if total_flux_boundary is not None:
-        flux_names = str(total_flux_boundary).split("|")
-        if not flux_names or not set(flux_names) <= set(mesh.GetBoundaries()):
-            raise ValueError("total_flux_boundary must name existing boundaries")
-    for selector, label in ((reduced_dirichlet_boundary, "reduced_dirichlet_boundary"),
-                            (total_dirichlet_boundary, "total_dirichlet_boundary"),
-                            (interface_multiplier_dirichlet_boundary,
-                             "interface_multiplier_dirichlet_boundary")):
-        if selector is not None:
-            names = str(selector).split("|")
-            if not names or not set(names) <= set(mesh.GetBoundaries()):
-                raise ValueError(f"{label} must name existing boundaries")
+    reduced_flux_labels = _boundary_labels(mesh, reduced_flux_boundary, "reduced_flux_boundary")
+    total_flux_labels = _boundary_labels(mesh, total_flux_boundary, "total_flux_boundary")
+    zero_normal_labels = _boundary_labels(
+        mesh, reduced_zero_normal_boundary, "reduced_zero_normal_boundary")
+    reduced_dirichlet_boundary = exact_pattern(_boundary_labels(
+        mesh, reduced_dirichlet_boundary, "reduced_dirichlet_boundary"))
+    total_dirichlet_boundary = exact_pattern(_boundary_labels(
+        mesh, total_dirichlet_boundary, "total_dirichlet_boundary"))
+    interface_multiplier_dirichlet_boundary = exact_pattern(_boundary_labels(
+        mesh, interface_multiplier_dirichlet_boundary, "interface_multiplier_dirichlet_boundary"))
 
-    kelvin_mats = tuple(kelvin_mats)
-    reduced_kelvin = sorted(
-        material for material in reduced_set
-        if _is_kelvin_material(material, kelvin_mats, exact=kelvin_match_exact))
+    reduced_kelvin = sorted(reduced_set.intersection(kelvin_labels))
     if reduced_kelvin:
         raise ValueError(
             f"Kelvin selectors must not match reduced materials: {reduced_kelvin}")
     if mu_cf is None:
         mu_cf = MakeKelvinMuCoefficientFunction(
-            mesh, R_K, offset, kelvin_mats=kelvin_mats,
-            mu_r_by_material=mu_r_by_material, kelvin_match_exact=kelvin_match_exact)
-    kelvin_total_materials = tuple(
-        material for material in total_materials
-        if _is_kelvin_material(material, kelvin_mats, exact=kelvin_match_exact))
+            mesh, R_K, offset, _kelvin_labels=kelvin_labels,
+            mu_r_by_material=mu_r_by_material)
+    kelvin_total_materials = tuple(material for material in total_materials
+                                   if material in kelvin_labels)
     core_total_materials = tuple(
         material for material in total_materials
         if material not in kelvin_total_materials)
@@ -1714,14 +1725,14 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             "total_materials names only Kelvin exterior materials; the "
             "source/total interface then has no total-potential side")
 
-    reduced_selector = mesh.Materials("|".join(reduced_materials))
-    total_selector = mesh.Materials("|".join(total_materials))
+    reduced_selector = mesh.Materials(exact_pattern(reduced_materials))
+    total_selector = mesh.Materials(exact_pattern(total_materials))
     core_total_selector = (
         total_selector if not kelvin_total_materials
-        else mesh.Materials("|".join(core_total_materials)))
+        else mesh.Materials(exact_pattern(core_total_materials)))
     kelvin_selector = (
         None if not kelvin_total_materials
-        else mesh.Materials("|".join(kelvin_total_materials)))
+        else mesh.Materials(exact_pattern(kelvin_total_materials)))
     # The source enclosure and the Kelvin exterior share one periodic space.
     # The magnetic scalar potential is a TWISTED 0-form, so the orientation
     # reversing Kelvin inversion pulls it back as ``Omega_comp = -Omega_phys``
@@ -1735,12 +1746,12 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
     # exterior block is silently eliminated.
     coupled_selector = (
         reduced_selector if kelvin_selector is None
-        else mesh.Materials("|".join(tuple(reduced_materials)
+        else mesh.Materials(exact_pattern(tuple(reduced_materials)
                                      + kelvin_total_materials)))
-    interface_selector = mesh.Boundaries(interface_boundary)
+    interface_selector = mesh.Boundaries(exact_pattern(interface_labels))
     kelvin_interface_selector = (
         None if kelvin_interface_boundary is None
-        else mesh.Boundaries(kelvin_interface_boundary))
+        else mesh.Boundaries(exact_pattern(kelvin_interface_labels)))
 
     # Surface values belong to the named potential, not automatically to H.
     if surface_dirichlet is not None and not isinstance(surface_dirichlet, Mapping):
@@ -1754,21 +1765,21 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
         if not isinstance(values, Mapping):
             raise ValueError("surface_dirichlet region values must be boundary/value mappings")
         labels = set(values)
-        if not labels <= set(mesh.GetBoundaries()) or any(not label or "|" in label for label in labels):
+        if not labels <= set(mesh.GetBoundaries()) or any(not label for label in labels):
             raise ValueError("surface_dirichlet must name exact mesh boundary labels")
         for face in mesh.ngmesh.FaceDescriptors():
             if mesh.GetBoundaries()[face.bc - 1] in labels:
                 adjacent = [d for d in (face.domin, face.domout) if d != 0]
                 if len(adjacent) != 1 or mesh.GetMaterials()[adjacent[0] - 1] not in materials:
                     raise ValueError("surface Dirichlet must be exterior to its named potential region")
-        surface_labels[region] = "|".join(sorted(labels))
+        surface_labels[region] = exact_pattern(sorted(labels))
     has_surface = any(surface_labels.values())
     if has_surface:
         if kelvin_selector is not None:
             raise ValueError("surface Dirichlet with Kelvin exterior is not supported")
         if total_dirichlet_cf is not None:
             raise ValueError("surface Dirichlet fixes the gauge; do not also supply total_dirichlet_cf")
-        if set(surface_values.get("reduced", {})) & set(str(reduced_zero_normal_boundary).split("|")):
+        if set(surface_values.get("reduced", {})) & set(zero_normal_labels):
             raise ValueError("Dirichlet and zero-normal conditions overlap")
         if all(surface_labels.values()):
             from ngsolve import BND
@@ -1780,6 +1791,9 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             if nodes["reduced"] & nodes["total"] and int(order) != 1:
                 raise ValueError("surface Dirichlet interface junction currently supports only matching P1 traces")
 
+    if not has_surface:
+        dirichlet_bbbnd = _codimension_pattern(
+            mesh, dirichlet_bbbnd, "dirichlet_bbbnd", "GetBBBoundaries", "BBBoundaries")
     if kelvin_selector is None:
         def _dirichlet_labels(*parts):
             return "|".join(part for part in parts if part)
@@ -1840,7 +1854,7 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             "remove a surface condition.")
     if kelvin_selector is None:
         _check_mixed_omega_component_gauges(
-            mesh, (fes_reduced, fes_total, fes_multiplier), reduced_set, interface_boundary)
+            mesh, (fes_reduced, fes_total, fes_multiplier), reduced_set, interface_labels)
     source_values = None
     if source_rhs_reduced is not None:
         source_values = np.asarray(source_rhs_reduced, dtype=float)
@@ -1900,9 +1914,7 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
         fixed_rhs += flux_form
     if reduced_zero_normal_boundary is not None:
         from ngsolve import specialcf, BoundaryFromVolumeCF
-        labels = set(str(reduced_zero_normal_boundary).split("|"))
-        if not labels or not labels <= set(mesh.GetBoundaries()):
-            raise ValueError("reduced_zero_normal_boundary must name mesh boundaries")
+        labels = set(zero_normal_labels)
         for face in mesh.ngmesh.FaceDescriptors():
             if mesh.GetBoundaries()[face.bc - 1] not in labels:
                 continue
@@ -1912,7 +1924,7 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
                 raise ValueError("zero-normal correction boundary must be exterior to a reduced region")
         # Zero normal correction field does not mean zero normal total field.
         fixed_rhs += -BoundaryFromVolumeCF(mu_cf) * InnerProduct(H_s, specialcf.normal(3)) * test_reduced.Trace() * ds(
-            definedon=mesh.Boundaries(reduced_zero_normal_boundary),
+            definedon=mesh.Boundaries(exact_pattern(sorted(labels))),
             bonus_intorder=bonus_intorder)
     # The discrete Kelvin lift is applied through its original operator in
     # assemble_rhs below. An exact source field remains a physical CF load.
@@ -1927,11 +1939,11 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
     # fixed right-hand side rather than the material-dependent one.
     if reduced_normal_flux is not None:
         fixed_rhs += -reduced_normal_flux * test_reduced * ds(
-            definedon=mesh.Boundaries(reduced_flux_boundary),
+            definedon=mesh.Boundaries(exact_pattern(reduced_flux_labels)),
             bonus_intorder=bonus_intorder)
     if total_normal_flux is not None:
         fixed_rhs += -total_normal_flux * test_total * ds(
-            definedon=mesh.Boundaries(total_flux_boundary),
+            definedon=mesh.Boundaries(exact_pattern(total_flux_labels)),
             bonus_intorder=bonus_intorder)
     phase_timings = {}
 
@@ -1981,7 +1993,7 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
                 values = surface_values.get(region, {})
                 if values:
                     solution.components[index].Set(
-                        mesh.BoundaryCF(values, default=0),
+                        mesh.BoundaryCF(exact_keys(values), default=0),
                         definedon=mesh.Boundaries(surface_labels[region]))
             if all(surface_labels.values()) and nodes["reduced"] & nodes["total"]:
                 # A junction fixed in both potentials must already satisfy the
@@ -2075,7 +2087,7 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
                 values[material] = H_kelvin[component]
             else:
                 values[material] = H_total[component]
-        h_components.append(mesh.MaterialCF(values))
+        h_components.append(mesh.MaterialCF(exact_keys(values)))
     H_cf = CoefficientFunction(tuple(h_components))
     return {
         "solution": solution,
@@ -2188,7 +2200,7 @@ def _copy_matching_h1_trace_to_global(
     if source_trace.space.mesh != mesh:
         raise ValueError("source trace must use the same mesh")
     for element in mesh.Elements(ng.BND):
-        if element.mat != interface_boundary:
+        if element.mat not in interface_boundary:
             continue
         vertex_ids.update(vertex.nr for vertex in element.vertices)
         if int(order) >= 2:
@@ -2223,7 +2235,7 @@ def _zero_h1_boundary_dofs(mesh, grid_function, boundary, *, order):
     """Zero P1/P2/P3 boundary entities, including interface junctions."""
     import ngsolve as ng
 
-    boundary_names = set(str(boundary).split("|"))
+    boundary_names = set(boundary)
     vertex_ids = set()
     edge_ids = set()
     face_ids = set()
@@ -2289,10 +2301,10 @@ def _boundaries_touching_materials(mesh, names, materials):
     selected = [str(m) for m in materials if str(m) in available]
     if not selected:
         return set()
-    material_mask = mesh.Materials("|".join(sorted(selected))).Mask()
+    material_mask = mesh.Materials(exact_pattern(sorted(selected))).Mask()
     touching = set()
     for name in sorted(wanted & set(mesh.GetBoundaries())):
-        neighbours = mesh.Boundaries(name).Neighbours(ng.VOL).Mask()
+        neighbours = mesh.Boundaries(exact_pattern((name,))).Neighbours(ng.VOL).Mask()
         if (neighbours & material_mask).NumSet():
             touching.add(name)
     return touching
@@ -2318,6 +2330,10 @@ def SolveMagnetostaticMatchingTraceTotalReducedOmega(
     allowing CG.  Kelvin exteriors, periodic/compressed spaces, nonmatching
     traces, nonlinear permeability and orders above three stay on the general
     saddle-point driver.
+
+    Material partitions, ``interface_boundary``, ``reduced_flux_boundary``,
+    ``dirichlet_boundary`` and ``dirichlet_bbbnd`` use full-match NGSolve
+    patterns. Use ``radia.exact_pattern((label,))`` for a literal label.
 
     ``source_trace`` must be an NGSolve GridFunction.  Accepting an arbitrary
     CoefficientFunction would silently change the projection used by the
@@ -2357,8 +2373,10 @@ def SolveMagnetostaticMatchingTraceTotalReducedOmega(
         raise TypeError(
             "source_trace must be a projected NGSolve GridFunction, not an "
             "arbitrary CoefficientFunction")
-    reduced_materials = tuple(str(name) for name in reduced_materials)
-    total_materials = tuple(str(name) for name in total_materials)
+    reduced_materials = _resolve_region_patterns(
+        reduced_materials, mesh.GetMaterials(), mesh.Materials, "reduced_materials")
+    total_materials = _resolve_region_patterns(
+        total_materials, mesh.GetMaterials(), mesh.Materials, "total_materials")
     actual = set(mesh.GetMaterials())
     reduced_set = set(reduced_materials)
     total_set = set(total_materials)
@@ -2367,8 +2385,7 @@ def SolveMagnetostaticMatchingTraceTotalReducedOmega(
         raise ValueError(
             "reduced_materials and total_materials must be a disjoint, "
             "exhaustive mesh partition")
-    if interface_boundary not in mesh.GetBoundaries():
-        raise ValueError("interface_boundary must name an existing boundary")
+    interface_labels = _boundary_labels(mesh, interface_boundary, "interface_boundary")
     if (reduced_normal_flux is None) != (reduced_flux_boundary is None):
         raise ValueError(
             "reduced_normal_flux and reduced_flux_boundary must be supplied together")
@@ -2381,6 +2398,8 @@ def SolveMagnetostaticMatchingTraceTotalReducedOmega(
                 or int(cg_max_iterations) != cg_max_iterations
                 or cg_max_iterations < 1):
             raise ValueError("CG requires a finite tolerance in (0,1) and positive iteration limit")
+    reduced_flux_labels = _boundary_labels(mesh, reduced_flux_boundary, "reduced_flux_boundary")
+    dirichlet_labels = _boundary_labels(mesh, dirichlet_boundary, "dirichlet_boundary")
     surface_data = None
     if surface_dirichlet is not None:
         if dirichlet_boundary or dirichlet_bbbnd:
@@ -2392,15 +2411,17 @@ def SolveMagnetostaticMatchingTraceTotalReducedOmega(
         for region, data in surface_data.items():
             materials = total_materials if region == "total" else reduced_materials
             for name in data:
-                if name not in mesh.GetBoundaries() or "|" in name:
+                if name not in mesh.GetBoundaries():
                     raise ValueError("surface_dirichlet requires individual existing boundary names")
                 if name not in _boundaries_touching_materials(mesh, [name], materials):
                     raise ValueError("surface Dirichlet boundary does not touch its material region")
                 labels.append(name)
         if not labels:
             raise ValueError("surface_dirichlet requires at least one prescribed boundary")
-        dirichlet_boundary = "|".join(sorted(set(labels)))
+        dirichlet_labels = tuple(sorted(set(labels)))
 
+    dirichlet_bbbnd = _codimension_pattern(
+        mesh, dirichlet_bbbnd, "dirichlet_bbbnd", "GetBBBoundaries", "BBBoundaries")
     material_mu = {}
     supplied_mu = dict(mu_r_by_material or {})
     for material in mesh.GetMaterials():
@@ -2408,14 +2429,14 @@ def SolveMagnetostaticMatchingTraceTotalReducedOmega(
         if not math.isfinite(mu_r) or mu_r <= 0.0:
             raise ValueError(f"mu_r for {material!r} must be positive and finite")
         material_mu[material] = MU_0 * mu_r
-    mu_cf = mesh.MaterialCF(material_mu)
-    reduced_selector = mesh.Materials("|".join(reduced_materials))
-    interface_selector = mesh.Boundaries(interface_boundary)
+    mu_cf = mesh.MaterialCF(exact_keys(material_mu))
+    reduced_selector = mesh.Materials(exact_pattern(reduced_materials))
+    interface_selector = mesh.Boundaries(exact_pattern(interface_labels))
     fes = H1(
         mesh, order=order,
         **({"wb_withedges": False} if solver == "cg" and cg_preconditioner == "bddc_h1amg" else {}),
         **({"dirichlet_bbbnd": dirichlet_bbbnd} if dirichlet_bbbnd else {}),
-        **({"dirichlet": dirichlet_boundary} if dirichlet_boundary else {}))
+        **({"dirichlet": exact_pattern(dirichlet_labels)} if dirichlet_labels else {}))
     if all(fes.FreeDofs()):
         raise ValueError(
             "matching-trace Omega requires a gauge: dirichlet_boundary or "
@@ -2426,13 +2447,13 @@ def SolveMagnetostaticMatchingTraceTotalReducedOmega(
     lift = GridFunction(fes, name="source_interface_lift")
     lift.vec[:] = 0.0
     _copy_matching_h1_trace_to_global(
-        mesh, source_trace, lift, interface_boundary, order=order)
-    if dirichlet_boundary and surface_data is None:
+        mesh, source_trace, lift, interface_labels, order=order)
+    if dirichlet_labels and surface_data is None:
         # The multiplier formulation omits the jump equation where both
         # scalar potentials are already fixed.  Zeroing the lift on that
         # junction is its exact eliminated counterpart.
         _zero_h1_boundary_dofs(
-            mesh, lift, dirichlet_boundary, order=order)
+            mesh, lift, dirichlet_labels, order=order)
     if dirichlet_bbbnd:
         lift.vec.FV().NumPy()[~np.asarray(list(fes.FreeDofs()), dtype=bool)] = 0.0
 
@@ -2453,12 +2474,12 @@ def SolveMagnetostaticMatchingTraceTotalReducedOmega(
             definedon=reduced_selector, bonus_intorder=bonus_intorder)
     if reduced_normal_flux is not None:
         reduced_flux_names = _boundaries_touching_materials(
-            mesh, str(reduced_flux_boundary).split("|"), reduced_materials)
+            mesh, reduced_flux_labels, reduced_materials)
         if not reduced_flux_names:
             raise ValueError(
                 "reduced_flux_boundary has no face adjacent to reduced materials")
         f_lf += -reduced_normal_flux * v * ds(
-            definedon=mesh.Boundaries("|".join(sorted(reduced_flux_names))),
+            definedon=mesh.Boundaries(exact_pattern(sorted(reduced_flux_names))),
             bonus_intorder=bonus_intorder)
 
     setup_before_assembly = time.perf_counter() - function_started
@@ -2501,7 +2522,7 @@ def SolveMagnetostaticMatchingTraceTotalReducedOmega(
                     prescribed = np.zeros(fes.ndof)
                 else:
                     raise TypeError("surface values must be zero or projected global H1 GridFunctions")
-                mask = np.asarray(list(fes.GetDofs(mesh.Boundaries(name))), dtype=bool)
+                mask = np.asarray(list(fes.GetDofs(mesh.Boundaries(exact_pattern((name,))))), dtype=bool)
                 transformed = prescribed + (lift_values if region == "reduced" else 0)
                 if not np.all(np.isfinite(transformed[mask])):
                     raise ValueError("surface Dirichlet values must be finite")
@@ -2560,12 +2581,12 @@ def SolveMagnetostaticMatchingTraceTotalReducedOmega(
     H_total = -grad(solution)
     components = []
     for component in range(3):
-        components.append(mesh.MaterialCF({
+        components.append(mesh.MaterialCF(exact_keys({
             material: (H_reduced[component] if material in reduced_set
                        else H_total[component] if material in total_set
                        else zero[component])
             for material in mesh.GetMaterials()
-        }))
+        })))
     H_cf = CoefficientFunction(tuple(components))
     free = np.asarray(list(fes.FreeDofs()), dtype=bool)
     rhs_values = f_lf.vec.FV().NumPy()[free]
@@ -2661,7 +2682,7 @@ def _audit_mixed_omega_constitutive_field(mesh, H_cf, B_cf, bh_table,
         law_b = _build_bh_coefficient_function(magnitude, table)
     target = law_b * H_cf / magnitude
     delta = B_cf - target
-    region = mesh.Materials("|".join(names))
+    region = mesh.Materials(exact_pattern(names))
     def integral(value):
         # Not compiled: callers pass MaterialCF fields whose other entries
         # (the air-side coil source) a compiled expression would evaluate at
@@ -2706,6 +2727,7 @@ def _inductance_from_energy(gfu, nu_cf, mesh, I_total,
         W = Integrate(integrand, mesh, order=order).real
     else:
         W = Integrate(integrand, mesh,
-                       definedon=mesh.Materials(material_filter),
+                       definedon=mesh.Materials(exact_pattern(_resolve_region_patterns(
+                           material_filter, mesh.GetMaterials(), mesh.Materials, "material_filter"))),
                        order=order).real
     return 2.0 * W / (I_total ** 2), W

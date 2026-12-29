@@ -1,5 +1,7 @@
 """Coil excitation and thermally dependent meridian ESIM reaction."""
 
+from radia._region_names import exact_pattern
+
 import math
 import time
 
@@ -462,7 +464,7 @@ class MeridianFEMBEMSource:
         self.incident, self.reaction = bem.ReduceExterior(incident, incident_flux=flux)
         axis = {el.mat for el in mesh.Elements(ng.BND)
                 if all(mesh[v].point[0] == 0 for v in el.vertices)}
-        space = ng.H1(mesh, order=order, dirichlet="|".join(sorted(axis)))
+        space = ng.H1(mesh, order=order, dirichlet=exact_pattern(sorted(axis)))
         self.free = np.flatnonzero(np.asarray(list(space.FreeDofs())))
         rows, columns, weights = [], [], []
         rule = ng.IntegrationRule(ng.ET.SEGM, 2 * order + 2)
@@ -511,7 +513,7 @@ class MeridianFEMBEMSource:
                          * ng.InnerProduct(self.flux, test)
                          + mass * (ur * vi - ui * vr)) * ng.x * dw
         self.preconditioner_space = ng.H1(mesh, order=order, complex=True,
-                                          dirichlet="|".join(sorted(axis)))
+                                          dirichlet=exact_pattern(sorted(axis)))
         template = ng.GridFunction(self.preconditioner_space).vec
         panel_count = self.trace.shape[1]
         self._panel_loads = ng.MultiVector(template, panel_count)
@@ -703,7 +705,7 @@ def SolvePEECAxisymmetricESIMHeat(
         method="esim-t", fem_order=3, max_newton_iterations=60,
         bin_width=None, geometry_tolerance=None, incident_flux_real_sol=None,
         incident_flux_imag_sol=None, _meridian_drive=None, _workpiece_mesh=None,
-        em_refresh_interval=None, **thermal_options):
+        em_refresh_interval=None, _heat_flux_labels=None, **thermal_options):
     """Run the CPU meridian reaction and transient thermal solve.
 
     Supply a CurieScaledBH material. Select method="fem-bem" for the
@@ -715,6 +717,8 @@ def SolvePEECAxisymmetricESIMHeat(
     """
     from radia.panels.calc_heat_axisym import SolveHeatAxisymmetric
 
+    from radia._region_names import _resolve_boundary_patterns
+
     mesh = (_checked_mesh(wp_vol, workpiece_contract, 2)
             if _workpiece_mesh is None else _workpiece_mesh)
     flux = incident_flux_real_sol, incident_flux_imag_sol
@@ -725,7 +729,9 @@ def SolvePEECAxisymmetricESIMHeat(
         raise ValueError("direct meridian excitation cannot be combined with sidecars")
     if any(flux) and not all(flux):
         raise ValueError("both incident flux sidecar files are required")
-    boundaries = heat_flux_boundaries.split("|")
+    boundaries = (_resolve_boundary_patterns(mesh, heat_flux_boundaries,
+                                              "--heat-flux-boundaries")
+                  if _heat_flux_labels is None else _heat_flux_labels)
     flux_paths = flux if all(flux) else None
     if method == "fem-bem":
         rz, closed, _ = _ordered_boundary(mesh, set(boundaries))
@@ -741,7 +747,7 @@ def SolvePEECAxisymmetricESIMHeat(
             max_iterations=max_newton_iterations, power_tolerance=power_tolerance)
     elif method == "esim-t":
         source = MeridianESIMSource(
-            mesh, heat_flux_boundaries.split("|"), (incident_real_sol, incident_imag_sol),
+            mesh, boundaries, (incident_real_sol, incident_imag_sol),
             source_vol, source_contract, material, esim_tolerance=esim_tolerance,
             power_tolerance=power_tolerance, max_iterations=max_esim_iterations,
             bin_width=bin_width, geometry_tolerance=geometry_tolerance,
@@ -749,7 +755,7 @@ def SolvePEECAxisymmetricESIMHeat(
     else:
         raise ValueError(f"unknown meridian heating method {method!r}")
     result = SolveHeatAxisymmetric(
-        wp_vol, heat_flux_boundaries=heat_flux_boundaries,
+        wp_vol, heat_flux_boundaries=heat_flux_boundaries, _heat_flux_labels=boundaries,
         _wp_mesh=mesh, _meridian_esim=source,
         _meridian_em_refresh_interval=em_refresh_interval, **thermal_options)
     if "error" in result:

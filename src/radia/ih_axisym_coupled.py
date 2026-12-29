@@ -38,6 +38,8 @@ from the user; nothing here is alloy data.
 """
 from __future__ import annotations
 
+from radia._region_names import exact_keys, exact_pattern
+
 from radia._residual_gate import RELATIVE_LIMIT
 import csv
 import math
@@ -154,7 +156,8 @@ class AxisymEddyCurrent:
 
     ``coils`` maps a mesh material name to the total peak current [A]
     (ampere-turns) through that region; the current density is uniform
-    over the region.
+    over the region. The workpiece is also a literal material label.
+    The Dirichlet argument is an NGSolve boundary pattern.
     """
 
     def __init__(self, mesh, *, frequency, workpiece, coils, dirichlet,
@@ -192,9 +195,9 @@ class AxisymEddyCurrent:
         dens = {}
         for name, current in coils.items():
             a = float(Integrate(CF(1.0), mesh,
-                                definedon=mesh.Materials(name)).real)
+                                definedon=mesh.Materials(exact_pattern((name,)))).real)
             dens[name] = float(current) / a
-        self.J = mesh.MaterialCF(dens, default=0.0)
+        self.J = mesh.MaterialCF(exact_keys(dens), default=0.0)
         self.coils = dict(coils)
 
     @property
@@ -229,7 +232,7 @@ class AxisymEddyCurrent:
             * dx(intrules=interior)
         a += nu * r * grad(u)[1] * grad(v)[1] * dx(intrules=interior)
         a += 1j * self.omega * self.gf_sigma * r * u * v \
-            * dx(definedon=self.mesh.Materials(self.workpiece),
+            * dx(definedon=self.mesh.Materials(exact_pattern((self.workpiece,))),
                  intrules=exact)
         f = LinearForm(self.fes)
         f += self.J * r * v * dx(intrules=exact)
@@ -247,7 +250,7 @@ class AxisymEddyCurrent:
                                   max(np.linalg.norm(f.vec.FV().NumPy()[free]), 1e-300))
         if not np.isfinite(relative_residual) or relative_residual > RELATIVE_LIMIT:
             raise RuntimeError(f"eddy-current true relative residual {relative_residual:.3e} exceeds {RELATIVE_LIMIT:g}")
-        wp = self.mesh.Materials(self.workpiece)
+        wp = self.mesh.Materials(exact_pattern((self.workpiece,)))
         P_joule = float(Integrate(
             self.HeatDensity() * 2 * math.pi * r, self.mesh,
             definedon=wp, order=2 * self.fes.globalorder + 3).real)
@@ -352,9 +355,10 @@ def RunCoupled(mesh, *, frequency, workpiece, coils, dirichlet,
     em = AxisymEddyCurrent(mesh, frequency=frequency, workpiece=workpiece,
                            coils=coils, dirichlet=dirichlet, order=em_order,
                            linear_solver=linear_solver_em)
-    fesT = H1(mesh, order=int(thermal_order), definedon=workpiece)
+    workpiece_region = mesh.Materials(exact_pattern((workpiece,)))
+    fesT = H1(mesh, order=int(thermal_order), definedon=workpiece_region)
     gfT = GridFunction(fesT)
-    gfT.Set(CF(float(t_initial)), definedon=mesh.Materials(workpiece))
+    gfT.Set(CF(float(t_initial)), definedon=workpiece_region)
     wp_el = em.workpiece_elements
     Q = em.HeatDensity()
     stepper = iht.NonlinearHeatStepper(

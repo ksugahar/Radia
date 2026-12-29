@@ -29,6 +29,8 @@ Comparison with ScalarPotentialSolver (Simkin):
     VectorPotentialSolver: B = B_s + curl(A_r),   source = B_s
 """
 
+from radia._region_names import exact_keys, exact_pattern, material_values_by_label
+
 from contextlib import nullcontext
 from dataclasses import dataclass
 import numpy as np
@@ -211,7 +213,7 @@ def _newton_source_at_quadrature(source, fes, region, bonus_intorder, *,
                 return None, {}, {}
             raise ValueError("Newton source cache requires one quadrature rule per iron element type")
 
-    iron = fes.mesh.Materials("|".join(region))
+    iron = fes.mesh.Materials(exact_pattern(region))
     rules = {et: IntegrationRule(et, order) for et, order in rule_orders.items()}
     quadrature_order = max(rule_orders.values(), default=0)
     # IntegrationRuleSpace uses 2 * space order. Some consecutive orders
@@ -284,10 +286,12 @@ class VectorPotentialSolver:
     mesh : ngsolve.Mesh
         FEM mesh with material labels.
     iron_domains : str or list of str
-        Material name(s) for iron regions.
+        Iron material labels or NGSolve patterns. An existing label is
+        matched exactly. Other strings are resolved as patterns.
     mu_r : float
         Default relative permeability for iron.
     mu_r_dict : dict, optional
+        Keys follow the same label and pattern rules as iron_domains.
         Per-domain mu_r, e.g. {'iron': 1000, 'steel': 500}.
     order : int
         FEM polynomial order (default: 2).
@@ -310,15 +314,15 @@ class VectorPotentialSolver:
 
         # Material setup
         if mu_r_dict is not None:
-            self._mu_r_dict = dict(mu_r_dict)
-            self.iron_domains = list(mu_r_dict.keys())
+            properties = mu_r_dict
             self.mu_r = max(mu_r_dict.values())
         else:
             if isinstance(iron_domains, str):
                 iron_domains = [iron_domains]
-            self.iron_domains = iron_domains
             self.mu_r = float(mu_r)
-            self._mu_r_dict = {d: float(mu_r) for d in self.iron_domains}
+            properties = {label: self.mu_r for label in iron_domains}
+        self._mu_r_dict = material_values_by_label(mesh, properties)
+        self.iron_domains = list(self._mu_r_dict)
 
         # Kelvin transform
         self._kelvin_region = kelvin_region
@@ -502,7 +506,7 @@ class VectorPotentialSolver:
         components = []
         for component in range(3):
             components.append(self.mesh.MaterialCF(
-                {self._kelvin_region: kelvin_total[component]},
+                exact_keys({self._kelvin_region: kelvin_total[component]}),
                 default=total[component]))
         return CoefficientFunction(tuple(components))
 
@@ -596,11 +600,11 @@ class VectorPotentialSolver:
         a = BilinearForm(fes, symmetric=True)
         for mat in all_mats:
             a += nu_cf * InnerProduct(curl(A), curl(v)) * dx(
-                mat, bonus_intorder=bonus_intorder)
+                exact_pattern((mat,)), bonus_intorder=bonus_intorder)
             gauge_coeff = (kelvin_gauge_coeff
                            if mat == self._kelvin_region
                            else physical_gauge_coeff)
-            a += gauge_coeff * InnerProduct(A, v) * dx(mat)
+            a += gauge_coeff * InnerProduct(A, v) * dx(exact_pattern((mat,)))
 
         pre_bddc = None
         if solver == 'bddc':
@@ -614,7 +618,7 @@ class VectorPotentialSolver:
         f = LinearForm(fes)
         for mat in self.iron_domains:
             f += nu_contrast * InnerProduct(self._B_source_cf, curl(v)) * dx(
-                mat, bonus_intorder=bonus_intorder)
+                exact_pattern((mat,)), bonus_intorder=bonus_intorder)
         f.Assemble()
 
         self._A_gf = GridFunction(fes, name='A_reduced')
@@ -795,21 +799,21 @@ class VectorPotentialSolver:
         for mat in air_mats:
             a += _match_linear_form_quadrature(SymbolicEnergy(
                 nu_0 / 2 * reaction_squared,
-                definedon=self.mesh.Materials(mat),
+                definedon=self.mesh.Materials(exact_pattern((mat,))),
                 bonus_intorder=bonus_intorder), fes, bonus_intorder)
             tangent += _match_linear_form_quadrature(SymbolicBFI(
-                nu_0 * curl_product, definedon=self.mesh.Materials(mat),
+                nu_0 * curl_product, definedon=self.mesh.Materials(exact_pattern((mat,))),
                 bonus_intorder=bonus_intorder), fes, bonus_intorder)
         if self._kelvin_region:
             # Use the curl-curl quadrature of the linear exterior form.
             a += SymbolicEnergy(
                 self._build_nu_cf() / 2 * reaction_squared,
-                definedon=self.mesh.Materials(self._kelvin_region),
+                definedon=self.mesh.Materials(exact_pattern((self._kelvin_region,))),
                 bonus_intorder=bonus_intorder)
 
             tangent += SymbolicBFI(
                 self._build_nu_cf() * curl_product,
-                definedon=self.mesh.Materials(self._kelvin_region),
+                definedon=self.mesh.Materials(exact_pattern((self._kelvin_region,))),
                 bonus_intorder=bonus_intorder)
 
         # In iron the source work makes the residual curl(H - H_s).
@@ -822,7 +826,7 @@ class VectorPotentialSolver:
                 constitutive = radial_hessian_form(
                     w_star, source + curl(sol), reaction, test_reaction, 1e-12)
                 for mat in iron_mats:
-                    region = self.mesh.Materials(mat)
+                    region = self.mesh.Materials(exact_pattern((mat,)))
                     # SIMD assembly with cached point values can crash on
                     # pyramid quadrature.
                     integrator = SymbolicBFI(
@@ -830,7 +834,7 @@ class VectorPotentialSolver:
                         simd_evaluate=False)
                     energy = SymbolicEnergy(
                         w_star(magnitude) - nu_0 * InnerProduct(source, reaction),
-                        definedon=self.mesh.Materials(mat),
+                        definedon=self.mesh.Materials(exact_pattern((mat,))),
                         bonus_intorder=bonus_intorder)
                     for element_type, rule in rules.items():
                         energy.SetIntegrationRule(element_type, rule)
@@ -941,7 +945,7 @@ class VectorPotentialSolver:
         nu_total = iron_indicator * nu_eff + (1 - iron_indicator) * (1.0 / MU_0)
         if self._kelvin_region:
             nu_total = self.mesh.MaterialCF(
-                {self._kelvin_region: self._build_nu_cf()}, default=nu_total)
+                exact_keys({self._kelvin_region: self._build_nu_cf()}), default=nu_total)
         self._H_cf = nu_total * B_cf
 
         self._last_nonlinear_stats = {
@@ -1177,21 +1181,21 @@ class VectorPotentialSolver:
             # Assemble: nu * curl(A) . curl(v) + eps * A . v
             a = BilinearForm(fes, symmetric=True)
             for mat in phys_mats:
-                a += nu_gf * InnerProduct(curl(A_trial), curl(v)) * dx(mat)
+                a += nu_gf * InnerProduct(curl(A_trial), curl(v)) * dx(exact_pattern((mat,)))
                 a += physical_gauge_coeff * InnerProduct(
-                    A_trial, v) * dx(mat)
+                    A_trial, v) * dx(exact_pattern((mat,)))
             if kelvin_nu is not None:
                 a += kelvin_nu * InnerProduct(curl(A_trial), curl(v)) * dx(
-                    self._kelvin_region)
+                    exact_pattern((self._kelvin_region,)))
                 a += kelvin_gauge_coeff * InnerProduct(A_trial, v) * dx(
-                    self._kelvin_region)
+                    exact_pattern((self._kelvin_region,)))
 
             # RHS: (1/mu_0 - nu) * B_s . curl(v)
             nu_contrast = 1.0 / MU_0 - nu_gf
             f = LinearForm(fes)
             for mat in self.iron_domains:
                 f += nu_contrast * InnerProduct(
-                    self._B_source_cf, curl(v)) * dx(mat)
+                    self._B_source_cf, curl(v)) * dx(exact_pattern((mat,)))
 
             if solver == 'bddc':
                 pre_bddc = Preconditioner(a, 'bddc')
@@ -1338,7 +1342,7 @@ class VectorPotentialSolver:
             self._H_cf = nu_gf * B_cf
         else:
             self._H_cf = self.mesh.MaterialCF(
-                {self._kelvin_region: kelvin_nu}, default=nu_gf) * B_cf
+                exact_keys({self._kelvin_region: kelvin_nu}), default=nu_gf) * B_cf
 
         return A_gf
 
@@ -1442,9 +1446,9 @@ class VectorPotentialSolver:
         # The fixed scalar-reluctivity curl-curl and mass terms are symmetric.
         a = BilinearForm(fes, symmetric=solver == 'bddc_ams')
         for mat in iron_mats:
-            a += nu_alpha * InnerProduct(curl(A_trial), curl(v)) * dx(mat)
+            a += nu_alpha * InnerProduct(curl(A_trial), curl(v)) * dx(exact_pattern((mat,)))
         for mat in air_mats:
-            a += nu_0 * InnerProduct(curl(A_trial), curl(v)) * dx(mat)
+            a += nu_0 * InnerProduct(curl(A_trial), curl(v)) * dx(exact_pattern((mat,)))
         a += eps * InnerProduct(A_trial, v) * dx  # gauge
 
         solver_type = self._select_solver(fes.ndof, solver)
@@ -1476,9 +1480,9 @@ class VectorPotentialSolver:
             f = LinearForm(fes)
             for mat in iron_mats:
                 f += (nu_0 - nu_alpha) * InnerProduct(
-                    self._B_source_cf, curl(v)) * dx(mat)
+                    self._B_source_cf, curl(v)) * dx(exact_pattern((mat,)))
                 f += (1.0 / (1 + alpha)) * InnerProduct(
-                    R_gf, curl(v)) * dx(mat)
+                    R_gf, curl(v)) * dx(exact_pattern((mat,)))
             f.Assemble()
 
             # Solve (LHS pre-assembled).
@@ -1713,7 +1717,7 @@ class VectorPotentialSolver:
             nu_dict[self._kelvin_region] = nu_0 * KelvinReluctivityFactor(
                 center=self._kelvin_center, radius=self._kelvin_radius, coefficient=True,
             )
-        return self.mesh.MaterialCF(nu_dict, default=nu_0)
+        return self.mesh.MaterialCF(exact_keys(nu_dict), default=nu_0)
 
     def _make_hcurl_space(self, dirichlet):
         """Create the NGSolve-native HCurl space for the configured domain."""
@@ -1738,7 +1742,7 @@ class VectorPotentialSolver:
     def _build_domain_indicator(self):
         """Build indicator CF: 1.0 in iron, 0.0 elsewhere."""
         iron_dict = {d: 1.0 for d in self.iron_domains}
-        return self.mesh.MaterialCF(iron_dict, default=0.0)
+        return self.mesh.MaterialCF(exact_keys(iron_dict), default=0.0)
 
     def _compute_physical_bbox(self):
         """Compute bounding box of physical (non-Kelvin) domains."""

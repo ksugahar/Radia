@@ -37,10 +37,11 @@ controller-in-the-loop studies.
 
 Material labels:
   air, stator_iron, rotor_iron
+  airgap (or the literal --airgap-region override for Arkkio torque)
   stator_ind_Ap, stator_ind_An,  (positive / negative turns)
   stator_ind_Bp, stator_ind_Bn,
   stator_ind_Cp, stator_ind_Cn,
-  rotor_pm_Np, rotor_pm_Sp, rotor_pm_Nn, rotor_pm_Sn  (optional PMSM)
+  rotor_pm, rotor_pm_Np, rotor_pm_Sp, rotor_pm_Nn, rotor_pm_Sn  (optional PMSM)
 
 Boundary labels:
   outer       -- Dirichlet A = 0
@@ -62,6 +63,8 @@ Output JSON to stdout.
 """
 
 from __future__ import annotations
+
+from radia._region_names import exact_keys, exact_pattern
 
 import argparse
 import json
@@ -123,11 +126,11 @@ def _build_fe_problem(mesh, fes_order, sigma_phase_assignment,
     mat_names = mesh.GetMaterials()
     nu_dict = {}
     for m in set(mat_names):
-        if m.startswith("stator_iron") or m.startswith("rotor_iron"):
+        if m in {"stator_iron", "rotor_iron"}:
             nu_dict[m] = nu_iron(B2_of(A))
         else:
             nu_dict[m] = nu_air
-    nu_cf = mesh.MaterialCF(nu_dict, default=nu_air)
+    nu_cf = mesh.MaterialCF(exact_keys(nu_dict), default=nu_air)
 
     return fes, A, B2_of, nu_iron, nu_cf, nu_air
 
@@ -186,8 +189,8 @@ def _extract_L_inc(mesh, fes, A, nu_cf, phase_regions, n_turns, slot_area,
         for j, (pos_mat, neg_mat) in enumerate(phase_regions):
             f = LinearForm(fes)
             # +1 A through positive turns, -1 A through negative turns
-            f += +J_density * v * dx(definedon=mesh.Materials(pos_mat))
-            f += -J_density * v * dx(definedon=mesh.Materials(neg_mat))
+            f += +J_density * v * dx(definedon=mesh.Materials(exact_pattern((pos_mat,))))
+            f += -J_density * v * dx(definedon=mesh.Materials(exact_pattern((neg_mat,))))
             f.Assemble()
             gfu_j = GridFunction(fes)
             ApplyFiniteElementInverse(a_lin.mat, inv, f.vec, gfu_j.vec, fes.FreeDofs())
@@ -197,8 +200,8 @@ def _extract_L_inc(mesh, fes, A, nu_cf, phase_regions, n_turns, slot_area,
         #               (int_{slot_k_pos} A_j - int_{slot_k_neg} A_j)
         for k, (kp, kn) in enumerate(phase_regions):
             for j, gfu_j in enumerate(gfu_phases):
-                psi_p = Integrate(gfu_j, mesh, definedon=mesh.Materials(kp))
-                psi_n = Integrate(gfu_j, mesh, definedon=mesh.Materials(kn))
+                psi_p = Integrate(gfu_j, mesh, definedon=mesh.Materials(exact_pattern((kp,))))
+                psi_n = Integrate(gfu_j, mesh, definedon=mesh.Materials(exact_pattern((kn,))))
                 psi = stack_length * n_turns / slot_area * (psi_p - psi_n)
                 L_inc[k, j] = psi
 
@@ -242,7 +245,7 @@ def _compute_airgap_torque(mesh, A_op, r_mid, stack_length,
                 "--airgap-torque arkkio needs --r-airgap-inner and "
                 "--r-airgap-outer (the radial bounds of that region)")
         return radia.AirGapTorque(
-            field, mesh, mesh.Materials(airgap_region), method="arkkio",
+            field, mesh, mesh.Materials(exact_pattern((airgap_region,))), method="arkkio",
             inner_radius_m=r_inner, outer_radius_m=r_outer,
             stack_length_m=stack_length, permeability_H_per_m=MU_0)
     raise ValueError("airgap torque method must be 'line' or 'arkkio'")
@@ -291,7 +294,7 @@ def _pm_remanence_cf(mesh, theta_rotor, n_pole_pairs, Br_value):
     Br_y = sign * Br_value * sin(phi_lab)
     # Restrict to rotor_pm region
     Br_dict = {"rotor_pm": CoefficientFunction((Br_x, Br_y))}
-    return mesh.MaterialCF(Br_dict, default=CoefficientFunction((0.0, 0.0)))
+    return mesh.MaterialCF(exact_keys(Br_dict), default=CoefficientFunction((0.0, 0.0)))
 
 
 def _compute_back_emf(mesh, fes, A_op_func, phase_regions, n_turns,
@@ -311,10 +314,10 @@ def _compute_back_emf(mesh, fes, A_op_func, phase_regions, n_turns,
     A_plus  = A_op_func(theta + 0.5 * delta_theta)
     e = np.zeros(len(phase_regions))
     for j, (pos_mat, neg_mat) in enumerate(phase_regions):
-        psi_minus = (Integrate(A_minus, mesh, definedon=mesh.Materials(pos_mat))
-                     - Integrate(A_minus, mesh, definedon=mesh.Materials(neg_mat)))
-        psi_plus  = (Integrate(A_plus, mesh, definedon=mesh.Materials(pos_mat))
-                     - Integrate(A_plus, mesh, definedon=mesh.Materials(neg_mat)))
+        psi_minus = (Integrate(A_minus, mesh, definedon=mesh.Materials(exact_pattern((pos_mat,))))
+                     - Integrate(A_minus, mesh, definedon=mesh.Materials(exact_pattern((neg_mat,)))))
+        psi_plus  = (Integrate(A_plus, mesh, definedon=mesh.Materials(exact_pattern((pos_mat,))))
+                     - Integrate(A_plus, mesh, definedon=mesh.Materials(exact_pattern((neg_mat,)))))
         dpsi_dtheta = (psi_plus - psi_minus) / delta_theta
         e[j] = omega * stack_length * n_turns / slot_area * dpsi_dtheta
     return e
@@ -364,11 +367,24 @@ def _solve_motor_transient(
         ("stator_ind_Ap", "stator_ind_An"),
         ("stator_ind_Bp", "stator_ind_Bn"),
         ("stator_ind_Cp", "stator_ind_Cn"),
-    ][:nbr_phases]
+    ]
+    available = {el.mat for el in mesh.Elements()}
+    allowed = {"air", "stator_iron", "rotor_iron", "rotor_pm", airgap_region,
+               "rotor_pm_Np", "rotor_pm_Sp", "rotor_pm_Nn", "rotor_pm_Sn"}
+    allowed.update(label for pair in phase_regions for label in pair)
+    unexpected = available - allowed
+    ambiguous = sorted(name for name in unexpected
+                       if any(marker in name.lower() for marker in ('iron', 'rotor_pm', 'stator_ind', 'coil')))
+    if ambiguous:
+        raise ValueError(f"Ambiguous material labels: {ambiguous}")
+    material_assumptions = [
+        f"Material {name!r} is treated as air." for name in sorted(unexpected)
+    ]
+    phase_regions = phase_regions[:nbr_phases]
 
     # Verify all required materials exist
     missing = [m for pair in phase_regions for m in pair
-               if m not in mesh.GetMaterials()]
+               if m not in available]
     if missing:
         return {"error": f"missing material labels in mesh: {missing}. "
                          f"available: {list(set(mesh.GetMaterials()))}"}
@@ -401,7 +417,7 @@ def _solve_motor_transient(
     R_mat = R_phase * np.eye(nbr_phases)
 
     # PM helper (returns CF) — used only if rotor_pm region exists
-    has_pm = "rotor_pm" in set(mesh.GetMaterials())
+    has_pm = "rotor_pm" in available
 
     # Shared FE-source builder for a given (i, theta).
     # If PM region exists, add the PM contribution: J_eq = curl(Br/mu).
@@ -416,9 +432,9 @@ def _solve_motor_transient(
         J_dens = n_turns_per_slot / slot_area
         for j, (pos, neg) in enumerate(phase_regions):
             f_loc += (+i_phase[j] * J_dens * v_test
-                      * dx(definedon=mesh.Materials(pos)))
+                      * dx(definedon=mesh.Materials(exact_pattern((pos,)))))
             f_loc += (-i_phase[j] * J_dens * v_test
-                      * dx(definedon=mesh.Materials(neg)))
+                      * dx(definedon=mesh.Materials(exact_pattern((neg,)))))
         # PM contribution (if any)
         if has_pm and pm_Br_value > 0:
             Br_cf = _pm_remanence_cf(mesh, theta_r, n_pole_pairs,
@@ -546,6 +562,7 @@ def _solve_motor_transient(
         )
 
     return {
+        "material_assumptions": material_assumptions,
         "method": method,
         "vol_file": vol_file,
         "n_FE_calls": history["fe_calls"],
@@ -590,6 +607,10 @@ def _solve_motor_transient(
 def BuildArgumentParser():
     parser = argparse.ArgumentParser(
         description="Transient motor solver -- Lange-Henrotte-Hameyer 2009")
+    parser.epilog = (
+        "Only occupied material labels are classified. Unknown occupied labels "
+        "are listed as air assumptions. Ambiguous physics labels raise an error."
+    )
     parser.add_argument("--vol", required=True, help="Netgen .vol mesh")
     parser.add_argument("--method", default="linearization",
                         choices=["linearization", "coupled"],

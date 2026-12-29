@@ -148,7 +148,7 @@ def run_one(maxh, maxh_kelvin):
 
     mu_factor = KelvinPermeabilityFactor(center=5 * R_K, radius=R_K, symmetry="axisym", coefficient=True)
     mu_cf = BuildMaterialCoefficientFunction(
-        mesh, MU0, mu_factor, outer_keyword="kelvin")
+        mesh, MU0, mu_factor, outer_pattern="kelvin")
     sigma_cf = mesh.MaterialCF({"conductor": SIGMA_CU}, default=0.0)
 
     a = BilinearForm(fes, symmetric=True, check_unused=False)

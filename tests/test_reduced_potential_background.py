@@ -27,6 +27,8 @@ background potential):
 
 Reference: docs/kelvin/KELVIN_TRANSFORMATION.md §7
 """
+
+from radia._region_names import exact_keys
 import math
 
 
@@ -96,8 +98,8 @@ def test_uniform_H():
     r_prime = sqrt(x_local**2 + y_local**2 + z_local**2 + 1e-20)
     Hs_z_outer_handwritten = -(r_prime / R_K) ** 2
 
-    is_kelvin = mesh.MaterialCF({m: (1.0 if "kelvin" in m.lower() else 0.0)
-                                  for m in mesh.GetMaterials()}, default=0.0)
+    is_kelvin = mesh.MaterialCF(exact_keys({m: (1.0 if m.startswith("kelvin") else 0.0)
+                                  for m in mesh.GetMaterials()}), default=0.0)
 
     Hs_handwritten = CoefficientFunction((
         0.0, 0.0,
@@ -109,7 +111,7 @@ def test_uniform_H():
         mesh,
         lambda xc, yc, zc: CoefficientFunction((0, 0, 1)),
         R_K=R_K, offset=offset,
-        kelvin_mats=("kelvin",), dim=3,
+        kelvin_mats=("kelvin_air",), dim=3,
     )
 
     # Evaluate at sample points
@@ -151,8 +153,8 @@ def test_uniform_A_for_uniform_Bz():
     r_prime_sq = x_local**2 + y_local**2 + z_local**2 + 1e-20
     factor = -r_prime_sq / (R_K * R_K)
 
-    is_kelvin = mesh.MaterialCF({m: (1.0 if "kelvin" in m.lower() else 0.0)
-                                  for m in mesh.GetMaterials()}, default=0.0)
+    is_kelvin = mesh.MaterialCF(exact_keys({m: (1.0 if m.startswith("kelvin") else 0.0)
+                                  for m in mesh.GetMaterials()}), default=0.0)
     # Inner: A = (B0/2)(-y, x, 0); Kelvin: factor * (B0/2)(-y_local, x_local, 0)
     A_inner_x = -(B_0 / 2) * y
     A_inner_y =  (B_0 / 2) * x
@@ -170,7 +172,7 @@ def test_uniform_A_for_uniform_Bz():
         mesh,
         lambda xc, yc, zc: CoefficientFunction((-yc, xc, 0)) * (B_0 / 2),
         R_K=R_K, offset=offset,
-        kelvin_mats=("kelvin",), dim=3,
+        kelvin_mats=("kelvin_air",), dim=3,
     )
 
     samples = [
@@ -208,7 +210,7 @@ def test_kelvin_boundary_continuity():
         mesh,
         lambda xc, yc, zc: CoefficientFunction((-yc, xc, 0)) * (B_0 / 2),
         R_K=R_K, offset=offset,
-        kelvin_mats=("kelvin",), dim=3,
+        kelvin_mats=("kelvin_air",), dim=3,
     )
 
     # At Kelvin boundary, the inner and exterior sides should have OPPOSITE
@@ -253,7 +255,7 @@ def _omega_s_helper(mesh, R_K, offset):
         mesh,
         lambda xc, yc, zc: -H_0 * zc,
         R_K=R_K, offset=offset,
-        kelvin_mats=("kelvin",), dim=3,
+        kelvin_mats=("kelvin_air",), dim=3,
     )
 
 
@@ -263,7 +265,7 @@ def _hs_helper(mesh, R_K, offset):
         mesh,
         lambda xc, yc, zc: CoefficientFunction((0, 0, H_0)),
         R_K=R_K, offset=offset,
-        kelvin_mats=("kelvin",), dim=3,
+        kelvin_mats=("kelvin_air",), dim=3,
     )
 
 
@@ -279,8 +281,8 @@ def test_uniform_Omega_scalar():
     r_prime_sq = x_local**2 + y_local**2 + z_local**2 + 1e-20
     factor = -r_prime_sq / (R_K * R_K)
 
-    is_kelvin = mesh.MaterialCF({m: (1.0 if "kelvin" in m.lower() else 0.0)
-                                  for m in mesh.GetMaterials()}, default=0.0)
+    is_kelvin = mesh.MaterialCF(exact_keys({m: (1.0 if m.startswith("kelvin") else 0.0)
+                                  for m in mesh.GetMaterials()}), default=0.0)
     Om_handwritten = (is_kelvin * (factor * (-H_0 * z_local))
                       + (1 - is_kelvin) * (-H_0 * z))
 
@@ -488,7 +490,7 @@ def test_twisted_0form_pullback_formula():
 
     om = BuildKelvinMappedMagneticScalarPotentialCoefficientFunction(
         mesh, _omega_dipole, R_K=R_K, offset=offset,
-        phys_center=(0.0, 0.0, 0.0), kelvin_mats=("kelvin",))
+        phys_center=(0.0, 0.0, 0.0), kelvin_mats=("kelvin_air",))
 
     max_err = 0.0
     for pt in _KEXT_PTS:
@@ -521,10 +523,10 @@ def test_twisted_pullback_family_is_gradient_consistent():
 
     om = BuildKelvinMappedMagneticScalarPotentialCoefficientFunction(
         mesh, _omega_dipole, R_K=R_K, offset=offset,
-        phys_center=(0.0, 0.0, 0.0), kelvin_mats=("kelvin",))
+        phys_center=(0.0, 0.0, 0.0), kelvin_mats=("kelvin_air",))
     hs = BuildKelvinMappedMagneticFieldCoefficientFunction(
         mesh, _h_dipole, R_K=R_K, offset=offset,
-        phys_center=(0.0, 0.0, 0.0), kelvin_mats=("kelvin",))
+        phys_center=(0.0, 0.0, 0.0), kelvin_mats=("kelvin_air",))
 
     h = 1e-5
     max_rel = 0.0
@@ -561,7 +563,7 @@ def test_twisted_0form_regular_at_offset_for_decaying_source():
 
     om = BuildKelvinMappedMagneticScalarPotentialCoefficientFunction(
         mesh, _omega_dipole, R_K=R_K, offset=offset,
-        phys_center=(0.0, 0.0, 0.0), kelvin_mats=("kelvin",))
+        phys_center=(0.0, 0.0, 0.0), kelvin_mats=("kelvin_air",))
 
     prev = None
     for dz in (0.4, 0.2, 0.1, 0.05, 0.02):
@@ -588,7 +590,7 @@ def test_twisted_0form_diverges_for_a_uniform_background():
 
     om = BuildKelvinMappedMagneticScalarPotentialCoefficientFunction(
         mesh, lambda xc, yc, zc: -H_0 * zc, R_K=R_K, offset=offset,
-        phys_center=(0.0, 0.0, 0.0), kelvin_mats=("kelvin",))
+        phys_center=(0.0, 0.0, 0.0), kelvin_mats=("kelvin_air",))
 
     prev = None
     for dz in (0.4, 0.2, 0.1, 0.05):

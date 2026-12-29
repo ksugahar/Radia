@@ -18,6 +18,7 @@ Mesh interface:
   import cubit.  Mesh order + element types are embedded in the .vol
   by the Cubit plugin at export time.
 
+Mesh materials are the literal labels yoke, air and optional kelvin.
 Mesh materials / boundaries (named in the .jou before export):
   yoke            - volume material, nonlinear iron (BH curve)
   air             - volume material
@@ -41,6 +42,8 @@ Created by the Cubit mesh-export workflow when Kelvin geometry is requested:
 
 Coil is NOT meshed -- Biot-Savart source from CoilBuilder wire path.
 """
+
+from radia._region_names import exact_keys
 
 import argparse
 import importlib.util
@@ -354,15 +357,24 @@ def SolveAcceleratorMagnet(coil_script="", vol_file="", formulation="omega",
         return {"error": f".vol file required: {vol_file}"}
 
     mesh = Mesh(vol_file)
+    materials = sorted({el.mat for el in mesh.Elements(VOL)})
+    unexpected = set(materials) - {"yoke", "air", "kelvin"}
+
+    ambiguous = sorted(name for name in unexpected
+                       if any(marker in name.lower() for marker in ('yoke', 'kelvin')))
+    if ambiguous:
+        raise ValueError(f"Ambiguous material labels: {ambiguous}")
+    material_assumptions = [
+        f"Material {name!r} is treated as air." for name in sorted(unexpected)
+    ]
 
     # Kelvin: detect offset, estimate radius, add periodic identification
     a_kelvin = 0.060
     kelvin_center = DetectKelvinOffset(mesh)
     try:
         air_verts = set()
-        mats = mesh.GetMaterials()
         for el in mesh.Elements(VOL):
-            if "air" in str(mats[el.index]):
+            if el.mat == "air" or el.mat in unexpected:
                 for v in el.vertices:
                     air_verts.add(v.nr)
         if air_verts:
@@ -397,7 +409,6 @@ def SolveAcceleratorMagnet(coil_script="", vol_file="", formulation="omega",
             _log(f"MESH:geometry order {mesh.GetCurveOrder()} kept ({exc})")
 
     t_mesh = time.perf_counter() - t0
-    materials = mesh.GetMaterials()  # domain-indexed (short tuple)
     # BND (codim-1, surface) + BBBND (codim-3, vertex).  "GND" for the
     # Kelvin-centre Dirichlet is typically a BBBND vertex label set by
     # `add_kelvin_cubit` via the Cubit nodeset -> Netgen CD3 propagation
@@ -415,7 +426,7 @@ def SolveAcceleratorMagnet(coil_script="", vol_file="", formulation="omega",
     _log(f"MESH:done ({ne} elems, {t_mesh:.1f}s)")
 
     has_kelvin = "kelvin" in materials
-    has_yoke = any("yoke" in m.lower() for m in materials)
+    has_yoke = "yoke" in materials
 
     # ============================================================
     # Step 3: BH curve / material setup
@@ -440,7 +451,7 @@ def SolveAcceleratorMagnet(coil_script="", vol_file="", formulation="omega",
 
         # Create per-element material handles (each has independent state)
         yoke_elem_indices = [nr for nr, m in elem_mat.items()
-                             if "yoke" in m.lower()]
+                             if m == "yoke"]
         n_yoke = len(yoke_elem_indices)
         hys_mat_handles = []
         for _ in range(n_yoke):
@@ -481,11 +492,11 @@ def SolveAcceleratorMagnet(coil_script="", vol_file="", formulation="omega",
     # Build kelvin_weight: 1 everywhere, (a/r')^2 in kelvin domain
     kw_dict = {}
     for m in materials:
-        if "kelvin" in m.lower():
+        if m == "kelvin":
             kw_dict[m] = kelvin_fac
         else:
             kw_dict[m] = CF(1.0)
-    kelvin_weight = mesh.MaterialCF(kw_dict, default=CF(1.0))
+    kelvin_weight = mesh.MaterialCF(exact_keys(kw_dict), default=CF(1.0))
 
     # ============================================================
     # Step 5: FE space
@@ -601,14 +612,14 @@ def SolveAcceleratorMagnet(coil_script="", vol_file="", formulation="omega",
         #   Update: H = H_s - grad(Omega) → M = Magnetization(mat, H), R = M - alpha*H
         # ==========================================================
         yoke_elem_indices = [nr for nr, m in elem_mat.items()
-                             if "yoke" in m.lower()]
+                             if m == "yoke"]
         alpha_hys = 1.0 / (MU_0 * nu_rev) - 1.0  # reversible susceptibility
         mu_eff = 1.0 / nu_rev  # = mu_0 * (1 + alpha)
 
         # Constant material CF (Kelvin-weighted)
         gf_const = GridFunction(fes_l2)
         for nr, m in elem_mat.items():
-            if "yoke" in m.lower():
+            if m == "yoke":
                 gf_const.vec[nr] = nu_rev if formulation == "a" else mu_eff
             else:
                 gf_const.vec[nr] = NU_0 if formulation == "a" else MU_0
@@ -755,11 +766,11 @@ def SolveAcceleratorMagnet(coil_script="", vol_file="", formulation="omega",
         #   dB/dH = mu_chord*(I - H_hat x H_hat) + mu_diff * H_hat x H_hat
         # ==========================================================
         yoke_elem_indices = [nr for nr, m in elem_mat.items()
-                             if "yoke" in m.lower()]
+                             if m == "yoke"]
         gf_prop = GridFunction(fes_l2)       # chord: mu or nu
         gf_prop_diff = GridFunction(fes_l2)  # differential: mu_diff or nu_diff
         for nr, m in elem_mat.items():
-            if "yoke" in m.lower():
+            if m == "yoke":
                 if formulation == "omega":
                     gf_prop.vec[nr] = MU_0 * mu_r_init
                     gf_prop_diff.vec[nr] = MU_0 * mu_r_init
@@ -965,11 +976,11 @@ def SolveAcceleratorMagnet(coil_script="", vol_file="", formulation="omega",
     # Magnetic energy (physical domain only, exclude kelvin)
     phys_dict = {}
     for m in materials:
-        if "kelvin" in m.lower():
+        if m == "kelvin":
             phys_dict[m] = CF(0.0)
         else:
             phys_dict[m] = CF(1.0)
-    phys_mask = mesh.MaterialCF(phys_dict, default=CF(1.0))
+    phys_mask = mesh.MaterialCF(exact_keys(phys_dict), default=CF(1.0))
 
     if formulation == "omega":
         H_total = H_s - grad(gfu)
@@ -1005,8 +1016,8 @@ def SolveAcceleratorMagnet(coil_script="", vol_file="", formulation="omega",
         b_of, coenergy_of, _ = _build_bh_spline_law(bh_data)
         H_cf = H_s - grad(gfu) if formulation == "omega" else gf_prop * B_field
         H_mag = sqrt(InnerProduct(H_cf, H_cf))
-        iron = mesh.MaterialCF({m: CF(1.0 if "yoke" in m.lower() else 0.0)
-                                for m in materials}, default=CF(0.0))
+        iron = mesh.MaterialCF(exact_keys({m: CF(1.0 if m == "yoke" else 0.0)
+                                for m in materials}), default=CF(0.0))
         air_coenergy = 0.5 * gf_prop * InnerProduct(H_cf, H_cf) if formulation == "omega" \
             else 0.5 * InnerProduct(B_field, H_cf)
         iron_coenergy = coenergy_of(H_mag)
@@ -1068,6 +1079,7 @@ def SolveAcceleratorMagnet(coil_script="", vol_file="", formulation="omega",
     # Step 9: Result JSON
     # ============================================================
     result = {
+        "material_assumptions": material_assumptions,
         "B_origin": B_origin,
         "B_origin_mag": B_origin_mag,
         "W_mag": float(W_mag),
@@ -1103,6 +1115,10 @@ def BuildArgumentParser():
     """argparse factory shared by main() and notebook DesignSpec callers."""
     parser = argparse.ArgumentParser(
         description="Accelerator magnet solver (Omega-reduced or A-formulation)")
+    parser.epilog = (
+        "Only occupied material labels are classified. Unknown occupied labels "
+        "are listed as air assumptions. Ambiguous physics labels raise an error."
+    )
     parser.add_argument("--coil-script", required=True,
                         help="Python script with BuildCoil() -> CoilBuilder")
     parser.add_argument("--vol", default="",

@@ -81,7 +81,7 @@ def solve_at_order(vol_path, order, mu_r=100.0, H0=1.0, R_kelvin=0.20):
     mu_kelvin_factor = KelvinPermeabilityFactor(center=tuple(offset), radius=R_kelvin, coefficient=True)
     mu_cf = BuildMaterialCoefficientFunction(
         mesh, mu0, mu_kelvin_factor,
-        outer_keyword="kelvin",
+        outer_pattern="kelvin",
         overrides={"magnetic": mu_r * mu0},
     )
 

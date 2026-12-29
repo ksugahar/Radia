@@ -1,5 +1,7 @@
 """Mapping checks for the tetrahedral Kelvin benchmark meshes."""
 
+from radia._region_names import exact_pattern
+
 from itertools import product
 
 
@@ -137,8 +139,8 @@ def _ellipsoid_boundary_residuals(mesh, axes, offset, radius, order):
     }
     return {
         label: sqrt(ng.Integrate(levelset**2, mesh, ng.BND,
-                                 definedon=mesh.Boundaries(label), order=order)
+                                 definedon=mesh.Boundaries(exact_pattern((label,))), order=order)
                     / ng.Integrate(1, mesh, ng.BND,
-                                   definedon=mesh.Boundaries(label), order=order))
+                                   definedon=mesh.Boundaries(exact_pattern((label,))), order=order))
         for label, levelset in levelsets.items()
     }

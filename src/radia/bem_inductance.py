@@ -19,6 +19,8 @@ Then inductance: L = mu_0 * J^T @ SL @ J
 Requires: NGSolve with ngsolve.bem, scipy
 """
 
+from radia._region_names import exact_pattern
+
 import time
 import numpy as np
 from scipy.linalg import solve as scipy_solve
@@ -153,13 +155,13 @@ def ComputeInductanceSourceSink(mesh, source_label="source", sink_label="sink",
 
     # --- Source/sink RHS ---
     f_src = LinearForm(fes_L2)
-    f_src += q * ds(source_label)
+    f_src += q * ds(exact_pattern((source_label,)))
     f_src.Assemble()
     g_src = f_src.vec.FV().NumPy().copy()
     A_src = np.sum(g_src)
 
     f_snk = LinearForm(fes_L2)
-    f_snk += q * ds(sink_label)
+    f_snk += q * ds(exact_pattern((sink_label,)))
     f_snk.Assemble()
     g_snk = f_snk.vec.FV().NumPy().copy()
     A_snk = np.sum(g_snk)

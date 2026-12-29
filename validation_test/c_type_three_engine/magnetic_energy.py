@@ -6,6 +6,8 @@ Permanent magnets, hysteresis and anisotropy need different energy contracts.
 """
 from __future__ import annotations
 
+from radia._region_names import exact_keys
+
 import radia
 import hashlib
 import json
@@ -147,7 +149,7 @@ class PhysicalVolumeEnergy:
             coords = ng.GridFunction(ng.VectorValued(space, dim=3))
             coords.Interpolate(ng.CF((ng.x, ng.y, ng.z)))
             ids = ng.GridFunction(space)
-            ids.Interpolate(mesh.MaterialCF({name: i for i, name in enumerate(names)}))
+            ids.Interpolate(mesh.MaterialCF(exact_keys({name: i for i, name in enumerate(names)})))
         labels = np.array(names)[np.rint(ids.vec.FV().NumPy()).astype(int)]
         include_exterior = kelvin_center is not None and kelvin_radius is not None
         if (kelvin_center is None) != (kelvin_radius is None):

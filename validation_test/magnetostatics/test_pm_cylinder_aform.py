@@ -89,7 +89,8 @@ def test_linearity_in_M():
     m2, A2 = _solve(1.0e6)
     dom = m1.Materials("mag")
     b1 = Integrate(_B(A1)[0], m1, definedon=dom) / Integrate(CF(1), m1, definedon=dom)
-    b2 = Integrate(_B(A2)[0], m2, definedon=dom) / Integrate(CF(1), m2, definedon=dom)
+    dom2 = m2.Materials("mag")
+    b2 = Integrate(_B(A2)[0], m2, definedon=dom2) / Integrate(CF(1), m2, definedon=dom2)
     assert abs((b2 / b1) - 2.0) / 2.0 < 0.02, "not linear in M: ratio %.3f" % (b2 / b1)
 
 

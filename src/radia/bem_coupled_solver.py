@@ -11,6 +11,8 @@ Terminal work includes complete body reaction; the ideal surface coil has
 no ohmic self loss. Body reaction power is checked independently against heat.
 """
 
+from radia._region_names import exact_pattern
+
 import math
 import time
 import numpy as np
@@ -98,13 +100,13 @@ class CoupledBEMSolver:
 
         # Source/sink RHS
         f_src = LinearForm(fes_L2)
-        f_src += q * ds(source_label)
+        f_src += q * ds(exact_pattern((source_label,)))
         f_src.Assemble()
         g_src = f_src.vec.FV().NumPy().copy()
         A_src = np.sum(g_src)
 
         f_snk = LinearForm(fes_L2)
-        f_snk += q * ds(sink_label)
+        f_snk += q * ds(exact_pattern((sink_label,)))
         f_snk.Assemble()
         g_snk = f_snk.vec.FV().NumPy().copy()
         A_snk = np.sum(g_snk)

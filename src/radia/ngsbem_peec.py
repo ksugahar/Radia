@@ -36,6 +36,8 @@ Usage:
 Part of Radia project
 """
 
+from radia._region_names import exact_pattern
+
 import numpy as np
 import scipy.linalg
 import time
@@ -329,7 +331,7 @@ class NGBEMPEECSolver:
         from ngsolve.bem import LaplaceSL
 
         t_start = time.perf_counter()
-        label = self.conductor_label
+        label = exact_pattern((self.conductor_label,))
 
         # --- Function spaces ---
         self._fes_hdiv = HDivSurface(self.mesh, order=self.order)
@@ -851,7 +853,7 @@ def ComputeVectorPotential(solver, I_loop, obs_points):
     from ngsolve import x, y, z, sqrt, Integrate, GridFunction
 
     mesh = solver.mesh
-    bnd = mesh.Boundaries(solver.conductor_label)
+    bnd = mesh.Boundaries(exact_pattern((solver.conductor_label,)))
 
     obs_points = np.asarray(obs_points)
     n_obs = len(obs_points)

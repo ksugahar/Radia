@@ -300,7 +300,8 @@ def SolveHeatAxisymmetric(wp_vol,
                       csv_output="",
                       _wp_mesh=None,
                       _write_solution=True, convection_map=None,
-                      _meridian_esim=None, _meridian_em_refresh_interval=None):
+                      _meridian_esim=None, _meridian_em_refresh_interval=None,
+                      _heat_flux_labels=None):
     SetupPaths()
     t0 = time.perf_counter()
 
@@ -361,9 +362,14 @@ def SolveHeatAxisymmetric(wp_vol,
          f"field_order={fes_order} (input geometry preserved)")
 
     try:
-        heat_flux_selector, heat_flux_names = _resolve_boundary_role(
-            wp_mesh, heat_flux_boundaries, "--heat-flux-boundaries",
-            required=True)
+        if _heat_flux_labels is None:
+            heat_flux_selector, heat_flux_names = _resolve_boundary_role(
+                wp_mesh, heat_flux_boundaries, "--heat-flux-boundaries", required=True)
+        else:
+            from radia._region_names import exact_pattern
+
+            heat_flux_names = list(_heat_flux_labels)
+            heat_flux_selector = exact_pattern(heat_flux_names)
         convection_selector, convection_names, convection_terms, resolved_convection_map = _resolve_convection_roles(
             wp_mesh, convection_map, convection_boundaries, h_conv, t_ext)
         radiation_selector, radiation_names = _resolve_boundary_role(

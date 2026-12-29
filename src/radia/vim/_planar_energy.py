@@ -1,5 +1,7 @@
 """Pointwise constrained material energy for planar HDiv Newton."""
 
+from radia._region_names import exact_keys
+
 import ngsolve as ng
 import numpy as np
 from scipy.sparse import csr_matrix
@@ -292,7 +294,7 @@ class _PlanarEnergy:
         if missing:
             raise ValueError(f"Planar energy B-H table missing regions {sorted(missing)}")
         regions = ng.GridFunction(self.rule)
-        regions.Interpolate(fes.mesh.MaterialCF({name: i for i, name in enumerate(tables)}))
+        regions.Interpolate(fes.mesh.MaterialCF(exact_keys({name: i for i, name in enumerate(tables)})))
         labels = np.rint(regions.vec.FV().NumPy()).astype(int)
         self.materials = []
         for i, values in enumerate(tables.values()):

@@ -6,6 +6,8 @@ superconvergence on arbitrary unstructured meshes. Recovered fields are
 postprocessing: they do not replace the discrete solution or its residual.
 """
 
+from radia._region_names import exact_keys, exact_pattern
+
 import operator
 import time
 
@@ -138,7 +140,7 @@ def _recover_mixed_omega_p1(mesh, result, *, reduced_materials, total_materials,
             raise ValueError("Mixed Omega SPR currently requires real fields")
         patch = _recover_vertex_patches(vertices, cells, samples,
                                        max_patch_rings=max_patch_rings)
-        fes = ng.H1(mesh, order=1, definedon=mesh.Materials(material))
+        fes = ng.H1(mesh, order=1, definedon=mesh.Materials(exact_pattern((material,))))
         gradient_gf = ng.GridFunction(fes ** 3, name=f"spr_gradient_{material}")
         for vertex, value in zip(patch["vertex_ids"], patch["values"]):
             dofs = fes.GetDofNrs(ng.NodeId(ng.VERTEX, int(vertex)))
@@ -150,9 +152,9 @@ def _recover_mixed_omega_p1(mesh, result, *, reduced_materials, total_materials,
         patches[material] = gradient_gf
         summaries[material] = {key: value for key, value in patch.items()
                                if key not in ("vertex_ids", "values")}
-    recovered_h = ng.CF(tuple(mesh.MaterialCF({
+    recovered_h = ng.CF(tuple(mesh.MaterialCF(exact_keys({
         name: field[component] for name, field in recovered_fields.items()
-    }) for component in range(3)))
+    })) for component in range(3)))
     return {
         "raw_H_cf": result["H_cf"], "raw_B_cf": result["B_cf"],
         "H_cf": recovered_h, "B_cf": result["mu_cf"] * recovered_h,

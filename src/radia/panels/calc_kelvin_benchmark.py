@@ -166,7 +166,7 @@ def SolveKelvinBenchmark(vol_path, mu_r=100.0, H0=1.0,
     mu_kelvin_factor = KelvinPermeabilityFactor(center=tuple(offset), radius=R_kelvin, coefficient=True)
     Mu = BuildMaterialCoefficientFunction(
         mesh, mu0, mu_kelvin_factor,
-        outer_keyword="kelvin",
+        outer_pattern="kelvin",
         overrides={"magnetic": mu_r * mu0},
     )
 

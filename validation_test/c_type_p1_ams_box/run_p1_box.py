@@ -973,7 +973,7 @@ def solve_mixed_omega_box(mesh: ng.Mesh, coil: int, material, *, nonlinear: bool
     common = dict(
         reduced_materials=reduced, total_materials=("iron",),
         interface_boundary="iron_air_interface", order=order, dirichlet_bbbnd="GND",
-        bonus_intorder=bonus_intorder, kelvin_mats=(), kelvin_match_exact=True,
+        bonus_intorder=bonus_intorder, kelvin_mats=(),
     )
     t0 = time.perf_counter()
     stats = {}

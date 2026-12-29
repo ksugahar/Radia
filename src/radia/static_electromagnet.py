@@ -25,6 +25,8 @@ calculation.
 """
 from __future__ import annotations
 
+from radia._region_names import exact_pattern
+
 import functools
 from dataclasses import dataclass
 from typing import Iterable
@@ -279,8 +281,8 @@ def SolveStaticElectromagnetMixedTotalReducedOmega(
 
         def load_region(materials, load):
             if load == "volume":
-                return mesh.Materials("|".join(materials))
-            return mesh.Boundaries("|".join(sorted(
+                return mesh.Materials(exact_pattern(materials))
+            return mesh.Boundaries(exact_pattern(sorted(
                 MaterialSetBoundarySigns(mesh, materials))))
 
         reduced_interpolant = InterpolateSourceField(
@@ -307,18 +309,21 @@ def SolveStaticElectromagnetMixedTotalReducedOmega(
         SolveMagnetostaticMixedTotalReducedOmegaKelvin,
     )
 
+    def literal(label):
+        return None if label is None else exact_pattern((label,))
+
     if source_potential_contract == "surface_trace":
         source_trace = ProjectSourceInterfacePotential(
             mesh,
             trace_source_h,
-            domain.reduced_total_interface,
+            literal(domain.reduced_total_interface),
             order=int(source_projection_order),
             relative_tolerance=source_trace_tolerance,
         )
         kelvin_trace = ProjectSourceInterfacePotential(
             mesh,
             trace_source_h,
-            domain.kelvin_interface,
+            literal(domain.kelvin_interface),
             order=int(source_projection_order),
             relative_tolerance=source_trace_tolerance,
         )
@@ -343,7 +348,7 @@ def SolveStaticElectromagnetMixedTotalReducedOmega(
         source_hodge = ProjectSourceTotalHodge(
             mesh,
             iron_source_h,
-            iron_materials,
+            exact_pattern(iron_materials),
             order=int(source_projection_order),
             bonus_intorder=bonus_intorder,
             linear_solver=linear_solver,
@@ -356,7 +361,7 @@ def SolveStaticElectromagnetMixedTotalReducedOmega(
             else ProjectSourceInterfacePotential(
                 mesh,
                 trace_source_h,
-                domain.kelvin_interface,
+                literal(domain.kelvin_interface),
                 order=int(source_projection_order),
                 relative_tolerance=source_trace_tolerance,
             )
@@ -406,17 +411,16 @@ def SolveStaticElectromagnetMixedTotalReducedOmega(
             "relative_tolerance": source_trace_tolerance,
         }
     common = {
-        "reduced_materials": domain.reduced_materials,
-        "total_materials": domain.total_materials,
-        "interface_boundary": domain.reduced_total_interface,
+        "reduced_materials": exact_pattern(domain.reduced_materials),
+        "total_materials": exact_pattern(domain.total_materials),
+        "interface_boundary": literal(domain.reduced_total_interface),
         "order": int(order),
-        "dirichlet_bbbnd": domain.ground_boundary,
+        "dirichlet_bbbnd": literal(domain.ground_boundary),
         "bonus_intorder": int(bonus_intorder),
         "inverse": inverse,
         "linear_solver": linear_solver,
-        "kelvin_mats": domain.kelvin_materials,
-        "kelvin_match_exact": True,
-        "kelvin_interface_boundary": domain.kelvin_interface,
+        "kelvin_mats": tuple(literal(name) for name in domain.kelvin_materials),
+        "kelvin_interface_boundary": literal(domain.kelvin_interface),
         "kelvin_source_potential": (None if kelvin_source_h is not None
                                     else kelvin_source_potential),
         "kelvin_source_h": kelvin_source_h,
@@ -451,7 +455,7 @@ def SolveStaticElectromagnetMixedTotalReducedOmega(
             kelvin_offset,
             bh_table=bh_table,
             mu_r_by_material=linear_mu_r_by_material,
-            nonlinear_materials=domain.nonlinear_materials,
+            nonlinear_materials=exact_pattern(domain.nonlinear_materials),
             tolerance=float(nonlinear_tolerance),
             max_iterations=int(nonlinear_max_iterations),
             mu_r_initial=float(nonlinear_mu_r_initial),

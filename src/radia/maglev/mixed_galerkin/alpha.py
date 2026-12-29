@@ -196,7 +196,7 @@ def BulkFosterViaEigen(mesh, sigma: float, mu: float, n_eigen: int = 60,
     n_eigen : int
         Number of Dirichlet eigenmodes to compute (default 60).
     dirichlet_label : str
-        Boundary label where v=0 is imposed (default "outer").
+        NGSolve full-match boundary pattern where v=0 is imposed (default "outer").
 
     Returns
     -------

@@ -238,7 +238,7 @@ def solve_2d_axisym(r_coil=0.030, a_coil=0.003, r_wp=0.025, h_wp=0.025,
         nu_vals = []
         sigma_vals = []
         for m in mat_list:
-            if "kelvin" in m:
+            if m.startswith("kelvin"):
                 nu_vals.append(nu0 * kelvin_factor)
                 sigma_vals.append(0)
             elif m == "workpiece":

@@ -82,23 +82,16 @@ See:
 
 from __future__ import annotations
 
+from radia._region_names import exact_keys, _kelvin_material_labels
+
 import math
 
 MU_0 = 4e-7 * math.pi
 NU_0 = 1.0 / MU_0
 
 
-def _is_kelvin_material(name, keys, *, exact=False):
-    """Use one case-insensitive selector for geometry and metric assignment."""
-    name = str(name).casefold()
-    keys = tuple(str(key).casefold() for key in keys)
-    if any(not key for key in keys):
-        raise ValueError('Kelvin material selectors must not be empty')
-    return any(name == key if exact else key in name for key in keys)
-
-
 def MakeKelvinReluctivityCoefficientFunction(mesh, R_K, offset, nu_0=NU_0,
-                       kelvin_mats=("kelvin",), mu_r_by_material=None, kelvin_match_exact=False):
+                       kelvin_mats=("kelvin.*",), mu_r_by_material=None, *, _kelvin_labels=None):
     """NGSolve CoefficientFunction for nu(r) with Kelvin modulation.
 
     nu(r) = nu_0 / mu_r in non-Kelvin materials,
@@ -113,11 +106,8 @@ def MakeKelvinReluctivityCoefficientFunction(mesh, R_K, offset, nu_0=NU_0,
         R_K: Kelvin sphere radius.
         offset: 3-tuple, Kelvin sphere center.
         nu_0: vacuum reluctivity (default 1/mu_0).
-        kelvin_mats: substring(s) used to detect Kelvin materials.
-            A material whose name (lowercased) contains any of these
-            substrings receives the Kelvin modulation.
-        kelvin_match_exact: use case-insensitive whole-name matches instead
-            of substring matches when the domain labels are known exactly.
+        kelvin_mats: full-match NGSolve material patterns. For literal labels
+            use ``radia.exact_pattern((label,))``. Each pattern must match.
         mu_r_by_material: optional mapping from physical material name to a
             positive scalar relative permeability. Materials absent from this
             mapping use vacuum permeability. Kelvin material names are never
@@ -133,6 +123,8 @@ def MakeKelvinReluctivityCoefficientFunction(mesh, R_K, offset, nu_0=NU_0,
     rho_prime_sq = (x - ox) ** 2 + (y - oy) ** 2 + (z - oz) ** 2 + 1e-24
     kelvin_fac = rho_prime_sq / (R_K * R_K)    # (rho'/R)^2
 
+    kelvin_labels = (_kelvin_material_labels(mesh, kelvin_mats)
+                     if _kelvin_labels is None else _kelvin_labels)
     material_names = tuple(mesh.GetMaterials())
     mu_r_by_material = dict(mu_r_by_material or {})
     unknown = sorted(set(mu_r_by_material) - set(material_names))
@@ -143,7 +135,7 @@ def MakeKelvinReluctivityCoefficientFunction(mesh, R_K, offset, nu_0=NU_0,
 
     nu_dict = {}
     for m in material_names:
-        is_kelvin = _is_kelvin_material(m, kelvin_mats, exact=kelvin_match_exact)
+        is_kelvin = m in kelvin_labels
         if is_kelvin:
             if m in mu_r_by_material:
                 raise ValueError(
@@ -155,11 +147,11 @@ def MakeKelvinReluctivityCoefficientFunction(mesh, R_K, offset, nu_0=NU_0,
             raise ValueError(
                 f"mu_r_by_material[{m!r}] must be positive and finite; got {mu_r!r}")
         nu_dict[m] = nu_0 / mu_r
-    return mesh.MaterialCF(nu_dict, default=nu_0)
+    return mesh.MaterialCF(exact_keys(nu_dict), default=nu_0)
 
 
 def MakeKelvinMuCoefficientFunction(mesh, R_K, offset, mu_0=MU_0,
-                       kelvin_mats=("kelvin",), mu_r_by_material=None, kelvin_match_exact=False):
+                       kelvin_mats=("kelvin.*",), mu_r_by_material=None, *, _kelvin_labels=None):
     """Return permeability with physical material and Kelvin metric factors.
 
     This is the explicit reciprocal companion to :func:`MakeKelvinReluctivityCoefficientFunction`.
@@ -177,6 +169,8 @@ def MakeKelvinMuCoefficientFunction(mesh, R_K, offset, mu_0=MU_0,
                     + 1e-24)
     kelvin_factor = radius * radius / rho_prime_sq
 
+    kelvin_labels = (_kelvin_material_labels(mesh, kelvin_mats)
+                     if _kelvin_labels is None else _kelvin_labels)
     material_names = tuple(mesh.GetMaterials())
     mu_r_by_material = dict(mu_r_by_material or {})
     unknown = sorted(set(mu_r_by_material) - set(material_names))
@@ -187,7 +181,7 @@ def MakeKelvinMuCoefficientFunction(mesh, R_K, offset, mu_0=MU_0,
 
     mu_dict = {}
     for material in material_names:
-        is_kelvin = _is_kelvin_material(material, kelvin_mats, exact=kelvin_match_exact)
+        is_kelvin = material in kelvin_labels
         if is_kelvin:
             if material in mu_r_by_material:
                 raise ValueError(
@@ -199,12 +193,12 @@ def MakeKelvinMuCoefficientFunction(mesh, R_K, offset, mu_0=MU_0,
             raise ValueError(
                 f"mu_r_by_material[{material!r}] must be positive and finite; got {mu_r!r}")
         mu_dict[material] = mu_0 * mu_r
-    return mesh.MaterialCF(mu_dict, default=mu_0)
+    return mesh.MaterialCF(exact_keys(mu_dict), default=mu_0)
 
 
 def BuildKelvinMappedVectorPotentialCoefficientFunction(mesh, A_phys_factory, R_K, offset,
                               phys_center=(0.0, 0.0, 0.0),
-                              kelvin_mats=("kelvin",)):
+                              kelvin_mats=("kelvin.*",)):
     """Build an A_s vector CF using the FULL 1-form pullback (Convention A).
 
     *** USE THIS FOR PEEC FILAMENT COIL SOURCES ***
@@ -238,12 +232,13 @@ def BuildKelvinMappedVectorPotentialCoefficientFunction(mesh, A_phys_factory, R_
         phys_center: centre of the physical inversion sphere. The canonical
             two-sphere geometry has its physical sphere at the origin while
             ``offset`` is only the translated computational Kelvin sphere.
-        kelvin_mats: substring(s) used to detect Kelvin materials.
+        kelvin_mats: full-match NGSolve material patterns.
 
     Returns:
         VectorCoefficientFunction (length 3) suitable for use in
         LinearForm or BilinearForm.
     """
+    kelvin_labels = _kelvin_material_labels(mesh, kelvin_mats)
     from ngsolve import x, y, z, sqrt, CoefficientFunction as CF
 
     A_inner = A_phys_factory(x, y, z)
@@ -275,10 +270,10 @@ def BuildKelvinMappedVectorPotentialCoefficientFunction(mesh, A_phys_factory, R_
     def _switch(kelvin_comp, inner_comp):
         d = {}
         for m in mesh.GetMaterials():
-            ml = m.lower()
-            is_kelvin = any(kw in ml for kw in kelvin_mats)
+
+            is_kelvin = m in kelvin_labels
             d[m] = kelvin_comp if is_kelvin else inner_comp
-        return mesh.MaterialCF(d, default=inner_comp)
+        return mesh.MaterialCF(exact_keys(d), default=inner_comp)
 
     Ax = _switch(A_kelvin_x, A_inner[0])
     Ay = _switch(A_kelvin_y, A_inner[1])
@@ -288,7 +283,7 @@ def BuildKelvinMappedVectorPotentialCoefficientFunction(mesh, A_phys_factory, R_
 
 def BuildKelvinMappedRadiaVectorPotentialCoefficientFunction(mesh, radia_obj, R_K, offset,
                                     phys_center=(0.0, 0.0, 0.0),
-                                    kelvin_mats=("kelvin",)):
+                                    kelvin_mats=("kelvin.*",)):
     """Return an exact Kelvin-aware Radia vector-potential source CF.
 
     The physical region evaluates ``radia.Field(obj, "a")`` through the native
@@ -302,6 +297,7 @@ def BuildKelvinMappedRadiaVectorPotentialCoefficientFunction(mesh, radia_obj, R_
     translated computational Kelvin sphere, not the physical inversion
     centre.
     """
+    kelvin_labels = _kelvin_material_labels(mesh, kelvin_mats)
     import radia
     from ngsolve import CoefficientFunction as CF
 
@@ -312,16 +308,16 @@ def BuildKelvinMappedRadiaVectorPotentialCoefficientFunction(mesh, radia_obj, R_
     def select(component):
         values = {}
         for material in mesh.GetMaterials():
-            is_kelvin = any(key in material.lower() for key in kelvin_mats)
+            is_kelvin = material in kelvin_labels
             values[material] = kelvin[component] if is_kelvin else physical[component]
-        return mesh.MaterialCF(values, default=physical[component])
+        return mesh.MaterialCF(exact_keys(values), default=physical[component])
 
     return CF(tuple(select(component) for component in range(3)))
 
 
 def BuildKelvinMappedRadiaMagneticFieldCoefficientFunction(mesh, radia_obj, R_K, offset,
                                     phys_center=(0.0, 0.0, 0.0),
-                                    kelvin_mats=("kelvin",)):
+                                    kelvin_mats=("kelvin.*",)):
     """Return the exact twisted-1-form Kelvin pullback of a Radia ``H`` source.
 
     This supplies computational-frame source data, not a complete scalar
@@ -338,6 +334,7 @@ def BuildKelvinMappedRadiaMagneticFieldCoefficientFunction(mesh, radia_obj, R_K,
     Kelvin inversion reverses orientation.  With ``mu' = mu_0 (R/rho')^2``
     this obeys ``B' = mu' H'`` for the matching 2-form flux pullback.
     """
+    kelvin_labels = _kelvin_material_labels(mesh, kelvin_mats)
     import radia
     from ngsolve import CoefficientFunction as CF
 
@@ -348,15 +345,15 @@ def BuildKelvinMappedRadiaMagneticFieldCoefficientFunction(mesh, radia_obj, R_K,
     def select(component):
         values = {}
         for material in mesh.GetMaterials():
-            is_kelvin = any(key in material.lower() for key in kelvin_mats)
+            is_kelvin = material in kelvin_labels
             values[material] = kelvin[component] if is_kelvin else physical[component]
-        return mesh.MaterialCF(values, default=physical[component])
+        return mesh.MaterialCF(exact_keys(values), default=physical[component])
 
     return CF(tuple(select(component) for component in range(3)))
 
 
 def MakeReducedPotentialBackgroundCoefficientFunction(mesh, F_inner_factory, R_K, offset,
-                                          kelvin_mats=("kelvin",),
+                                          kelvin_mats=("kelvin.*",),
                                           dim=3):
     """Build a reduced-potential background field CF (Convention B).
 
@@ -401,7 +398,7 @@ def MakeReducedPotentialBackgroundCoefficientFunction(mesh, F_inner_factory, R_K
             ``lambda x, y, z: CF((-y, x, 0)) * (B_0 / 2)``.
         R_K: Kelvin sphere radius.
         offset: 3-tuple, Kelvin sphere center.
-        kelvin_mats: substring(s) used to detect Kelvin materials.
+        kelvin_mats: full-match NGSolve material patterns.
         dim: 2 or 3 (default 3). Selects between 2D and 3D scaling.
 
     Returns:
@@ -416,18 +413,19 @@ def MakeReducedPotentialBackgroundCoefficientFunction(mesh, F_inner_factory, R_K
         A_s_cf = MakeReducedPotentialBackgroundCoefficientFunction(
             mesh,
             lambda xc, yc, zc: CF((-yc, xc, 0)) * 0.5,   # B_0 = 1
-            R_K=R_K, offset=offset, kelvin_mats=("kelvin",))
+            R_K=R_K, offset=offset, kelvin_mats=("kelvin.*",))
 
         # Uniform H_0 z_hat applied at infinity, H-formulation:
         # (constant field; local vs global eval gives the same result)
         H_s_cf = MakeReducedPotentialBackgroundCoefficientFunction(
             mesh,
             lambda xc, yc, zc: CF((0, 0, 1)),
-            R_K=R_K, offset=offset, kelvin_mats=("kelvin",))
+            R_K=R_K, offset=offset, kelvin_mats=("kelvin.*",))
 
     See:
         docs/kelvin/KELVIN_TRANSFORMATION.md §7
     """
+    kelvin_labels = _kelvin_material_labels(mesh, kelvin_mats)
     from ngsolve import x, y, z, CoefficientFunction as CF
 
     if dim not in (2, 3):
@@ -452,10 +450,10 @@ def MakeReducedPotentialBackgroundCoefficientFunction(mesh, F_inner_factory, R_K
     def _switch(kelvin_comp, inner_comp):
         d = {}
         for m in mesh.GetMaterials():
-            ml = m.lower()
-            is_kelvin = any(kw in ml for kw in kelvin_mats)
+
+            is_kelvin = m in kelvin_labels
             d[m] = kelvin_comp if is_kelvin else inner_comp
-        return mesh.MaterialCF(d, default=inner_comp)
+        return mesh.MaterialCF(exact_keys(d), default=inner_comp)
 
     Fx = _switch(F_kelvin_x, F_inner[0])
     Fy = _switch(F_kelvin_y, F_inner[1])
@@ -486,7 +484,7 @@ def _kelvin_mapped_coords(R_K, offset, phys_center):
 
 def BuildKelvinMappedMagneticScalarPotentialCoefficientFunction(mesh, Omega_phys_factory, R_K, offset,
                                  phys_center=(0.0, 0.0, 0.0),
-                                 kelvin_mats=("kelvin",)):
+                                 kelvin_mats=("kelvin.*",)):
     """Twisted 0-form pullback of a background SCALAR potential (Convention A).
 
     *** USE THIS FOR T-OMEGA / Omega-reduced WITH A DECAYING SOURCE ***
@@ -534,7 +532,7 @@ def BuildKelvinMappedMagneticScalarPotentialCoefficientFunction(mesh, Omega_phys
             giving the PHYSICAL background potential at the given point.
         R_K: Kelvin sphere radius.
         offset: 3-tuple, Kelvin sphere center.
-        kelvin_mats: substring(s) used to detect Kelvin materials.
+        kelvin_mats: full-match NGSolve material patterns.
 
     Returns:
         Scalar CoefficientFunction with
@@ -545,6 +543,7 @@ def BuildKelvinMappedMagneticScalarPotentialCoefficientFunction(mesh, Omega_phys
     (twisted-form sign table, `Phi_m = -k* Phi'_m`); docs/kelvin/
     KELVIN_TRANSFORMATION.md 2.3 (0-form exponent 0) and 7.4.
     """
+    kelvin_labels = _kelvin_material_labels(mesh, kelvin_mats)
     from ngsolve import x, y, z
 
     (kx, ky, kz), _ = _kelvin_mapped_coords(R_K, offset, phys_center)
@@ -554,15 +553,15 @@ def BuildKelvinMappedMagneticScalarPotentialCoefficientFunction(mesh, Omega_phys
 
     d = {}
     for m in mesh.GetMaterials():
-        ml = m.lower()
-        is_kelvin = any(kw in ml for kw in kelvin_mats)
+
+        is_kelvin = m in kelvin_labels
         d[m] = Omega_kelvin if is_kelvin else Omega_inner
-    return mesh.MaterialCF(d, default=Omega_inner)
+    return mesh.MaterialCF(exact_keys(d), default=Omega_inner)
 
 
 def BuildKelvinMappedMagneticFieldCoefficientFunction(mesh, H_phys_factory, R_K, offset,
                              phys_center=(0.0, 0.0, 0.0),
-                             kelvin_mats=("kelvin",)):
+                             kelvin_mats=("kelvin.*",)):
     """Twisted 1-form pullback of a background FIELD (Convention A).
 
     Partner of :func:`BuildKelvinMappedMagneticScalarPotentialCoefficientFunction`.  `H` is a twisted 1-form,
@@ -584,6 +583,7 @@ def BuildKelvinMappedMagneticFieldCoefficientFunction(mesh, H_phys_factory, R_K,
     Args / Returns: as :func:`BuildKelvinMappedMagneticScalarPotentialCoefficientFunction`, but the factory
     returns a 3-vector CF and the result is a VectorCF.
     """
+    kelvin_labels = _kelvin_material_labels(mesh, kelvin_mats)
     from ngsolve import x, y, z, sqrt, CoefficientFunction as CF
 
     ox, oy, oz = offset
@@ -606,16 +606,16 @@ def BuildKelvinMappedMagneticFieldCoefficientFunction(mesh, H_phys_factory, R_K,
     def _switch(kelvin_comp, inner_comp):
         d = {}
         for m in mesh.GetMaterials():
-            ml = m.lower()
-            is_kelvin = any(kw in ml for kw in kelvin_mats)
+
+            is_kelvin = m in kelvin_labels
             d[m] = kelvin_comp if is_kelvin else inner_comp
-        return mesh.MaterialCF(d, default=inner_comp)
+        return mesh.MaterialCF(exact_keys(d), default=inner_comp)
 
     return CF(tuple(_switch(H_kelvin[i], H_inner[i]) for i in range(3)))
 
 
 def MakeReducedPotentialScalarCoefficientFunction(mesh, Phi_inner_factory, R_K, offset,
-                                     kelvin_mats=("kelvin",),
+                                     kelvin_mats=("kelvin.*",),
                                      dim=3):
     """Convention B applied to a scalar -- NOT a 0-form pullback.
 
@@ -681,7 +681,7 @@ def MakeReducedPotentialScalarCoefficientFunction(mesh, Phi_inner_factory, R_K, 
             ``lambda xc, yc, zc: -H_0 * zc``.
         R_K: Kelvin sphere radius.
         offset: 3-tuple, Kelvin sphere center.
-        kelvin_mats: substring(s) used to detect Kelvin materials.
+        kelvin_mats: full-match NGSolve material patterns.
         dim: 2 or 3 (default 3).  Selects between 2D and 3D scaling.
 
     Returns:
@@ -696,12 +696,13 @@ def MakeReducedPotentialScalarCoefficientFunction(mesh, Phi_inner_factory, R_K, 
         Omega_s_cf = MakeReducedPotentialScalarCoefficientFunction(
             mesh,
             lambda xc, yc, zc: -H_0 * zc,
-            R_K=R_K, offset=offset, kelvin_mats=("kelvin",))
+            R_K=R_K, offset=offset, kelvin_mats=("kelvin.*",))
 
     See:
         docs/kelvin/KELVIN_TRANSFORMATION.md 7.4 (rule), 7.6 (A vs B);
         the T-Omega route is the one that requires this 0-form variant.
     """
+    kelvin_labels = _kelvin_material_labels(mesh, kelvin_mats)
     from ngsolve import x, y, z
 
     if dim not in (2, 3):
@@ -723,7 +724,7 @@ def MakeReducedPotentialScalarCoefficientFunction(mesh, Phi_inner_factory, R_K, 
 
     d = {}
     for m in mesh.GetMaterials():
-        ml = m.lower()
-        is_kelvin = any(kw in ml for kw in kelvin_mats)
+
+        is_kelvin = m in kelvin_labels
         d[m] = Phi_kelvin if is_kelvin else Phi_inner
-    return mesh.MaterialCF(d, default=Phi_inner)
+    return mesh.MaterialCF(exact_keys(d), default=Phi_inner)

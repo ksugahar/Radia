@@ -219,7 +219,7 @@ def SolveAxisymmetricRing(mesh, *, conductor, frequency_hz, sigma,
     Args:
         mesh: two-dimensional NGSolve mesh in ``(r, z)``; ``r`` is the first
             coordinate and the axis is at ``r = 0``.
-        conductor: material name of the conducting region.
+        conductor: NGSolve material pattern of the conducting region.
         frequency_hz: drive frequency; must be positive.
         sigma: conductivity of ``conductor`` in S/m.
         order: axihenrotte element order.

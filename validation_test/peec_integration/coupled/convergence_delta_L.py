@@ -9,6 +9,8 @@ Reference: dipole analytical Delta_L (l=1 only).
 True Delta_L > dipole because higher multipoles (l>=2) contribute positively.
 """
 
+from radia._region_names import exact_pattern
+
 import math
 import os
 import sys
@@ -182,7 +184,7 @@ def run_kelvin(maxh_wp, maxh_air, R_kelvin, fes_order=1):
     materials = mesh.GetMaterials()
     nu_dict = {}
     for m in materials:
-        if "kelvin" in m.lower():
+        if m.startswith("kelvin"):
             dx_k = x - kc[0]
             dy_k = y - kc[1]
             dz_k = z - kc[2]
@@ -202,9 +204,9 @@ def run_kelvin(maxh_wp, maxh_air, R_kelvin, fes_order=1):
 
     a = BilinearForm(fes)
     a += nu_cf * curl(u) * curl(v) * dx(bonus_intorder=2 * fes_order)
-    non_kelvin = [m for m in materials if "kelvin" not in m.lower()]
+    non_kelvin = [m for m in materials if not m.startswith("kelvin")]
     if non_kelvin:
-        a += 1e-6 * NU_0 * u * v * dx("|".join(non_kelvin))
+        a += 1e-6 * NU_0 * u * v * dx(exact_pattern(non_kelvin))
     a.Assemble()
 
     # RHS: -int nu_cf * B_s . curl(v) dV   (correct, full domain)

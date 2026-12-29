@@ -4,6 +4,8 @@ The public nonlinear entry point is :func:`radia.Solve`.  This module
 contains the constitutive curves and consistent tangent helpers consumed by
 ``radia.vim._solve``; it contains constitutive helpers only.
 """
+
+from radia._region_names import exact_keys
 import radia
 import warnings
 from math import pi
@@ -364,13 +366,13 @@ class _EnergyMaterialQuadrature:
             self.laws.append(_native_material_law(arr[:, 0], arr[:, 1]))
             self.capacity.append(_bh_table_funcs(arr[:, 0], arr[:, 1])[-1])
         region = ng.GridFunction(self.space)
-        region.Interpolate(self.mesh.MaterialCF({name: i for i, name in enumerate(names)}))
+        region.Interpolate(self.mesh.MaterialCF(exact_keys({name: i for i, name in enumerate(names)})))
         self.regions = np.rint(region.vec.FV().NumPy()).astype(int)
         initial_slopes = {name: float(law.evaluate(np.zeros(1))[0, 2])
                           for name, law in zip(names, self.laws)}
         if any(not np.isfinite(value) or value <= 0 for value in initial_slopes.values()):
             raise ValueError("radia.Solve: inverse BH needs a positive finite zero-field tangent")
-        self.initial_reluctivity = self.mesh.MaterialCF(initial_slopes)
+        self.initial_reluctivity = self.mesh.MaterialCF(exact_keys(initial_slopes))
         self.field = self.secant * self.m_field
         # Keep one grid-function evaluation per quadrature point. Extracting
         # nine components separately evaluates the same tensor nine times.

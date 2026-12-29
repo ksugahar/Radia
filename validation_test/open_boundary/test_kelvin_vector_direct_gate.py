@@ -30,7 +30,7 @@ def mesh():
 
 
 def _run(mesh, route):
-    options = dict(R_K=1., offset=(3., 0., 0.), nu_0=1., gauge_eps=1e-3)
+    options = dict(R_K=1., offset=(3., 0., 0.), nu_0=1., gauge_eps=1e-3, dirichlet_bbnd="")
     if route == 'full':
         return solver.SolveFullVectorPotentialKelvin(mesh, ng.CF((-ng.y, ng.x, 0)),
                                           source_material='iron', **options)

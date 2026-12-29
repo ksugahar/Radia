@@ -42,6 +42,11 @@ Offline cell problem only:
         --output cell_em_table.json
 
 Online global FE:
+    The literal material names stator_iron and rotor_iron denote iron.
+    The optional test source uses coil, coil_<name> or stator_ind_[ABC][pn].
+    The literal labels air, insulation and rotor_pm are passive. Other
+    occupied labels are treated as air and reported. Labels that resemble a
+    physics name without matching it raise an error.
     python calc_motor_lamination.py --mode global \\
         --vol stator_yoke.vol --em-table cell_em_table.json \\
         --H-amplitude 1000 --freq 1000 \\
@@ -58,10 +63,13 @@ Full workflow (cell + global in one command):
 
 from __future__ import annotations
 
+from radia._region_names import exact_keys, exact_pattern
+
 import argparse
 import json
 import math
 import os
+import re
 import sys
 
 import numpy as np
@@ -323,7 +331,7 @@ def _build_em_table(d_iron, d_ins, sigma, mu_r_iron,
 def _solve_global_fe_with_em(vol_file, em_table, H_amplitude, freq,
                             fes_order=2, msh_output=""):
     """Online global FE using effective-material properties on
-    'stator_iron' (or similar laminated) region.
+    the literal stator_iron and rotor_iron regions.
 
     For this first-cut implementation: linear magnetostatic 2D FE with
     nu = 1/(mu_eff * mu_0).  Eddy current losses are post-processed
@@ -339,7 +347,20 @@ def _solve_global_fe_with_em(vol_file, em_table, H_amplitude, freq,
 
     mesh = Mesh(vol_file)
     _log(f"Loaded {vol_file}: ne={mesh.ne}")
-    _log(f"  materials: {sorted(set(mesh.GetMaterials()))}")
+    materials = {el.mat for el in mesh.Elements()}
+    iron_materials = {"stator_iron", "rotor_iron"}
+    coil_mats = sorted(name for name in materials
+                       if re.fullmatch(r"coil(?:_.+)?|stator_ind_[ABC][pn]", name))
+    unexpected = materials - iron_materials - set(coil_mats) - {"air", "insulation", "rotor_pm"}
+
+    ambiguous = sorted(name for name in unexpected
+                       if any(marker in name.lower() for marker in ('iron', 'rotor_pm', 'stator_ind', 'coil')))
+    if ambiguous:
+        raise ValueError(f"Ambiguous material labels: {ambiguous}")
+    material_assumptions = [
+        f"Material {name!r} is treated as air." for name in sorted(unexpected)
+    ]
+    _log(f"  materials: {sorted(materials)}")
 
     # Interpolate em_table to (current H_amplitude, freq)
     # For first cut: just average the table entries (no interpolation)
@@ -356,15 +377,15 @@ def _solve_global_fe_with_em(vol_file, em_table, H_amplitude, freq,
 
     nu_dict = {}
     sigma_dict = {}
-    for m in set(mesh.GetMaterials()):
-        if m.startswith("stator_iron") or m.startswith("rotor_iron"):
+    for m in sorted(materials):
+        if m in iron_materials:
             nu_dict[m] = 1.0 / (mu_eff_avg * MU_0)  # effective
             sigma_dict[m] = sigma_eff_avg
         else:
             nu_dict[m] = NU_0
             sigma_dict[m] = 0.0
-    nu_cf = mesh.MaterialCF(nu_dict, default=NU_0)
-    sigma_cf = mesh.MaterialCF(sigma_dict, default=0.0)
+    nu_cf = mesh.MaterialCF(exact_keys(nu_dict), default=NU_0)
+    sigma_cf = mesh.MaterialCF(exact_keys(sigma_dict), default=0.0)
 
     a = BilinearForm(fes, symmetric=True)
     a += nu_cf * grad(u) * grad(v) * dx
@@ -377,13 +398,10 @@ def _solve_global_fe_with_em(vol_file, em_table, H_amplitude, freq,
 
     if A.vec.Norm() == 0:
         # Apply test source: uniform current density 1 A/m^2 in
-        # any "coil_*" material if present, otherwise return
-        # the zero-source consistency check
-        coil_mats = [m for m in set(mesh.GetMaterials())
-                     if m.startswith("coil") or m.startswith("stator_ind")]
+        # the declared coil materials, if present.
         if coil_mats:
             for cm in coil_mats:
-                f += 1.0 * v * dx(definedon=mesh.Materials(cm))
+                f += 1.0 * v * dx(definedon=mesh.Materials(exact_pattern((cm,))))
             f.Assemble()
 
     inv = a.mat.Inverse(fes.FreeDofs(), inverse=_LINEAR_SOLVER)
@@ -394,7 +412,7 @@ def _solve_global_fe_with_em(vol_file, em_table, H_amplitude, freq,
     B2 = gA[0]*gA[0] + gA[1]*gA[1]
     iron_volume = 0.0
     B2_avg = 0.0
-    if "stator_iron" in set(mesh.GetMaterials()):
+    if "stator_iron" in materials:
         iron_volume = Integrate(CoefficientFunction(1.0), mesh,
                                  definedon=mesh.Materials("stator_iron"))
         if iron_volume > 0:
@@ -420,6 +438,7 @@ def _solve_global_fe_with_em(vol_file, em_table, H_amplitude, freq,
             post.Write(gmsh_file)
 
     return {
+        "material_assumptions": material_assumptions,
         "vol_file": vol_file,
         "linear_relative_residual": linear_residual,
         "fes_order": fes_order,
@@ -440,6 +459,10 @@ def _solve_global_fe_with_em(vol_file, em_table, H_amplitude, freq,
 def BuildArgumentParser():
     parser = argparse.ArgumentParser(
         description="Hollaus Effective Material homogenization for laminated iron")
+    parser.epilog = (
+        "Only occupied material labels are classified. Unknown occupied labels "
+        "are listed as air assumptions. Ambiguous physics labels raise an error."
+    )
     parser.add_argument("--mode", choices=["cell", "global", "full"],
                         default="cell",
                         help="cell=offline cell problem only, "

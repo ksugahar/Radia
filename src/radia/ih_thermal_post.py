@@ -638,7 +638,7 @@ def Main(argv=None) -> int:
                          " or r_m,z_m,n_r,n_z (_mm for millimetres); meridian "
                          "stations are marched on --n-phi azimuths")
     ap.add_argument("--boundaries", default="",
-                    help="depth: '|'-separated boundary names for automatic "
+                    help="depth: full-match boundary pattern for automatic "
                          "stations")
     ap.add_argument("--span", type=float, default=None,
                     help="depth: probe length [m]")
@@ -681,7 +681,9 @@ def Main(argv=None) -> int:
                                 span=a.span, step=a.step, axis=a.axis,
                                 n_phi=a.n_phi, region=region)
         else:
-            names = [b for b in a.boundaries.split("|") if b.strip()]
+            from radia._region_names import _resolve_boundary_patterns
+
+            names = _resolve_boundary_patterns(mesh, a.boundaries, "--boundaries")
             result = CaseDepth(mesh, gf, a.threshold, boundary_names=names,
                                 span=a.span, step=a.step, region=region)
         if a.csv:

@@ -133,7 +133,7 @@ def solve_2d_axisym_air(R_coil, a_coil, a_kelvin, z_offset,
     mat_names = list(mesh.GetMaterials())
     nu_vals = []
     for m in mat_names:
-        if "kelvin" in m:
+        if m.startswith("kelvin"):
             nu_vals.append(NU_0 * kelvin_fac)
         else:
             nu_vals.append(NU_0)

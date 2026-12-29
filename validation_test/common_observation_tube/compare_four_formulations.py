@@ -340,7 +340,7 @@ def omega_reduced_omega_engine(order=2):
         mesh,
         MU0,
         KelvinPermeabilityFactor(center=offset, radius=radius, coefficient=True),
-        outer_keyword="air_outer",
+        outer_pattern="air_outer",
         overrides={"iron": MODEL["mu_r"] * MU0},
     )
     fes = Periodic(H1(mesh, order=order, dirichlet_bbbnd="GND"))

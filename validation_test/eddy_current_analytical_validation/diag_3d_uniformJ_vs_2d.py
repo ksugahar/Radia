@@ -16,6 +16,8 @@ now uses ``calc_fem_kelvin --formulation total`` or ``calc_fem_coilmesh``.
 If uniform-J 3D reproduces ~58 / 6.6e-5, the A_s HCurl projection is
 the culprit. Otherwise the Kelvin/mesh/formulation is off.
 """
+
+from radia._region_names import exact_pattern
 import math
 import os
 import sys
@@ -66,7 +68,7 @@ def solve_3d_uniformJ(vol_file, mat, frequency=7000, I_total=1.0,
     nu_dict = {}
     kelvin_mass = {}  # Kelvin-mapped gauge mass weight NU_0 (a/rho')^2
     for m in materials:
-        if 'kelvin' in m.lower():
+        if m == "kelvin":
             dx_k = x - kx
             dy_k = y - ky
             dz_k = z - kz
@@ -100,11 +102,11 @@ def solve_3d_uniformJ(vol_file, mat, frequency=7000, I_total=1.0,
     a_bf = BilinearForm(fes)
     a_bf += nu_cf * curl(u) * curl(v) * dx(bonus_intorder=4)
     # Tiny mass term for gauge on every region (Kelvin-mapped in the exterior)
-    non_kelvin_mats = [m for m in materials if 'kelvin' not in m.lower()]
+    non_kelvin_mats = [m for m in materials if m != "kelvin"]
     if non_kelvin_mats:
-        a_bf += 1e-6 * NU_0 * u * v * dx('|'.join(non_kelvin_mats))
+        a_bf += 1e-6 * NU_0 * u * v * dx(exact_pattern(non_kelvin_mats))
     for m, w in kelvin_mass.items():
-        a_bf += 1e-6 * w * u * v * dx(m, bonus_intorder=4)
+        a_bf += 1e-6 * w * u * v * dx(exact_pattern((m,)), bonus_intorder=4)
     a_bf += robin * u.Trace() * v.Trace() * ds('sibc')
 
     f_lf = LinearForm(fes)

@@ -193,7 +193,7 @@ class BoxMixedGalerkin:
     n_eigen : int
         Number of bulk Dirichlet eigenmodes.
     dirichlet_label : str
-        Boundary label of the conductor surface (default "outer").
+        NGSolve full-match boundary pattern for the conductor surface (default "outer").
     rule : dict, optional
         Keyword arguments of `GradedAxisRule`.
 

@@ -79,7 +79,7 @@ def test_mixed_point_gauge_does_not_absorb_source_flux():
         results = [SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh, source, hodge['potential'], 1., (3., 0., 0.),
             mu_r_by_material={'reduced': 1., 'total': 50.},
-            reduced_materials=('reduced',), total_materials=('total',),
+            reduced_materials=('reduced',), total_materials=('total',), kelvin_mats=(),
             interface_boundary='source_total_interface', order=2, bonus_intorder=0,
             dirichlet_bbbnd=f'gauge_{index}', return_system=True,
             reduced_source_load='surface_flux')
@@ -126,7 +126,7 @@ def test_surface_flux_load_matches_the_volume_load(order):
     mesh = _mesh(0.4, point_gauge=True)
     source = _divergence_free_source()
     common = dict(mu_r_by_material={"reduced": 1.0, "total": 50.0},
-                  reduced_materials=("reduced",), total_materials=("total",),
+                  reduced_materials=("reduced",), total_materials=("total",), kelvin_mats=(),
                   interface_boundary="source_total_interface", order=order,
                   bonus_intorder=SOURCE_BONUS_INTORDER,
                   dirichlet_bbbnd="GND", return_system=True)
@@ -346,7 +346,7 @@ def test_amg_cg_reproduces_the_direct_total_potential_solution(order):
             result = SolveMagnetostaticMixedTotalReducedOmegaKelvin(
                 mesh, source, hodge["potential"], 1.0, (3.0, 0.0, 0.0),
                 mu_r_by_material={"reduced": 1.0, "total": 1.0e4},
-                reduced_materials=("reduced",), total_materials=("total",),
+                reduced_materials=("reduced",), total_materials=("total",), kelvin_mats=(),
                 interface_boundary="source_total_interface", order=order,
                 bonus_intorder=SOURCE_BONUS_INTORDER, dirichlet_bbbnd="GND",
                 linear_solver=solver)
@@ -392,7 +392,7 @@ def test_surface_flux_needs_its_gate_and_its_permeability():
     for tolerance in (None, 0.0, float("nan")):
         with pytest.raises(ValueError, match="tangential_tolerance"):
             ProjectSourceTotalHodge(mesh, source, ("total",), tangential_tolerance=tolerance)
-    common = dict(reduced_materials=("reduced",), total_materials=("total",),
+    common = dict(reduced_materials=("reduced",), total_materials=("total",), kelvin_mats=(),
                   interface_boundary="source_total_interface", order=1, dirichlet_bbbnd="GND")
     with ng.TaskManager(), pytest.raises(ValueError, match="assembled permeability"):
         SolveMagnetostaticMixedTotalReducedOmegaKelvin(

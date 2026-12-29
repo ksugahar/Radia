@@ -20,6 +20,7 @@ def _coil_arguments(case):
 
 def _prepared_surface(case):
     from radia import ih_thermal
+    from radia._region_names import _resolve_boundary_patterns
     from radia.ih_axisym_esim import _checked_mesh
     from radia.panels.surface_mesh_extract import OrientSurfaceTriangles
 
@@ -50,14 +51,16 @@ def _write_incident(case, surface, rz, closed):
 
 def _run_meridian(case, material, *, method):
     from radia import ih_thermal
+    from radia._region_names import _resolve_boundary_patterns
     from radia.ih_axisym_esim import (_checked_mesh, _ordered_boundary,
                                      SolvePEECAxisymmetricESIMHeat)
 
     controls = case.get("fem_bem", {}) if method == "fem-bem" else case["esim"]
     try:
         target = _checked_mesh(case["workpiece_vol"], case["workpiece_contract"], 2)
-        names = set(case["thermal"]["heat_flux_boundaries"].split("|"))
-        rz, closed, _ = _ordered_boundary(target, names)
+        names = _resolve_boundary_patterns(
+            target, case["thermal"]["heat_flux_boundaries"], "--heat-flux-boundaries")
+        rz, closed, _ = _ordered_boundary(target, set(names))
         surface = _prepared_surface(case)
         _, _, points, triangles = surface
         profile = ih_thermal.AxisymmetricSurfaceProfile(
@@ -93,7 +96,7 @@ def _run_meridian(case, material, *, method):
         incident_flux_real_sol=files.get("flux_real"),
         incident_flux_imag_sol=files.get("flux_imag"),
         material=material, _meridian_drive=drive, _workpiece_mesh=target,
-        method=method, **controls, **case["thermal"])
+        method=method, _heat_flux_labels=names, **controls, **case["thermal"])
     result.update(audit)
     return result
 

@@ -313,7 +313,7 @@ def main():
                 mu_r_by_material={"iron": args.mu_r}, reduced_materials=("air",),
                 total_materials=("iron", "kelvin"), interface_boundary="iron_air_interface",
                 order=order, dirichlet_bbbnd="GND", bonus_intorder=mixed_bonus, inverse=args.inverse,
-                kelvin_mats=("kelvin",), kelvin_match_exact=True,
+                kelvin_mats=("kelvin",),
                 kelvin_interface_boundary="kelvin_int",
                 kelvin_source_potential=kelvin_trace["potential"],
                 total_source_h=source["harmonic_field"], total_source_materials=("iron",),

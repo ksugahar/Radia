@@ -28,6 +28,7 @@ def ResolveImpedanceBoundary(mesh, label):
     boundaries = mesh.GetBoundaries()
     if label not in boundaries:
         raise ValueError(f"Unknown impedance boundary {label!r}; available: {sorted(set(boundaries))}")
+    # radia-lint: allow region-name-regex-mismatch: the public selector preserves historical Robin expansion.
     region = mesh.Boundaries(label)
     if not any(region.Mask()):
         raise ValueError(f"Impedance boundary {label!r} selects no faces")

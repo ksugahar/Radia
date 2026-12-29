@@ -5,6 +5,8 @@ mapped evaluation. Integration adapters consume these operators without
 copying the numerical implementation.
 """
 from __future__ import annotations
+
+from radia._region_names import exact_pattern
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
@@ -106,7 +108,7 @@ def _assemble_thermal_operators(
     if mesh.dim != expected_dim or mesh.ne <= 0:
         raise ValueError(f"the IH thermal workpiece must be a {expected_dim}D mesh")
     weight = 2 * math.pi * x if expected_dim == 2 else CF(1)
-    convection_region = options.workpiece_label if expected_dim == 2 else ".*"
+    convection_region = exact_pattern((options.workpiece_label,)) if expected_dim == 2 else ".*"
     if expected_dim == 2:
         from radia.panels.calc_heat_axisym import _reject_axis_boundary_roles
         if any(float(vertex.point[0]) < 0 for vertex in mesh.vertices):
@@ -135,7 +137,7 @@ def _assemble_thermal_operators(
     stiffness += weight * CF(options.thermal_conductivity_W_per_mK) * grad(u) * grad(v) * dx
     stiffness.Assemble()
     heat_mass = BilinearForm(fes, symmetric=True, check_unused=False)
-    heat_mass += weight * u * v * ds(options.workpiece_label)
+    heat_mass += weight * u * v * ds(exact_pattern((options.workpiece_label,)))
     heat_mass.Assemble()
     convection = BilinearForm(fes, symmetric=True, check_unused=False)
     convection += weight * u * v * ds(convection_region)
@@ -228,11 +230,11 @@ def _assemble_p2_thermal(mesh, flux, options, weight, convection_region):
     c = constant.vec.FV().NumPy().copy()
     capacity = _matvec(fes.ndof, forms[0], c)
     mixed = ng.BilinearForm(trialspace=heat_fes, testspace=fes)
-    mixed += weight*heat_fes.TrialFunction()*fes.TestFunction()*ng.ds(options.workpiece_label)
+    mixed += weight*heat_fes.TrialFunction()*fes.TestFunction()*ng.ds(exact_pattern((options.workpiece_label,)))
     mixed.Assemble()
     mixed_values = _coo_values(mixed.mat)
     area = ng.LinearForm(heat_fes)
-    area += weight*heat_fes.TestFunction()*ng.ds(options.workpiece_label)
+    area += weight*heat_fes.TestFunction()*ng.ds(exact_pattern((options.workpiece_label,)))
     area.Assemble()
     surface_weights = area.vec.FV().NumPy().copy()
     heat_dofs = np.flatnonzero(surface_weights > 1e-14*max(1., np.max(surface_weights)))

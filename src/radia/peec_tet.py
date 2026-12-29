@@ -19,6 +19,8 @@ Normalization: per 1 A peak terminal current, ``exp(+j omega t)``.
 
 from __future__ import annotations
 
+from radia._region_names import exact_pattern
+
 import re
 import time
 
@@ -235,7 +237,7 @@ def SolveTetrahedralPEEC(mesh, sigma, frequency_hz, cut, region=None, operator="
     Df += ng.div(u)*q*ng.dx
     Df.Assemble()
     gform = ng.LinearForm(fes)
-    gform += v.Trace()*ng.specialcf.normal(3)*ng.ds(cut)
+    gform += v.Trace()*ng.specialcf.normal(3)*ng.ds(exact_pattern((cut,)))
     gform.Assemble()
     g = gform.vec.FV().NumPy()[interior].copy()
     rr, rc, rv = Rf.mat.COO()

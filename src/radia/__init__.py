@@ -17,6 +17,7 @@ __version__ = "6.0.0"
 import os
 import sys
 from ._constants import MU0
+from ._region_names import exact_pattern
 
 from ._fe_sdk_identity import verify_fork_distributions as _verify_fork_distributions
 

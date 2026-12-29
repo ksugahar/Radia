@@ -98,6 +98,8 @@ used by `rad.Solve`.
 Per CLAUDE.md "TaskManager Wrap Policy: Caller Wraps, Helper Does NOT" -- this library helper does NOT
 open a TaskManager; the caller wraps the call in `with ng.TaskManager():`.
 """
+
+from radia._region_names import exact_keys
 import radia
 import math
 import os
@@ -499,7 +501,10 @@ def hdiv_demag_solve(mesh, mu_r=None, H_ext=None, *, B_r=None, bh_table=None,
                  nonlinear_final_relative_residual. Picard stopping contracts
                  are documented separately and are not changed by this rule.
     cyclic_periodic_boundaries : the two named azimuthal cut faces of a
-                 connected pure-HEX sector.  The mesh must carry NGSolve
+                 connected pure-HEX sector, given as literal labels. Labels
+                 starting with periodic_ or cyclic_ are reserved seam markers
+                 and must be included in the pair when image_cyclic is set.
+                 The mesh must carry NGSolve
                  PERIODIC point identifications and ``image_cyclic=N`` must
                  be set.  The solve uses ``Compress(Periodic(HDiv))`` and
                  removes the paired seam faces from the physical charge skin;
@@ -840,7 +845,7 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
                                              cyclic_periodic_boundaries))
     labeled_periodic_boundaries = tuple(
         name for name in mesh.GetBoundaries()
-        if "periodic" in name.lower() or "cyclic" in name.lower())
+        if name.startswith(("periodic_", "cyclic_")))
     n_fold = _image.check_cyclic_images(image_cyclic, image_cyclic_alternating)
     if n_fold is not None:
         image_masks, image_signs, image_rot_angle = _image.cyclic_image_terms(
@@ -863,7 +868,8 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
             raise NotImplementedError(
                 "radia.Solve: connected cyclic periodic traces are currently "
                 "wired for pure HEX BDM1/BDM2")
-    elif image_cyclic is not None and labeled_periodic_boundaries:
+    if image_cyclic is not None and set(labeled_periodic_boundaries).difference(
+            cyclic_periodic_boundaries or ()):
         raise ValueError(
             "radia.Solve: image_cyclic mesh has azimuthal periodic/cyclic "
             "boundary labels %s; pass cyclic_periodic_boundaries=(min,max) "
@@ -1240,7 +1246,7 @@ def _build_invchi_mass(mesh, fes, mu_r, n_face):
     bad = {r: mu_r[r] for r in mats if float(mu_r[r]) <= 1.0}
     if bad:
         raise ValueError("radia.Solve: every region mu_r must be > 1 (got %s)" % bad)
-    invchi_cf = mesh.MaterialCF({r: 1.0 / (float(mu_r[r]) - 1.0) for r in mats})
+    invchi_cf = mesh.MaterialCF(exact_keys({r: 1.0 / (float(mu_r[r]) - 1.0) for r in mats}))
     u, v = fes.TnT()
     a = ng.BilinearForm(fes); a += _rule_integrator(invchi_cf * (u * v), _material_rule_space(fes)); a.Assemble()
     return a.mat

@@ -6,6 +6,8 @@ differentiated by NGSolve, without a projected permeability iteration.
 """
 from __future__ import annotations
 
+from radia._region_names import exact_keys, exact_pattern
+
 import math
 import time
 import numpy as np
@@ -26,7 +28,7 @@ def _point_tangent(mesh, table, nonlinear, linear_mu_cf, iron_h, mu0):
     law = MonotoneBHPiecewiseCubicHermiteInterpolator(H_table, B_table, extrapolate=False)
     slope = law.derivative()
     H_last, B_last = float(H_table[-1]), float(B_table[-1])
-    iron_mask = mesh.MaterialCF({name: 1.0 for name in nonlinear}, default=0.0)
+    iron_mask = mesh.MaterialCF(exact_keys({name: 1.0 for name in nonlinear}), default=0.0)
 
     def evaluate(points):
         mask = np.asarray(iron_mask(points)).ravel() > 0.5
@@ -64,6 +66,8 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
     """Newton with residual backtracking and the production PCHIP B(H) law.
 
     Nonlinear materials must lie in the physical total-potential region.
+    Material selectors, including ``nonlinear_materials``, use full-match
+    NGSolve patterns. Use ``radia.exact_pattern((label,))`` for a literal label.
     Orders one and two use the same quadrature-evaluated constitutive law.
     ``material_bonus_intorder`` sets the quadrature of that law (the iron
     co-energy, its linearization and the field-change and audit integrals);
@@ -111,9 +115,15 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
             or np.any(np.diff(table[:, 0]) <= 0)
             or np.any(np.diff(table[:, 1]) <= 0)):
         raise ValueError("B(H) must start at [0,0] and have finite strictly increasing H and B")
-    nonlinear = tuple(nonlinear_materials)
-    reduced = tuple(reduced_materials)
-    total = tuple(total_materials)
+    from ._region_names import exact_pattern
+    from .kelvin_solver import _resolve_region_patterns
+
+    def material_labels(patterns, argument):
+        return _resolve_region_patterns(patterns, mesh.GetMaterials(), mesh.Materials, argument)
+
+    nonlinear = material_labels(nonlinear_materials, "nonlinear_materials")
+    reduced = material_labels(reduced_materials, "reduced_materials")
+    total = material_labels(total_materials, "total_materials")
     if not nonlinear or not set(nonlinear) <= set(total):
         raise ValueError("Newton nonlinear_materials must be nonempty and in total_materials")
     if int(order) not in (1, 2):
@@ -137,28 +147,27 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
     # Hybrid materials: a linear total material needs its own permeability, and
     # a nonlinear one must not be overridden.  Without these checks a missing
     # entry silently solved that material as air.
-    from .kelvin_material import _is_kelvin_material
+    from .kelvin_solver import _kelvin_material_labels
     linear_mu = dict(mu_r_by_material or {})
     nonlinear_set = set(nonlinear)
     if set(linear_mu) & nonlinear_set:
         raise ValueError("mu_r_by_material must not override nonlinear materials")
-    kelvin_names = {name for name in total if _is_kelvin_material(
-        name, linear_options.get("kelvin_mats", ("kelvin",)),
-        exact=bool(linear_options.get("kelvin_match_exact", False)))}
-    missing_linear = set(total) - nonlinear_set - kelvin_names - set(linear_mu)
+    kelvin_names = _kelvin_material_labels(
+        mesh, linear_options.get("kelvin_mats", () if condense_matching_trace else ("kelvin.*",)))
+    missing_linear = set(total) - nonlinear_set - set(kelvin_names) - set(linear_mu)
     if missing_linear:
         raise ValueError(f"declare mu_r_by_material for linear total materials: {sorted(missing_linear)}")
     initial_mu = dict(linear_mu)
     initial_mu.update({name: float(mu_r_initial) for name in nonlinear})
     started = time.perf_counter()
     if condense_matching_trace:
-        allowed = {"kelvin_mats", "kelvin_match_exact", "dirichlet_bbbnd",
+        allowed = {"kelvin_mats", "dirichlet_bbbnd",
                    "interface_constraint_scale"}
         active_options = {key for key, value in linear_options.items() if value is not None}
         if linear_options.get("kelvin_mats", ()) or active_options - allowed:
             raise ValueError("matching-trace Newton supports finite domains with a point gauge only")
         result = SolveMagnetostaticMatchingTraceTotalReducedOmega(
-            mesh, H_s, source_potential, reduced_materials=reduced, total_materials=total,
+            mesh, H_s, source_potential, reduced_materials=exact_pattern(reduced), total_materials=exact_pattern(total),
             interface_boundary=interface_boundary, order=order, mu_r_by_material=initial_mu,
             bonus_intorder=bonus_intorder, inverse=inverse, return_system=True,
             solver=linear_solver, cg_tolerance=1e-10, Backend=Backend,
@@ -168,17 +177,18 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
     else:
         result = SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh, H_s, source_potential, R_K, offset,
-            reduced_materials=reduced, total_materials=total,
+            reduced_materials=exact_pattern(reduced), total_materials=exact_pattern(total),
             interface_boundary=interface_boundary, order=order,
             mu_r_by_material=initial_mu, bonus_intorder=bonus_intorder,
-            inverse=inverse, linear_solver=linear_solver, return_system=True, **linear_options)
+            inverse=inverse, linear_solver=linear_solver, return_system=True,
+            _kelvin_labels=kelvin_names, **linear_options)
     initial_seconds = time.perf_counter() - started
     fes = result["fes"]
     solution = result["solution"]
     rhs = result["system"]["linear_form"].vec.CreateVector()
     rhs.data = result["system"]["linear_form"].vec
     free = np.fromiter(fes.FreeDofs(), dtype=bool, count=fes.ndof)
-    selector = mesh.Materials("|".join(nonlinear))
+    selector = mesh.Materials(exact_pattern(nonlinear))
     kelvin = tuple(result["kelvin_materials"])
     if set(nonlinear) & set(kelvin):
         raise ValueError("Kelvin exterior materials cannot be nonlinear")
@@ -190,15 +200,15 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
     else:
         (ur, ut, lm), (vr, vt, vm) = fes.TnT()
         tangent += result["mu_cf"] * ng.grad(ur) * ng.grad(vr) * ng.dx(
-            definedon=mesh.Materials("|".join(reduced + kelvin)), bonus_intorder=bonus_intorder)
+            definedon=mesh.Materials(exact_pattern(reduced + kelvin)), bonus_intorder=bonus_intorder)
         tangent += result["mu_cf"] * ng.grad(ut) * ng.grad(vt) * ng.dx(
-            definedon=mesh.Materials("|".join(core)), bonus_intorder=bonus_intorder)
+            definedon=mesh.Materials(exact_pattern(core)), bonus_intorder=bonus_intorder)
         scale = linear_options.get("interface_constraint_scale")
         if scale is None:
             scale = mu0 / float(R_K)
         tangent += scale * (lm * (vt.Trace() - vr.Trace())
                             + vm * (ut.Trace() - ur.Trace())) * ng.ds(
-            definedon=mesh.Boundaries(interface_boundary), bonus_intorder=bonus_intorder)
+            definedon=mesh.Boundaries(exact_pattern((interface_boundary,))), bonus_intorder=bonus_intorder)
     trial_h = -ng.grad(ut)
     # Smooth only the radial norm at machine-scale H, not the B(H) table.
     hmag = ng.sqrt(ng.InnerProduct(trial_h, trial_h) + 1e-24)
@@ -262,7 +272,7 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
     iron_magnitude = ng.sqrt(ng.InnerProduct(iron_h, iron_h) + 1e-24)
     secant = (b_of(iron_magnitude) / iron_magnitude).Compile()
     iron_b = (secant * iron_h).Compile()
-    physical_mu = mesh.MaterialCF({name: secant for name in nonlinear}, default=result["mu_cf"])
+    physical_mu = mesh.MaterialCF(exact_keys({name: secant for name in nonlinear}), default=result["mu_cf"])
     field_b = physical_mu * field_h
     previous = ng.GridFunction(fes)
     last_step_unmeasured = False

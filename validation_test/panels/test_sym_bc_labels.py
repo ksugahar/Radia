@@ -237,8 +237,8 @@ def test_ima_auto_accepts_string_input():
     assert BuildMirrorSymmetryFromMeshLabels("sym_ht=0_x") == "-x"
 
 
-def test_ima_auto_unknown_axis_ignored():
-    """sym_*_w etc. must not leak into the output."""
+def test_ima_auto_unknown_axis_rejected():
+    """A reserved symmetry prefix requires a valid axis."""
     from calc_accel_hdiv import BuildMirrorSymmetryFromMeshLabels
-    assert BuildMirrorSymmetryFromMeshLabels(
-        ["sym_ht=0_w", "sym_bn=0_x"]) == "+x"
+    with pytest.raises(ValueError, match="Invalid symmetry boundary"):
+        BuildMirrorSymmetryFromMeshLabels(["sym_ht=0_w", "sym_bn=0_x"])

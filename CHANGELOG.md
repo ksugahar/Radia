@@ -16,6 +16,8 @@ Experimental, with no adopted accuracy criterion yet: `radia.hddm`, and `radia.b
 
 ### Results to check from versions up to 5.8.1
 
+- Recalculate results from `SolveReducedVectorPotentialKelvin` when the exterior region was named `kelvin_exterior` and you used the default `kelvin_mats`. In 5.8.1 the exterior source load was omitted and the reduced solution was exactly zero. Passing `kelvin_mats=("kelvin_exterior",)` avoids this in 5.8.1. On the finest manufactured sphere, the centre field error fell from 1.192 to 0.000000331 in normalized field units.
+
 These results can be wrong, and those versions gave no error or warning. Recalculate them.
 
 - **Surface current and loss from order-2 and order-3 FEM surface-impedance solves:** the tangential approximation omitted higher-order gradients and could leave the surface current converging at first order. Recalculate stored surface currents, losses and thermal loads derived from these solves.

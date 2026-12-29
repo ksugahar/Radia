@@ -45,6 +45,8 @@ Surface-FE convention (verified): a standalone surface .vol loads with ne=0
 ``H1(coil, definedon=coil.Boundaries('.*'))`` with ``grad(v).Trace()`` and
 ``* ds`` -- the sphere-demo machinery generalised to a loaded mesh.
 """
+
+from radia._region_names import exact_keys, exact_pattern
 import os
 import sys
 import argparse
@@ -503,7 +505,7 @@ def _assemble_iron_reaction(fes, n, obs_pts, comps, iron_vol, mu_r,
     a_kelvin = float(np.max(np.linalg.norm(Vc[kverts] - kc, axis=1)))
 
     rp2 = (x - kc[0]) ** 2 + (y - kc[1]) ** 2 + (z - kc[2]) ** 2 + 1e-20
-    mu = mesh.MaterialCF({iron_mat: float(mu_r), "kelvin": a_kelvin ** 2 / rp2},
+    mu = mesh.MaterialCF(exact_keys({iron_mat: float(mu_r), "kelvin": a_kelvin ** 2 / rp2}),
                          default=1.0)
     fesO = Periodic(H1(mesh, order=fem_order, dirichlet="GND"))
     u, w = fesO.TnT()
@@ -566,7 +568,7 @@ def _assemble_iron_reaction(fes, n, obs_pts, comps, iron_vol, mu_r,
     vt = Vsrc.TestFunction()
     DT = BilinearForm(trialspace=fesO, testspace=Vsrc)   # D^T : fesO -> Vsrc
     DT += (float(mu_r) - 1.0) * InnerProduct(vt, grad(u)) * \
-        dx(definedon=mesh.Materials(iron_mat), bonus_intorder=4)
+        dx(definedon=mesh.Materials(exact_pattern((iron_mat,))), bonus_intorder=4)
     DT.Assemble()
     iron = np.array(sorted({v.nr for el in mesh.Elements() if el.mat == iron_mat
                             for v in el.vertices}), dtype=int)

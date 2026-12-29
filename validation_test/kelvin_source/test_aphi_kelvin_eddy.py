@@ -73,6 +73,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from radia._region_names import exact_pattern
 import pytest
 
 from netgen.meshing import IdentificationType
@@ -149,7 +150,7 @@ def _material_cfs(mesh):
     rho2 = (x - ox) ** 2 + (y - oy) ** 2 + (z - oz) ** 2 + 1e-24
     nu_d, sg_d = {}, {}
     for m in mesh.GetMaterials():
-        if "kelvin" in m.lower():
+        if m.startswith("kelvin"):
             nu_d[m] = NU_0 * rho2 / (R_K * R_K)
             sg_d[m] = 0.0
         elif m == "conductor":
@@ -169,12 +170,12 @@ def _add_gauge_mass(a, u, v, mesh):
     ox, oy, oz = OFFSET
     rho2 = (x - ox) ** 2 + (y - oy) ** 2 + (z - oz) ** 2 + 1e-24
     mats = list(mesh.GetMaterials())
-    non_kelvin = "|".join(m for m in mats if "kelvin" not in m.lower())
+    non_kelvin = exact_pattern(m for m in mats if not m.startswith("kelvin"))
     a += 1e-6 * NU_0 * InnerProduct(u, v) * dx(non_kelvin)
     for m in mats:
-        if "kelvin" in m.lower():
+        if m.startswith("kelvin"):
             a += 1e-6 * NU_0 * (R_K * R_K) / rho2 * InnerProduct(u, v) * dx(
-                m, bonus_intorder=4)
+                exact_pattern((m,)), bonus_intorder=4)
 
 
 def _fes_verify(mesh, p):

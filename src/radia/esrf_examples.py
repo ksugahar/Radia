@@ -12,6 +12,8 @@ ESRF storage-ring quadrupole notebook shipped with the Radia distribution.
 
 from __future__ import annotations
 
+from radia._region_names import exact_keys
+
 import json
 import math
 from collections.abc import Mapping
@@ -685,10 +687,10 @@ def _esrf_fixed_magnetization_coefficient(mesh, number: int):
         )
     import ngsolve as ng
 
-    return mesh.MaterialCF({
+    return mesh.MaterialCF(exact_keys({
         material: ng.CoefficientFunction(vector)
         for material, vector in by_material.items()
-    })
+    }))
 
 
 def BuildESRFFixedMagnetizationSource(mesh, number: int, *, order: int = 2,

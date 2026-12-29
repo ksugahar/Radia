@@ -28,6 +28,7 @@ BEM+SIBC (replaces A_FEM with gamma*M_surf):
 Part of Radia project
 """
 
+from radia._region_names import exact_pattern
 from radia._residual_gate import RELATIVE_LIMIT
 import numpy as np
 import time
@@ -154,7 +155,7 @@ class EddyCurrentFEMBEM:
 
         # H1 FE space (complex-valued)
         self._fes = H1(self.mesh, order=self.order, complex=True,
-                        dirichlet=self.surface_label)
+                        dirichlet=exact_pattern((self.surface_label,)))
         u, v = self._fes.TnT()
 
         # Bilinear form: (grad u, grad v) + k^2 (u, v) = 0
@@ -198,7 +199,7 @@ class EddyCurrentFEMBEM:
         self._fes_l2 = SurfaceL2(
             self.mesh, order=self.order - 1,
             complex=True, dual_mapping=True,
-            definedon=self.mesh.Boundaries(self.surface_label))
+            definedon=self.mesh.Boundaries(exact_pattern((self.surface_label,))))
 
         u, v = self._fes_h1.TnT()
         uL2, vL2 = self._fes_l2.TnT()
@@ -212,13 +213,13 @@ class EddyCurrentFEMBEM:
         print("  Assembling BEM operators...")
         l2_order = self.order - 1
         v_source_ds, v_test_ds = _bem_measure_pair(
-            ds, self.surface_label, intorder, l2_order, l2_order
+            ds, exact_pattern((self.surface_label,)), intorder, l2_order, l2_order
         )
         k_source_ds, k_test_ds = _bem_measure_pair(
-            ds, self.surface_label, intorder, self.order, l2_order
+            ds, exact_pattern((self.surface_label,)), intorder, self.order, l2_order
         )
         d_source_ds, d_test_ds = _bem_measure_pair(
-            ds, self.surface_label, intorder, self.order, self.order
+            ds, exact_pattern((self.surface_label,)), intorder, self.order, self.order
         )
         self._V_op = LaplaceSL(uL2 * v_source_ds) * vL2 * v_test_ds
         self._K_op = LaplaceDL(u * k_source_ds) * vL2 * k_test_ds
@@ -233,7 +234,7 @@ class EddyCurrentFEMBEM:
         self._M_bf = BilinearForm(
             self._fes_h1.TrialFunction()
             * self._fes_l2.TestFunction().Trace()
-            * ds(self.surface_label)).Assemble()
+            * ds(exact_pattern((self.surface_label,)))).Assemble()
         print("  Done.")
 
         # --- Preconditioner blocks ---
@@ -246,7 +247,7 @@ class EddyCurrentFEMBEM:
         self._pre_h1 = BilinearForm(
             (grad(u) * grad(v) + pre_mass * u * v) * dx).Assemble()
         self._pre_l2 = BilinearForm(
-            uL2 * vL2.Trace() * ds(self.surface_label)).Assemble()
+            uL2 * vL2.Trace() * ds(exact_pattern((self.surface_label,)))).Assemble()
 
         self._assembled = True
         self.t_assemble = time.perf_counter() - t_start
@@ -306,10 +307,10 @@ class EddyCurrentFEMBEM:
         # Set Dirichlet BC: Hz = Hz_inc on boundary
         if self._Hz_inc_cf is not None:
             self.gfu_h1.Set(self._Hz_inc_cf,
-                            definedon=self.mesh.Boundaries(self.surface_label))
+                            definedon=self.mesh.Boundaries(exact_pattern((self.surface_label,))))
         else:
             self.gfu_h1.Set(CF(self._Hz_inc),
-                            definedon=self.mesh.Boundaries(self.surface_label))
+                            definedon=self.mesh.Boundaries(exact_pattern((self.surface_label,))))
 
         # RHS = 0 (total field formulation, no volume source)
         f = LinearForm(self._fes)
@@ -797,7 +798,7 @@ class EddyCurrentBEMSIBC:
             from ngsbem_peec import ExtractDenseMatrix
 
         t_start = time.perf_counter()
-        label = self.surface_label
+        label = exact_pattern((self.surface_label,))
 
         # --- Function spaces ---
         self._fes_h1 = H1(self.mesh, order=self.order, complex=True)

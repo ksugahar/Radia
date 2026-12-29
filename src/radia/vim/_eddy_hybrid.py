@@ -12,6 +12,8 @@ and the reduced circuit-facing matrices.
 
 from __future__ import annotations
 
+from radia._region_names import exact_pattern
+
 from dataclasses import dataclass, field, replace
 import hashlib
 import json
@@ -2798,7 +2800,7 @@ def _material_mass_integrator(fes, form, materials):
     from ._nonlinear import _material_rule_space, _rule_integrator
 
     labels = _label_tuple(materials, "materials")
-    region = fes.mesh.Materials("|".join(labels)) if labels else None
+    region = fes.mesh.Materials(exact_pattern(labels)) if labels else None
     return _rule_integrator(form, _material_rule_space(fes), region)
 
 
@@ -2810,7 +2812,7 @@ def _ngsolve_material_dx(mesh, materials):
     labels = _label_tuple(materials, "materials")
     if not labels:
         return ng.dx
-    return ng.dx(definedon=mesh.Materials("|".join(labels)))
+    return ng.dx(definedon=mesh.Materials(exact_pattern(labels)))
 
 
 def _ngsolve_reduced_operator(operator, vectors: np.ndarray, prototype_matrix) -> np.ndarray:

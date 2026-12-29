@@ -64,6 +64,8 @@ depending on it -- and that is measured rather than asserted.
 """
 from __future__ import annotations
 
+from radia._region_names import exact_keys, exact_pattern
+
 from dataclasses import dataclass
 
 import numpy as np
@@ -188,7 +190,7 @@ class PatchSolution:
 
         return float(ng.Integrate(
             self.LossDensity() * ng.IfPos(ng.x - float(x_m), 1.0, 0.0),
-            self.mesh, definedon=self.mesh.Materials(self.conductor),
+            self.mesh, definedon=self.mesh.Materials(exact_pattern((self.conductor,))),
             order=10).real)
 
     def TotalLoss(self):
@@ -197,7 +199,7 @@ class PatchSolution:
 
         return float(ng.Integrate(
             self.LossDensity(), self.mesh,
-            definedon=self.mesh.Materials(self.conductor), order=10).real)
+            definedon=self.mesh.Materials(exact_pattern((self.conductor,))), order=10).real)
 
     def TotalCurrent(self):
         """Axial current carried by the patched conductor, in amperes."""
@@ -205,7 +207,7 @@ class PatchSolution:
 
         return complex(ng.Integrate(
             self.CurrentDensity(), self.mesh,
-            definedon=self.mesh.Materials(self.conductor), order=10))
+            definedon=self.mesh.Materials(exact_pattern((self.conductor,))), order=10))
 
 
 def SolveCutPatch(section_face, *, x_cut, panel_xy, panel_ds, panel_current,
@@ -352,10 +354,10 @@ def SolveCutPatch(section_face, *, x_cut, panel_xy, panel_ds, panel_current,
             + ng.CF(complex(a_top) - a_deep) * ng.exp(-decay * (y_hi - ng.y))
             + ng.CF(complex(a_bot) - a_deep) * ng.exp(-decay * (ng.y - y_lo)))
 
-    dirichlet = "|".join(boundary)
+    dirichlet = exact_pattern(boundary)
     fes = ng.H1(mesh, order=order, complex=True, dirichlet=dirichlet)
     u, v = fes.TnT()
-    sigma_cf = mesh.MaterialCF({conductor: float(sigma)}, default=0.0)
+    sigma_cf = mesh.MaterialCF(exact_keys({conductor: float(sigma)}), default=0.0)
     form = ng.BilinearForm(fes, symmetric=True)
     form += ng.grad(u) * ng.grad(v) * ng.dx
     form += 1j * omega * _MU0 * sigma_cf * u * v * ng.dx
@@ -363,7 +365,7 @@ def SolveCutPatch(section_face, *, x_cut, panel_xy, panel_ds, panel_current,
     rhs += _MU0 * sigma_cf * complex(axial_E_field) * v * ng.dx
 
     gf = ng.GridFunction(fes)
-    gf.Set(mesh.BoundaryCF(boundary, default=0.0),
+    gf.Set(mesh.BoundaryCF(exact_keys(boundary), default=0.0),
            definedon=mesh.Boundaries(dirichlet))
     form.Assemble()
     rhs.Assemble()

@@ -1047,12 +1047,12 @@ def _kelvin_inplane_factor(coefficient):
 
 def BuildMaterialCoefficientFunction(mesh, base_value, kelvin_factor_cf, *,
                       overrides=None,
-                      outer_keyword="outer"):
+                      outer_pattern="outer.*"):
     """Build a mesh-material-indexed CoefficientFunction.
 
     For each material in ``mesh.GetMaterials()``:
       - if present in ``overrides`` dict, use overrides[material]
-      - elif name contains ``outer_keyword`` (case-insensitive),
+      - elif name matches ``outer_pattern``,
         use ``base_value * kelvin_factor_cf``
       - otherwise use ``base_value``
 
@@ -1079,18 +1079,22 @@ def BuildMaterialCoefficientFunction(mesh, base_value, kelvin_factor_cf, *,
             nu-direction: kelvin_nu_factor_{3d,axisym,2d}_cf
             mu-direction: kelvin_mu_factor_{3d,axisym,2d}_cf
         overrides: {material_name: value_or_cf} explicit overrides.
-        outer_keyword: substring to match Kelvin outer-domain name.
+        outer_pattern: full-match NGSolve pattern for the Kelvin outer domain.
 
     Returns:
         NGSolve CoefficientFunction indexed by mesh.GetMaterials().
     """
     from ngsolve import CoefficientFunction
     overrides = overrides or {}
+    from ._region_names import _resolve_region_patterns
+
+    labels = mesh.GetMaterials()
+    outer_labels = _resolve_region_patterns(outer_pattern, labels, mesh.Materials, "outer_pattern")
     values = []
-    for mat in mesh.GetMaterials():
+    for mat in labels:
         if mat in overrides:
             values.append(overrides[mat])
-        elif outer_keyword in mat.lower():
+        elif mat in outer_labels:
             values.append(base_value * kelvin_factor_cf)
         else:
             values.append(base_value)

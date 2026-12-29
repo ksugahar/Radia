@@ -51,6 +51,8 @@ Reference: docs/kelvin/KELVIN_TRANSFORMATION.md 7.4 / 7.6.
 
 from __future__ import annotations
 
+from radia._region_names import exact_keys
+
 import math
 
 import pytest
@@ -123,17 +125,17 @@ def _source_cf(mesh, route):
     """Source field H_s for the given Kelvin-exterior route."""
     if route == "Z":
         is_inner = mesh.MaterialCF(
-            {m: (0.0 if "kelvin" in m.lower() else 1.0)
-             for m in mesh.GetMaterials()}, default=1.0)
+            exact_keys({m: (0.0 if m.startswith("kelvin") else 1.0)
+             for m in mesh.GetMaterials()}), default=1.0)
         return CF((0, 0, H_0 * is_inner))
     if route == "B1":
         return MakeReducedPotentialBackgroundCoefficientFunction(
             mesh, lambda xc, yc, zc: CF((0, 0, H_0)),
-            R_K=R_K, offset=OFFSET, kelvin_mats=("kelvin",), dim=3)
+            R_K=R_K, offset=OFFSET, kelvin_mats=("kelvin_air",), dim=3)
     if route == "B0":
         omega_s = MakeReducedPotentialScalarCoefficientFunction(
             mesh, lambda xc, yc, zc: -H_0 * zc,
-            R_K=R_K, offset=OFFSET, kelvin_mats=("kelvin",), dim=3)
+            R_K=R_K, offset=OFFSET, kelvin_mats=("kelvin_air",), dim=3)
         return -CF((omega_s.Diff(x), omega_s.Diff(y), omega_s.Diff(z)))
     raise ValueError(f"unknown route {route!r}")
 
@@ -145,10 +147,9 @@ def _solve(mesh, route):
 
     mu_dict = {}
     for m in mesh.GetMaterials():
-        ml = m.lower()
-        if "kelvin" in ml:
+        if m == "kelvin_air":
             mu_dict[m] = MU_0 * (R_K * R_K) / rho2      # mu' = (R/rho')^2 mu0
-        elif "magnetic" in ml:
+        elif m == "magnetic":
             mu_dict[m] = MU_0 * MU_R
         else:
             mu_dict[m] = MU_0

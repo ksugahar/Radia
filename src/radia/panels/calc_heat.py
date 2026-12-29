@@ -217,10 +217,8 @@ def _resolve_material(name, rho, cp, k):
 def _resolve_boundary_role(mesh, selector, option_name, *, required):
     """Validate one thermal boundary-role selector against ``mesh``.
 
-    NGSolve boundary selectors are regular expressions.  Return the selector
-    unchanged for ``ds``/``Boundaries`` plus the concrete boundary names it
-    matches, so result artifacts can state exactly where each physical term
-    was applied.  Empty active roles and selectors matching no boundary fail
+    Resolve the full-match NGSolve selector and return an exact selector
+    for ``ds``/``Boundaries`` plus the concrete names used for the audit.  Empty active roles and selectors matching no boundary fail
     before assembly.
     """
     text = str(selector or "").strip()
@@ -232,19 +230,10 @@ def _resolve_boundary_role(mesh, selector, option_name, *, required):
                 "or NGSolve boundary expression such as 'side|top'.")
         return "", []
 
-    available = sorted(set(mesh.GetBoundaries()))
-    try:
-        pattern = re.compile(text)
-    except re.error as exc:
-        raise ValueError(
-            f"{option_name}={text!r} is not a valid boundary expression: "
-            f"{exc}") from exc
-    matched = [name for name in available if pattern.fullmatch(name)]
-    if not matched:
-        raise ValueError(
-            f"{option_name}={text!r} matches no mesh boundary. "
-            f"Available boundaries: {available}")
-    return text, matched
+    from radia._region_names import _resolve_boundary_patterns, exact_pattern
+
+    matched = sorted(_resolve_boundary_patterns(mesh, text, option_name))
+    return exact_pattern(matched), matched
 
 
 def _resolve_convection_roles(mesh, convection_map, selector, h_conv, t_ext):

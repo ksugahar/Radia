@@ -25,7 +25,8 @@ def BulkFosterVectorViaEigen(mesh, sigma: float, mu: float,
                             targets=None, *, return_capture=False, max_modes=96):
     """Compute the slowest positive decay modes of a homogeneous conductor.
 
-    The tangential vector potential vanishes on the entire boundary.
+    The tangential vector potential vanishes on the entire boundary. The
+    NGSolve full-match pattern conductor_bnd must select that entire boundary.
     The model excludes the exterior reaction field. It assumes a
     simply connected conductor with connected boundary. The eigenproblem
     uses curl-curl stiffness divided by mu and mass weighted by sigma.

@@ -1146,6 +1146,7 @@
         "tests/test_ngsbem_eddy_direct.py",
         "tests/test_flux_seeding.py",
         "tests/test_periodic_step_reuse.py",
+        "tests/test_exact_region_names.py",
         "tests/test_curve_order_contract.py",
         "tests/test_cubit_mesh_quality.py",
         "tests/test_planar_eddy_direct_inverse.py",

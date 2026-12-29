@@ -164,13 +164,13 @@ def test_mixed_omega_symmetry_potential_boundaries_constrain_both_spaces():
         natural = SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh, source, 0.0, 1.0, (3.0, 0.0, 0.0),
             mu_r_by_material={"reduced": 1.0, "total": 1.0},
-            reduced_materials=("reduced",), total_materials=("total",),
+            reduced_materials=("reduced",), kelvin_mats=(), total_materials=("total",),
             interface_boundary="source_total_interface", order=1,
             dirichlet_bbbnd="GND")
         fixed = SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh, source, 0.0, 1.0, (3.0, 0.0, 0.0),
             mu_r_by_material={"reduced": 1.0, "total": 1.0},
-            reduced_materials=("reduced",), total_materials=("total",),
+            reduced_materials=("reduced",), kelvin_mats=(), total_materials=("total",),
             interface_boundary="source_total_interface", order=1,
             dirichlet_bbbnd=None,
             reduced_dirichlet_boundary="norm_boundary",
@@ -186,7 +186,7 @@ def test_mixed_omega_symmetry_potential_boundaries_constrain_both_spaces():
             mesh, ng.CoefficientFunction((0.0, 0.0, 1.0)), 0.0,
             1.0, (3.0, 0.0, 0.0),
             mu_r_by_material={"reduced": 1.0, "total": 1.0},
-            reduced_materials=("reduced",), total_materials=("total",),
+            reduced_materials=("reduced",), kelvin_mats=(), total_materials=("total",),
             interface_boundary="source_total_interface", order=1,
             dirichlet_bbbnd=None,
             reduced_dirichlet_boundary="norm_boundary",
@@ -197,7 +197,7 @@ def test_mixed_omega_symmetry_potential_boundaries_constrain_both_spaces():
             mesh, ng.CoefficientFunction((0.0, 0.0, 1.0)), 0.0,
             1.0, (3.0, 0.0, 0.0),
             mu_r_by_material={"reduced": 1.0, "total": 1.0},
-            reduced_materials=("reduced",), total_materials=("total",),
+            reduced_materials=("reduced",), kelvin_mats=(), total_materials=("total",),
             interface_boundary="source_total_interface", order=1,
             dirichlet_bbbnd=None,
             reduced_dirichlet_boundary="norm_boundary",
@@ -228,9 +228,9 @@ def test_mixed_omega_rejects_floating_components_before_assembly(monkeypatch, of
         solver.SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh, ng.CF((0.0, 0.0, 0.0)), 0.0, 1.0, (3.0, 0.0, 0.0),
             mu_r_by_material={"reduced": 1.0, "total": 1.0},
-            reduced_materials=("reduced",), total_materials=("total",),
+            reduced_materials=("reduced",), kelvin_mats=(), total_materials=("total",),
             interface_boundary="source_total_interface", order=1,
-            dirichlet_bbbnd="GND" if gauged else "outer")
+            dirichlet_bbbnd="GND" if gauged else None)
 
 
 def test_mixed_total_reduced_omega_keeps_source_out_of_high_mu_total_region():
@@ -266,7 +266,7 @@ def test_mixed_total_reduced_omega_keeps_source_out_of_high_mu_total_region():
         result = SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh, h_source, source_trace["potential"], 1.0, (3.0, 0.0, 0.0),
             mu_r_by_material={"reduced": 1.0, "total": 1000.0},
-            reduced_materials=("reduced",), total_materials=("total",),
+            reduced_materials=("reduced",), kelvin_mats=(), total_materials=("total",),
             interface_boundary="source_total_interface", order=2,
             dirichlet_bbbnd="GND", phase_callback=phases.append)
     assert source_trace["relative_tangential_residual"] < 0.03
@@ -304,7 +304,7 @@ def test_mixed_total_reduced_omega_requires_an_exhaustive_material_partition():
         SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh, ng.CoefficientFunction((0.0, 0.0, 0.0)), 0.0,
             1.0, (3.0, 0.0, 0.0), mu_r_by_material={"reduced": 1.0},
-            reduced_materials=("reduced",), total_materials=(),
+            reduced_materials=("reduced",), kelvin_mats=(), total_materials=(),
             interface_boundary="source_total_interface")
 
 
@@ -374,7 +374,7 @@ def test_mixed_omega_accepts_preassembled_reduced_source_load():
     source_h = ng.CoefficientFunction((ng.x * ng.x, ng.y, ng.z))
     trace = 0.0
     args = dict(mu_r_by_material={"reduced": 1.0, "total": 2.0},
-                reduced_materials=("reduced",), total_materials=("total",),
+                reduced_materials=("reduced",), kelvin_mats=(), total_materials=("total",),
                 interface_boundary="source_total_interface", order=1,
                 dirichlet_bbbnd="GND", return_system=True)
     with ng.TaskManager():
@@ -717,7 +717,7 @@ def test_sparse_direct_saddle_solve_satisfies_original_system(order):
         result = SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh, source, potential, 1., (3., 0., 0.),
             mu_r_by_material={"reduced": 1., "total": 1000.},
-            reduced_materials=("reduced",), total_materials=("total",),
+            reduced_materials=("reduced",), kelvin_mats=(), total_materials=("total",),
             interface_boundary="source_total_interface", order=order,
             dirichlet_bbbnd="GND", inverse="sparsecholesky", return_system=True)
     assert np.isfinite(result["solution"].vec.FV().NumPy()).all()

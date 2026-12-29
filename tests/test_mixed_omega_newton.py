@@ -290,7 +290,7 @@ def test_matching_trace_newton_preserves_the_field(case, order):
 
 
 def test_matching_trace_rejects_a_missing_point_gauge(case):
-    with pytest.raises(ValueError, match="requires a gauge"):
+    with pytest.raises(ValueError, match=r"dirichlet_bbbnd pattern .* selects no regions"):
         run(case, order=2, condense_matching_trace=True, linear_solver='cg',
             dirichlet_bbbnd='missing')
 

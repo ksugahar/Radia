@@ -97,7 +97,7 @@ def CompareAgainstRadiaSelfInductance(
         J_source_cf: NGSolve vector CF for J_src (A/m^2), supported on
             ``source_material``.
         kelvin_offset, R_K, maxh: Kelvin geometry parameters.
-        source_material: mesh material name for the current volume.
+        source_material: NGSolve material pattern for the current volume.
         order: HCurl polynomial order.
         I_total: total coil current (A).
         L_analytical: optional closed-form L for a third leg of the

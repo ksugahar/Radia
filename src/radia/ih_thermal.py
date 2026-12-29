@@ -29,6 +29,8 @@ post-processing.
 """
 from __future__ import annotations
 
+from radia._region_names import exact_pattern
+
 import hashlib
 import json
 import math
@@ -983,7 +985,7 @@ class EMHeatSource:
         from ngsolve import BND, Integrate
         self.power = float(Integrate(
             self.gf, self.em_mesh, BND,
-            definedon=self.em_mesh.Boundaries("|".join(self.em_boundaries))
+            definedon=self.em_mesh.Boundaries(exact_pattern(self.em_boundaries))
         ).real)
         self.power_flat = self.surface.power
         if self.sidecar.get("P_wp_W") is None:
@@ -1044,7 +1046,7 @@ class EMHeatSource:
         w = CF(1.0) if weight is None else weight
         power = float(Integrate(gf_target * w, target_mesh, BND,
                                 definedon=target_mesh.Boundaries(
-                                    "|".join(heat_names))).real)
+                                    exact_pattern(heat_names))).real)
         balance = PowerBalance(
             power, self.power, tol,
             what="thermal heat input against the EM source power",
@@ -1667,7 +1669,7 @@ def Main(argv=None) -> int:
     sc.add_argument("--order", type=int, required=True)
     sc.add_argument("--quantity", required=True, choices=sorted(_QUANTITIES))
     sc.add_argument("--boundaries", default="",
-                    help="heated EM boundaries, '|'-separated (heat source "
+                    help="full-match pattern for heated EM boundaries (heat source "
                          "and |H_t|)")
     sc.add_argument("--p-wp", type=float, default=None,
                     help="EM power [W] from the EM run (heat source)")
@@ -1679,7 +1681,13 @@ def Main(argv=None) -> int:
                     choices=("3d", "axisymmetric-rz"),
                     help="temperature fields: 3d or axisymmetric-rz")
     a = ap.parse_args(argv)
-    names = [b for b in a.boundaries.split("|") if b.strip()]
+    from radia._region_names import _resolve_boundary_patterns
+
+    mesh = Mesh(a.mesh)
+    try:
+        names = _resolve_boundary_patterns(mesh, a.boundaries, "--boundaries") if a.boundaries else ()
+    except ValueError as exc:
+        ap.error(str(exc))
     extra = {"producer": "radia.ih_thermal sidecar (user-stated pairing)"}
     if a.quantity in (QSURF_QUANTITY, HT_QUANTITY) and not names:
         ap.error("--boundaries is required for a surface field")
@@ -1696,7 +1704,7 @@ def Main(argv=None) -> int:
             ap.error("--frequency is required for |H_t|")
         extra["frequency_Hz"] = float(a.frequency)
     path = WriteFieldSidecar(
-        a.sol, mesh_path=a.mesh, mesh=Mesh(a.mesh), fes_order=a.order,
+        a.sol, mesh_path=a.mesh, mesh=mesh, fes_order=a.order,
         quantity=a.quantity, unit=_QUANTITIES[a.quantity], boundaries=names,
         extra=extra, definedon=a.definedon)
     print(path)

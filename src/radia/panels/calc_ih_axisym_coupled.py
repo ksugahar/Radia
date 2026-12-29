@@ -164,9 +164,14 @@ def _solve_ih_axisym_coupled(mesh_path, *, workpiece, coils, frequency,
         result["temperature_limit"] = ih_thermal_post._limit_check(
             result["thermal_exposure"], temperature_limit)
     if depth_threshold is not None:
-        names = [b for b in str(depth_boundaries).split("|") if b.strip()]
-        if not names:
+        from radia._region_names import _resolve_boundary_patterns
+
+        if not depth_boundaries:
             return {"error": "--depth-threshold needs --depth-boundaries"}
+        try:
+            names = _resolve_boundary_patterns(mesh, depth_boundaries, "--depth-boundaries")
+        except ValueError as exc:
+            return {"error": str(exc)}
         result["case_depth"] = ih_thermal_post.CaseDepth(
             mesh, gfT, float(depth_threshold), boundary_names=names,
             span=depth_span, region=workpiece)
@@ -239,7 +244,7 @@ def Main():
     p.add_argument("--exposure-thresholds", default="")
     p.add_argument("--temperature-limit", type=float, default=None)
     p.add_argument("--depth-threshold", type=float, default=None)
-    p.add_argument("--depth-boundaries", default="")
+    p.add_argument("--depth-boundaries", default="", help="full-match boundary pattern")
     p.add_argument("--depth-span", type=float, default=None)
     p.add_argument("--temperature-output", default="")
 

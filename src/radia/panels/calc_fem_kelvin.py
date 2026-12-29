@@ -19,6 +19,8 @@ Two approaches for workpiece:
 Outputs JSON to stdout.
 """
 
+from radia._region_names import exact_keys, exact_pattern
+
 import argparse
 import json
 import math
@@ -112,7 +114,7 @@ def _kelvin_gradient_gauge(fes, mesh):
     kelvin_edges = set()
     for element in mesh.Elements(VOL):
         vertices = {vertex.nr for vertex in element.vertices}
-        if 'kelvin' in element.mat.lower():
+        if element.mat == "kelvin":
             kelvin_vertices.update(vertices)
             kelvin_edges.update(edge.nr for edge in element.edges)
         else:
@@ -462,7 +464,7 @@ def SolveFiniteElement(vol_file="", fes_order=1,
     nu_dict = {}
     kelvin_mass = {}
     for m in materials:
-        if "kelvin" in m.lower():
+        if m == "kelvin":
             dx_k = x - kx
             dy_k = y - ky
             dz_k = z - kz
@@ -472,8 +474,8 @@ def SolveFiniteElement(vol_file="", fes_order=1,
             kelvin_mass[m] = NU_0 / kelvin_fac  # (R/r')^2
         else:
             nu_dict[m] = NU_0
-    nu_cf = mesh.MaterialCF(nu_dict, default=NU_0)
-    non_kelvin_mats = [m for m in materials if "kelvin" not in m.lower()]
+    nu_cf = mesh.MaterialCF(exact_keys(nu_dict), default=NU_0)
+    non_kelvin_mats = [m for m in materials if m != "kelvin"]
 
     def add_gauge_mass(form, trial, test, eps):
         """Regularize the physical domain and any ungauged Kelvin gradients."""
@@ -481,7 +483,7 @@ def SolveFiniteElement(vol_file="", fes_order=1,
             form += eps * NU_0 * trial * test * dx
             return
         if non_kelvin_mats:
-            form += eps * NU_0 * trial * test * dx("|".join(non_kelvin_mats))
+            form += eps * NU_0 * trial * test * dx(exact_pattern(non_kelvin_mats))
         # A forest-eliminated gradient must remain a null direction of the
         # assembled operator so its original equation follows from the
         # retained equations. Iterative routes solve all free rows.
@@ -899,7 +901,7 @@ def SolveFiniteElement(vol_file="", fes_order=1,
                 if has_kelvin and has_kelvin_periodic:
                     if non_kelvin_mats:
                         a_real += shift_eps * NU_0 * ur * vr * dx(
-                            "|".join(non_kelvin_mats))
+                            exact_pattern(non_kelvin_mats))
                 else:
                     a_real += shift_eps * NU_0 * ur * vr * dx
             if has_wp and abs(robin) > 0:

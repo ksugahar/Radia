@@ -168,14 +168,10 @@ expose `convention="sugahara"` (matches working code) as default with
 
 ### 3.2 Material naming convention
 
-Standardize on the substrings:
-- `"air"` for inner physical air
-- `"coil"` for current-carrying region (volume-J source case)
-- `"kelvin"` for the Kelvin exterior domain
-- `"GND"` for the Dirichlet vertex at infinity image
-
-Substring-match (case-insensitive) so `"kelvin_outer"`,
-`"air_inner"`, etc. also work.
+Use explicit full-match NGSolve patterns, such as `kelvin.*` for
+`kelvin` and `kelvin_outer`. Use `radia.exact_pattern((label,))` for an
+individual literal mesh label, including labels containing regex punctuation.
+Use `GND` to select a ground vertex labeled exactly `GND`.
 
 ### 3.3 1-form pullback default
 

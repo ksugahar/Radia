@@ -138,7 +138,7 @@ def test_boundary_role_selector_resolves_expression_and_rejects_ambiguity():
         calc_heat._resolve_boundary_role(
             mesh, "", "--heat-flux-boundaries", required=True
         )
-    with pytest.raises(ValueError, match="Available boundaries"):
+    with pytest.raises(ValueError, match=r"selects no regions; mesh labels:"):
         calc_heat._resolve_boundary_role(
             mesh, "missing", "--heat-flux-boundaries", required=True
         )

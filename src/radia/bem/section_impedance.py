@@ -52,7 +52,7 @@ class SectionImpedance:
         labels = tuple(dict.fromkeys(mesh.GetBoundaries()))
         if not labels:
             raise ValueError("the section must have named contour segments")
-        if any(not label or "|" in label for label in labels):
+        if any(not label for label in labels):
             raise ValueError("invalid contour boundary label")
 
         metric = 1

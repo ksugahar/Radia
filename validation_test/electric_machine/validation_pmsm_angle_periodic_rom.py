@@ -7,6 +7,8 @@ for Maxwell-stress, direct virtual-work, flux-linkage, and ROM comparisons.
 """
 from __future__ import annotations
 
+from radia._region_names import exact_keys
+
 import argparse
 from datetime import datetime, timezone
 import importlib.util
@@ -122,10 +124,10 @@ def build_summary(
     trial, test = fes.TnT()
     materials = set(mesh.GetMaterials())
     reluctivity = mesh.MaterialCF(
-        {
+        exact_keys({
             material: 1.0 / (MU0 * 1000.0) if "iron" in material else 1.0 / MU0
             for material in materials
-        }
+        })
     )
     bilinear = ng.BilinearForm(fes, symmetric=True)
     bilinear += reluctivity * ng.InnerProduct(ng.grad(trial), ng.grad(test)) * ng.dx

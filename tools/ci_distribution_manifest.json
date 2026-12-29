@@ -2670,6 +2670,18 @@
       "selection": "all_owners"
     },
     {
+      "pattern": "packages/radia-gpu/native/hdiv/newton_armijo.hpp",
+      "owners": [
+        "radia-gpu",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "shared_abi",
+        "detail": "Single Radia-owned HDiv numerical/material implementation consumed by Python and MEX."
+      },
+      "selection": "all_owners"
+    },
+    {
       "pattern": "packages/radia-gpu/native/hdiv/hmatrix_host_fault.hpp",
       "owners": [
         "radia-gpu",
@@ -4219,6 +4231,7 @@
             "tests/test_hdiv_gpu_mesh_integration.py",
             "tools/ci_fork_wheels.py",
             "tools/ci_fork_wheels.json",
+            "tests/test_exact_region_names.py",
             "tests/test_curve_order_contract.py",
             "tests/test_cubit_mesh_quality.py",
             "tests/fixtures/cubit/**",
@@ -4568,6 +4581,7 @@
             "tests/test_hdiv_gpu_mesh_integration.py",
             "tools/ci_fork_wheels.py",
             "tools/ci_fork_wheels.json",
+            "tests/test_exact_region_names.py",
             "tests/test_curve_order_contract.py",
             "tests/test_cubit_mesh_quality.py",
             "tests/fixtures/cubit/**",

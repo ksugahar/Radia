@@ -84,7 +84,7 @@ def solve(mu_r=100.0, order=3, maxh=0.03, sphere_r=0.5, kelvin_r=1.0,
         mesh = Mesh(geo.GenerateMesh(maxh=maxh, grading=0.7))
         mesh.Curve(order)
         mu_fac = KelvinPermeabilityFactor(center=offset_z, radius=kelvin_r, coordinates=(x, y), symmetry="axisym", coefficient=True)
-        Mu = BuildMaterialCoefficientFunction(mesh, mu0, mu_fac, outer_keyword="air_outer",
+        Mu = BuildMaterialCoefficientFunction(mesh, mu0, mu_fac, outer_pattern="air_outer",
                                overrides={"magnetic": mu_r * mu0})
 
         fes = Periodic(H1(mesh, order=order, dirichlet_bbnd="GND"))

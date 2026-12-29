@@ -1,6 +1,8 @@
 """Guards: mixed-element heat, residual, repeat solves, and METIS coexistence.
 Assumes: a synthetic layered mesh and a sparsecholesky reference on identical forms.
 """
+
+from radia._region_names import exact_keys
 import math
 from pathlib import Path
 import subprocess
@@ -89,9 +91,9 @@ def check_heat_and_partition(order, *, hddm_first=False):
     u,v = space.TnT()
     omega = 2*math.pi*283e3
     mu0 = 4e-7*math.pi
-    sigma = mesh.MaterialCF({m: 0 if m=="air" else 5e6 for m in names})
-    nu = mesh.MaterialCF({m: 1/mu0 if m=="air" else 1/(mu0*1000) for m in names})
-    J = mesh.MaterialCF({m: (0,0,0) if m=="air" else (-ng.y,ng.x,0) for m in names})
+    sigma = mesh.MaterialCF(exact_keys({m: 0 if m=="air" else 5e6 for m in names}))
+    nu = mesh.MaterialCF(exact_keys({m: 1/mu0 if m=="air" else 1/(mu0*1000) for m in names}))
+    J = mesh.MaterialCF(exact_keys({m: (0,0,0) if m=="air" else (-ng.y,ng.x,0) for m in names}))
     form = ng.BilinearForm(space)
     form += (nu*ng.curl(u)*ng.curl(v) + (1e-6/mu0/.01**2 + 1j*omega*sigma)*u*v)*ng.dx
     rhs = ng.LinearForm(space)
