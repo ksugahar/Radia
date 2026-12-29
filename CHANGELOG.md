@@ -5,7 +5,9 @@
 - Region and boundary selectors now match whole mesh labels. Check these changes in scripts written for 5.8.1:
   - `kelvin_mats` defaults to `"kelvin.*"`. An exterior region named `air_Kelvin` needs `kelvin_mats=("air_Kelvin",)`. `kelvin_match_exact` is removed; use `radia.exact_pattern((label,))`.
   - `BuildMaterialCoefficientFunction` takes `outer_pattern`, with the default `"outer.*"`, instead of `outer_keyword`. A region named `air_outer` needs `outer_pattern="air_outer"`.
-  - A selector, including a default, that matches no region raises. Pass `dirichlet_bbnd=""` to `SolveReducedVectorPotentialKelvin` for a mesh without a `GND` edge.
+  - A region or boundary selector, including a default, that matches nothing raises. Unmatched keys in a dictionary of materials are still ignored. Pass `dirichlet_bbnd=""` to `SolveReducedVectorPotentialKelvin` for a mesh without a `GND` edge.
+  - Boundary strings such as `"left|right"` are now patterns everywhere, so characters such as `.` and `+` in a label need `radia.exact_pattern`.
+  - With `image_cyclic` and `cyclic_periodic_boundaries`, every boundary whose name starts with `periodic_` or `cyclic_` must belong to the pair. Rename other surfaces.
   - In a dictionary of materials, a key that is a mesh label is taken literally. Any other key is a pattern, and later entries win.
 - The uncapped CUDA Newton solver uses the directly computed energy change to accept a step. Prepared Python solves continue to use their existing rule.
 

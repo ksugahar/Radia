@@ -395,3 +395,16 @@ def test_broken_vim_curved_q2_rejects_nonperiodic_geometry():
                 image_rot_angle=(2.0 * math.pi / 6.0,))
     finally:
         mesh.UnsetDeformation()
+
+
+def test_identified_pair_keeps_other_labels_free():
+    """Guards: a valid pair is not stopped by an unrelated surface label."""
+    from radia.vim._image import unidentified_seam_labels
+
+    mesh = _connected_sector_mesh()
+    names = list(mesh.GetBoundaries())
+    skin = next(i for i, name in enumerate(names) if "periodic" not in name)
+    pair = ("periodic_min", "periodic_max")
+    for label, expected in (("CYCLIC_skin", ()), ("cyclic_skin", ("cyclic_skin",))):
+        mesh.ngmesh.SetBCName(skin, label)
+        assert unidentified_seam_labels(ng.Mesh(mesh.ngmesh), pair) == expected

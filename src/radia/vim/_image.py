@@ -161,13 +161,14 @@ def unidentified_seam_labels(mesh, pair=()):
 
     Without a pair, any label containing ``periodic`` or ``cyclic`` counts, in
     either case, so that a forgotten pair is reported for every naming style.
-    With a pair, only the reserved ``periodic_`` and ``cyclic_`` prefixes count.
+    With a pair, only the reserved lowercase ``periodic_`` and ``cyclic_``
+    prefixes count, so other surfaces may carry these words.
     """
     words = ("periodic", "cyclic")
     labels = tuple(dict.fromkeys(mesh.GetBoundaries()))
     if pair:
         prefixes = tuple(word + "_" for word in words)
         return tuple(name for name in labels
-                     if name not in pair and name.lower().startswith(prefixes))
+                     if name not in pair and name.startswith(prefixes))
     # radia-lint: allow region-name-regex-mismatch: this only stops a solve, it selects no region.
     return tuple(name for name in labels if any(word in name.lower() for word in words))
