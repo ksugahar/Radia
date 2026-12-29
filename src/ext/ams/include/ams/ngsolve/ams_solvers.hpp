@@ -470,6 +470,8 @@ public:
             project(r_d, n);
             return std::sqrt(std::abs(InnerProduct<SCAL>(*r, *r, true))) / rhs_norm;
         };
+        size_t moving_entry = 0;
+        bool inspect_step = true;
         double breakdown_residual = 1.0;
         const char* reason = "iteration limit reached";
         for (int j = 0; j < maxiter_; ++j) {
@@ -480,8 +482,43 @@ public:
             SCAL mu = InnerProduct<SCAL>(*qt, *q, false);
 
             const SCAL alpha = usable(mu) && usable(rho) ? rho / mu : SCAL(0);
-            if (!usable(alpha)) {
-                // Recompute the residual before an unusable step can modify x.
+            const bool breakdown = !usable(alpha);
+            bool stalled = false;
+            double res = 0.0;
+            if (!breakdown) {
+                const SCAL previous = sol_d[moving_entry];
+                if (inspect_step) *t = sol;
+
+                auto update = [=](size_t i) {
+                    sol_d[i] += alpha * p_d[i];
+                    r_d[i]   -= alpha * q_d[i];
+                    rt_d[i]  -= alpha * qt_d[i];
+                };
+                // Compute the Hermitian residual norm while the updated value is hot.
+                if constexpr (std::is_same_v<SCAL, Complex>) {
+                    res = std::sqrt(ParallelReduce(n, [&](size_t i) {
+                        update(i);
+                        return std::norm(r_d[i]);
+                    }, std::plus<double>{}, 0.0));
+                } else {
+                    ParallelFor(n, update);
+                    res = std::sqrt(std::abs(InnerProduct<SCAL>(*r, *r, true)));
+                }
+                if (inspect_step) {
+                    // Compare the stored iterate after the update kernel finishes.
+                    size_t i = 0;
+                    while (i < n && t_d[i] == sol_d[i]) ++i;
+                    stalled = i == n;
+                    if (!stalled) moving_entry = i;
+                    inspect_step = stalled;
+                } else {
+                    // Confirm a quiet entry on the next step using the full iterate.
+                    inspect_step = previous == sol_d[moving_entry];
+                }
+            }
+
+            if (breakdown || stalled) {
+                // Recompute the residual when the step cannot advance x.
                 iterations_ = j + 1;
                 relative = true_relative(sol);
                 if (finite(relative) && relative <= tol_) {
@@ -494,30 +531,13 @@ public:
                     break;
                 }
                 if (!finite(relative) || relative >= breakdown_residual) {
-                    reason = "breakdown without improvement in the true residual";
+                    reason = breakdown ? "breakdown" : "stalled without improvement in the true residual";
                     break;
                 }
                 breakdown_residual = relative;
+                inspect_step = true;
                 rho = start_recurrence();
                 continue;
-            }
-
-            auto update = [=](size_t i) {
-                sol_d[i] += alpha * p_d[i];
-                r_d[i]   -= alpha * q_d[i];
-                rt_d[i]  -= alpha * qt_d[i];
-            };
-
-            // Compute the Hermitian residual norm while the updated value is hot.
-            double res;
-            if constexpr (std::is_same_v<SCAL, Complex>) {
-                res = std::sqrt(ParallelReduce(n, [&](size_t i) {
-                    update(i);
-                    return std::norm(r_d[i]);
-                }, std::plus<double>{}, 0.0));
-            } else {
-                ParallelFor(n, update);
-                res = std::sqrt(std::abs(InnerProduct<SCAL>(*r, *r, true)));
             }
 
             if (printrates_)
