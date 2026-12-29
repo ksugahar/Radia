@@ -437,6 +437,13 @@ NB_MODULE(_hdiv_cuda,m) {
         {py::gil_scoped_release release;acaDiagnosticLeaf(d,w,eps,maxRank,rank,status,steps);}
         py::dict report;report["rank"]=rank;report["status"]=status;report["steps"]=steps;return report;
     },py::arg("diagonal").noconvert(),py::arg("outer").noconvert(),py::arg("eps"),py::arg("max_rank"),py::arg("backend"));
+    m.def("_diagnostic_newton_trial",[](double trialAmplitude,double weight,double residual,const std::string& backend){
+        if(backend!="gpu")throw py::value_error("The Newton trial diagnostic requires explicit backend='gpu'");
+        double currentEnergy=0.,trialEnergy=0.;
+        bool accepted;
+        {py::gil_scoped_release release;accepted=newtonTrialDiagnostic(trialAmplitude,weight,residual,currentEnergy,trialEnergy);}
+        return py::make_tuple(accepted,currentEnergy,trialEnergy);
+    },py::arg("trial_amplitude"),py::arg("weight"),py::arg("residual"),py::arg("backend"));
     m.def("_diagnostic_material_energy_reduction",[](Array<double> energy,Array<double> amplitude,const std::string& backend){
         if(backend!="gpu")throw py::value_error("The material energy reduction diagnostic requires explicit backend='gpu'");
         if(energy.ndim()!=1||amplitude.ndim()!=1||energy.size()!=amplitude.size()||energy.size()<1)

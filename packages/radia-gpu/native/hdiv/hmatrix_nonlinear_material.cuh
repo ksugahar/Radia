@@ -1,6 +1,7 @@
 // Shared host Newton/globalization control; all domain operator/tangent work is CUDA.
 #pragma once
 #include "hmatrix_bh_material.cuh"
+#include "newton_armijo.hpp"
 #include "hmatrix_material_solver.cuh"
 #include "hdiv_resident_python_api.hpp"
 #include <tuple>
@@ -14,6 +15,24 @@ __global__ void newtonTrialState(std::size_t n,const double* state,const double*
     const auto i=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;
     if(i<n)trial[i]=state[i]+alpha*step[i];
 }
+__global__ void newtonSubtractLoad(std::size_t n,double* demag,const double* rhs){
+    const auto i=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;
+    if(i<n)demag[i]-=rhs[i];
+}
+enum class NewtonTrialDecision { reject, armijo, residual };
+
+inline NewtonTrialDecision assessNewtonTrial(radia_hdiv_bh::MappedMaterial& material,
+    const double* referenceEnergy,cudaStream_t stream,double trialEnergy,double trialResidual,
+    double tolerance,double alpha,double decrement,double slope,double curvature,std::size_t& scalarResultBytes){
+    if(!std::isfinite(trialEnergy))return NewtonTrialDecision::reject;
+    if(std::isfinite(trialResidual)&&trialResidual<=tolerance)return NewtonTrialDecision::residual;
+    const double materialChange=material.pointEnergyChange(referenceEnergy,stream);
+    scalarResultBytes+=sizeof(double);
+    if(newtonArmijoAccepts(materialChange+alpha*(slope+.5*alpha*curvature),alpha,decrement))
+        return NewtonTrialDecision::armijo;
+    return NewtonTrialDecision::reject;
+}
+
 template<class RhsAllocator,class StateAllocator>inline radia_hdiv_python::NewtonResult solveNonlinearMaterialOperand(Resident& op,radia_hdiv_bh::MappedMaterial& material,
     const MassOperand& preparedReferenceMass,const std::vector<double,RhsAllocator>& rhs,const std::vector<double,StateAllocator>& initial,const radia_hdiv_python::NewtonOptions& options){
     const auto n=op.dimension();
@@ -31,11 +50,12 @@ template<class RhsAllocator,class StateAllocator>inline radia_hdiv_python::Newto
     std::size_t free,total;
     check(cudaMemGetInfo(&free,&total));
     const auto reserve=std::max(std::size_t(2)<<30,total/5);
-    if(free<=reserve||workBytes>free-reserve)throw std::runtime_error("Newton GPU memory reserve exceeded");
+    const auto pointBytes=checkedProduct(material.pointCount(),sizeof(double));
+    if(free<=reserve||workBytes>free-reserve||pointBytes>free-reserve-workBytes)throw std::runtime_error("Newton GPU memory reserve exceeded");
     const auto stream=op.executionStream();
     const unsigned grid=unsigned((n+255)/256);
     BlasHandle blas(stream);
-    Buffer<double> b,x,nm,r,delta,trial,diagonal;
+    Buffer<double> b,x,nm,r,delta,trial,diagonal,referenceEnergy;
     for(auto* vector:{&b,&x,&nm,&r,&delta,&trial})vector->allocate(n);
     auto referenceMass=preparedReferenceMass;
     if(!chebyshev){
@@ -102,6 +122,13 @@ template<class RhsAllocator,class StateAllocator>inline radia_hdiv_python::Newto
         result.scalarResultBytes+=linear.scalarResultBytes;
         const double decrement=dot(r.data,delta.data);
         if(!std::isfinite(decrement)||decrement<=0)throw std::runtime_error("Newton direction is not descending");
+        if(!referenceEnergy.data)referenceEnergy.allocate(material.pointCount());
+        material.savePointEnergy(referenceEnergy.data,stream);
+        newtonSubtractLoad<<<grid,256,0,stream>>>(n,nm.data,b.data);
+        check(cudaGetLastError());
+        const double slope=dot(delta.data,nm.data);
+        op.applyDevice(delta.data,nm.data);
+        const double curvature=dot(delta.data,nm.data);
         double alpha=1;
         int backtracks=0;
         bool accepted=false,certified=false;
@@ -109,11 +136,10 @@ template<class RhsAllocator,class StateAllocator>inline radia_hdiv_python::Newto
             newtonTrialState<<<grid,256,0,stream>>>(n,acceptedState,delta.data,alpha,trialState);
             check(cudaGetLastError());
             const auto [trialResidual,trialEnergy,trialEpoch]=evaluate(trialState,false);
-            if(std::isfinite(trialEnergy)&&std::isfinite(trialResidual)&&trialResidual<=options.tolerance){
-                accepted=true;certified=true;break;
-            }
-            if(std::isfinite(trialEnergy)&&trialEnergy<=energy-1e-4*alpha*decrement){
-                accepted=true;break;
+            const auto decision=assessNewtonTrial(material,referenceEnergy.data,stream,trialEnergy,trialResidual,
+                options.tolerance,alpha,decrement,slope,curvature,result.scalarResultBytes);
+            if(decision!=NewtonTrialDecision::reject){
+                accepted=true;certified=decision==NewtonTrialDecision::residual;break;
             }
             alpha*=.5;
             ++backtracks;

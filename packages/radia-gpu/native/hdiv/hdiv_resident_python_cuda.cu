@@ -402,6 +402,23 @@ radia_hmatrix_cuda::FlatBlock flatBlock(const FlatInput& input,bool canonical){
 void acaDiagnosticLeaf(const radia_hmatrix_cuda::HostVector<double>& diagonal,const radia_hmatrix_cuda::HostVector<double>& outer,double eps,int maxRank,int& rank,int& status,int& steps){
     const auto report=radia_hmatrix_cuda::acaDiagnosticLeaf(diagonal,outer,eps,maxRank);rank=report.rank;status=report.status;steps=report.steps;
 }
+bool newtonTrialDiagnostic(double trialAmplitude,double weight,double residual,double& currentEnergy,double& trialEnergy){
+    using namespace radia_hmatrix_cuda;
+    // The first point dominates the total. Change only the second point.
+    const radia_hdiv_bh::MaterialInput input{2,2,{0,1,2,2,2,2,2},{0,1},{1.,1.},{0x1p60,weight}};
+    const radia_hdiv_bh::Law law{{0.,1.,2.},{1.,0.,1.,0.,1.,3.,4.,2.},{0.,.75,6.},1.5,7.,4.875,1.};
+    radia_hdiv_bh::MappedMaterial material(input,law);
+    const HostVector<double> noDirection;
+    currentEnergy=material.evaluate(HostVector<double>{.5,.5},noDirection).energy;
+    Buffer<double> reference;
+    reference.allocate(material.pointCount());
+    material.savePointEnergy(reference.data,nullptr);
+    trialEnergy=material.evaluate(HostVector<double>{.5,trialAmplitude},noDirection).energy;
+    std::size_t scalarBytes=0;
+    // With alpha=1 and decrement=10000, Armijo requires a decrease of 1.
+    return assessNewtonTrial(material,reference.data,nullptr,trialEnergy,residual,1e-8,
+        1.,10000.,0.,0.,scalarBytes)!=NewtonTrialDecision::reject;
+}
 std::size_t materialEnergyDiagnostic(const radia_hmatrix_cuda::HostVector<double>& energy,const radia_hmatrix_cuda::HostVector<double>& amplitude,double& sum,double& maximum){
     using namespace radia_hmatrix_cuda;
     if(energy.empty()||energy.size()!=amplitude.size())throw std::invalid_argument("Material energy diagnostic takes two matching nonempty vectors");

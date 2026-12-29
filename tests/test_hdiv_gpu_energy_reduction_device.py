@@ -134,3 +134,15 @@ def test_armijo_threshold_two_ulp_either_side_follows_the_exact_energy(cuda):
 def test_diagnostic_refuses_bad_shapes(cuda, energy, amplitude):
     with pytest.raises(ValueError, match="matching nonempty"):
         _reduce(cuda, energy, amplitude)
+
+
+@pytest.mark.parametrize("trial_amplitude,weight,armijo", [
+    pytest.param(.5, 1., False, id="zero-change"),
+    pytest.param(0., 1., False, id="insufficient-decrease"),
+    pytest.param(0., 16., True, id="sufficient-decrease"),
+])
+@pytest.mark.parametrize("residual", [1e-4, 1e-9], ids=["above-tolerance", "within-tolerance"])
+def test_newton_trial_decision_when_total_energies_round_equal(cuda, trial_amplitude, weight, armijo, residual):
+    accepted, current, trial = cuda._diagnostic_newton_trial(trial_amplitude, weight, residual, backend="gpu")
+    assert current == trial
+    assert accepted == (armijo or residual <= 1e-8)

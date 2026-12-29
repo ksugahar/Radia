@@ -43,10 +43,10 @@ __device__ inline void energyTree(double s,double c,double m,double* ss,double* 
         if(t<k){double a=ss[t],b=sc[t];energyMerge(a,b,ss[t+k],sc[t+k]);ss[t]=a;sc[t]=b;sm[t]=fmax(sm[t],sm[t+k]);}
         __syncthreads();}
 }
-__global__ void __launch_bounds__(materialEnergyThreads) materialEnergyPartials(std::size_t n,const double* energy,const double* amplitude,double* partials){
+__global__ void __launch_bounds__(materialEnergyThreads) materialEnergyPartials(std::size_t n,const double* energy,const double* amplitude,double* partials,const double* reference,const double* weights){
     __shared__ double ss[materialEnergyThreads],sc[materialEnergyThreads],sm[materialEnergyThreads];
     const std::size_t blocks=gridDim.x,stride=blocks*materialEnergyThreads;double s=0,c=0,m=0;
-    for(std::size_t q=std::size_t(blockIdx.x)*materialEnergyThreads+threadIdx.x;q<n;q+=stride){energyMerge(s,c,energy[q],0.);m=fmax(m,amplitude[q]);}
+    for(std::size_t q=std::size_t(blockIdx.x)*materialEnergyThreads+threadIdx.x;q<n;q+=stride){energyMerge(s,c,reference ? weights[q]*(energy[q]-reference[q]) : energy[q],0.);m=fmax(m,amplitude[q]);}
     energyTree(s,c,m,ss,sc,sm);
     if(threadIdx.x==0){partials[blockIdx.x]=ss[0];partials[blocks+blockIdx.x]=sc[0];partials[2*blocks+blockIdx.x]=sm[0];}
 }
@@ -57,9 +57,10 @@ __global__ void __launch_bounds__(materialEnergyThreads) materialEnergyTotal(std
     if(threadIdx.x==0){result[0]=ss[0]+sc[0];result[1]=sm[0];}
 }
 // partials holds 3*materialEnergyReductionBlocks(n) doubles; result {energy, maximum}.
-inline void launchMaterialEnergyReduction(std::size_t n,const double* energy,const double* amplitude,double* partials,double* result,cudaStream_t stream){
+inline void launchMaterialEnergyReduction(std::size_t n,const double* energy,const double* amplitude,double* partials,double* result,cudaStream_t stream,
+    const double* reference=nullptr,const double* weights=nullptr){
     const auto blocks=materialEnergyReductionBlocks(n);
-    materialEnergyPartials<<<unsigned(blocks),unsigned(materialEnergyThreads),0,stream>>>(n,energy,amplitude,partials);radia_hmatrix_cuda::check(cudaGetLastError());
+    materialEnergyPartials<<<unsigned(blocks),unsigned(materialEnergyThreads),0,stream>>>(n,energy,amplitude,partials,reference,weights);radia_hmatrix_cuda::check(cudaGetLastError());
     materialEnergyTotal<<<1,unsigned(materialEnergyThreads),0,stream>>>(blocks,partials,result);radia_hmatrix_cuda::check(cudaGetLastError());
 }
 __global__ void frozenSparseDiagonal(std::size_t n,const std::size_t* offsets,
@@ -225,6 +226,18 @@ public:
         check(cudaStreamSynchronize(stream));
         out.energy=scalar[0];out.maximumMagnetization=scalar[1];out.ownedDeviceBytes=payloadBound;
         if(!std::isfinite(out.energy)||!std::isfinite(out.maximumMagnetization))throw std::runtime_error("Nonfinite mapped material energy");++calls;return out;
+    }
+    std::size_t pointCount()const{return nq;}
+    void savePointEnergy(double* reference,cudaStream_t stream)const{
+        radia_hmatrix_cuda::check(cudaMemcpyAsync(reference,samples.data+2*nq,nq*sizeof(double),cudaMemcpyDeviceToDevice,stream));
+    }
+    double pointEnergyChange(const double* reference,cudaStream_t stream){
+        using namespace radia_hmatrix_cuda;
+        launchMaterialEnergyReduction(nq,samples.data+2*nq,amplitude.data,energyPartials.data,totals.data,stream,reference,weights.data);
+        double change;
+        check(cudaMemcpyAsync(&change,totals.data,sizeof(double),cudaMemcpyDeviceToHost,stream));
+        check(cudaStreamSynchronize(stream));
+        return change;
     }
     const double* gradientDevice()const{return gradient.data;}
     std::size_t frozenTangentScalarBytes()const{return matrixFree?sizeof(int):0;}

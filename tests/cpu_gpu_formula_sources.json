@@ -67,6 +67,7 @@
     "packages/radia-gpu/native/hdiv/hmatrix_nonlinear_material.cuh",
     "packages/radia-gpu/native/hdiv/hmatrix_resident.cuh",
     "packages/radia-gpu/native/hdiv/hmatrix_tiles.cuh",
+    "packages/radia-gpu/native/hdiv/newton_armijo.hpp",
     "packages/radia-gpu/native/hdiv/radia_field_exact.cuh",
     "packages/radia-gpu/native/peec_bem/bem_flat_entries.cuh",
     "packages/radia-gpu/native/peec_bem/bem_p1_entries.cuh",
@@ -200,7 +201,7 @@
   "duplicated_formulas": {
     "Curved Gram evaluation and accumulation": "The GPU caches mapped source moments while the CPU evaluates its own mapped loops.",
     "Cyclic Gram routing": "The GPU uses a fixed-face shortcut for a restricted image configuration.",
-    "Uncapped Newton Armijo and residual stop": "The CPU checks an energy increment while the GPU compares total energies.",
+    "Uncapped Newton Armijo and residual stop": "Both check the energy increment and retain the residual certificate. newton_armijo.hpp serves native CUDA; the CPU helper stays in Python for the shared Python solver paths.",
     "BEM P2 basis": "Each backend evaluates the same basis in its local geometry helper.",
     "BEM P2 basis gradient": "Each backend evaluates the same derivatives in its local geometry helper.",
     "BEM P2 geometry": "Each backend maps geometry using its local vector representation.",
