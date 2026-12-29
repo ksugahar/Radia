@@ -109,3 +109,53 @@ def test_indefinite_operator_with_positive_jacobi_diagonal_raises_in_batched_pcg
     rhs = np.ascontiguousarray(np.random.default_rng(7).standard_normal((2, n_face)))
     with ng.TaskManager(), pytest.raises(RuntimeError, match="not SPD"):
         G.solve_configured_linear_material_auto_prec_many(1.0, rhs, 1e-10, 2000)
+
+
+def test_mass_riesz_batch_refuses_second_curvature_breakdown():
+    """Guards: a failed batched row raises with its last true residual and returns no result."""
+    G, mass, n_face = _configured_gram()
+    # Use the positive mass as Riesz map and make the system mass term
+    # dominate with the opposite sign. Row zero is already converged.
+    _configure_mass(G, mass.tocoo(), n_face)
+    rhs = np.zeros((2, n_face))
+    rhs[1] = 1.0
+    result = None
+    with ng.TaskManager(), pytest.raises(
+        RuntimeError,
+        match=r"HDiv batched CG breakdown: row=1 iteration=2 curvature=-.*relative true residual=.*tolerance=",
+    ):
+        result = G.solve_configured_linear_material_auto_prec_many(
+            -1e6, rhs, 1e-8, 5, mass_riesz=True)
+    assert result is None
+
+
+def test_block_pcg_exhaustion_reports_true_residuals_without_scalar_iterations():
+    import re
+
+    G, mass, n_face = _configured_gram()
+    _configure_mass(G, mass.tocoo(), n_face)
+    rhs = np.ones((2, n_face))
+    with ng.TaskManager(), pytest.raises(
+        RuntimeError,
+        match=r"HDiv block PCG exhausted iteration budget: iterations=0 .*"
+              r"row=0 residual=\S+ row=1 residual=\S+ tolerance=",
+    ) as error:
+        G.solve_configured_linear_material_auto_prec_many(1.0, rhs, 1e-10, 0)
+    residuals = [float(value) for value in re.findall(r"residual=(\S+)", str(error.value))]
+    assert residuals == pytest.approx([1.0, 1.0])
+
+
+def test_block_pcg_deflates_dependent_rows_and_retires_converged_initial_state():
+    G, mass, n_face = _configured_gram()
+    _configure_mass(G, mass.tocoo(), n_face)
+    rhs = np.random.default_rng(14).standard_normal(n_face)
+    with ng.TaskManager():
+        reference = G.solve_configured_linear_material_auto_prec(1.0, rhs, 1e-12, 500)
+        batch = np.stack((rhs, -2.0*rhs, rhs, np.zeros(n_face)))
+        initial = np.zeros_like(batch)
+        initial[0] = reference["m"]
+        solved = G.solve_configured_linear_material_auto_prec_many(
+            1.0, batch, 1e-10, 500, x0=initial)
+    assert solved["iters"][0] == solved["iters"][3] == 0
+    np.testing.assert_allclose(solved["m"][1], -2.0*reference["m"], rtol=1e-8, atol=1e-8)
+    np.testing.assert_allclose(solved["m"][2], reference["m"], rtol=1e-8, atol=1e-8)

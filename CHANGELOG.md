@@ -76,6 +76,9 @@ These results can be wrong, and those versions gave no error or warning. Recalcu
 
 ### Changes
 
+- Batched HDiv mass-Riesz CG reports the failing row and true residual after a repeated breakdown.
+- HDiv block PCG deflates dependent directions and raises with the unfinished rows and their true residuals if it reaches its iteration limit.
+
 - Mixed Omega solves with CG and a condensed matching trace (`linear_solver="cg", condense_matching_trace=True`, and `cg_preconditioner="h1amg"` or `"bddc_h1amg"` on the CPU) no longer stop with "did not converge", which happened at random on small meshes and in every compared run on finer ones. The H1 AMG of NGSolve left out single unknowns; Radia now uses its own AMG there. Earlier versions raised an error in these cases and did not return the inaccurate solution.
 - The stream coil CLI runs again with its default options. It uses the method `aca_qr_tsvd`; the numbers 2 and 3 are no longer accepted.
 - Coil design with a stream function no longer stops with an error when the compression of the field operator slightly disturbs the constant potential. The original operator is checked instead.

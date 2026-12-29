@@ -11923,11 +11923,6 @@ std::vector<double> RadHACApKChargeGram::SolveConfiguredLinearMaterialAutoPrecMa
     const std::vector<double>* x0)
 {
     using Clock = std::chrono::steady_clock;
-    class ZeroNumericalRank final : public std::runtime_error {
-    public:
-        explicit ZeroNumericalRank(const std::string& where)
-            : std::runtime_error(where + ": numerical rank is zero") {}
-    };
     if (!m_operatorChargeConfigured || !m_operatorMassConfigured)
         throw std::runtime_error(
             "SolveConfiguredLinearMaterialAutoPrecMany: charge map and mass matrix must be configured");
@@ -12650,31 +12645,49 @@ std::vector<double> RadHACApKChargeGram::SolveConfiguredLinearMaterialAutoPrecMa
         constexpr int refresh_period = 1000;
         constexpr int max_breakdown_restarts = 1;
         int consecutive_breakdown_restarts = 0;
-        int completed_iterations = 0;
-        bool scalar_fallback = false;
+        auto recover_breakdown = [&](int row, int iteration, int accepted_iterations,
+                                     const char* quantity, double value) {
+            if (++consecutive_breakdown_restarts <= max_breakdown_restarts)
+                return restart_from_true_residual(accepted_iterations);
+
+            timed_apply(solutions, applied);
+            const size_t offset = static_cast<size_t>(row)*n_face;
+            for (int face = 0; face < n_face; ++face)
+                residual[offset+face] = projected_rhs[offset+face]-applied[offset+face];
+            const double true_residual = std::sqrt(row_dot(residual, residual, row, row));
+            char message[320];
+            std::snprintf(message, sizeof(message),
+                "HDiv batched CG breakdown: row=%d iteration=%d %s=%.17g "
+                "(requires finite and positive), relative true residual=%.17g tolerance=%.17g",
+                row, iteration, quantity, value, true_residual, tol);
+            throw std::runtime_error(message);
+        };
+
         for (int iteration = 0; iteration < maxit && !active.empty(); ++iteration) {
             timed_apply(pvec, apvec);
             std::vector<double> alpha(static_cast<size_t>(nrhs), 0.0);
-            bool breakdown = false;
+            int failed_row = -1;
+            const char* failed_quantity = "curvature";
+            double failed_value = 0.0;
             for (int row : active) {
+                const auto index = static_cast<size_t>(row);
                 const double denominator = row_dot(pvec, apvec, row, row);
-                // Same SPD contract as SolveLinearMaterial: a non-positive
-                // curvature is breakdown, not a step.  After one true-residual
-                // restart the row falls back to the scalar solver, which
-                // reports the indefiniteness explicitly.
                 if (!(denominator > 0.0) || !std::isfinite(denominator)) {
-                    breakdown = true;
+                    failed_row = row;
+                    failed_value = denominator;
                     break;
                 }
-                alpha[static_cast<size_t>(row)] =
-                    rho[static_cast<size_t>(row)]/denominator;
+                if (!(rho[index] > 0.0) || !std::isfinite(rho[index])) {
+                    failed_row = row;
+                    failed_quantity = "preconditioned residual";
+                    failed_value = rho[index];
+                    break;
+                }
+                alpha[index] = rho[index]/denominator;
             }
-            if (breakdown) {
-                if (++consecutive_breakdown_restarts > max_breakdown_restarts) {
-                    scalar_fallback = true;
-                    break;
-                }
-                if (restart_from_true_residual(iteration)) break;
+            if (failed_row >= 0) {
+                if (recover_breakdown(failed_row, iteration+1, iteration,
+                                      failed_quantity, failed_value)) break;
                 continue;
             }
             {
@@ -12690,7 +12703,6 @@ std::vector<double> RadHACApKChargeGram::SolveConfiguredLinearMaterialAutoPrecMa
                 m_lastSolveTiming.pcg_update_s +=
                     std::chrono::duration<double>(Clock::now()-started).count();
             }
-            completed_iterations = iteration+1;
 
             bool candidate = ((iteration+1)%refresh_period) == 0;
             for (int row : active)
@@ -12704,27 +12716,19 @@ std::vector<double> RadHACApKChargeGram::SolveConfiguredLinearMaterialAutoPrecMa
             timed_precondition(residual, zvec, active);
             std::vector<double> rho_new(static_cast<size_t>(nrhs), 0.0);
             std::vector<double> beta(static_cast<size_t>(nrhs), 0.0);
-            bool residual_breakdown = false;
             for (int row : active) {
-                rho_new[static_cast<size_t>(row)] =
-                    row_dot(residual, zvec, row, row);
-                if (rho_new[static_cast<size_t>(row)] == 0.0 ||
-                        rho[static_cast<size_t>(row)] == 0.0 ||
-                        !std::isfinite(rho_new[static_cast<size_t>(row)]) ||
-                        !std::isfinite(rho[static_cast<size_t>(row)])) {
-                    residual_breakdown = true;
+                const auto index = static_cast<size_t>(row);
+                rho_new[index] = row_dot(residual, zvec, row, row);
+                if (!(rho_new[index] > 0.0) || !std::isfinite(rho_new[index])) {
+                    failed_row = row;
+                    failed_value = rho_new[index];
                     break;
                 }
-                beta[static_cast<size_t>(row)] =
-                    rho_new[static_cast<size_t>(row)]/
-                    rho[static_cast<size_t>(row)];
+                beta[index] = rho_new[index]/rho[index];
             }
-            if (residual_breakdown) {
-                if (++consecutive_breakdown_restarts > max_breakdown_restarts) {
-                    scalar_fallback = true;
-                    break;
-                }
-                if (restart_from_true_residual(iteration+1)) break;
+            if (failed_row >= 0) {
+                if (recover_breakdown(failed_row, iteration+1, iteration+1,
+                                      "preconditioned residual", failed_value)) break;
                 continue;
             }
             {
@@ -12743,105 +12747,6 @@ std::vector<double> RadHACApKChargeGram::SolveConfiguredLinearMaterialAutoPrecMa
             consecutive_breakdown_restarts = 0;
         }
 
-        if (scalar_fallback && !active.empty()) {
-            // Preserve every batched update as the seed if a recurrence
-            // becomes non-positive or non-finite, then hand only the
-            // unfinished rows to the mature scalar true-residual CG path,
-            // which applies the same curvature contract and fails loudly.
-            collect_hmatvec_stats();
-            SolveTiming combined = m_lastSolveTiming;
-            const int remaining_iterations = std::max(
-                1, maxit-completed_iterations);
-            auto add_timing = [](SolveTiming& target, const SolveTiming& source) {
-                target.factor_s += source.factor_s;
-                target.prec_s += source.prec_s;
-                target.bx_s += source.bx_s;
-                target.gmatvec_s += source.gmatvec_s;
-                target.btx_s += source.btx_s;
-                target.mass_s += source.mass_s;
-                target.dot_s += source.dot_s;
-                target.ax_total_s += source.ax_total_s;
-                target.ax_other_s += source.ax_other_s;
-                target.pcg_update_s += source.pcg_update_s;
-                target.hmatvec_total_s += source.hmatvec_total_s;
-                target.hmatvec_zero_s += source.hmatvec_zero_s;
-                target.hmatvec_permute_s += source.hmatvec_permute_s;
-                target.hmatvec_leaf_s += source.hmatvec_leaf_s;
-                target.hmatvec_reduce_s += source.hmatvec_reduce_s;
-                target.hmatvec_meta_s += source.hmatvec_meta_s;
-                target.hmatvec_lowrank_flop_est += source.hmatvec_lowrank_flop_est;
-                target.hmatvec_dense_flop_est += source.hmatvec_dense_flop_est;
-                target.hmatvec_calls += source.hmatvec_calls;
-                target.hmatvec_lowrank_leaves += source.hmatvec_lowrank_leaves;
-                target.hmatvec_dense_leaves += source.hmatvec_dense_leaves;
-                target.hmatvec_mirrored_upper_leaves +=
-                    source.hmatvec_mirrored_upper_leaves;
-                target.hmatvec_diagonal_leaves += source.hmatvec_diagonal_leaves;
-                target.hmatvec_skipped_lower_leaves +=
-                    source.hmatvec_skipped_lower_leaves;
-                target.hmatvec_last_nd = source.hmatvec_last_nd;
-                target.hmatvec_last_nthr = source.hmatvec_last_nthr;
-                target.hmatvec_lowrank_upper_leaves +=
-                    source.hmatvec_lowrank_upper_leaves;
-                target.hmatvec_dense_upper_leaves +=
-                    source.hmatvec_dense_upper_leaves;
-                target.hmatvec_inactive_skipped_leaves +=
-                    source.hmatvec_inactive_skipped_leaves;
-                target.hmatvec_lowrank_directions +=
-                    source.hmatvec_lowrank_directions;
-                target.hmatvec_dense_directions +=
-                    source.hmatvec_dense_directions;
-                target.hmatvec_gemm_calls += source.hmatvec_gemm_calls;
-                target.hmatvec_lowrank_rank_sum +=
-                    source.hmatvec_lowrank_rank_sum;
-                target.hmatvec_lowrank_rank_max = std::max(
-                    target.hmatvec_lowrank_rank_max,
-                    source.hmatvec_lowrank_rank_max);
-                target.hmatvec_lowrank_rank_le4 +=
-                    source.hmatvec_lowrank_rank_le4;
-                target.hmatvec_lowrank_rank_le8 +=
-                    source.hmatvec_lowrank_rank_le8;
-                target.hmatvec_lowrank_rank_le16 +=
-                    source.hmatvec_lowrank_rank_le16;
-                target.hmatvec_lowrank_rank_le32 +=
-                    source.hmatvec_lowrank_rank_le32;
-                target.apply_count += source.apply_count;
-                target.prec_count += source.prec_count;
-                target.dot_count += source.dot_count;
-                target.mass_riesz_local_blocks = std::max(
-                    target.mass_riesz_local_blocks,
-                    source.mass_riesz_local_blocks);
-                target.mass_riesz_max_block = std::max(
-                    target.mass_riesz_max_block,
-                    source.mass_riesz_max_block);
-                target.mass_riesz_geometry_preconditioner = std::max(
-                    target.mass_riesz_geometry_preconditioner,
-                    source.mass_riesz_geometry_preconditioner);
-            };
-            for (int row : active) {
-                const auto offset = static_cast<size_t>(row)*n_face;
-                std::vector<double> one_rhs(
-                    projected_rhs.begin()+offset,
-                    projected_rhs.begin()+offset+n_face);
-                std::vector<double> seed(
-                    solutions.begin()+offset,
-                    solutions.begin()+offset+n_face);
-                int scalar_iterations = 0;
-                std::vector<double> solution = SolveLinearMaterial(
-                    m_operatorBIndptr, m_operatorBIndices, m_operatorBData,
-                    n_face, m_operatorMassI, m_operatorMassJ, m_operatorMassV,
-                    inv_chi, prec, one_rhs, tol, remaining_iterations,
-                    scalar_iterations, /*mass_riesz=*/true,
-                    /*symmetric=*/true, &seed, nullptr, nullptr, nullptr, 0);
-                add_timing(combined, m_lastSolveTiming);
-                iters_out[static_cast<size_t>(row)] =
-                    completed_iterations+scalar_iterations;
-                std::copy(solution.begin(), solution.end(),
-                          solutions.begin()+offset);
-            }
-            m_lastSolveTiming = combined;
-        }
-
         for (int row = 0; row < nrhs; ++row)
             for (int face = 0; face < n_face; ++face)
                 solutions[static_cast<size_t>(row)*n_face+face] *=
@@ -12849,7 +12754,7 @@ std::vector<double> RadHACApKChargeGram::SolveConfiguredLinearMaterialAutoPrecMa
         projection_s = std::chrono::duration<double>(
             Clock::now()-solve_started).count();
         m_lastSolveTiming.total_s = projection_s;
-        if (!scalar_fallback) collect_hmatvec_stats();
+        collect_hmatvec_stats();
         return solutions;
     }
     auto block_gram = [&](const std::vector<double>& left,
@@ -12867,7 +12772,12 @@ std::vector<double> RadHACApKChargeGram::SolveConfiguredLinearMaterialAutoPrecMa
     auto symmetric_pseudoinverse_apply = [&](std::vector<double> matrix,
                                               const std::vector<double>& right,
                                               int dim, const char* who) {
-#ifdef HAVE_LAPACK
+        const auto breakdown = [who](const std::string& detail) {
+            return std::runtime_error(std::string(who) + ": " + detail);
+        };
+        for (double value : matrix)
+            if (!std::isfinite(value))
+                throw breakdown("non-finite block matrix");
         for (int i = 0; i < dim; ++i)
             for (int j = i+1; j < dim; ++j) {
                 const double value = 0.5*(
@@ -12876,19 +12786,21 @@ std::vector<double> RadHACApKChargeGram::SolveConfiguredLinearMaterialAutoPrecMa
                 matrix[static_cast<size_t>(i)*dim+j] = value;
                 matrix[static_cast<size_t>(j)*dim+i] = value;
             }
+#ifdef HAVE_LAPACK
         std::vector<double> eigenvalues(static_cast<size_t>(dim), 0.0);
         const int info = LAPACKE_dsyev(LAPACK_ROW_MAJOR, 'V', 'U', dim,
                                        matrix.data(), dim, eigenvalues.data());
         if (info != 0)
-            throw std::runtime_error(std::string(who)+": eigensolve failed");
+            throw breakdown("eigensolve failed");
         const double scale = std::max(1.0e-300,
             *std::max_element(eigenvalues.begin(), eigenvalues.end()));
         const double floor = 1.0e-13*scale;
-        // An SPD system has no negative block curvature beyond roundoff.
-        // Stop the shared startup instead of dropping the direction; the
-        // scalar finish then applies its explicit SPD check.
-        if (*std::min_element(eigenvalues.begin(), eigenvalues.end()) < -1.0e-10*scale)
-            throw ZeroNumericalRank(std::string(who)+" (negative curvature)");
+        const double smallest = eigenvalues.front();
+        if (smallest < -1.0e-10*scale)
+            throw breakdown("not SPD, minimum eigenvalue=" + std::to_string(smallest) +
+                            " (relative to scale=" + std::to_string(smallest/scale) +
+                            ", limit=-1e-10)");
+        // Deflate dependent directions while retaining every RHS column.
         std::vector<double> transformed(static_cast<size_t>(dim)*dim, 0.0);
         std::vector<double> result(static_cast<size_t>(dim)*dim, 0.0);
         int rank = 0;
@@ -12903,7 +12815,7 @@ std::vector<double> RadHACApKChargeGram::SolveConfiguredLinearMaterialAutoPrecMa
                         right[static_cast<size_t>(row)*dim+column] / lambda;
         }
         if (rank == 0)
-            throw ZeroNumericalRank(who);
+            throw breakdown("numerical rank=0");
         for (int row = 0; row < dim; ++row)
             for (int column = 0; column < dim; ++column)
                 for (int mode = 0; mode < dim; ++mode)
@@ -12912,16 +12824,54 @@ std::vector<double> RadHACApKChargeGram::SolveConfiguredLinearMaterialAutoPrecMa
                         transformed[static_cast<size_t>(mode)*dim+column];
         return result;
 #else
-        cholesky(matrix, dim, who);
+        // Pivoted Cholesky selects an independent principal subspace.
+        // Solve there and leave dependent direction coefficients at zero.
+        std::vector<int> remaining;
+        for (int row = 0; row < dim; ++row) remaining.push_back(row);
+        std::vector<int> selected;
+        std::vector<double> schur = matrix;
+        const auto diagonal = [&](int row) -> double {
+            return schur[static_cast<size_t>(row)*dim+row];
+        };
+        double scale = 1.0e-300;
+        for (int row : remaining) scale = std::max(scale, diagonal(row));
+        const double floor = 1.0e-13*scale;
+        while (!remaining.empty()) {
+            const auto pivot = std::max_element(remaining.begin(), remaining.end(),
+                [&](int i, int j) { return diagonal(i) < diagonal(j); });
+            const int index = *pivot;
+            const double value = diagonal(index);
+            if (!(value > floor)) {
+                for (int i : remaining)
+                    for (int j : remaining)
+                        if (std::fabs(schur[static_cast<size_t>(i)*dim+j]) > 1.0e-10*scale)
+                            throw breakdown("not SPD in the deflated subspace");
+                break;
+            }
+            selected.push_back(index);
+            remaining.erase(pivot);
+            for (int i : remaining)
+                for (int j : remaining)
+                    schur[static_cast<size_t>(i)*dim+j] -=
+                        schur[static_cast<size_t>(i)*dim+index] *
+                        schur[static_cast<size_t>(index)*dim+j] / value;
+        }
+        const int rank = static_cast<int>(selected.size());
+        if (rank == 0) throw breakdown("numerical rank=0");
+        std::vector<double> factor(static_cast<size_t>(rank)*rank);
+        for (int i = 0; i < rank; ++i)
+            for (int j = 0; j < rank; ++j)
+                factor[static_cast<size_t>(i)*rank+j] =
+                    matrix[static_cast<size_t>(selected[i])*dim+selected[j]]/scale;
+        cholesky(factor, rank, who);
         std::vector<double> result(static_cast<size_t>(dim)*dim, 0.0);
+        std::vector<double> value(static_cast<size_t>(rank));
         for (int column = 0; column < dim; ++column) {
-            std::vector<double> value(static_cast<size_t>(dim), 0.0);
-            for (int row = 0; row < dim; ++row)
-                value[static_cast<size_t>(row)] =
-                    right[static_cast<size_t>(row)*dim+column];
-            chol_solve(matrix, dim, value);
-            for (int row = 0; row < dim; ++row)
-                result[static_cast<size_t>(row)*dim+column] = value[static_cast<size_t>(row)];
+            for (int row = 0; row < rank; ++row)
+                value[row] = right[static_cast<size_t>(selected[row])*dim+column]/scale;
+            chol_solve(factor, rank, value);
+            for (int row = 0; row < rank; ++row)
+                result[static_cast<size_t>(selected[row])*dim+column] = value[row];
         }
         return result;
 #endif
@@ -12985,104 +12935,87 @@ std::vector<double> RadHACApKChargeGram::SolveConfiguredLinearMaterialAutoPrecMa
         pvec = zvec;
         return block_gram(residual, zvec, active);
     };
+    auto relative_norm = [&](int row) {
+        return std::sqrt(row_dot(residual, residual, row, row));
+    };
+    auto retire_converged = [&](int iterations) {
+        active.erase(std::remove_if(active.begin(), active.end(), [&](int row) {
+            if (!(relative_norm(row) <= tol)) return false;
+            iters_out[static_cast<size_t>(row)] = iterations;
+            return true;
+        }), active.end());
+    };
+    auto refresh_residual = [&]() {
+        apply_system_many(solutions, applied);
+        for (size_t i = 0; i < total; ++i)
+            residual[i] = projected_rhs[i]-applied[i];
+        project_many(residual);
+    };
+    auto failure = [&](const std::string& reason, int iterations) {
+        std::string message = "HDiv block PCG " + reason +
+            ": iterations=" + std::to_string(iterations) + " rows and relative true residuals";
+        char value[64];
+        for (int row : active) {
+            std::snprintf(value, sizeof(value), "%.17g", relative_norm(row));
+            message += " row=" + std::to_string(row) + " residual=" + value;
+        }
+        std::snprintf(value, sizeof(value), "%.17g", tol);
+        return std::runtime_error(message + " tolerance=" + value);
+    };
+
+    retire_converged(0);
     std::vector<double> gamma = restart_block();
     constexpr int refresh_period = 250;
-    // A block space naturally loses rank as correlated state/adjoint columns
-    // share converged spectral components.  Use it as a bounded common-Krylov
-    // startup, then finish each physical column with the mature true-residual
-    // scalar PCG.  This keeps rank deflation from turning into a hard failure
-    // and caps the cost if BLAS-3 is not profitable on a particular CPU.
-    constexpr int shared_krylov_limit = 500;
     const auto shared_t0 = Clock::now();
     int block_iterations = 0;
-    bool block_breakdown = false;
-    for (int iteration = 0;
-         iteration < std::min(maxit, shared_krylov_limit) && !active.empty();
-         ++iteration) {
-        block_iterations = iteration+1;
-        apply_system_many(pvec, apvec);
-        const int dim = static_cast<int>(active.size());
-        const std::vector<double> delta = block_gram(pvec, apvec, active);
-        std::vector<double> alpha;
-        try {
-            alpha = symmetric_pseudoinverse_apply(
-                delta, gamma, dim, "block PCG search matrix");
-        }
-        catch (const ZeroNumericalRank&) {
-            block_breakdown = true;
-            break;
-        }
-        add_block_product(solutions, pvec, alpha, active, 1.0);
-        add_block_product(residual, apvec, alpha, active, -1.0);
-        project_many(solutions); project_many(residual);
-
-        bool candidate = ((iteration+1)%refresh_period)==0;
-        for (int row : active)
-            candidate = candidate || std::sqrt(std::max(
-                0.0, row_dot(residual, residual, row, row))) <= tol;
-        if (candidate) {
-            apply_system_many(solutions, applied);
-            for (size_t i = 0; i < total; ++i)
-                residual[i] = projected_rhs[i]-applied[i];
+    try {
+        for (; block_iterations < maxit && !active.empty();) {
+            ++block_iterations;
+            apply_system_many(pvec, apvec);
+            const int dim = static_cast<int>(active.size());
+            const std::vector<double> delta = block_gram(pvec, apvec, active);
+            const std::vector<double> alpha = symmetric_pseudoinverse_apply(
+                delta, gamma, dim, "search matrix");
+            add_block_product(solutions, pvec, alpha, active, 1.0);
+            add_block_product(residual, apvec, alpha, active, -1.0);
+            project_many(solutions);
             project_many(residual);
-            std::vector<int> remaining;
-            for (int row : active) {
-                const double norm = std::sqrt(std::max(
-                    0.0, row_dot(residual, residual, row, row)));
-                if (norm <= tol)
-                    iters_out[static_cast<size_t>(row)] = iteration+1;
-                else remaining.push_back(row);
-            }
-            active.swap(remaining);
-            if (active.empty()) break;
-            gamma = restart_block();
-            continue;
-        }
+            if (block_iterations == maxit) break;
 
-        apply_preconditioner_many(residual, zvec, active);
-        const std::vector<double> gamma_new = block_gram(residual, zvec, active);
-        std::vector<double> beta;
-        try {
-            beta = symmetric_pseudoinverse_apply(
-                gamma, gamma_new, dim, "block PCG residual matrix");
+            const bool candidate = block_iterations%refresh_period == 0 ||
+                std::any_of(active.begin(), active.end(), [&](int row) {
+                    return relative_norm(row) <= tol;
+                });
+            if (candidate) {
+                refresh_residual();
+                retire_converged(block_iterations);
+                if (active.empty()) break;
+                gamma = restart_block();
+                continue;
+            }
+
+            apply_preconditioner_many(residual, zvec, active);
+            auto gamma_new = block_gram(residual, zvec, active);
+            const std::vector<double> beta = symmetric_pseudoinverse_apply(
+                gamma, gamma_new, dim, "residual matrix");
+            std::vector<double> next_p = zvec;
+            add_block_product(next_p, pvec, beta, active, 1.0);
+            pvec.swap(next_p);
+            project_many(pvec);
+            gamma.swap(gamma_new);
         }
-        catch (const ZeroNumericalRank&) {
-            block_breakdown = true;
-            break;
-        }
-        std::vector<double> next_p = zvec;
-        add_block_product(next_p, pvec, beta, active, 1.0);
-        pvec.swap(next_p);
-        project_many(pvec);
-        gamma = gamma_new;
+    }
+    catch (const std::runtime_error& error) {
+        refresh_residual();
+        throw failure(error.what(), block_iterations);
     }
     projection_s = std::chrono::duration<double>(Clock::now()-shared_t0).count();
     if (!active.empty()) {
-        // Finish from the shared block iterate.  The exact same A and Jacobi
-        // diagonal are reused, and SolveLinearMaterial retains its periodic
-        // true-residual replacement and final convergence gate.
-        const int remaining_iterations = std::max(1, maxit-block_iterations);
-        for (int row : active) {
-            const auto offset = static_cast<size_t>(row)*n_face;
-            std::vector<double> one_rhs(
-                projected_rhs.begin()+offset,
-                projected_rhs.begin()+offset+n_face);
-            std::vector<double> seed(
-                solutions.begin()+offset, solutions.begin()+offset+n_face);
-            int scalar_iterations = 0;
-            std::vector<double> solution = SolveLinearMaterial(
-                m_operatorBIndptr, m_operatorBIndices, m_operatorBData,
-                n_face, m_operatorMassI, m_operatorMassJ, m_operatorMassV,
-                inv_chi, prec, one_rhs, tol, remaining_iterations,
-                scalar_iterations, /*mass_riesz=*/mass_riesz,
-                /*symmetric=*/true, &seed, nullptr, nullptr, nullptr, 0);
-            iters_out[static_cast<size_t>(row)] =
-                block_iterations+scalar_iterations;
-            std::copy(solution.begin(), solution.end(),
-                      solutions.begin()+offset);
-        }
+        refresh_residual();
+        retire_converged(block_iterations);
+        if (!active.empty())
+            throw failure("exhausted iteration budget", block_iterations);
     }
-    (void)block_breakdown; // reported indirectly by per-column iteration counts
     for (int row = 0; row < nrhs; ++row)
         for (int face = 0; face < n_face; ++face)
             solutions[static_cast<size_t>(row)*n_face+face] *=
