@@ -92,6 +92,15 @@
       "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
     },
     {
+      "route": "hdiv-uncapped-newton-armijo",
+      "module": "_hdiv_cuda",
+      "entry": "_diagnostic_newton_trial via the shared Newton trial decision",
+      "cpu_oracle": "Analytical two-point inverse-BH energy change and residual certificate",
+      "pytest_node": "tests/test_hdiv_gpu_energy_reduction_device.py::test_newton_trial_decision_when_total_energies_round_equal",
+      "criterion": "Equal rounded totals: reject zero or insufficient decrease above tolerance, accept sufficient decrease or a certified residual",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
       "route": "hdiv-fp32-mixed-pair-products",
       "module": "_hdiv_cuda",
       "entry": "hdiv_gpu.PreparedHDivLinear.Solve",
