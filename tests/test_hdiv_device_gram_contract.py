@@ -223,6 +223,27 @@ def _fake_device_staging(monkeypatch, calls, validate):
     return types.SimpleNamespace(_ResidentBHMaterial=types.SimpleNamespace(validate_flat_tables=validate))
 
 
+@pytest.mark.parametrize("counts,compression,family,choices", [
+    ({4}, "dense", "affine-tet", " or gram_compression='aca'"),
+    ({4, 8}, "dense", "mixed", ""),
+    ({4, 8}, "aca", "mixed", ""),
+])
+def test_unsupported_fp32_storage_refuses_before_fe_staging(monkeypatch, counts, compression, family, choices):
+    """Guards: unsupported FP32 prepares return no payload and stop before FE assembly."""
+    calls = []
+    native = _fake_device_staging(monkeypatch, calls, lambda **a: calls.append("material-scope"))
+    monkeypatch.setattr(sys.modules["radia.vim._vim"], "_volume_vertex_counts", lambda mesh: counts)
+    result = None
+    with pytest.raises(ValueError) as error:
+        result = hdiv_gpu._prepare_device_components(
+            "mesh.vol", 1, native, aca=None, compression=compression, precision="fp32")
+    assert str(error.value) == (
+        f"HDiv GPU Precision='fp32' unsupported for family={family!r}, "
+        f"gram_compression={compression!r}: use Precision='fp64'{choices}")
+    assert result is None
+    assert calls == ["mesh"]
+
+
 def test_material_scope_check_precedes_charge_staging_and_gram(monkeypatch):
     calls = []
 

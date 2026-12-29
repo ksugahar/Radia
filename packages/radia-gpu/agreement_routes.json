@@ -87,7 +87,7 @@
       "module": "_hdiv_cuda",
       "entry": "hdiv_gpu.PreparedHDivLinear.Solve",
       "cpu_oracle": "radia._radia_pybind._ChargeGramHMatrix + NGSolve mass",
-      "pytest_node": "tests/test_hdiv_gpu_linear_material.py::test_fp32_pair_products_match_cpu_linear_magnetization[aca]",
+      "pytest_node": "tests/test_hdiv_gpu_linear_material.py::test_tet_pair_products_match_cpu_linear_magnetization[aca]",
       "criterion": "linear M <= 1e-4 relative",
       "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
     },
@@ -103,7 +103,7 @@
     {
       "route": "hdiv-fp32-mixed-pair-products",
       "module": "_hdiv_cuda",
-      "entry": "hdiv_gpu.PreparedHDivLinear.Solve",
+      "entry": "_ResidentHDiv.from_flat_charges and _ResidentHDiv.solve_linear",
       "cpu_oracle": "radia.vim._vim._build_charge_gram_mixed",
       "pytest_node": "tests/test_hdiv_gpu_mixed_device.py::test_fp32_tetrahedral_subpairs_match_cpu_mixed_magnetization",
       "criterion": "linear M <= 1e-4 relative",
@@ -142,7 +142,7 @@
       "entry": "hdiv_gpu.PreparedHDivLinear.GetStatistics",
       "cpu_oracle": "tetrahedral charge geometry",
       "pytest_node": "packages/radia-gpu/tests/test_hdiv_pair_precision.py::test_pair_precision_counts_describe_materialized_tet_products",
-      "criterion": "positive FP32 tetrahedral count and zero FP64 HEX/mixed count",
+      "criterion": "positive FP32 pure-tetrahedral count and zero FP64 coefficient count",
       "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
     },
     {
@@ -632,11 +632,11 @@
       "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
     },
     {
-      "route": "hdiv-default-precision-mixed-cyclic",
+      "route": "hdiv-fp64-mixed-cyclic",
       "module": "_hdiv_cuda",
       "entry": "hdiv_gpu.PreparedHDivLinear.Solve",
       "cpu_oracle": "radia.Solve on the explicit copies",
-      "pytest_node": "tests/test_hdiv_gpu_images_mixed_device.py::test_the_default_precision_matches_the_explicit_copies[disjoint-2-images0-applied0-False]",
+      "pytest_node": "tests/test_hdiv_gpu_images_mixed_device.py::test_fp64_matches_the_explicit_copies[disjoint-2-images0-applied0-False]",
       "criterion": "linear M <= 1e-4 relative",
       "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
     },
@@ -650,29 +650,29 @@
       "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
     },
     {
-      "route": "hdiv-default-precision-mixed-mirror",
+      "route": "hdiv-fp64-mixed-mirror",
       "module": "_hdiv_cuda",
       "entry": "hdiv_gpu.PreparedHDivLinear.Solve",
       "cpu_oracle": "radia.Solve on the explicit copies",
-      "pytest_node": "tests/test_hdiv_gpu_images_mixed_device.py::test_the_default_precision_matches_the_explicit_copies[cut-2-images1-applied1-False]",
+      "pytest_node": "tests/test_hdiv_gpu_images_mixed_device.py::test_fp64_matches_the_explicit_copies[cut-2-images1-applied1-False]",
       "criterion": "linear M <= 1e-4 relative",
       "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
     },
     {
-      "route": "hdiv-default-precision-mixed-mirror-nonlinear",
+      "route": "hdiv-fp64-mixed-mirror-nonlinear",
       "module": "_hdiv_cuda",
       "entry": "hdiv_gpu.PreparedHDivNonlinear.Solve",
       "cpu_oracle": "radia.Solve on the explicit copies",
-      "pytest_node": "tests/test_hdiv_gpu_images_mixed_device.py::test_the_default_precision_matches_the_explicit_copies[cut-2-images2-applied2-True]",
+      "pytest_node": "tests/test_hdiv_gpu_images_mixed_device.py::test_fp64_matches_the_explicit_copies[cut-2-images2-applied2-True]",
       "criterion": "nonlinear M <= 1e-3 relative",
       "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
     },
     {
-      "route": "hdiv-default-precision-mixed-cyclic-nonlinear",
+      "route": "hdiv-fp64-mixed-cyclic-nonlinear",
       "module": "_hdiv_cuda",
       "entry": "hdiv_gpu.PreparedHDivNonlinear.Solve",
       "cpu_oracle": "radia.Solve on the explicit copies",
-      "pytest_node": "tests/test_hdiv_gpu_images_mixed_device.py::test_the_default_precision_matches_the_explicit_copies[disjoint-1-images3-applied3-True]",
+      "pytest_node": "tests/test_hdiv_gpu_images_mixed_device.py::test_fp64_matches_the_explicit_copies[disjoint-1-images3-applied3-True]",
       "criterion": "nonlinear M <= 1e-3 relative",
       "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
     },

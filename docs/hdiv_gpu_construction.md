@@ -113,11 +113,12 @@ GPU `LatticeChargeGram`; `Precision="fp64"` computes everything in FP64. The CPU
 | Mesh | FP32 | FP64 |
 | --- | --- | --- |
 | Pure HEX | pair products, matrix coefficients | sums, inner products, right-hand side, material state |
-| With tetrahedra | products of touching and near tetrahedral pairs | the matrix and everything else |
+| Pure TET with ACA | matrix tiles and selected quadrature terms | sensitive integrals, sums and inner products |
 | Lattice FFT | charge action inside CG | true-residual correction |
 
-FP32 does not take pure HEX with `gram_compression="dense"`, mixed meshes without
-tetrahedra, `gram_compression="hca"`, or order 1 HEX with flat elements, gaps beyond a
+FP32 requires ACA on pure HEX or pure TET for prepared non-lattice solves. Mixed meshes,
+dense Gram and `gram_compression="hca"` require `Precision="fp64"`, as do order 1 HEX
+meshes with flat elements, gaps beyond a
 length ratio of 5 or contacts over a part of a face. These raise and name
 `Precision="fp64"`; the precision never changes by itself. `Field` has its own
 `Precision` with default `"fp64"`, and `FieldGradient` is always FP64.

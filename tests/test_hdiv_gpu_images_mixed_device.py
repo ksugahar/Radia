@@ -280,7 +280,7 @@ def _folded_gram(base, copies, gram, fold, signs):
 
 @pytest.mark.parametrize("order,alternating", [(1, False), (1, True), (2, False)])
 def test_operator_and_solve_equal_the_folded_cpu_equation(meshes, request, prepared, cuda, order, alternating):
-    """Guards: the device operator and the linear solve of the touching sector, in FP64 and at the default precision (limit 1e-4).
+    """Guards: the device operator and the linear solve of the touching sector, in dense and ACA FP64 (limit 1e-4).
 
     Assumes: the CPU builds the Gram matrix, the mass and the divergence map; the right-hand side comes from the device setup. The CPU
     and the device compile the same pair kernels and quadrature tables (rad_hdiv_hex_pair.h, rad_hdiv_quadrature.h), so an error of the
@@ -317,16 +317,16 @@ def test_operator_and_solve_equal_the_folded_cpu_equation(meshes, request, prepa
                                      image_cyclic_alternating=alternating, **_FP64) as device:
         solved = device.Solve(applied, INV_CHI, tolerance=1e-10, max_iterations=4000)
     with prepared.PreparedHDivLinear(meshes["sector"], backend="gpu", order=order, image_cyclic=fold,
-                                     image_cyclic_alternating=alternating, **_RECEIPT) as device:
-        single = device.Solve(applied, INV_CHI, tolerance=1e-10, max_iterations=4000)["x"]
-        pairs = device.assembly["pair_precision_counts"]
-    default = float(np.linalg.norm(single - reference)/np.linalg.norm(reference))
+                                     image_cyclic_alternating=alternating, **_FP64) as device:
+        compressed = device.Solve(applied, INV_CHI, tolerance=1e-10, max_iterations=4000)["x"]
+        arithmetic = device.arithmetic
+    aca = float(np.linalg.norm(compressed - reference)/np.linalg.norm(reference))
     relative = float(np.linalg.norm(solved["x"] - reference)/np.linalg.norm(reference))
-    request.node.user_properties += [("dofs", nd), ("operator_relative", worst), ("solve_relative", relative), ("default_relative", default), ("iterations", int(solved["iterations"]))]
+    request.node.user_properties += [("dofs", nd), ("operator_relative", worst), ("solve_relative", relative), ("aca_relative", aca), ("iterations", int(solved["iterations"]))]
     assert worst <= OPERATOR_REL, f"order={order} alternating={alternating} operator relative={worst:.3e} limit={OPERATOR_REL:.0e}"
     assert relative <= SOLVE_REL, f"order={order} alternating={alternating} solve relative={relative:.3e} limit={SOLVE_REL:.0e}"
-    assert pairs["fp32_pairs"] > 0, pairs
-    assert default <= 1e-4, f"order={order} alternating={alternating} default precision relative={default:.3e} limit=1e-04"
+    assert arithmetic == dict(pair_product_request="fp64", matrix="fp64"), arithmetic
+    assert aca <= 1e-4, f"order={order} alternating={alternating} ACA FP64 relative={aca:.3e} limit=1e-04"
 
 
 @pytest.mark.parametrize("name,order,images,applied", [("sector", 1, dict(image_cyclic=8), (0.0, 0.0, 1e5)), ("cut", 2, dict(image="-x"), (1e5, 0.0, 0.0))])
@@ -401,30 +401,30 @@ def test_field_and_gradient_equal_the_cpu_sum_over_the_images(meshes, prepared, 
 @pytest.mark.parametrize("name,order,images,applied,nonlinear", [
     ("disjoint", 2, dict(image_cyclic=6), (0.0, 0.0, 1e5), False), ("cut", 2, dict(image="-x"), (1e5, 0.0, 0.0), False),
     ("cut", 2, dict(image="-x"), (1e5, 0.0, 0.0), True), ("disjoint", 1, dict(image_cyclic=6), (0.0, 0.0, 1e5), True)])
-def test_the_default_precision_matches_the_explicit_copies(meshes, request, prepared, cuda, name, order, images, applied, nonlinear):
-    """Guards: solves without `Precision` on mixed meshes, which take FP32 for the pairs of tetrahedra. Limits: linear 1e-4, nonlinear 1e-3.
+def test_fp64_matches_the_explicit_copies(meshes, request, prepared, cuda, name, order, images, applied, nonlinear):
+    """Guards: FP64 solves on mixed meshes. Limits: linear 1e-4, nonlinear 1e-3.
 
     Assumes: the copies of the CPU solve agree with each other far below the limit, which the test checks. In the touching sector they
     differ by 2.3e-3 (order 2, linear) and 7.9e-3 (order 1, nonlinear), more than the limits 1e-4 and 1e-3, so that reference cannot
-    decide there. The folded CPU equation above holds the linear solve of that sector instead. Its nonlinear solve at the default
+    decide there. The folded CPU equation above holds the linear solve of that sector instead. Its nonlinear solve at FP64
     precision is not confirmed against the CPU by any test; the separate copies here stand in for the nonlinear case.
     """
-    options, material = dict(backend="gpu", order=order, **_RECEIPT, **images), dict(bh_table=_BH, nl_tol=1e-11) if nonlinear else dict(mu_r=500.0)
+    options, material = dict(backend="gpu", order=order, **_FP64, **images), dict(bh_table=_BH, nl_tol=1e-11) if nonlinear else dict(mu_r=500.0)
     with (prepared.PreparedHDivNonlinear.FromBHTable(meshes[name], _BH, **options) if nonlinear
           else prepared.PreparedHDivLinear(meshes[name], **options)) as device:
         solved = (device.Solve(applied, tolerance=1e-9, linear_tolerance=1e-10) if nonlinear
                   else device.Solve(applied, INV_CHI, tolerance=1e-10, max_iterations=4000))
-        means, pairs = _device_means(device, solved["x"]), device.assembly["pair_precision_counts"]
+        means, arithmetic = _device_means(device, solved["x"]), device.arithmetic
     reference, spread = _cpu_means(meshes[name + "_copies"], len(means), order, applied, images, **material)
     relative, limit = float(np.linalg.norm(means - reference)/np.linalg.norm(reference)), 1e-3 if nonlinear else 1e-4
     request.node.user_properties += [("solve_relative", relative), ("reference_spread", spread)]
-    assert pairs["fp32_pairs"] > 0, pairs
+    assert arithmetic == dict(pair_product_request="fp64", matrix="fp64"), arithmetic
     assert spread <= 0.1*limit, f"{name} order={order} {images} reference spread={spread:.3e} limit={limit:.0e}"
     assert relative <= limit, f"{name} order={order} {images} nonlinear={nonlinear} relative={relative:.3e} limit={limit:.0e}"
 
 
 def test_the_field_of_a_saturating_touching_sector_matches_the_cpu(meshes, request, prepared, cuda):
-    """Guards: B of a nonlinear order 2 solve at the default precision and the default quadrature, limit 1e-5 relative.
+    """Guards: B of a nonlinear order 2 solve at FP64 and the default quadrature, limit 1e-5 relative.
 
     Assumes: the CPU solve of the explicit copies. The state of its copies differs more than the limits for M, but the field at
     these points does not. Both routes take the same counts and place their points in another order, so too few points for
@@ -433,7 +433,7 @@ def test_the_field_of_a_saturating_touching_sector_matches_the_cpu(meshes, reque
     import ngsolve as ng
     import radia
     applied, points = np.array([0.0, 0.0, 1e5]), np.array([[0.0483, 0.003, 0.002], [0.02, 0.03, 0.014], [0.03, -0.02, 0.021], [0.001, 0.002, 0.03], [0.0633, 0.001, 0.0]])
-    with prepared.PreparedHDivNonlinear.FromBHTable(meshes["sector"], _BH, backend="gpu", order=2, image_cyclic=8, **_RECEIPT) as device:
+    with prepared.PreparedHDivNonlinear.FromBHTable(meshes["sector"], _BH, backend="gpu", order=2, image_cyclic=8, **_FP64) as device:
         solved = device.Solve(tuple(applied), tolerance=1e-9, linear_tolerance=1e-10)
         actual = np.asarray(device.Field(solved["x"], points, algorithm="direct")["field"])
     radia._test_reset_registry()

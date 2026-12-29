@@ -347,11 +347,12 @@ def test_fp32_resident_lattice_newton_satisfies_cpu_aca_equation(tmp_path, reque
 
 
 @pytest.mark.parametrize("compression", ["dense", "aca"])
-def test_fp32_pair_products_match_cpu_linear_magnetization(tmp_path, request, cuda, compression):
+def test_tet_pair_products_match_cpu_linear_magnetization(tmp_path, request, cuda, compression):
     from netgen.occ import OCCGeometry, Pnt, Sphere
 
     sphere = OCCGeometry(Sphere(Pnt(0, 0, 0), 0.05))
-    setup, reference, rhs = _case(tmp_path, 1, cuda, compression, geometry=sphere, precision="fp32")
+    precision = "fp32" if compression == "aca" else "fp64"
+    setup, reference, rhs = _case(tmp_path, 1, cuda, compression, geometry=sphere, precision=precision)
     dofs = setup["dofs"]
     mass = cuda._ResidentMass.from_flat_tables(**setup["evaluation_tables"], dofs=dofs, backend="gpu")
     try:
@@ -370,13 +371,16 @@ def test_fp32_pair_products_match_cpu_linear_magnetization(tmp_path, request, cu
     finally:
         mass.close()
 
-    assert not np.array_equal(result["x"], default), "FP32 pair route produced the exact default FP64 solution"
+    if precision == "fp32":
+        assert not np.array_equal(result["x"], default), "FP32 pair route produced the exact FP64 solution"
+    else:
+        assert not setup["charge_gram"].get("fp32_pairs", False)
     mean = setup["mean_operator"]
     expected = mean @ reference
     actual = mean @ result["x"]
     relative = float(np.linalg.norm(actual - expected) / np.linalg.norm(expected))
     limit = 1e-4
-    assert relative <= limit, f"FP32 {compression} linear M relative error {relative:.9g}, limit {limit:.9g}"
+    assert relative <= limit, f"{precision} {compression} linear M relative error {relative:.9g}, limit {limit:.9g}"
     request.node.user_properties.append(("agreement_comparisons", json.dumps([
         {"quantity": "linear_M", "relative": relative, "limit": limit},
     ])))

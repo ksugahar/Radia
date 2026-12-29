@@ -198,10 +198,12 @@ class PreparedHDivNonlinear:
       bounded chunks. The charge-map binding retains its snapshot checks.
 
     ``Precision="fp32"`` is the default. On a pure HEX mesh (order 1 or 2) the
-    pair products and the matrix coefficients are FP32. On pure tetrahedral
-    meshes ACA stores FP32 tiles and uses FP64 for sensitive integrals.
-    Dense tetrahedral and mixed meshes keep FP64 coefficients. Sums and inner products are always FP64. A mesh that FP32 does not
-    take raises and is never computed in FP64 instead: select
+    ordinary pair products and matrix coefficients use FP32 on the supported
+    ACA route. On pure tetrahedral meshes ACA stores FP32 tiles. It uses
+    FP32 in selected affine and curved quadrature terms, with FP64 for
+    sensitive integrals such as curved touching and close quadratic affine
+    potentials. Dense tetrahedral and mixed meshes require FP64.
+    Sums and inner products use FP64. Unsupported FP32 routes require
     ``Precision="fp64"``.
     """
 
@@ -498,8 +500,8 @@ class PreparedHDivLinear:
     exact ``gram_compression="dense"``. RT0 is affine TET only. ``inv_chi`` is
     per solve, so one prepared operator serves several susceptibilities.
     ``Precision`` is that of ``PreparedHDivNonlinear``: ``"fp32"`` by default.
-    FP32 takes ``gram_compression="aca"``, and ``"dense"`` on a mesh with
-    tetrahedra; the other cases need ``Precision="fp64"``.
+    FP32 takes ``gram_compression="aca"`` on pure HEX or pure tetrahedral
+    meshes. Other cases need ``Precision="fp64"``.
     """
 
     def __init__(self, mesh_path, *, backend, label_contract, mesh_check_receipt,
@@ -1509,12 +1511,13 @@ def _prepare_device_components(path, order, native, *, aca, compression=_GRAM_CO
     curve_order = _checked_curve_order(curve_order, order)
     mesh = LoadNetgenVolumeMesh(path)
     family = _mesh_family(mesh, curve_order, order)
-    if precision == "fp32":
-        has_tets = family in ("affine-tet", "curved-tet") or (
-            family == "mixed" and any(element.type == ng.TET for element in mesh.Elements()))
-        if not (has_tets and compression in ("dense", "aca") or family == _HEX and compression == "aca"):
-            raise ValueError("Precision='fp32' takes meshes with tetrahedra (gram_compression 'aca' or 'dense') and pure HEX meshes ('aca'), "
-                             "not family %r%s with %r: use Precision='fp64'" % (family, "" if has_tets or family == _HEX else " without tetrahedra", compression))
+    if precision == "fp32" and (compression != "aca" or family not in (_HEX, "affine-tet", "curved-tet")):
+        choices = "use Precision='fp64'"
+        if family in ("affine-tet", "curved-tet") and compression == "dense":
+            choices += " or gram_compression='aca'"
+        raise ValueError(
+            f"HDiv GPU Precision='fp32' unsupported for family={family!r}, "
+            f"gram_compression={compression!r}: {choices}")
     image_terms = None if images is None else images.checked_terms(mesh, order, family)
     periodic = () if images is None else images.periodic
     if q2_deformation is not None and (family != _HEX or curve_order != 2):
