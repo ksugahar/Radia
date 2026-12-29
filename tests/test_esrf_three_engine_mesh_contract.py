@@ -210,7 +210,7 @@ def test_coil_yoke_journal_uses_kelvin_not_a_finite_outer_air_box(tmp_path):
     assert contract["finite_outer_air_box_forbidden"] is True
     assert vol.name == "coil_yoke_kelvin.vol"
     assert "export vol" not in journal.read_text(encoding="utf-8")
-    assert "export_runner.run_export(" in COIL_YOKE_BUILDER_PATH.read_text(encoding="utf-8")
+    assert "checked_export(export_runner.run_export, " in COIL_YOKE_BUILDER_PATH.read_text(encoding="utf-8")
     inside = journal.with_name("build_esrf_coil_yoke_inside_cubit.py")
     text = inside.read_text(encoding="utf-8")
     assert "build_inside_cubit" in text
