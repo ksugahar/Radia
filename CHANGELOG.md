@@ -153,7 +153,7 @@ These results can be wrong, and those versions gave no error or warning. Recalcu
 ## 5.8.0
 
 - The Windows wheel bundles the CUDA modules. Install `radia[gpu]` for the pinned NVIDIA runtime. CPU use needs no NVIDIA packages, and the manylinux x86_64 wheel remains CPU-only.
-- The bundled modules include sm_75 native code and PTX. Only sm_75 is run in the GPU agreement tests. Newer GPUs compile PTX on first use, which can take many minutes for HDiv-MMM.
+- The bundled modules include sm_75 native code and PTX. Only sm_75 is run in the GPU agreement tests. Newer GPUs compile PTX on first use, about 11 minutes for HDiv-MMM on an A100; the driver cache keeps the result.
 
 ### Results to check from 5.7.0
 

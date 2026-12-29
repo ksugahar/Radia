@@ -466,8 +466,10 @@ needs no NVIDIA packages. The manylinux x86_64 wheel remains CPU-only. The CPU
 route remains the GPU agreement reference.
 
 The Windows wheel includes native code and PTX for sm_75. Only sm_75 has been
-tested on a GPU. Newer GPUs compile PTX on first use, which can take many
-minutes for HDiv-MMM.
+tested on a GPU. Newer GPUs compile PTX on first use. On an A100 the first HDiv-MMM
+solve took about 11 minutes to prepare and later ones about 3 seconds. The
+driver keeps the result (about 100 MB) in its cache. `CUDA_CACHE_PATH` selects
+a permanent folder and `CUDA_CACHE_MAXSIZE` its size limit.
 See [CPU CI and GPU validation](docs/operations/ci-gpu-topology.md).
 
 [`radia-simulink`](packages/radia-simulink/README.md) owns MATLAB and Simulink
