@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <cstring>
 #include <limits>
+#include <sstream>
 #include "ams_precond.hpp"  // for GetVectorData, BuildSparseMatrixView
 
 namespace ngla {
@@ -149,18 +150,29 @@ public:
             auto rhs = x.CreateVector();
             *rhs = x;
             y = 0.0;
-            Solve(*rhs, y);
+            RequireConvergence(Solve(*rhs, y));
             return;
         }
         y = 0.0;
-        Solve(x, y);
+        RequireConvergence(Solve(x, y));
     }
 
     void MultAdd(double s, const BaseVector& x, BaseVector& y) const override {
         auto temp = y.CreateVector();
         temp = 0.0;
-        Solve(x, *temp);
+        RequireConvergence(Solve(x, *temp));
         y += s * *temp;
+    }
+
+    void MultAdd(Complex s, const BaseVector& x, BaseVector& y) const override {
+        if constexpr (std::is_same_v<SCAL, Complex>) {
+            auto temp = y.CreateVector();
+            temp = 0.0;
+            RequireConvergence(Solve(x, *temp));
+            y += s * *temp;
+        } else {
+            BaseMatrix::MultAdd(s, x, y);
+        }
     }
 
     /// Solve Ax = b on the free unknowns with initial guess sol. Constrained
@@ -299,6 +311,17 @@ public:
     const AMSSolverResult& GetLastResult() const { return last_result_; }
 
 private:
+    void RequireConvergence(const AMSSolverResult& result) const {
+        if (result.converged) return;
+        std::ostringstream message;
+        message.precision(std::numeric_limits<double>::max_digits10);
+        message << "AMSSolver (" << method_ << ") did not converge after "
+                << result.iterations << " iterations (true relative residual "
+                << result.true_residual << ", requested tolerance " << config_.tolerance << ")";
+        throw Exception(message.str());
+    }
+
+
     /// Canonical method name ("CG" or "COCR").
     static string CheckMethod(const string& method) {
         if (method == "CG" || method == "cg") return "CG";

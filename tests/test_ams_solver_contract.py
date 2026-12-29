@@ -222,3 +222,36 @@ def test_preconditioners_refuse_rectangular_matrices():
                   lambda: ams.AMGPreconditioner(wide), lambda: ams.AMSSolver(wide, method="CG")):
         with pytest.raises(ValueError, match="square matrix required"):
             build()
+
+
+@pytest.mark.parametrize("method", ["CG", "COCR"])
+@pytest.mark.parametrize("kind", [float, complex])
+def test_ams_inverse_rejects_unconverged_iterate(method, kind):
+    dense = np.array([[2, 1, 0], [1, 3, 1], [0, 1, 4]], dtype=kind)
+    mat = matrix(dense)
+    rhs = vector(mat, [1, -2, 0.5])
+    destination = vector(mat, [0, 0, 0])
+    tolerance = 1e-12
+    inverse = ams.AMSSolver(mat, method=method, maxiter=1, tol=tolerance)
+    with ng.TaskManager():
+        result = inverse.Solve(rhs, destination)
+        assert not result.converged
+        assert result.iterations == 1
+        expected_residual = np.linalg.norm(values(rhs) - dense @ values(destination))
+        expected_residual /= np.linalg.norm(values(rhs))
+        assert result.true_residual == pytest.approx(expected_residual)
+        error = rf"AMSSolver \({method}\) did not converge after 1 iterations"
+        with pytest.raises(Exception, match=error) as caught:
+            (inverse * rhs).Evaluate()
+        message = str(caught.value)
+        residual = message.split("true relative residual ")[1].split(",")[0]
+        assert float(residual) == pytest.approx(expected_residual)
+        assert float(message.split("requested tolerance ")[1].split(")")[0]) == tolerance
+        scale = 2 if kind is float else 1 + 2j
+        with pytest.raises(Exception, match=error):
+            ((mat @ inverse) * rhs).Evaluate()
+        destination[:] = 7
+        before = values(destination)
+        with pytest.raises(Exception, match=error):
+            inverse.MultAdd(scale, rhs, destination)
+        np.testing.assert_array_equal(values(destination), before)
