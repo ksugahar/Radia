@@ -154,3 +154,20 @@ def check_half_sector(mesh, planes, n_fold):
         raise ValueError("image_cyclic=%d with a '+%s' mirror needs iron within %g degrees of the plane %s=0, on one side of "
                          "the axis: the next mirror plane of the ring is there, or too close to a curved face to tell"
                          % (n_fold, "xyz"[axes[0]], 180.0/n_fold, "xyz"[axes[0]]))
+
+
+def unidentified_seam_labels(mesh, pair=()):
+    """Boundary labels that announce a sector seam outside the identified pair.
+
+    Without a pair, any label containing ``periodic`` or ``cyclic`` counts, in
+    either case, so that a forgotten pair is reported for every naming style.
+    With a pair, only the reserved ``periodic_`` and ``cyclic_`` prefixes count.
+    """
+    words = ("periodic", "cyclic")
+    labels = tuple(dict.fromkeys(mesh.GetBoundaries()))
+    if pair:
+        prefixes = tuple(word + "_" for word in words)
+        return tuple(name for name in labels
+                     if name not in pair and name.lower().startswith(prefixes))
+    # radia-lint: allow region-name-regex-mismatch: this only stops a solve, it selects no region.
+    return tuple(name for name in labels if any(word in name.lower() for word in words))

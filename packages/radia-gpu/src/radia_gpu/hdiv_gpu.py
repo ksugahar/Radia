@@ -1314,8 +1314,9 @@ class _DeviceImages:
             raise NotImplementedError("A connected periodic sector needs the pure HEX family, not %r" % (family,))
         from radia.vim._solve import _hdiv_space_with_image_constraints
         self.check_sector(mesh)
-        if self.cyclic is not None and not self.periodic:
-            labels = [name for name in mesh.GetBoundaries() if name.startswith(("periodic_", "cyclic_"))]
+        if self.cyclic is not None:
+            from radia.vim._image import unidentified_seam_labels
+            labels = list(unidentified_seam_labels(mesh, self.periodic or ()))
             if labels:
                 raise NotImplementedError("Device cyclic route has an unidentified azimuthal seam: the mesh has "
                                           "boundary labels %r; pass cyclic_periodic_boundaries" % (labels,))

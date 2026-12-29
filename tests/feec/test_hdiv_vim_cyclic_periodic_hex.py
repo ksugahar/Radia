@@ -236,8 +236,14 @@ def test_conforming_fem_curved_q2_keeps_periodic_trace_and_curved_skin():
         nodes[:, 4] - bilinear_centres, axis=1)) > 1.0e-6
 
 
-def test_labeled_cyclic_seam_cannot_silently_use_images_only():
+@pytest.mark.parametrize("rename", (
+    str, str.capitalize, lambda name: name.replace("periodic_", "left_periodic_")),
+    ids=("reserved", "capital", "inside"))
+def test_labeled_cyclic_seam_cannot_silently_use_images_only(rename):
     mesh = _connected_sector_mesh()
+    for number, name in enumerate(mesh.GetBoundaries()):
+        mesh.ngmesh.SetBCName(number, rename(name) if "periodic" in name else name)
+    mesh = ng.Mesh(mesh.ngmesh)
     with ng.TaskManager(), pytest.raises(
             ValueError, match="cyclic_periodic_boundaries"):
         radia.Solve(

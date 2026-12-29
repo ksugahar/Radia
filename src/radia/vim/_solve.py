@@ -504,6 +504,8 @@ def hdiv_demag_solve(mesh, mu_r=None, H_ext=None, *, B_r=None, bh_table=None,
                  connected pure-HEX sector, given as literal labels. Labels
                  starting with periodic_ or cyclic_ are reserved seam markers
                  and must be included in the pair when image_cyclic is set.
+                 Without a pair, any label containing periodic or cyclic
+                 (either case) raises.
                  The mesh must carry NGSolve
                  PERIODIC point identifications and ``image_cyclic=N`` must
                  be set.  The solve uses ``Compress(Periodic(HDiv))`` and
@@ -843,9 +845,6 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
     cyclic_periodic_boundaries = (() if cyclic_periodic_boundaries is None
                                   else tuple(str(name) for name in
                                              cyclic_periodic_boundaries))
-    labeled_periodic_boundaries = tuple(
-        name for name in mesh.GetBoundaries()
-        if name.startswith(("periodic_", "cyclic_")))
     n_fold = _image.check_cyclic_images(image_cyclic, image_cyclic_alternating)
     if n_fold is not None:
         image_masks, image_signs, image_rot_angle = _image.cyclic_image_terms(
@@ -868,13 +867,14 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
             raise NotImplementedError(
                 "radia.Solve: connected cyclic periodic traces are currently "
                 "wired for pure HEX BDM1/BDM2")
-    if image_cyclic is not None and set(labeled_periodic_boundaries).difference(
-            cyclic_periodic_boundaries or ()):
+    seam_labels = (() if image_cyclic is None else
+                   _image.unidentified_seam_labels(mesh, cyclic_periodic_boundaries))
+    if seam_labels:
         raise ValueError(
             "radia.Solve: image_cyclic mesh has azimuthal periodic/cyclic "
             "boundary labels %s; pass cyclic_periodic_boundaries=(min,max) "
             "so the HDiv traces are identified and the seam charge is removed"
-            % (labeled_periodic_boundaries,))
+            % (seam_labels,))
     # The flat nonlinear path uses the same high-order Gram as the curved path.  The symmetric energy-Newton
     # is Gram-agnostic and consumes only H.matvec plus the C++ mass-Riesz solve.
     if int(order) > 2:

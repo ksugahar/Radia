@@ -751,3 +751,16 @@ def test_boundary_pattern_keeps_surrounding_spaces():
         assert _resolve_boundary_patterns(mesh, label, "boundaries") == (label,)
     with pytest.raises(ValueError, match="selects no regions"):
         _resolve_boundary_patterns(mesh, "  ", "boundaries")
+
+
+def test_required_and_optional_boundary_selectors():
+    """Guards: a missing interface raises and an empty Dirichlet selector stays optional."""
+    from radia.kelvin_solver import _boundary_labels
+
+    mesh = MakeStructured2DMesh(quads=True, nx=1, ny=1)
+    with pytest.raises(ValueError, match="interface_boundary is required"):
+        _boundary_labels(mesh, None, "interface_boundary", required=True)
+    for value in (None, ""):
+        assert _boundary_labels(mesh, value, "dirichlet_boundary", optional=True) == ()
+    with pytest.raises(ValueError, match="selects no regions"):
+        _boundary_labels(mesh, "", "interface_boundary", required=True)

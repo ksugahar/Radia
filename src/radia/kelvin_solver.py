@@ -69,7 +69,12 @@ def _scalar_lift_operator_action(space, potential, mu_cf, region, *, bonus_intor
     return action
 
 
-def _boundary_labels(mesh, pattern, argument):
+def _boundary_labels(mesh, pattern, argument, *, required=False, optional=False):
+    """Resolve one boundary selector; ``optional`` also accepts an empty string."""
+    if required and pattern is None:
+        raise ValueError(f"{argument} is required")
+    if optional and pattern == "":
+        return ()
     return _resolve_region_patterns(
         () if pattern is None else (pattern,), mesh.GetBoundaries(), mesh.Boundaries, argument)
 
@@ -276,7 +281,7 @@ def ProjectSourceInterfacePotential(
 
     if inverse != "sparsecholesky":
         raise ValueError("source projection requires inverse='sparsecholesky'")
-    interface_labels = _boundary_labels(mesh, interface_boundary, "interface_boundary")
+    interface_labels = _boundary_labels(mesh, interface_boundary, "interface_boundary", required=True)
     if int(order) < 1:
         raise ValueError("order must be positive")
     if relative_tolerance is not None and (
@@ -1664,7 +1669,7 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
         raise ValueError(
             "reduced_materials and total_materials must partition mesh materials; "
             f"missing={missing}, unknown={unknown}")
-    interface_labels = _boundary_labels(mesh, interface_boundary, "interface_boundary")
+    interface_labels = _boundary_labels(mesh, interface_boundary, "interface_boundary", required=True)
     if kelvin_source_h is not None and kelvin_source_potential is not None:
         raise ValueError(
             "supply either kelvin_source_h (the exact pulled-back exterior "
@@ -1693,11 +1698,11 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
     zero_normal_labels = _boundary_labels(
         mesh, reduced_zero_normal_boundary, "reduced_zero_normal_boundary")
     reduced_dirichlet_boundary = exact_pattern(_boundary_labels(
-        mesh, reduced_dirichlet_boundary, "reduced_dirichlet_boundary"))
+        mesh, reduced_dirichlet_boundary, "reduced_dirichlet_boundary", optional=True))
     total_dirichlet_boundary = exact_pattern(_boundary_labels(
-        mesh, total_dirichlet_boundary, "total_dirichlet_boundary"))
+        mesh, total_dirichlet_boundary, "total_dirichlet_boundary", optional=True))
     interface_multiplier_dirichlet_boundary = exact_pattern(_boundary_labels(
-        mesh, interface_multiplier_dirichlet_boundary, "interface_multiplier_dirichlet_boundary"))
+        mesh, interface_multiplier_dirichlet_boundary, "interface_multiplier_dirichlet_boundary", optional=True))
 
     reduced_kelvin = sorted(reduced_set.intersection(kelvin_labels))
     if reduced_kelvin:
@@ -2385,7 +2390,7 @@ def SolveMagnetostaticMatchingTraceTotalReducedOmega(
         raise ValueError(
             "reduced_materials and total_materials must be a disjoint, "
             "exhaustive mesh partition")
-    interface_labels = _boundary_labels(mesh, interface_boundary, "interface_boundary")
+    interface_labels = _boundary_labels(mesh, interface_boundary, "interface_boundary", required=True)
     if (reduced_normal_flux is None) != (reduced_flux_boundary is None):
         raise ValueError(
             "reduced_normal_flux and reduced_flux_boundary must be supplied together")
@@ -2399,7 +2404,7 @@ def SolveMagnetostaticMatchingTraceTotalReducedOmega(
                 or cg_max_iterations < 1):
             raise ValueError("CG requires a finite tolerance in (0,1) and positive iteration limit")
     reduced_flux_labels = _boundary_labels(mesh, reduced_flux_boundary, "reduced_flux_boundary")
-    dirichlet_labels = _boundary_labels(mesh, dirichlet_boundary, "dirichlet_boundary")
+    dirichlet_labels = _boundary_labels(mesh, dirichlet_boundary, "dirichlet_boundary", optional=True)
     surface_data = None
     if surface_dirichlet is not None:
         if dirichlet_boundary or dirichlet_bbbnd:
