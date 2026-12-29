@@ -42,7 +42,7 @@ EXTERNAL = set(sys.stdlib_module_names) | {
     'numpy', 'scipy', 'ngsolve', 'netgen', 'pytest', 'gmsh', 'h5py', 'psutil',
     'matplotlib', 'sympy', 'yaml', 'pefile', 'packaging', 'setuptools', 'pybind11',
     'threadpoolctl', 'pandas', 'pydantic', 'mcp', 'fastmcp', 'sklearn', 'numba',
-    'torch', 'kan', 'build123d', 'OCP', 'cubit', 'netCDF4', 'PySide6',
+    'torch', 'kan', 'build123d', 'nanocct', 'cubit', 'netCDF4', 'PySide6',
     'skimage',  # Upstream optional CAD/inspection packages; not local code.
 }
 NATIVE_MODULES = {'_radia_pybind', 'ams', 'peec_matrices', 'axifem', 'hddm'}

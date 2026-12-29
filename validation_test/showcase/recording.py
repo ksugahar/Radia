@@ -10,7 +10,7 @@ from importlib.metadata import version, PackageNotFoundError
 
 def runtime_metadata(driver, helpers=(), threads=None):
     versions = {}
-    for package in ("radia", "ngsolve", "numpy", "scipy", "cadquery-ocp", "vtk"):
+    for package in ("radia", "ngsolve", "numpy", "scipy", "nanocct", "vtk"):
         try:
             versions[package] = version(package)
         except PackageNotFoundError:

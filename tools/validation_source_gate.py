@@ -318,10 +318,10 @@ def source_fingerprint(root, environment, numerical_plan=None):
         # Do not hash the entire venv. Retain numerical/toolchain identities and
         # every declared solver dependency; Gmsh participates only for its consumers.
         relevant = {'numpy','scipy','ngsolve-radia','netgen-mesher-radia','mkl','mkl-devel','mkl-include',
-                    'tbb','tbb-devel','intel-openmp','build123d','cadquery-ocp','h5py','pybind11','pytest','pluggy',
+                    'tbb','tbb-devel','intel-openmp','build123d','nanocct','h5py','pybind11','pytest','pluggy',
                     'cmake','ninja'}
         if any('gmsh' in row.get('components', []) for row in heavy): relevant.add('gmsh')
-        aliases = {'OCP':'cadquery-ocp','skimage':'scikit-image','sklearn':'scikit-learn',
+        aliases = {'skimage':'scikit-image','sklearn':'scikit-learn',
                    'kan':'pykan','yaml':'pyyaml','netgen':'netgen-mesher-radia'}
         for row in heavy:
             for component in row.get('components', []):

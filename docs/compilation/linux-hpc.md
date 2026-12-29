@@ -156,13 +156,14 @@ successful import or regression comparison alone does not certify physics.
 
 ## CAD and loader issues
 
-An earlier Linux trial found symbol collisions between different OpenCascade
-versions loaded by Netgen and OCP in one process. A 6.2.2607-specific loader
+An earlier Linux trial found symbol collisions between the OpenCascade of
+Netgen and that of `cadquery-ocp` in one process. Radia now requires
+build123d 0.15 or later, whose `nanocct` replaces `cadquery-ocp`. A 6.2.2607-specific loader
 wrapper is not certified for 6.2.2608 and is not installed by this builder.
 Do not bypass its version guards or assume a compiler change fixes the issue.
-Use checked exported `.vol` meshes for solver acceptance. If STEP processing
-requires OCP, verify the 6.2.2608 loader behavior separately or isolate that CAD
-stage in another process. Keep canonical CAD, mesh and label contracts.
+Use checked exported `.vol` meshes for solver acceptance. Before STEP
+processing with `nanocct` and Netgen in one Linux process, verify that
+combination, or run the CAD stage in another process. Keep canonical CAD, mesh and label contracts.
 
 The Linux build covers CPU Radia only. It does not build or deploy Cubit's
 Windows plugin, MATLAB MEX, Simulink or GPU artifacts. Those distributions

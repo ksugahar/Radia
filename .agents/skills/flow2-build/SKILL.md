@@ -163,7 +163,7 @@ Flow2 Type II is retired. This section records the previous build and test route
   on `PYTHONPATH`. `radia-simulink` is a later, Windows-only step: do not add
   its source to a Linux radia run. A radia test that needs it is a defect to
   report.
-- The tiers also need `OCP` (`cadquery-ocp`, STEP CAD) and `mcp` in the test closure. Without `OCP` the fin-PRIMA, IH-golden and STEP tests fail
+- The tiers also need `nanocct` (STEP CAD, installed with `build123d>=0.15`) and `mcp` in the test closure. Without `nanocct` the fin-PRIMA, IH-golden and STEP tests fail
   instead of skipping.
 - Known Linux-only failures at v5.5.0 (Type I, fixed forward on `main`, not in
   the tag): `tests/test_radia.py` imports `codecs` only on Windows; the

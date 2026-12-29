@@ -108,7 +108,7 @@ def _n_samples_for_edge(edge, n_curved, n_straight):
     """
     try:
         gt = edge.geom_type
-        # build123d >= 0.9 returns GeomType enum; convert to name.
+        # build123d returns a GeomType enum; convert to its name.
         name = getattr(gt, 'name', str(gt)).upper()
     except Exception:
         name = ''
