@@ -1302,10 +1302,10 @@ Honest scope: the exact `δ(x/w)²` shim is an x-prism STAIRCASE, so the no-shim
 coarser than the shim cases (per-case absolute numbers are research-grade); the locked
 claim is the **co-existence** in the well-resolved BOTH pole, the per-lever causation
 being golden-locked separately (`accel_pole_dipole_body_2d` + `endpack_two_plane`). The
-precision construction is `endpack_cobake_loft.py` (below). Golden `test_endpack_cobake`
+smooth construction is `endpack_cobake_loft.py` (below). Golden `test_endpack_cobake`
 (ngsolve only, ~11 s).
 
-### `endpack_cobake_loft.py` — the co-bake as a PRECISION tensor LOFT (OCC ThruSections)
+### `endpack_cobake_loft.py` — the co-bake as a smooth LOFT (OCC ThruSections)
 
 The clean construction the staircase pointed to. The gap face `z(x,s)=g/2−δ(x/w)²+lift(s)`
 is built as a SMOOTH OCC `ThruSections` loft through per-x-station cross-section wires
@@ -1313,11 +1313,11 @@ is built as a SMOOTH OCC `ThruSections` loft through per-x-station cross-section
 smooth in `x` (no facets). The headline is **mesh consistency**: the smooth loft meshes the
 baseline (`δ=0`) and the shim (`δ>0`) cases at the same density (`ne(shim)/ne(baseline)
 ≈ 0.97`), whereas the x-prism staircase merges the `δ=0` slabs (coarse) and steps the
-`δ>0` slabs (fine) → ratio `≈ 36`. The loft thus **RESOLVES the documented staircase
-artifact**, so the co-baked pole's `b̄₃,₅` + corner are a *precision* claim. On the
-consistent mesh both levers still act: the chamfer rounds the corner (`tip 0.99`), the
-shim removes the transverse content the chamfer introduces (`both 0.47 % < chamfer-only
-0.84 %`) and returns it to the baseline mesh-noise floor (`~0.5 %`). The script imports
+`δ>0` slabs (fine) → ratio `≈ 36`. Mesh-size changes of up to
+±1.25 % moved `b̄₃,₅` between 0.07 % and 0.99 % (order 2, air mesh size about 0.04 m), more
+than the four cases differ. The corner tip stayed at 1.07–1.16 without the chamfer and
+0.96–1.07 with it. The chamfer therefore lowers the corner field, but the effect of the
+shim on `b̄₃,₅` in 3-D is not established. The script imports
 `endpack_cobake` to put the two mesh ratios side by side; `--no-staircase` skips it.
 Golden `test_endpack_cobake_loft` (ngsolve only, ~16 s).
 
@@ -1398,7 +1398,7 @@ python twist_rate_leaf_coupling.py            # when the per-station 2-D twist b
 python endpack_two_plane.py                   # the END PACK in two planes: x-y cross-section (shim) + s-y end (Rogowski chamfer, L_eff +26%) -> 3-D equipotential reflect, corner over-field -> 0 (--fast, --fig)
 python endpack_spectrometer_saturation.py     # the spectrometer end pack NONLINEAR: pole-tip corner = saturable throat, corner knee B_K/kappa ~1.33T (12% below bulk), chamfer raises it; nonlinear design map at LINEAR cost (design-grade, kappa+BH components validated; --b-op, --fig)
 python endpack_cobake.py                      # the two planes CO-BAKED into one pole z(x,s)=g/2-delta(x/w)^2+lift(s): x-y shim + s-y Rogowski chamfer in one face -> clean transverse b_3,5 (0.07%) AND rounded corner (tip 1.02) at once (--fig)
-python endpack_cobake_loft.py                 # the co-bake as a PRECISION tensor LOFT (OCC ThruSections): smooth gap face -> baseline & shim mesh at the SAME density (ne ratio ~0.97 vs staircase ~36) -> resolves the staircase artifact, precision b_3,5 + corner (--no-staircase, --fig)
+python endpack_cobake_loft.py                 # the co-bake as a smooth LOFT (OCC ThruSections): smooth gap face -> baseline & shim mesh at the SAME density (ne ratio ~0.97 vs staircase ~36); b_3,5 depends on the mesh (--no-staircase, --fig)
 python scaling_ffag_sector_saturation.py      # the saturating sector body: scaling sector's azimuthal end made NONLINEAR (Froehlich) -> azimuthal L_eff ROBUST (gap-dominated, drift <0.1% even as high-r mu_r collapses x0.3) while radial k(r) is FRAGILE (droops, achromaticity wall) -- two planes differ (--no-radial, --fig)
 python bending_endpack_saturation_opt.py      # the bending end pack optimized vs saturation: the BEAM-plane field is naturally invariant (J~1e-3); the real problem is the pole-TIP CORNER hot spot (kappa~3.7) -> minimize kappa over the end chamfer (depth, exponent) -> corner relieved to ~1.0, beam field unchanged (--trials, --fig)
 # excitation-invariant flux lines -> docs notebook: docs/clebsch_hodograph/excitation_invariant_field.ipynb

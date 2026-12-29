@@ -1,44 +1,22 @@
-r"""The two-plane co-bake as a PRECISION tensor LOFT (OCC ThruSections), not a staircase.
+r"""The two-plane co-bake as a smooth LOFT (OCC ThruSections), not a staircase.
 
-THE COMPLETION of endpack_cobake.py
------------------------------------
-endpack_cobake.py baked BOTH two-plane levers into one pole face
-z(x,s) = g/2 - delta(x/w)^2 + lift(s) -- but it built the x-VARYING shim as an
-x-prism STAIRCASE (n_slab (y,z) prisms, each at a fixed x-slab with its own shim
-offset).  That faceting has a documented cost: when delta=0 the slabs are
-co-planar and netgen MERGES them (a coarse mesh), but when delta>0 the slabs are
-stepped (many faces, a much finer mesh).  So the baseline and the shim cases mesh
-at DIFFERENT densities, and the per-case ABSOLUTE numbers are research-grade
-(only the per-lever DIRECTIONS are robust).  endpack_cobake.py's own honest scope
-named the clean construction:
+endpack_cobake.py puts both two-plane levers into one pole face
+z(x,s) = g/2 - delta(x/w)^2 + lift(s) and builds the x-varying shim as an x-prism
+staircase. Netgen merges the slabs when delta = 0 and resolves every step when
+delta > 0, so the cases have very different meshes.
 
-    "A precision tensor LOFT (OCC ThruSections) is the clean construction."
+This file lofts the gap face through n_station cross-section wires, one per
+x-station, each carrying its shim offset delta(x_i/w)^2 and the chamfer lift(s).
+The face is smooth in x, and the cases mesh at about the same density.
 
-This file IS that construction.  The pole gap face is built as a SMOOTH loft
-through n_station cross-section wires (one per x-station, each carrying its
-station's shim offset delta(x_i/w)^2 + the s-y chamfer lift(s)).  OCC
-ThruSections passes a single smooth B-spline surface through them, so:
+What the four cases (baseline, shim only, chamfer only, both) show:
+  * ne(shim)/ne(baseline) is about 1 here and about 36 with the staircase.
+  * The chamfer lowers the field at the pole-tip corner.
+  * The transverse harmonic b_3,5 depends on the mesh. Mesh-size changes of up to
+    1.25 % move it between 0.07 % and 0.99 %, more than the cases differ. The
+    effect of the shim on b_3,5 in 3-D is not established by this file.
 
-  * the face is SMOOTH in x (no facets) -> the baseline (delta=0) and the shim
-    (delta>0) cases mesh at the SAME density (the staircase confound is GONE),
-  * the per-case ABSOLUTE numbers are precision-grade, so the co-baked-pole
-    transverse b_3,5 and pole-tip corner are locked on a CLEAN comparison.
-
-WHAT IS SHOWN
--------------
-1. The same 4 cases as endpack_cobake.py (baseline / shim-only / chamfer-only /
-   both), now on the smooth loft -> clean transverse b_3,5 AND rounded corner.
-2. The MESH-CONSISTENCY headline: the loft's ne(shim)/ne(baseline) ~ 1 (smooth
-   face), vs the staircase's large blow-up (the same comparison endpack_cobake.py
-   could only call research-grade).  This file imports endpack_cobake to put the
-   two ratios side by side -- the loft RESOLVES the documented staircase artifact.
-
-The co-baked face z(x,s) = g/2 - delta(x/w)^2 + lift(s) is the tensor product of
-the x-y shim (accel_pole_dipole_body_2d / endpack_two_plane Plane 1) and the s-y
-Rogowski chamfer (endpack_two_plane Plane 2); the loft is the precision tool that
-makes both levers' co-existence a precision claim rather than a directional one.
-
-run:  python endpack_cobake_loft.py            # the precision-loft co-bake table
+run:  python endpack_cobake_loft.py            # the loft co-bake table
       python endpack_cobake_loft.py --fig        # + figure
       python endpack_cobake_loft.py --no-staircase  # skip the staircase comparison
 """
@@ -120,7 +98,7 @@ def cobake_loft_design(fast=True, chamfer_frac=0.12, chamfer_len=0.030,
     """Design delta (x-y Plane 1) + ghat (s-y Plane 2), then bake the 4 cases on
     the SMOOTH LOFT and read the transverse b_3,5 + the pole-tip corner.  Optionally
     rebuild the same 4 cases on the x-prism STAIRCASE (endpack_cobake) to put the
-    mesh-consistency ratios side by side (the loft resolves the staircase artifact)."""
+    mesh-density ratios side by side."""
     maxh2 = 0.009 if fast else 0.006
     maxh3 = 0.05 if fast else 0.04
     n_beam, n_theta = (25, 10) if fast else (33, 16)
@@ -219,8 +197,8 @@ def _figure(res):
     ax[0].axhline(0, color="k", lw=0.6)
     ax[0].set_xticks(xb); ax[0].set_xticklabels(labels)
     ax[0].set_ylabel("[%]")
-    ax[0].set_title("PRECISION loft co-bake: the shim cleans $b_{3,5}$,\n"
-                    "the chamfer rounds the corner (both in one smooth pole)")
+    ax[0].set_title("Loft co-bake, one mesh per case: $b_{3,5}$ depends on\n"
+                    "the mesh, the chamfer lowers the corner field")
     ax[0].legend(fontsize=8)
 
     # RIGHT: the mesh-consistency headline -- loft ratio ~1 vs staircase blow-up
@@ -234,7 +212,7 @@ def _figure(res):
             ax[1].text(b_.get_x() + b_.get_width() / 2, v, f"{v:.1f}x",
                        ha="center", va="bottom", fontsize=9)
         ax[1].set_ylabel("mesh ne(shim) / ne(baseline)")
-        ax[1].set_title("The loft RESOLVES the staircase artifact:\n"
+        ax[1].set_title("The loft removes the density difference:\n"
                         "shim & baseline mesh at the SAME density")
         ax[1].legend(fontsize=8)
     else:
@@ -263,7 +241,7 @@ def main():
     args = ap.parse_args()
 
     print("=" * 76)
-    print("Two-plane co-bake as a PRECISION tensor LOFT (OCC ThruSections)")
+    print("Two-plane co-bake as a smooth LOFT (OCC ThruSections)")
     print("=" * 76)
 
     res = cobake_loft_design(fast=args.fast, with_staircase=not args.no_staircase)
@@ -275,18 +253,16 @@ def main():
         c = res["cases"][name]
         print(f"  {name:<14}{c['ne']:>8}{c['tip_enhancement']:>13.3f}"
               f"{c['integrated_spurious_rel']*100:>18.2f} %")
-    print(f"\n  => the CO-BAKED (both) pole: clean transverse b_3,5 = "
-          f"{res['both_clean_transverse_rel']*100:.2f}% AND rounded corner tip = "
+    print(f"\n  => the CO-BAKED (both) pole: transverse b_3,5 = "
+          f"{res['both_clean_transverse_rel']*100:.2f}% and corner tip = "
           f"{res['both_corner_tip']:.3f}")
-    print(f"     (chamfer rounds the corner: {res['chamfer_rounds_corner']}; "
-          f"shim removes the chamfer-introduced transverse [both < chamfer_only]: "
-          f"{res['shim_cleans_chamfer_transverse']}; both is at the baseline "
-          f"b_3,5 noise floor: {res['both_at_baseline_transverse_noise']})")
+    print(f"     (chamfer lowers the corner field: {res['chamfer_rounds_corner']}; "
+          f"b_3,5 changes more with the mesh than between the cases)")
 
-    print(f"\n  MESH CONSISTENCY (the precision win):")
+    print(f"\n  MESH DENSITY:")
     print(f"    smooth LOFT      ne(shim)/ne(baseline) = "
           f"{res['loft_ne_ratio_shim_over_baseline']:.2f}  "
-          f"(~1 -> same density, precision-grade absolute numbers)")
+          f"(~1 -> same density)")
     if "staircase" in res:
         st = res["staircase"]
         print(f"    x-prism STAIRCASE ne(shim)/ne(baseline) = "
@@ -294,9 +270,7 @@ def main():
               f"(merges delta=0 slabs -> coarse; steps delta>0 -> fine)")
         print(f"    -> the loft is "
               f"{'MORE' if res['loft_more_consistent_than_staircase'] else 'NOT more'} "
-              f"consistent: it RESOLVES the documented staircase artifact, so the")
-        print(f"       co-baked pole's b_3,5 + corner are a PRECISION claim, not a "
-              f"directional one.")
+              f"consistent in mesh density. b_3,5 still depends on the mesh.")
 
     jpath = validation_output("endpack_cobake_loft.json")
     with open(jpath, "w") as fh:

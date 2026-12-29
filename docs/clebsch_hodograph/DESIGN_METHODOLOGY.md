@@ -545,7 +545,7 @@ both levers in the (well-resolved) BOTH pole; the per-lever *causation* is golde
 separately (the `x-y` shim zeroes `b₃`: `accel_pole_dipole_body_2d` / §3.9 Plane 1; the
 `s-y` chamfer drives the corner over-field through `1`: §3.9's depth sweep).
 
-**Precision construction (`endpack_cobake_loft.py`, ngsolve only, golden-tested).** The
+**Smooth construction (`endpack_cobake_loft.py`, ngsolve only).** The
 clean construction the staircase pointed to is now built: the gap face is a SMOOTH OCC
 `ThruSections` LOFT through per-x-station cross-section wires (each carrying its shim
 offset `δ(xᵢ/w)²` + the chamfer `lift(s)`), so the surface is smooth in `x` (no facets).
@@ -557,12 +557,14 @@ shim (`δ>0`) cases at the *same* density —
 | smooth LOFT (`endpack_cobake_loft.py`) | **`≈ 0.97`** (same density) |
 | x-prism STAIRCASE (`endpack_cobake.py`) | `≈ 36` (merges `δ=0` slabs → coarse; steps `δ>0` → fine) |
 
-so the loft **RESOLVES the staircase artifact** and the co-baked pole's `b̄₃,₅` + corner
-become a *precision* claim. On that consistent mesh both levers still act: the chamfer
-rounds the corner (`tip 0.99`), the shim removes the transverse content the chamfer
-introduces (`both 0.47 % < chamfer-only 0.84 %`) and returns it to the baseline
-mesh-noise floor (`~0.5 %`). *(Absolute `b̄₃,₅` differs from the staircase table above
-because the meshes differ; the loft's value is the precision one.)*
+so the loft removes the density difference of the staircase. It does not make the harmonics
+precise. Mesh-size changes of up to
+±1.25 % moved `b̄₃,₅` between 0.07 % and 0.99 % (order 2, air mesh size about 0.04 m), more
+than the four cases differ. The corner tip stayed at 1.07–1.16 without the chamfer and
+0.96–1.07 with it. The chamfer therefore lowers the corner field, but
+whether the shim or the co-baked face lowers `b̄₃,₅` in 3-D is **not established** here. That
+needs one mesh with only the pole face moved, and a mesh-refinement study. The
+spread of the staircase values above has not been measured.
 
 **Rotated-EFB edge focusing — characterized NEGATIVE, not shipped (the field-EFB slope
 is the wrong observable).** A first attempt read the `∫B` effective-field-boundary angle
@@ -934,14 +936,13 @@ coil = A-side), so the framework is one method, not two.
   from the §3.9 linear equipotential (golden) and the BH + A-formulation from
   `clebsch_dipole_saturation_3d` (committed) as its independently-validated components.
 - the **two planes CO-BAKED into one pole** (§3.11, `endpack_cobake.py` staircase +
-  `endpack_cobake_loft.py` precision LOFT): both the `x-y` shim `δ` and the `s-y`
+  `endpack_cobake_loft.py` smooth LOFT): both the `x-y` shim `δ` and the `s-y`
   Rogowski chamfer `ĝ` baked into one gap face `z(x,s)=g/2−δ(x/w)²+lift(s)` — the
-  co-baked pole delivers a clean integrated transverse `b̄₃,₅` AND a rounded pole-tip
-  corner at once, the §3.9 two-plane levers composed in 3-D. The PRECISION construction
-  (`endpack_cobake_loft.py`, OCC `ThruSections`) builds the gap face as a SMOOTH loft so
-  the baseline + shim cases mesh at the SAME density (`ne(shim)/ne(baseline) ≈ 0.97`, vs
-  the staircase's `≈ 36`) — it RESOLVES the documented staircase artifact, making the
-  co-baked `b̄₃,₅` + corner a precision claim. The rotated-EFB **edge-focusing** extension
+  co-baked pole keeps the pole-tip corner rounded. The loft (`endpack_cobake_loft.py`, OCC
+  `ThruSections`) meshes the baseline and shim cases at the same density
+  (`ne(shim)/ne(baseline) ≈ 0.97`, vs the staircase's `≈ 36`). Its transverse `b̄₃,₅` changes
+  more with the mesh than between the cases, so the 3-D effect of the shim is not
+  established (§3.11). The rotated-EFB **edge-focusing** extension
   remains **not shipped** — retried this session with a whole-magnet rotation + reduced-Ω
   source, the field-EFB slope does NOT recover the geometric edge angle (it is the wrong
   observable; the genuine focusing is a particle-tracking quantity), kept as a characterized
@@ -1008,7 +1009,7 @@ coil = A-side), so the framework is one method, not two.
 | end pack in two planes (x-y cross-section + s-y end → 3-D) | `docs/clebsch_hodograph/demos/endpack_two_plane.py` |
 | spectrometer end pack NONLINEAR (corner saturable throat) | `docs/clebsch_hodograph/demos/endpack_spectrometer_saturation.py` |
 | two planes co-baked into one pole (δ shim + ĝ chamfer) | `docs/clebsch_hodograph/demos/endpack_cobake.py` |
-| co-bake as a PRECISION tensor loft (OCC ThruSections) | `docs/clebsch_hodograph/demos/endpack_cobake_loft.py` |
+| co-bake as a smooth loft (OCC ThruSections) | `docs/clebsch_hodograph/demos/endpack_cobake_loft.py` |
 | saturating sector body (azimuthal L_eff robust, radial k fragile) | `docs/clebsch_hodograph/demos/scaling_ffag_sector_saturation.py` |
 | bending end pack optimized vs saturation (relieve the tip corner) | `docs/clebsch_hodograph/demos/bending_endpack_saturation_opt.py` |
 | excitation-invariant flux lines (same field-line shape as the drive rises) | `docs/clebsch_hodograph/excitation_invariant_field.ipynb` (+ `.py` helper) |
