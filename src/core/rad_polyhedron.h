@@ -32,6 +32,7 @@ extern radTConvergRepair& radCR;
 //-------------------------------------------------------------------------
 
 struct radTHandlePgnAndTrans {
+	std::vector<TVector3d> OriginalVertices; // before the per-face frame rotation
 	radTHandle<radTPolygon> PgnHndl;
 	radTHandle<radTrans> TransHndl;
 	bool FaceIsInternalAfterCut;

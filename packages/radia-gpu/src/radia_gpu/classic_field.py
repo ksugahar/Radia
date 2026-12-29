@@ -15,21 +15,30 @@ def _rectangular_axes(magnets):
     anchor = faces[:, 0, 0]
     a = 0.5 * (faces[:, 0, 1] - anchor)
     b = 0.5 * (faces[:, 0, 3] - anchor)
-    c = magnets[:, :3] - anchor - a - b
+    # Use the stored faces as the geometry source, including for the centre.
+    vertices = faces.reshape(-1, 24, 3)
+    normal = np.cross(a, b)
+    normal_lengths = np.linalg.norm(normal, axis=1)
+    if np.any(normal_lengths == 0.):
+        raise ValueError("Classic GPU magnet blocks require a nondegenerate face")
+    normal /= normal_lengths[:, None]
+    heights = np.einsum("nvi,ni->nv", vertices - anchor[:, None, :], normal)
+    extreme = np.argmax(np.abs(heights), axis=1)
+    c = 0.5 * heights[np.arange(len(magnets)), extreme, None] * normal
     axes = np.stack((a, b, c), axis=1)
+    center = anchor + (a + b + c)
     lengths = np.linalg.norm(axes, axis=2)
     if np.any(lengths <= 0):
         raise ValueError("Classic GPU magnet blocks require positive dimensions")
     directions = axes / lengths[:, :, None]
     if not np.allclose(directions @ directions.transpose(0, 2, 1), np.eye(3), atol=1e-12, rtol=0):
         raise ValueError("Classic GPU magnet blocks require rectangular geometry")
-    corners = magnets[:, None, :3] + _SIGNS @ axes
-    vertices = faces.reshape(-1, 24, 3)
+    corners = center[:, None, :] + _SIGNS @ axes
     distances = np.linalg.norm(vertices[:, :, None] - corners[:, None, :], axis=-1)
     tolerance = 1e-12 * lengths.max(axis=1)
     if np.any(distances.min(axis=2) > tolerance[:, None]) or np.any(distances.min(axis=1) > tolerance[:, None]):
         raise ValueError("Classic GPU magnet blocks require eight rectangular corners")
-    return axes
+    return axes, center
 
 
 def _snapshot_tables(snapshot):
@@ -49,7 +58,7 @@ def _snapshot_tables(snapshot):
         if kind == 1:
             if np.any(source[:, 6:12]):
                 raise ValueError("Classic GPU magnets require uniform magnetization")
-            axes = _rectangular_axes(source)
+            axes, center = _rectangular_axes(source)
             rows[selection, 95] = 1
         else:
             if np.any(source[:, 3:6] <= 0):
@@ -57,6 +66,8 @@ def _snapshot_tables(snapshot):
             axes = .5 * source[:, 3:6, None] * np.eye(3)
         lengths = np.linalg.norm(axes, axis=2)
         rows[selection, :width] = source
+        if kind == 1:
+            rows[selection, :3] = center
         rows[selection, 84:93] = axes.reshape(-1, 9)
         rows[selection, 93] = 8 * np.prod(lengths, axis=1)
         rows[selection, 94] = np.sum(lengths**2, axis=1)

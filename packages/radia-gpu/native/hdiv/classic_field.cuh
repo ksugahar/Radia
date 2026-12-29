@@ -55,7 +55,20 @@ template<class V> __device__ inline V convert(Vec3 v) {
     return {static_cast<Real>(v.x),static_cast<Real>(v.y),static_cast<Real>(v.z)};
 }
 
-template<bool fp32> __device__ inline Vec3 nearMagnet(const double* source,Vec3 center,Vec3 offset) {
+// Compute face traces in double precision where narrowing the coordinates
+// can change the trace or lose accuracy in the nearby edge logarithms.
+__device__ inline bool nearMagnetFace(const double* box, Vec3 offset) {
+    constexpr double rounding_band = 0.02;
+    for(int i=0;i<3;++i) {
+        const auto axis=load(box+3*i);
+        const double half_size_squared=dot(axis,axis);
+        if(std::fabs(std::fabs(dot(axis,offset))-half_size_squared)
+           <=rounding_band*half_size_squared) return true;
+    }
+    return false;
+}
+
+template<bool fp32> __device__ inline Vec3 nearMagnet(const double* source,Vec3 center,Vec3 point,Vec3 offset) {
     if constexpr(fp32) {
         using namespace rad_classic_field_float;
         using V=rad_classic_field_float::Vec3;
@@ -76,12 +89,11 @@ template<bool fp32> __device__ inline Vec3 nearMagnet(const double* source,Vec3 
         using namespace rad_classic_field;
         Vec3 faces[6][4];
         for(int i=0;i<6;++i)
-            for(int j=0;j<4;++j) faces[i][j]=load(source+12+12*i+3*j)-center;
-        const Vec3 origin{};
-        return HexahedronH(faces,origin,load(source+3),source+6,6,offset,MagnetizedFace,
+            for(int j=0;j<4;++j) faces[i][j]=load(source+12+12*i+3*j);
+        return HexahedronH(faces,center,load(source+3),source+6,6,point,MagnetizedFace,
             [&](int i,double sigma) {
                 const auto& f=faces[i];
-                return QuadChargeField(offset,f[0],f[1],f[2],f[3],origin,sigma,ChargedFace);
+                return QuadChargeField(point,f[0],f[1],f[2],f[3],center,sigma,ChargedFace);
             });
     }
 }
@@ -110,7 +122,8 @@ template<int precision> __global__ void evaluate(std::size_t probes,std::size_t 
         const double* row=geometry+96*j;
         const double* transform=transforms+23*j;
         const bool magnetic=row[95]!=0.;
-        const auto offset=mult(transform+9,point-load(transform+18))-load(row);
+        const auto local_point=mult(transform+9,point-load(transform+18));
+        const auto offset=local_point-load(row);
         const double* box=row+84;
         const double radius2=box[10];
         Vec3 h;
@@ -118,17 +131,27 @@ template<int precision> __global__ void evaluate(std::size_t probes,std::size_t 
             using Real=typename std::conditional<precision==0,double,float>::type;
             h=farField<Real>(box,offset,load(row+(magnetic ? 3 : 6)),magnetic);
         } else {
-            h=magnetic ? nearMagnet<precision==2>(row,load(row),offset) : nearCurrent<precision==2>(row,offset,repair);
-        }
-        if(magnetic && dot(offset,offset)<=radius2) {
-            Vec3 faces[6][4];
-            const auto center=load(row);
-            for(int f=0;f<6;++f)
-                for(int k=0;k<4;++k) faces[f][k]=load(row+12+12*f+3*k)-center;
-            if(rad_classic_field::HexahedronContains(faces,6,offset,rad_classic_field::SolidAngle)) {
-                const auto local=mult(transform,load(row+3));
-                magnetization+={transform[21]*local.x,transform[21]*local.y,transform[21]*local.z};
+            if(magnetic) {
+                if constexpr(precision==2) {
+                    h=nearMagnetFace(box,offset) ? nearMagnet<false>(row,load(row),local_point,offset)
+                                                 : nearMagnet<true>(row,load(row),local_point,offset);
+                } else {
+                    h=nearMagnet<false>(row,load(row),local_point,offset);
+                }
+            } else {
+                h=nearCurrent<precision==2>(row,offset,repair);
             }
+        }
+        // The far-field cutoff has ample clearance from the magnet. The
+        // circumsphere itself can round inward at a vertex.
+        if(magnetic && dot(offset,offset)<64.*radius2) {
+            Vec3 faces[6][4];
+            for(int f=0;f<6;++f)
+                for(int k=0;k<4;++k) faces[f][k]=load(row+12+12*f+3*k);
+            const double fraction = rad_classic_field::MagnetizationFraction(faces,6,local_point,4);
+            const auto local=mult(transform,load(row+3));
+            const double scale = fraction*transform[21];
+            magnetization+={scale*local.x,scale*local.y,scale*local.z};
         }
         const auto rotated=mult(transform,h);
         sum+={transform[21]*rotated.x,transform[21]*rotated.y,transform[21]*rotated.z};

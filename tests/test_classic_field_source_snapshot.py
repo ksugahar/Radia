@@ -240,3 +240,21 @@ def test_classic_polyhedron_field(kind):
             assert np.all(error <= 1e-10), (points, error)
     finally:
         radia.SetLengthRandomization(True)
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Native polyhedron C ABI is exported by Windows wheels")
+def test_octahedron_exterior_trace():
+    """Guards: points just outside an oblique face have zero magnetization."""
+    mu0 = 4e-7*np.pi
+    point = np.array([.001, .0015, .0025])
+    normal = np.ones(3)/np.sqrt(3.)
+    offsets = np.array([-1e-10, -1e-14, 1e-14, 1e-10])
+    points = point + offsets[:, None]*normal
+    radia.SetLengthRandomization(False)
+    try:
+        h, b = octahedron_fields(REFERENCE["Octahedron"], points)
+    finally:
+        radia.SetLengthRandomization(True)
+    expected = (offsets < 0.)[:, None]*(mu0*np.array(MAGNET))
+    np.testing.assert_allclose(b-mu0*h, expected, atol=2e-13, rtol=0.)
+    normal_b = b @ normal
+    np.testing.assert_allclose(normal_b, normal_b[0], atol=2e-7, rtol=0.)

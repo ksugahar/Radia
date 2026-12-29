@@ -355,6 +355,14 @@ if "Field" in globals():
         changing a solved iron raises an error until the new body is solved.
         Other Radia objects call the ordinary C++ ``Field`` unchanged.
 
+        For uniformly magnetized tetrahedra, hexahedra, prisms and pyramids,
+        the local magnetization at a face is the average of the two traces.
+        A warped quadrilateral represents the two triangles along its
+        shorter diagonal. At a numerical tie it represents the four
+        triangles joining its edges to the mean of its vertices.
+        At edges and vertices, each element contributes in proportion to
+        the solid angle it occupies around the point.
+
         Wrap large batches in ``ngsolve.TaskManager()`` for parallel evaluation.
         Calls outside a task region run serially.
         """

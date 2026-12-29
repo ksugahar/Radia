@@ -9,6 +9,9 @@ const RAD_CLASSIC_REAL EPS = RAD_CLASSIC_VALUE(1.0e-15);
 basis.valid = false;
 basis.charge_sign = RAD_CLASSIC_VALUE(1.0);
 basis.face_origin = V0;
+basis.vertices[0] = V0;
+basis.vertices[1] = V1;
+basis.vertices[2] = V2;
 
 // Compute face edges
 RAD_CLASSIC_VEC e1 = V1 - V0;
@@ -21,7 +24,9 @@ normal.y = e1.z * e2.x - e1.x * e2.z;
 normal.z = e1.x * e2.y - e1.y * e2.x;
 
 RAD_CLASSIC_REAL normalLen = std::sqrt(normal.x*normal.x + normal.y*normal.y + normal.z*normal.z);
-if(normalLen < EPS) {
+const auto scale2 = RAD_CLASSIC_MAX(e1.x*e1.x+e1.y*e1.y+e1.z*e1.z,
+                                     e2.x*e2.x+e2.y*e2.y+e2.z*e2.z);
+if(normalLen <= EPS*scale2) {
     return;  // Degenerate triangle
 }
 
@@ -63,7 +68,7 @@ tmp_c.x = tmp_basis_a.y * tmp_basis_b.z - tmp_basis_a.z * tmp_basis_b.y;
 tmp_c.y = tmp_basis_a.z * tmp_basis_b.x - tmp_basis_a.x * tmp_basis_b.z;
 tmp_c.z = tmp_basis_a.x * tmp_basis_b.y - tmp_basis_a.y * tmp_basis_b.x;
 RAD_CLASSIC_REAL cLen = std::sqrt(tmp_c.x*tmp_c.x + tmp_c.y*tmp_c.y + tmp_c.z*tmp_c.z);
-if(cLen < EPS) return;
+if(cLen <= EPS*scale2) return;
 tmp_c.x /= cLen; tmp_c.y /= cLen; tmp_c.z /= cLen;
 
 // Triple cross product #2: basis_a = basis_b x basis_c (normalized)
@@ -72,7 +77,7 @@ new_a.x = tmp_basis_b.y * tmp_c.z - tmp_basis_b.z * tmp_c.y;
 new_a.y = tmp_basis_b.z * tmp_c.x - tmp_basis_b.x * tmp_c.z;
 new_a.z = tmp_basis_b.x * tmp_c.y - tmp_basis_b.y * tmp_c.x;
 RAD_CLASSIC_REAL aLen = std::sqrt(new_a.x*new_a.x + new_a.y*new_a.y + new_a.z*new_a.z);
-if(aLen < EPS) return;
+if(aLen <= EPS*std::sqrt(scale2)) return;
 basis.basis_a.x = new_a.x / aLen;
 basis.basis_a.y = new_a.y / aLen;
 basis.basis_a.z = new_a.z / aLen;

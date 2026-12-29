@@ -827,6 +827,7 @@
         "tests/test_coil_builder_native_contract.py",
         "tests/test_coil_builder_saddle.py",
         "tests/test_coils.py",
+        "tests/test_element_boundary_field.py",
         "tests/test_field_evaluation_batch.py",
         "tests/test_background_field.py",
         "tests/test_field_relations.py",

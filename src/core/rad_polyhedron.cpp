@@ -117,10 +117,10 @@ int radTPolyhedron::CheckIfFacePolygonsArePlanar(TVector3d* ArrayOfPoints, int**
 	// quad; pyramid: 4 tri + 1 quad).  Tets (4 tri faces) are always planar; generic polyhedra
 	// (>6 faces) keep the original strict reject.  mRealFaceVerts is laid out 4 slots/face (a tri
 	// face uses 3, a quad face 4).  FillInTransAndFacesInLocFrames stores real vertices for every
-	// 5/6-face element face; field paths use them when the accessor says the real vertices are
-	// needed.  Empty for every other element so the planar path is unchanged.
+	// 4/5/6-face element face; field paths use them when the accessor says the real vertices are
+	// needed.  Tetrahedra also retain the original coordinates for point evaluation.
 	const bool isHexOrWedge = (AmOfFaces == 5 || AmOfFaces == 6);
-	if(isHexOrWedge)
+	if(isHexOrWedge || AmOfFaces == 4)
 	{
 		// The mFaceNonPlanar flag was removed (7966c2b4): non-planar quad faces use the stored
 		// REAL vertices (mRealFaceVerts) as the single path -- no per-face planar flag is kept.
@@ -475,6 +475,11 @@ int radTPolyhedron::FillInTransAndFacesInLocFrames(TVector3d* ArrayOfPoints, int
 		radTHandle<radTrans> HandleRotat(RotationPtr);
 
 		radTHandlePgnAndTrans HandlePgnAndTrans;
+		if(!storeReal) {
+			HandlePgnAndTrans.OriginalVertices.reserve(CurrentLength);
+			for(int j=0; j<CurrentLength; ++j)
+				HandlePgnAndTrans.OriginalVertices.push_back(ArrayOfPoints[CurrentFace[j]]);
+		}
 		HandlePgnAndTrans.PgnHndl = HandlePgn;
 		HandlePgnAndTrans.TransHndl = HandleRotat;
 		VectHandlePgnAndTrans.push_back(HandlePgnAndTrans);
@@ -485,6 +490,18 @@ int radTPolyhedron::FillInTransAndFacesInLocFrames(TVector3d* ArrayOfPoints, int
 //-------------------------------------------------------------------------
 // Tetrahedral mesh support (surface-charge face-charge method)
 //-------------------------------------------------------------------------
+
+// The face vertices define the orientation even when the legacy stored
+// centroid was rounded during object construction.
+template<class Faces>
+static TVector3d ClassicFaceInterior(const Faces& faces, int count)
+{
+    const auto origin = faces[0][0];
+    TVector3d offset(0., 0., 0.);
+    for(int i=0; i<count; ++i)
+        for(int j=0; j<3; ++j) offset += faces[i][j] - origin;
+    return origin + (1./(3*count))*offset;
+}
 
 void radTPolyhedron::B_comp_tetrahedron_analytical(radTField* FieldPtr)
 {
@@ -547,6 +564,14 @@ void radTPolyhedron::B_comp_tetrahedron_analytical(radTField* FieldPtr)
 		const radTHandlePgnAndTrans& hpt = VectHandlePgnAndTrans[i];
 		radTPolygon* pgn = hpt.PgnHndl.rep;
 		radTrans* tr = hpt.TransHndl.rep;
+
+		TVector3d original[4];
+		int originalCount;
+		if(!FldKey.PreRelax_ && GetRealFaceVerts(i, original, originalCount) && originalCount == 3)
+		{
+			for(int k = 0; k < 3; ++k) faceVertices[i][k] = original[k];
+			continue;
+		}
 
 		// Get 2D vertices from polygon and transform to global 3D
 		const radTVect2dVect& verts2d = pgn->EdgePointsVector;
@@ -611,6 +636,7 @@ void radTPolyhedron::B_comp_tetrahedron_analytical(radTField* FieldPtr)
 	{
 		// =====================================================================
 		// Normal mode: Compute actual H field from current magnetization
+        const auto faceInterior = ClassicFaceInterior(faceVertices, nFaces);
 		// =====================================================================
 		TVector3d H_total(0., 0., 0.);
 
@@ -621,86 +647,17 @@ void radTPolyhedron::B_comp_tetrahedron_analytical(radTField* FieldPtr)
 			const TVector3d& V1 = faceVertices[i][1];
 			const TVector3d& V2 = faceVertices[i][2];
 
-			H_total += RadFieldFromTriangleFaceGlobal(V0, V1, V2, Magn, obsPoint, CentrPoint);
+			H_total += RadFieldFromTriangleFaceGlobal(V0, V1, V2, Magn, obsPoint, faceInterior);
 		}
 
 		if(FldKey.H_) FieldPtr->H += H_total;
 
-		// For B field, check if observation point is inside the tetrahedron
-		// If inside, B = mu_0 * (H + M), so we add M to B
-		if(FldKey.B_)
+		if(FldKey.B_ || FldKey.M_)
 		{
-			FieldPtr->B += H_total;
-
-			// Extract 4 unique vertices from face vertices for inside test
-			// Each face shares vertices with other faces, so we collect unique ones
-			TVector3d tetraVerts[4];
-			tetraVerts[0] = faceVertices[0][0];
-			tetraVerts[1] = faceVertices[0][1];
-			tetraVerts[2] = faceVertices[0][2];
-			// The 4th vertex is on face 1, 2, or 3 but not on face 0
-			// Face 1 shares 2 vertices with face 0, so one vertex is new
-			for(int j = 0; j < 3; j++) {
-				const TVector3d& v = faceVertices[1][j];
-				bool isNew = true;
-				for(int k = 0; k < 3; k++) {
-					TVector3d diff;
-					diff.x = v.x - tetraVerts[k].x;
-					diff.y = v.y - tetraVerts[k].y;
-					diff.z = v.z - tetraVerts[k].z;
-					if(diff.x*diff.x + diff.y*diff.y + diff.z*diff.z < 1e-20) {
-						isNew = false;
-						break;
-					}
-				}
-				if(isNew) {
-					tetraVerts[3] = v;
-					break;
-				}
-			}
-
-			// Check if observation point is inside the tetrahedron
-			bool pointInside = RadPointClassify::PointInTetrahedronSolidAngle(
-				obsPoint, tetraVerts[0], tetraVerts[1], tetraVerts[2], tetraVerts[3]);
-
-			if(pointInside) {
-				// B = mu_0 * (H + M), H_total is H, so add M to B
-				FieldPtr->B += Magn;
-			}
-		}
-
-		// M field (magnetization at observation point)
-		if(FldKey.M_)
-		{
-			TVector3d tetraVerts[4];
-			tetraVerts[0] = faceVertices[0][0];
-			tetraVerts[1] = faceVertices[0][1];
-			tetraVerts[2] = faceVertices[0][2];
-			for(int j = 0; j < 3; j++) {
-				const TVector3d& v = faceVertices[1][j];
-				bool isNew = true;
-				for(int k = 0; k < 3; k++) {
-					TVector3d diff;
-					diff.x = v.x - tetraVerts[k].x;
-					diff.y = v.y - tetraVerts[k].y;
-					diff.z = v.z - tetraVerts[k].z;
-					if(diff.x*diff.x + diff.y*diff.y + diff.z*diff.z < 1e-20) {
-						isNew = false;
-						break;
-					}
-				}
-				if(isNew) {
-					tetraVerts[3] = v;
-					break;
-				}
-			}
-
-			bool pointInside = RadPointClassify::PointInTetrahedronSolidAngle(
-				obsPoint, tetraVerts[0], tetraVerts[1], tetraVerts[2], tetraVerts[3]);
-
-			if(pointInside) {
-				FieldPtr->M += Magn;
-			}
+			const auto local_m = rad_classic_field::MagnetizationFraction(
+				faceVertices, nFaces, obsPoint, 3)*Magn;
+			if(FldKey.B_) FieldPtr->B += H_total + local_m;
+			if(FldKey.M_) FieldPtr->M += local_m;
 		}
 
 		// =====================================================================
@@ -892,11 +849,12 @@ void radTPolyhedron::B_comp_wedge_analytical(radTField* FieldPtr)
 		// Stored real vertices keep warped quad geometry exact. Quad faces use these vertices
 		// directly; triangular faces fall through to the flattened-polygon reconstruction.
 		TVector3d RV[4]; int rnv = 0;
-		if(GetRealFaceVerts(i, RV, rnv) && rnv >= 4)
+		if(GetRealFaceVerts(i, RV, rnv) && (rnv == 4 || (!FldKey.PreRelax_ && rnv == 3)))
 		{
-			faceNumVerts[i] = 4;
+			faceNumVerts[i] = rnv;
 			faceVertices[i][0] = RV[0]; faceVertices[i][1] = RV[1];
-			faceVertices[i][2] = RV[2]; faceVertices[i][3] = RV[3];
+			faceVertices[i][2] = RV[2];
+			if(rnv == 4) faceVertices[i][3] = RV[3];
 			continue;
 		}
 
@@ -962,6 +920,7 @@ void radTPolyhedron::B_comp_wedge_analytical(radTField* FieldPtr)
 	{
 		// =====================================================================
 		// Normal mode: Compute actual H field from current magnetization
+        const auto faceInterior = ClassicFaceInterior(faceVertices, nFaces);
 		// =====================================================================
 		TVector3d H_total(0., 0., 0.);
 
@@ -974,91 +933,26 @@ void radTPolyhedron::B_comp_wedge_analytical(radTField* FieldPtr)
 				const TVector3d& V0 = faceVertices[i][0];
 				const TVector3d& V1 = faceVertices[i][1];
 				const TVector3d& V2 = faceVertices[i][2];
-				H_total += RadFieldFromTriangleFaceGlobal(V0, V1, V2, Magn, obsPoint, CentrPoint);
+				H_total += RadFieldFromTriangleFaceGlobal(V0, V1, V2, Magn, obsPoint, faceInterior);
 			}
 			else if(nv == 4)
 			{
 				// Quadrilateral face: split into 2 triangles
-				const TVector3d& V0 = faceVertices[i][0];
-				const TVector3d& V1 = faceVertices[i][1];
-				const TVector3d& V2 = faceVertices[i][2];
-				const TVector3d& V3 = faceVertices[i][3];
-
-				H_total += RadFieldFromTriangleFaceGlobal(V0, V1, V2, Magn, obsPoint, CentrPoint);
-				H_total += RadFieldFromTriangleFaceGlobal(V0, V2, V3, Magn, obsPoint, CentrPoint);
+				rad_classic_field::ForEachQuadTriangle(faceVertices[i],
+					[&](const TVector3d& a, const TVector3d& b, const TVector3d& c) {
+						H_total += RadFieldFromTriangleFaceGlobal(a, b, c, Magn, obsPoint, faceInterior);
+					});
 			}
 		}
 
 		if(FldKey.H_) FieldPtr->H += H_total;
 
-		// For B field, check if observation point is inside the wedge
-		if(FldKey.B_)
-		{
-			FieldPtr->B += H_total;
-
-			// Use solid angle method to check if point is inside
-			// Sum solid angles of all faces - should be 4*pi if inside
-			double totalSolidAngle = 0.0;
-			for(int i = 0; i < nFaces; i++)
-			{
-				int nv = faceNumVerts[i];
-				if(nv == 3)
-				{
-					const TVector3d& V0 = faceVertices[i][0];
-					const TVector3d& V1 = faceVertices[i][1];
-					const TVector3d& V2 = faceVertices[i][2];
-					totalSolidAngle += RadPointClassify::ComputeTriangleSolidAngle(obsPoint, V0, V1, V2);
-				}
-				else if(nv == 4)
-				{
-					const TVector3d& V0 = faceVertices[i][0];
-					const TVector3d& V1 = faceVertices[i][1];
-					const TVector3d& V2 = faceVertices[i][2];
-					const TVector3d& V3 = faceVertices[i][3];
-					totalSolidAngle += RadPointClassify::ComputeTriangleSolidAngle(obsPoint, V0, V1, V2);
-					totalSolidAngle += RadPointClassify::ComputeTriangleSolidAngle(obsPoint, V0, V2, V3);
-				}
-			}
-
-			const double FOUR_PI = 4.0 * RadConst::PI;
-			if(std::abs(totalSolidAngle - FOUR_PI) < 0.1)  // Inside check with tolerance
-			{
-				// B = mu_0 * (H + M), H_total is H, so add M to B
-				FieldPtr->B += Magn;
-			}
-		}
-
-		// M field (magnetization at observation point)
-		if(FldKey.M_)
-		{
-			// Same solid angle check as B field
-			double totalSolidAngle = 0.0;
-			for(int i = 0; i < nFaces; i++)
-			{
-				int nv = faceNumVerts[i];
-				if(nv == 3)
-				{
-					const TVector3d& V0 = faceVertices[i][0];
-					const TVector3d& V1 = faceVertices[i][1];
-					const TVector3d& V2 = faceVertices[i][2];
-					totalSolidAngle += RadPointClassify::ComputeTriangleSolidAngle(obsPoint, V0, V1, V2);
-				}
-				else if(nv == 4)
-				{
-					const TVector3d& V0 = faceVertices[i][0];
-					const TVector3d& V1 = faceVertices[i][1];
-					const TVector3d& V2 = faceVertices[i][2];
-					const TVector3d& V3 = faceVertices[i][3];
-					totalSolidAngle += RadPointClassify::ComputeTriangleSolidAngle(obsPoint, V0, V1, V2);
-					totalSolidAngle += RadPointClassify::ComputeTriangleSolidAngle(obsPoint, V0, V2, V3);
-				}
-			}
-
-			const double FOUR_PI = 4.0 * RadConst::PI;
-			if(std::abs(totalSolidAngle - FOUR_PI) < 0.1)
-			{
-				FieldPtr->M += Magn;
-			}
+		if(FldKey.B_ || FldKey.M_)
+        {
+            const auto local_m = rad_classic_field::MagnetizationFraction(
+				faceVertices, nFaces, obsPoint, faceNumVerts)*Magn;
+			if(FldKey.B_) FieldPtr->B += H_total + local_m;
+			if(FldKey.M_) FieldPtr->M += local_m;
 		}
 
 		// =====================================================================
@@ -1220,7 +1114,8 @@ void radTPolyhedron::B_comp_hexahedron_FaceCharge(radTField* FieldPtr)
 		if(GetRealFaceVerts(i, RV, rnv) && rnv >= 4)
 		{
 			faceVertices[i][0] = RV[0]; faceVertices[i][1] = RV[1];
-			faceVertices[i][2] = RV[2]; faceVertices[i][3] = RV[3];
+			faceVertices[i][2] = RV[2];
+			if(rnv == 4) faceVertices[i][3] = RV[3];
 			continue;
 		}
 
@@ -1282,6 +1177,7 @@ void radTPolyhedron::B_comp_hexahedron_FaceCharge(radTField* FieldPtr)
 	{
 		// =====================================================================
 		// Normal mode: Compute actual H field
+        const auto faceInterior = ClassicFaceInterior(faceVertices, nFaces);
 		// =====================================================================
 		// For permanent magnets (no material, fixed M): compute sigma = M · n
 		// For soft materials (after Solve): use solved Sigma[i] values
@@ -1290,7 +1186,7 @@ void radTPolyhedron::B_comp_hexahedron_FaceCharge(radTField* FieldPtr)
             [](double sigma) { return sigma == 0.; });
         const bool magnIsNotZero = Magn.x != 0. || Magn.y != 0. || Magn.z != 0.;
 		const auto H_total = rad_classic_field::HexahedronH(
-			faceVertices, CentrPoint, Magn, Sigma, nFaces, obsPoint,
+			faceVertices, faceInterior, Magn, Sigma, nFaces, obsPoint,
 			[](const TVector3d& v0, const TVector3d& v1, const TVector3d& v2,
 			   const TVector3d& m, const TVector3d& p, const TVector3d& center) {
 				return RadFieldFromTriangleFaceGlobal(v0, v1, v2, m, p, center);
@@ -1299,46 +1195,12 @@ void radTPolyhedron::B_comp_hexahedron_FaceCharge(radTField* FieldPtr)
 
 		if(FldKey.H_) FieldPtr->H += H_total;
 
-		// For B field, check if observation point is inside the hexahedron
-		// If inside, B = mu_0 * (H + M), so we add M to B
-		if(FldKey.B_)
-		{
-			FieldPtr->B += H_total;
-
-			const bool pointInside = rad_classic_field::HexahedronContains(
-				faceVertices, nFaces, obsPoint, RadPointClassify::ComputeTriangleSolidAngle);
-			if(pointInside)
-			{
-				// B = mu_0 * (H + M), H_total is H, so add M to B
-				FieldPtr->B += Magn;
-			}
-		}
-
-		// M field (magnetization at observation point)
-		if(FldKey.M_)
-		{
-			// Check if observation point is inside the hexahedron using solid angle
-			const double PI = 3.14159265358979323846;
-			const double FOUR_PI = 4.0 * PI;
-			const double tolerance = 0.1;
-
-			double total_solid_angle = 0.0;
-			for(int i = 0; i < nFaces; i++)
-			{
-				const TVector3d& V0 = faceVertices[i][0];
-				const TVector3d& V1 = faceVertices[i][1];
-				const TVector3d& V2 = faceVertices[i][2];
-				const TVector3d& V3 = faceVertices[i][3];
-
-				total_solid_angle += RadPointClassify::ComputeTriangleSolidAngle(obsPoint, V0, V1, V2);
-				total_solid_angle += RadPointClassify::ComputeTriangleSolidAngle(obsPoint, V0, V2, V3);
-			}
-
-			bool pointInside = std::fabs(std::fabs(total_solid_angle) - FOUR_PI) < FOUR_PI * tolerance;
-			if(pointInside)
-			{
-				FieldPtr->M += Magn;
-			}
+		if(FldKey.B_ || FldKey.M_)
+        {
+            const auto local_m = rad_classic_field::MagnetizationFraction(
+				faceVertices, nFaces, obsPoint, 4)*Magn;
+			if(FldKey.B_) FieldPtr->B += H_total + local_m;
+			if(FldKey.M_) FieldPtr->M += local_m;
 		}
 
 		// =====================================================================
@@ -1569,11 +1431,12 @@ void radTPolyhedron::B_comp_wedge_FaceCharge(radTField* FieldPtr)
 		// Stored real vertices keep warped quad geometry exact. Quad faces use these vertices
 		// directly; triangular faces fall through to the flattened-polygon reconstruction.
 		TVector3d RV[4]; int rnv = 0;
-		if(GetRealFaceVerts(i, RV, rnv) && rnv >= 4)
+		if(GetRealFaceVerts(i, RV, rnv) && (rnv == 4 || (!FldKey.PreRelax_ && rnv == 3)))
 		{
-			faceNumVerts[i] = 4;
+			faceNumVerts[i] = rnv;
 			faceVertices[i][0] = RV[0]; faceVertices[i][1] = RV[1];
-			faceVertices[i][2] = RV[2]; faceVertices[i][3] = RV[3];
+			faceVertices[i][2] = RV[2];
+			if(rnv == 4) faceVertices[i][3] = RV[3];
 			continue;
 		}
 
@@ -1633,6 +1496,7 @@ void radTPolyhedron::B_comp_wedge_FaceCharge(radTField* FieldPtr)
 
 		if(sigmaIsZero && magnIsNotZero)
 		{
+        const auto faceInterior = ClassicFaceInterior(faceVertices, nFaces);
 			// Permanent magnet: compute field from M using triangle faces
 			for(int i = 0; i < nFaces; i++)
 			{
@@ -1642,16 +1506,14 @@ void radTPolyhedron::B_comp_wedge_FaceCharge(radTField* FieldPtr)
 					const TVector3d& V0 = faceVertices[i][0];
 					const TVector3d& V1 = faceVertices[i][1];
 					const TVector3d& V2 = faceVertices[i][2];
-					H_total += RadFieldFromTriangleFaceGlobal(V0, V1, V2, Magn, obsPoint, CentrPoint);
+					H_total += RadFieldFromTriangleFaceGlobal(V0, V1, V2, Magn, obsPoint, faceInterior);
 				}
 				else if(nv == 4)
 				{
-					const TVector3d& V0 = faceVertices[i][0];
-					const TVector3d& V1 = faceVertices[i][1];
-					const TVector3d& V2 = faceVertices[i][2];
-					const TVector3d& V3 = faceVertices[i][3];
-					H_total += RadFieldFromTriangleFaceGlobal(V0, V1, V2, Magn, obsPoint, CentrPoint);
-					H_total += RadFieldFromTriangleFaceGlobal(V0, V2, V3, Magn, obsPoint, CentrPoint);
+					rad_classic_field::ForEachQuadTriangle(faceVertices[i],
+						[&](const TVector3d& a, const TVector3d& b, const TVector3d& c) {
+							H_total += RadFieldFromTriangleFaceGlobal(a, b, c, Magn, obsPoint, faceInterior);
+						});
 				}
 			}
 		}
@@ -1674,62 +1536,12 @@ void radTPolyhedron::B_comp_wedge_FaceCharge(radTField* FieldPtr)
 
 		if(FldKey.H_) FieldPtr->H += H_total;
 
-		// B field with inside check using solid angle
-		if(FldKey.B_)
-		{
-			FieldPtr->B += H_total;
-
-			double totalSolidAngle = 0.0;
-			for(int i = 0; i < nFaces; i++)
-			{
-				int nv = faceNumVerts[i];
-				if(nv == 3)
-				{
-					totalSolidAngle += RadPointClassify::ComputeTriangleSolidAngle(
-						obsPoint, faceVertices[i][0], faceVertices[i][1], faceVertices[i][2]);
-				}
-				else if(nv == 4)
-				{
-					totalSolidAngle += RadPointClassify::ComputeTriangleSolidAngle(
-						obsPoint, faceVertices[i][0], faceVertices[i][1], faceVertices[i][2]);
-					totalSolidAngle += RadPointClassify::ComputeTriangleSolidAngle(
-						obsPoint, faceVertices[i][0], faceVertices[i][2], faceVertices[i][3]);
-				}
-			}
-
-			const double FOUR_PI = 4.0 * RadConst::PI;
-			if(std::abs(totalSolidAngle - FOUR_PI) < 0.1)
-			{
-				FieldPtr->B += Magn;
-			}
-		}
-
-		// M field
-		if(FldKey.M_)
-		{
-			double totalSolidAngle = 0.0;
-			for(int i = 0; i < nFaces; i++)
-			{
-				int nv = faceNumVerts[i];
-				if(nv == 3)
-				{
-					totalSolidAngle += RadPointClassify::ComputeTriangleSolidAngle(
-						obsPoint, faceVertices[i][0], faceVertices[i][1], faceVertices[i][2]);
-				}
-				else if(nv == 4)
-				{
-					totalSolidAngle += RadPointClassify::ComputeTriangleSolidAngle(
-						obsPoint, faceVertices[i][0], faceVertices[i][1], faceVertices[i][2]);
-					totalSolidAngle += RadPointClassify::ComputeTriangleSolidAngle(
-						obsPoint, faceVertices[i][0], faceVertices[i][2], faceVertices[i][3]);
-				}
-			}
-
-			const double FOUR_PI = 4.0 * RadConst::PI;
-			if(std::abs(totalSolidAngle - FOUR_PI) < 0.1)
-			{
-				FieldPtr->M += Magn;
-			}
+		if(FldKey.B_ || FldKey.M_)
+        {
+            const auto local_m = rad_classic_field::MagnetizationFraction(
+				faceVertices, nFaces, obsPoint, faceNumVerts)*Magn;
+			if(FldKey.B_) FieldPtr->B += H_total + local_m;
+			if(FldKey.M_) FieldPtr->M += local_m;
 		}
 
 		// A field (vector potential)
@@ -2537,84 +2349,6 @@ void radTPolyhedron::B_comp_frM(radTField* FieldPtr)
 	// Use standard polygon-based computation for all polyhedra (including tetrahedra)
 	TVector3d Zero(0.,0.,0.);
 	
-	// Determine if observation point is inside polyhedron using geometric test
-	// For each face, compute face normal from vertices and check if point is on inside
-	short PointIsInside = 1;
-	if(FieldPtr->FieldKey.M_ || FieldPtr->FieldKey.B_)
-	{
-		TVector3d& P = FieldPtr->P;
-		for(int i = 0; i < AmOfFaces && PointIsInside; i++)
-		{
-			const radTHandlePgnAndTrans& hpt = VectHandlePgnAndTrans[i];
-			radTPolygon* pgn = hpt.PgnHndl.rep;
-			radTrans* tr = hpt.TransHndl.rep;
-			
-			// Get first 3 vertices of the polygon in GLOBAL coordinates
-			radTVect2dVect& verts2d = pgn->EdgePointsVector;
-			if(verts2d.size() < 3) continue;
-			
-			// Transform vertices from local (2D + CoordZ) to global
-			TVector3d v0 = tr->TrPoint(TVector3d(verts2d[0].x, verts2d[0].y, pgn->CoordZ));
-			TVector3d v1 = tr->TrPoint(TVector3d(verts2d[1].x, verts2d[1].y, pgn->CoordZ));
-			TVector3d v2 = tr->TrPoint(TVector3d(verts2d[2].x, verts2d[2].y, pgn->CoordZ));
-			
-			// Compute face normal from cross product
-			TVector3d edge1 = v1 - v0;
-			TVector3d edge2 = v2 - v0;
-			TVector3d faceNormal;
-			faceNormal.x = edge1.y * edge2.z - edge1.z * edge2.y;
-			faceNormal.y = edge1.z * edge2.x - edge1.x * edge2.z;
-			faceNormal.z = edge1.x * edge2.y - edge1.y * edge2.x;
-			
-			// Normalize
-			double normLen = sqrt(faceNormal.x*faceNormal.x + faceNormal.y*faceNormal.y + faceNormal.z*faceNormal.z);
-			if(normLen < 1e-15) continue;  // Degenerate face
-			faceNormal.x /= normLen;
-			faceNormal.y /= normLen;
-			faceNormal.z /= normLen;
-			
-			// Compute face center
-			TVector3d faceCenter;
-			faceCenter.x = faceCenter.y = faceCenter.z = 0;
-			for(size_t j = 0; j < verts2d.size(); j++)
-			{
-				TVector3d vj = tr->TrPoint(TVector3d(verts2d[j].x, verts2d[j].y, pgn->CoordZ));
-				faceCenter.x += vj.x;
-				faceCenter.y += vj.y;
-				faceCenter.z += vj.z;
-			}
-			faceCenter.x /= verts2d.size();
-			faceCenter.y /= verts2d.size();
-			faceCenter.z /= verts2d.size();
-			
-			// Ensure normal points outward (away from polyhedron centroid)
-			TVector3d toCenter = CentrPoint - faceCenter;
-			double dot_toCenter = toCenter.x*faceNormal.x + toCenter.y*faceNormal.y + toCenter.z*faceNormal.z;
-			if(dot_toCenter > 0) {
-				// Normal points toward center, flip it
-				faceNormal.x = -faceNormal.x;
-				faceNormal.y = -faceNormal.y;
-				faceNormal.z = -faceNormal.z;
-			}
-			
-			// Check if observation point is on inside of this face
-			// Inside means (P - faceCenter) dot normal < 0
-			TVector3d toP = P - faceCenter;
-			double dot_toP = toP.x*faceNormal.x + toP.y*faceNormal.y + toP.z*faceNormal.z;
-			
-			// Allow small tolerance for points on the surface
-			double faceDist = sqrt(toCenter.x*toCenter.x + toCenter.y*toCenter.y + toCenter.z*toCenter.z);
-			double tol = faceDist * 1e-6;  // Use larger tolerance
-			if(tol < 1e-10) tol = 1e-10;
-			
-			if(dot_toP > tol)
-			{
-				// Point is outside this face
-				PointIsInside = 0;
-			}
-		}
-	}
-
 	// =========================================================================
 	// For tetrahedra in PreRelax mode, use direct field computation
 	// =========================================================================
@@ -2699,93 +2433,80 @@ void radTPolyhedron::B_comp_frM(radTField* FieldPtr)
 
 	radTFieldKey LocFieldKey = FieldPtr->FieldKey;
 	if(LocFieldKey.B_) LocFieldKey.H_ = 1;
+	const bool needFraction = LocFieldKey.B_ || LocFieldKey.M_;
+	double fraction = 0.;
+	LocFieldKey.M_ = 0;
 	radTField SumLocField(LocFieldKey, FieldPtr->CompCriterium, FieldPtr->P, Zero, Zero, Zero, Zero, Zero);
 
 	for(int i=0; i<AmOfFaces; i++)
 	{
-		radTHandlePgnAndTrans HandlePgnAndTrans = VectHandlePgnAndTrans[i];
+		const auto& HandlePgnAndTrans = VectHandlePgnAndTrans[i];
 
 		radTPolygon* PgnPtr = HandlePgnAndTrans.PgnHndl.rep;
 		radTrans* TransPtr = HandlePgnAndTrans.TransHndl.rep;
 
 		radTField LocField(LocFieldKey, SumLocField.CompCriterium, Zero, Zero, Zero, Zero, Zero, Zero);
 		LocField.P = TransPtr->TrPoint_inv(SumLocField.P);
-		TVector3d PrevP = LocField.P;
-
-				if(!LocFieldKey.PreRelax_) PgnPtr->Magn = TransPtr->TrVectField_inv(Magn);
-		
-		// B_comp computes field in LOCAL coordinates
-		// TrField below transforms result to GLOBAL coordinates
-		PgnPtr->B_comp(&LocField);
-
-		if(LocField.P != PrevP)
+		if(LocFieldKey.PreRelax_)
 		{
-			SumLocField.P = TransPtr->TrPoint(LocField.P); //OC040504 test
+			PgnPtr->B_comp(&LocField);
+			TMatrix3d coefficients(LocField.B, LocField.H, LocField.A);
+			TransPtr->TrMatrixLeft_inv(coefficients);
+			TransPtr->TrMatrix(coefficients);
+			SumLocField.B += coefficients.Str0;
+			SumLocField.H += coefficients.Str1;
+			SumLocField.A += coefficients.Str2;
+			continue;
+		}
+		const TVector3d localMagn = TransPtr->TrVectField_inv(Magn);
+		double angle = 0.;
+		if(needFraction || LocFieldKey.H_)
+		{
+			const auto& vertices = PgnPtr->EdgePointsVector;
+			const auto vertex = [&](std::size_t j) {
+				return TVector3d(vertices[j].x, vertices[j].y, PgnPtr->CoordZ);
+			};
+			const auto first = vertex(0);
+			const auto& original = HandlePgnAndTrans.OriginalVertices;
+			const bool haveOriginal = original.size() == vertices.size();
+			const auto& point = haveOriginal ? SumLocField.P : LocField.P;
+			double area = 0.;
+			for(std::size_t j=1; j+1<vertices.size(); ++j)
+			{
+				const auto b = vertex(j), c = vertex(j+1);
+				const auto u = b-first, v = c-first;
+				area += u.x*v.y-u.y*v.x;
+				angle += rad_classic_field::TraceSolidAngle(point,
+					haveOriginal ? original[0] : first, haveOriginal ? original[j] : b,
+					haveOriginal ? original[j+1] : c);
+			}
+			angle *= area < 0. ? -RadConst::INV_FOUR_PI : RadConst::INV_FOUR_PI;
+			fraction += angle;
 		}
 
-		// Note: We no longer use LocField.PointIsInsideFrame for the inside check
-		// as it's unreliable. The geometric check above handles this.
-
-		if(!LocFieldKey.PreRelax_) SumLocField += TransPtr->TrField(LocField);
-		else
+		if(LocFieldKey.H_ || LocFieldKey.A_)
 		{
-			TMatrix3d Q(LocField.B, LocField.H, LocField.A);
-			TransPtr->TrMatrixLeft_inv(Q);
-			TransPtr->TrMatrix(Q);
-			SumLocField.B += Q.Str0;
-			SumLocField.H += Q.Str1;
-			SumLocField.A += Q.Str2;
+			PgnPtr->Magn = localMagn;
+			PgnPtr->B_comp(&LocField);
+			// The polygon formula supplies the tangential field. Use the
+			// same oriented flux for its normal trace and volume occupancy.
+			LocField.H.z = -angle*localMagn.z;
+			SumLocField += TransPtr->TrField(LocField);
 		}
 	}
 
-	//FieldPtr->P = OrigP; //OC090908
-
-	radTFieldKey& FldKey = FieldPtr->FieldKey;
-	if(FldKey.PreRelax_)
+	if(LocFieldKey.PreRelax_)
 	{
-		// Self-term handling for tetrahedral elements
-		// When observation point is at element centroid (self-interaction),
-		// no additional term needed for direct solvers.
-		// The surface integral already computes the correct self-demagnetization.
-		if(IsTetrahedron())
-		{
-			TVector3d diff = FieldPtr->P - CentrPoint;
-			double distSq = diff.x*diff.x + diff.y*diff.y + diff.z*diff.z;
-			// Use element size for tolerance
-			double elemSizeSq = 0.0;
-			for(int ii = 0; ii < AmOfFaces; ii++)
-			{
-				const radTHandlePgnAndTrans& hpt = VectHandlePgnAndTrans[ii];
-				radTPolygon* pgn = hpt.PgnHndl.rep;
-				radTrans* tr = hpt.TransHndl.rep;
-				TVector3d faceCtr = tr->TrPoint(TVector3d(pgn->CentrPoint.x, pgn->CentrPoint.y, pgn->CoordZ));
-				TVector3d d = faceCtr - CentrPoint;
-				double dSq = d.x*d.x + d.y*d.y + d.z*d.z;
-				if(dSq > elemSizeSq) elemSizeSq = dSq;
-			}
-			double tol = elemSizeSq * 1.0e-10;
-			if(tol < 1.0e-20) tol = 1.0e-20;
-
-			if(distSq < tol)
-			{
-				// Self-interaction: For direct solver, no additional term needed.
-				// The surface integral computes the correct self-demagnetization.
-			}
-		}
-		
 		FieldPtr->B += SumLocField.B;
 		FieldPtr->H += SumLocField.H;
 		FieldPtr->A += SumLocField.A;
 		return;
 	}
-	if(FldKey.H_) FieldPtr->H += SumLocField.H;
-	if(FldKey.M_) if(PointIsInside) FieldPtr->M += Magn;
-	if(FldKey.B_)
-	{
-		FieldPtr->B += SumLocField.H;
-		if(PointIsInside) FieldPtr->B += Magn;
-	}
-	if(FldKey.A_) FieldPtr->A += SumLocField.A;
+	const auto localM = fraction*Magn;
+	if(FieldPtr->FieldKey.H_) FieldPtr->H += SumLocField.H;
+	if(FieldPtr->FieldKey.M_) FieldPtr->M += localM;
+	if(FieldPtr->FieldKey.B_) FieldPtr->B += SumLocField.H + localM;
+	if(FieldPtr->FieldKey.A_) FieldPtr->A += SumLocField.A;
 }
 
 //-------------------------------------------------------------------------

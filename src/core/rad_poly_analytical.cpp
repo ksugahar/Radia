@@ -12,6 +12,7 @@
 *
 *-------------------------------------------------------------------------*/
 
+#include "rad_classic_hexahedron_kernel.h"
 #include "rad_poly_analytical.h"
 #include "rad_classic_field_kernel.h"
 #include <cmath>
@@ -303,7 +304,9 @@ TVector3d RadFieldFromTriangleFaceGlobal(
 	// (verified vs the saved fixed-magnetization and soft-iron references).
 	// =========================================================================
 	RadTriangleFaceBasis basis;
-	RadComputeTriangleFaceBasis(V0, V1, V2, elemCentroid, basis);
+	const TVector3d* vertices[] = {&V0, &V1, &V2};
+	rad_classic_field::OrderTriangleVertices(vertices);
+	RadComputeTriangleFaceBasis(*vertices[0], *vertices[1], *vertices[2], elemCentroid, basis);
 	if(!basis.valid) {
 		return TVector3d(0., 0., 0.);  // Degenerate triangle
 	}

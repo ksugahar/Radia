@@ -23,6 +23,8 @@
 //-------------------------------------------------------------------------
 
 extern radTYield radYield;
+#include "rad_classic_hexahedron_kernel.h"
+
 extern radTConvergRepair& radCR;
 
 // Local alias for PI constant (using unified constant from rad_constants.h)
@@ -40,6 +42,58 @@ static const double PI = RadConst::PI;
 
 void radTExtrPolygon::B_comp(radTField* FieldPtr)
 {
+	const auto& key = FieldPtr->FieldKey;
+	if(!key.PreRelax_ && (key.B_ || key.H_ || key.M_))
+	{
+		using namespace rad_classic_field;
+		const auto& base = static_cast<radTPolygon*>(BasePolygonHandle.rep)->EdgePointsVector;
+		const auto& p = FieldPtr->P;
+		const Vec3 point{p.x,p.y,p.z}, m{Magn.x,Magn.y,Magn.z};
+		const double end = FirstPoint.x + Thickness;
+		const auto vertex = [&](std::size_t i, double x) {
+			return Vec3{x, FirstPoint.y+(base[i].x-base[0].x), FirstPoint.z+(base[i].y-base[0].y)};
+		};
+		double area = 0.;
+		for(std::size_t i=1; i+1<base.size(); ++i)
+		{
+			const auto a = base[i]-base[0], b = base[i+1]-base[0];
+			area += a.x*b.y-a.y*b.x;
+		}
+		const bool reverse = (area < 0.) != (end < FirstPoint.x);
+		Vec3 field{};
+		double angle = 0.;
+		const auto triangle = [&](const Vec3& a, const Vec3& b, const Vec3& c) {
+			const auto& second = reverse ? c : b;
+			const auto& third = reverse ? b : c;
+			if(key.B_ || key.M_) angle += TraceSolidAngle(point,a,second,third);
+			if(key.B_ || key.H_) field += OrientedMagnetizedFace(a,second,third,m,point);
+		};
+		for(std::size_t i=0; i<base.size(); ++i)
+		{
+			const auto j = (i+1)%base.size();
+			const Vec3 face[] = {vertex(i,FirstPoint.x),vertex(j,FirstPoint.x),vertex(j,end),vertex(i,end)};
+			ForEachQuadTriangle(face,triangle);
+		}
+		for(std::size_t i=1; i+1<base.size(); ++i)
+		{
+			triangle(vertex(0,FirstPoint.x),vertex(i+1,FirstPoint.x),vertex(i,FirstPoint.x));
+			triangle(vertex(0,end),vertex(i,end),vertex(i+1,end));
+		}
+		const auto localM = (angle*RadConst::INV_FOUR_PI)*Magn;
+		const TVector3d h(field.x,field.y,field.z);
+		if(key.B_) FieldPtr->B += h + localM;
+		if(key.H_) FieldPtr->H += h;
+		if(key.M_) FieldPtr->M += localM;
+		if(key.A_)
+		{
+			radTField potential = *FieldPtr;
+			potential.FieldKey.B_ = potential.FieldKey.H_ = potential.FieldKey.M_ = 0;
+			potential.A = TVector3d(0.,0.,0.);
+			B_comp(&potential);
+			FieldPtr->A += potential.A;
+		}
+		return;
+	}
 	// Orientation: The prism exis parallel to X !!!
 	// Uses RadConst::INV_FOUR_PI for 1/(4*pi) factor
 	const double ConstForH = RadConst::INV_FOUR_PI;

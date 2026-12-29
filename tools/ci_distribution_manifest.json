@@ -221,6 +221,10 @@
       ]
     },
     {
+      "pattern": "tests/test_element_boundary_field.py",
+      "owners": ["radia"]
+    },
+    {
       "pattern": "tests/**",
       "owners": [
         "radia"

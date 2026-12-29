@@ -4,6 +4,7 @@
 
 - H-matrix build failures raise Python exceptions and release partial matrices.
 - PEEC builders raise on invalid segment geometry before assembling inductance or generating face panels.
+- Correct B and M at conforming interfaces between magnetized tetrahedra, hexahedra, prisms and pyramids.
 
 ## 6.0.0
 

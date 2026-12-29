@@ -181,6 +181,7 @@ double RadScalarPotentialFromTriangleFaceGlobal(
  * to avoid recomputing them for each magnetization direction.
  */
 struct RadTriangleFaceBasis {
+    TVector3d vertices[3];
 	TVector3d basis_a;        // Local X-axis (normalized)
 	TVector3d basis_b;        // Local Y-axis (normalized)
 	TVector3d basis_c;        // Local Z-axis = face normal (normalized)
