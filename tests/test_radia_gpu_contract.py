@@ -425,9 +425,13 @@ def test_every_shipped_module_has_an_agreement_or_explicit_exclusion(monkeypatch
         assert any(test_path.is_relative_to(directory) for directory in test_roots), filename
         assert route["criterion"] and route["enable_env"].startswith("RADIA_")
         tree = ast.parse((ROOT / filename).read_text(encoding="utf-8"))
-        assert node.split("[")[0] in {
-            item.name for item in tree.body if isinstance(item, ast.FunctionDef)
-        }
+        functions = {item.name: item for item in tree.body if isinstance(item, ast.FunctionDef)}
+        name, bracket, _ = node.partition("[")
+        assert name in functions, node
+        # The lane compares reported node ids one by one, so each case needs its own route.
+        parametrized = any(isinstance(item, ast.Attribute) and item.attr == "parametrize"
+                           for decorator in functions[name].decorator_list for item in ast.walk(decorator))
+        assert bracket or not parametrized, f"register each parametrized case of {node}"
 
 
 def test_every_exported_solver_or_setup_has_a_route():
