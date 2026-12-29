@@ -28,6 +28,7 @@ For validation scope, see the [validation guide](VALIDATION_GUIDE.md).
 ### Fundamentals
 
 - [Analytical formula examples (IEE Japan Part 1-9)](analytical_formulas/analytical_formulas.ipynb)
+- [High-order eddy currents with A, A-phi and AMS](ams/high_order_eddy_currents.ipynb)
 - [AXIFEM notebooks](axifem/README.ipynb)
 - [Background fields: the `BackgroundField` callback API](background_fields/background_fields.ipynb)
 - [GMSH Displacement Animation Artifact](gmsh_animation/gmsh_animation.ipynb) (historical output)
