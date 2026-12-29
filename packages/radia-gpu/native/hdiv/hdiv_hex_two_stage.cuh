@@ -363,7 +363,6 @@ __global__ void recompress(Far f, Job* jobs, const HostUse* use, const int* slot
 {
     __shared__ double shared[threads];
     __shared__ int index[rankCap];
-    __shared__ int moved;
     const Job j = jobs[blockIdx.x];
     if (j.status != approximated) return;
     const int k = j.pointRank;
@@ -398,8 +397,7 @@ __global__ void recompress(Far f, Job* jobs, const HostUse* use, const int* slot
     const int even = k + (k & 1);
     bool done = k < 2;
     for (int sweep = 0; sweep < 30 && !done; ++sweep) {   // one-sided Jacobi, round-robin column pairs
-        if (!threadIdx.x) moved = 0;
-        __syncthreads();
+        bool moved = false;
         for (int round = 0; round < even - 1; ++round) {
             const int t = threadIdx.x;
             if (t < even/2) {
@@ -409,7 +407,7 @@ __global__ void recompress(Far f, Job* jobs, const HostUse* use, const int* slot
                     double *x = A + std::size_t(a)*k, *y = A + std::size_t(b)*k, aa = 0.0, bb = 0.0, ab = 0.0;
                     for (int i = 0; i < k; ++i) { aa += x[i]*x[i]; bb += y[i]*y[i]; ab += x[i]*y[i]; }
                     if (fabs(ab) > 1e-14*sqrt(aa*bb) && fabs(ab) > 1e-300) {
-                        moved = 1;
+                        moved = true;
                         const double theta = (bb - aa)/(2.0*ab), tangent = (theta >= 0.0 ? 1.0 : -1.0)/(fabs(theta) + sqrt(1.0 + theta*theta));
                         const double co = 1.0/sqrt(1.0 + tangent*tangent), si = co*tangent;
                         for (int pass = 0; pass < 2; ++pass) {
@@ -421,8 +419,7 @@ __global__ void recompress(Far f, Job* jobs, const HostUse* use, const int* slot
             }
             __syncthreads();
         }
-        done = !moved;
-        __syncthreads();
+        done = !__syncthreads_or(moved);
     }
     for (int c = threadIdx.x; c < k; c += threads) {
         double v = 0.0;

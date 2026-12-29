@@ -45,19 +45,17 @@ __global__ void build_partial(Entry source,const int* order,const Block* plan,do
     double* v=u+std::size_t(block.rank_cap)*block.rows;
     __shared__ Pivot workspace[lanes];
     __shared__ int selected_rows[24];
-    __shared__ int invalid;
-    if (lane==0) invalid=0;
-    __syncthreads();
+    bool invalid=false;
 
     if (!block.rank_cap) {
         const auto count=std::size_t(block.rows)*block.cols;
         for (std::size_t k=lane;k<count;k+=lanes) {
             const auto a=entry(source,order,block,k/block.cols,k%block.cols);
-            if (!isfinite(a)) atomicExch(&invalid,1);
+            if (!isfinite(a)) invalid=true;
             u[k]=a;
         }
-        __syncthreads();
-        if (lane==0) ranks[leaf_id]=invalid ? -2 : 0;
+        const bool block_invalid=__syncthreads_or(invalid);
+        if (lane==0) ranks[leaf_id]=block_invalid ? -2 : 0;
         return;
     }
 
@@ -68,7 +66,7 @@ __global__ void build_partial(Entry source,const int* order,const Block* plan,do
         if (rank<block.rank_cap) {
             for (int col=lane;col<block.cols;col+=lanes) {
                 const double a=residual(source,order,block,u,v,rank,row,col);
-                if (!isfinite(a)) atomicExch(&invalid,1);
+                if (!isfinite(a)) invalid=true;
                 v[std::size_t(rank)*block.cols+col]=a;
                 pivot=better_pivot(pivot,{a,col});
             }
@@ -84,28 +82,30 @@ __global__ void build_partial(Entry source,const int* order,const Block* plan,do
                 const int i=exact ? pair/cols : sample_index(pair/cols,rows,block.rows);
                 const int j=exact ? pair%cols : sample_index(pair%cols,cols,block.cols);
                 const double a=residual(source,order,block,u,v,rank,i,j);
-                if (!isfinite(a)) atomicExch(&invalid,1);
+                if (!isfinite(a)) invalid=true;
                 witness=better_pivot(witness,{a,i});
             }
             witness=reduce_pivot<lanes>(witness,workspace);
-            if (invalid || fabs(witness.value)<=eps*scale || rank==block.rank_cap) {
+            const bool block_invalid=__syncthreads_or(invalid);
+            if (block_invalid || fabs(witness.value)<=eps*scale || rank==block.rank_cap) {
                 if (lane==0)
-                    ranks[leaf_id]=invalid ? -2 : fabs(witness.value)<=eps*scale ? rank+1 : -1;
+                    ranks[leaf_id]=block_invalid ? -2 : fabs(witness.value)<=eps*scale ? rank+1 : -1;
                 return;
             }
             row=witness.index;
             pivot={0.,block.cols};
             for (int col=lane;col<block.cols;col+=lanes) {
                 const double a=residual(source,order,block,u,v,rank,row,col);
-                if (!isfinite(a)) atomicExch(&invalid,1);
+                if (!isfinite(a)) invalid=true;
                 v[std::size_t(rank)*block.cols+col]=a;
                 pivot=better_pivot(pivot,{a,col});
             }
             pivot=reduce_pivot<lanes>(pivot,workspace);
             scale=fmax(scale,fabs(pivot.value));
         }
-        if (invalid || pivot.index>=block.cols || !(fabs(pivot.value)>0.)) {
-            if (lane==0) ranks[leaf_id]=invalid ? -2 : -1;
+        const bool block_invalid=__syncthreads_or(invalid);
+        if (block_invalid || pivot.index>=block.cols || !(fabs(pivot.value)>0.)) {
+            if (lane==0) ranks[leaf_id]=block_invalid ? -2 : -1;
             return;
         }
         if (lane==0) selected_rows[rank]=row;
@@ -113,7 +113,7 @@ __global__ void build_partial(Entry source,const int* order,const Block* plan,do
         Pivot next{0.,block.rows};
         for (int i=lane;i<block.rows;i+=lanes) {
             const double a=residual(source,order,block,u,v,rank,i,pivot.index);
-            if (!isfinite(a)) atomicExch(&invalid,1);
+            if (!isfinite(a)) invalid=true;
             u[std::size_t(rank)*block.rows+i]=a;
             bool used=false;
             for (int k=0;k<=rank;++k) used=used || selected_rows[k]==i;
@@ -122,7 +122,7 @@ __global__ void build_partial(Entry source,const int* order,const Block* plan,do
         for (int j=lane;j<block.cols;j+=lanes)
             v[std::size_t(rank)*block.cols+j]/=pivot.value;
         next=reduce_pivot<lanes>(next,workspace);
-        if (invalid) {
+        if (__syncthreads_or(invalid)) {
             if (lane==0) ranks[leaf_id]=-2;
             return;
         }

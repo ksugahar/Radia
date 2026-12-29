@@ -637,3 +637,17 @@ def test_the_device_route_warns_about_narrow_gaps():
     """Guards: the shared gap check runs on the staged HEX lattices of the device route."""
     source = inspect.getsource(hdiv_gpu._prepare_device_components)
     assert "_warn_narrow_hex_gaps(order, inputs[\"cell_nodes\"]" in source
+
+
+def test_recompression_uses_block_vote_for_sweep_convergence():
+    source = (HDIV / "hdiv_hex_two_stage.cuh").read_text(encoding="utf-8")
+    kernel = source.split("__global__ void recompress(", 1)[1]
+    assert "__syncthreads_or(moved)" in kernel
+    assert "__shared__ int moved" not in kernel
+
+
+def test_partial_aca_agrees_on_invalid_before_entering_next_phase():
+    header = HDIV.parent / "peec_bem/device_aca_partial.cuh"
+    kernel = header.read_text(encoding="utf-8").split("__global__ void build_partial(", 1)[1]
+    assert "__shared__ int invalid" not in kernel
+    assert kernel.count("__syncthreads_or(invalid)") == 4
