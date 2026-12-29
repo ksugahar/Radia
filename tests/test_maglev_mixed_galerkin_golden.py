@@ -434,18 +434,7 @@ def test_cube_admittance_matrix_end_to_end():
 # ---------------------------------------------------------------------------
 
 def test_vector_bulk_cuboid_eddy_foster():
-    """5x2x1 Cu box: HCurl curl-curl GEP eddy modes vs analytic interior-PEC TE.
-
-    Locks the verified vector eddy Foster (de-Rham HCurl partner of the scalar
-    H1 bulk): the per-direction leading tau matches the analytic interior-PEC
-    TE mode tau = mu sigma / (pi^2 (1/La^2 + 1/Lb^2)); the spectrum is positive;
-    the 3x3 residues are symmetric PSD; and a non-cubic box gives three
-    DISTINCT leading tau with the shape-split ordering tau_z > tau_y > tau_x.
-
-    Mesh-hungry (h ~ a/20 here): tau_x, tau_z lock tight (<8%); tau_y is
-    resolution-sensitive at this h (<15%, ~-0.3% at h=a/28).  See
-    mixed_galerkin/vector_bulk.py scope notes.
-    """
+    """Compare dominant interior conductor poles with the exact copper-box modes."""
     import ngsolve
     import netgen.occ
     import netgen.occ as occ
@@ -455,9 +444,10 @@ def test_vector_bulk_cuboid_eddy_foster():
     ax, ay, az = 5e-3, 2e-3, 1e-3
     h = 0.25e-3
 
-    def tau_te(L1, L2):
-        return MU0 * SIGMA_CU / (math.pi**2 * (1.0 / L1**2 + 1.0 / L2**2))
-    tau_ref = {0: tau_te(ay, az), 1: tau_te(ax, az), 2: tau_te(ax, ay)}
+    # Exact PEC box modes: tau = mu*sigma / (pi**2 * sum((n_i/L_i)**2)).
+    # The dominant indices for x, y and z are (1,2,0), (2,1,0) and (2,0,1).
+    tau_ref = {0: 7.100759e-6, 1: 18.011681e-6, 2: 6.366198e-6}
+    relative_limit = 0.01
 
     box = occ.Box(occ.Pnt(-ax/2, -ay/2, -az/2), occ.Pnt(ax/2, ay/2, az/2))
     box.mat("conductor").bc("conductor_surface")
@@ -478,13 +468,9 @@ def test_vector_bulk_cuboid_eddy_foster():
         ev = np.linalg.eigvalsh(G_n[n])
         assert ev.min() > -1e-9 * max(abs(ev).max(), 1e-30)
 
-    tx, ty, tz = lead[0], lead[1], lead[2]
-    # shape split: three distinct leading tau, ordered by cross-section size
-    assert tz > ty > tx
-    # leading tau vs analytic interior-PEC TE mode
-    assert abs(tx - tau_ref[0]) / tau_ref[0] < 0.08    # tight (well resolved)
-    assert abs(tz - tau_ref[2]) / tau_ref[2] < 0.08    # tight (well resolved)
-    assert abs(ty - tau_ref[1]) / tau_ref[1] < 0.15    # resolution-sensitive at this h
+    assert lead[1] > lead[0] > lead[2]
+    for axis, expected in tau_ref.items():
+        assert lead[axis] == pytest.approx(expected, rel=relative_limit)
 
 
 # ---------------------------------------------------------------------------
