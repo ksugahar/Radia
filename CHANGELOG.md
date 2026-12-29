@@ -4,7 +4,7 @@
 
 - H-matrix build failures raise Python exceptions and release partial matrices.
 - PEEC builders raise on invalid segment geometry before assembling inductance or generating face panels.
-- Correct B and M at conforming interfaces between magnetized tetrahedra, hexahedra, prisms and pyramids.
+- Correct B and M at conforming interfaces between magnetized tetrahedra, hexahedra, prisms and pyramids. A point on a shared face, edge or vertex now gets the field of the joined body, and a point on the outer surface of a magnet gets the mean of both sides. Coordinates below 1e-60 m count as zero when the side of a face is decided.
 
 ## 6.0.0
 
