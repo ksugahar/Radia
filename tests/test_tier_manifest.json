@@ -1031,6 +1031,7 @@
         "tests/test_lie_kernel_parameter_jacobians.py",
         "tests/test_maglev_ecb_force_backends.py",
         "tests/test_maglev_mixed_galerkin_golden.py",
+        "tests/test_maglev_vector_bulk_modes.py",
         "tests/test_maglev_mixed_galerkin_schur.py",
         "tests/test_maglev_position_force.py",
         "tests/test_maglev_position_foster.py",

@@ -1,235 +1,199 @@
-"""vector_bulk.py -- vector (HCurl) eddy-current Foster spectrum.
-
-The de-Rham VECTOR partner of the scalar `alpha.BulkFosterViaEigen`
-(HDiv = demagnetisation, HCurl = eddy current).  Instead of the scalar
-diffusion Laplacian -Delta phi = lam phi, this solves the curl-curl
-generalized eigenproblem for the conductor's eddy-current decay modes:
-
-    S w_n = lam_n M w_n,
-        S = (1/mu) integral curl(w) . curl(v) dx    (curl-curl stiffness)
-        M = sigma integral w . v dx                  (sigma mass)
-
-on an HCurl(nograds) space with A x n = 0 on the conductor surface
-(interior-PEC eddy modes).  The Foster pole times are tau_n = 1/lam_n.
-For each applied uniform field direction k the source vector potential
-A_ext_k = (1/2) e_k x (r - r_c) (curl A_ext_k = e_k) is projected onto
-the M-normalised modes, giving the per-mode residue b_n,k = <A_ext_k,
-w_n>_M and the 3x3 residue matrix G_n = b_n b_n^T.
-
-This implementation constructs a Foster spectrum directly from the
-generalized curl-curl eigenproblem above. A non-cubic box gives three
-distinct leading tau (the shape
-split: a field along z drives currents in the a x b cross-section, etc.).
-
-SCOPE / CAVEATS (honest):
-  * These are the INTERIOR-PEC eddy modes (A x n = 0 on the conductor
-    boundary) -- the vector analog of the scalar H1-Dirichlet bulk, a
-    MODEL, not the physical exterior-matched (free-decay / Stoll) spectrum.
-    The verified PHYSICAL polarizability tensor (exterior reaction field)
-    is the per-frequency 3D HCurl solve in
-    docs/maglev/demos/ellipsoid/ellipsoid_alpha_tensor_3d.py.
-  * The curl-curl kernel is removed by HCurl(nograds=True) + an interior
-    tree-cotree gauge; this is FINICKY -- it needs an adequately fine mesh
-    (h <~ a/25 for ~2% leading-tau accuracy; a coarse mesh under-resolves
-    the largest cross-section mode and the tree-cotree masking degrades).
-  * eigsh is shift-inverted at a per-direction TARGET lam (so the physical
-    modes are closest to the shift and the residual gradient cluster at
-    lam~0 is avoided).  The target is estimated from the mesh bounding box
-    (interior-PEC TE formula); pass `targets` to override.  The
-    leading-mode-per-direction selection is resolution-sensitive at
-    marginal mesh density.
-
-Verified (2026-06-19) on a 5x2x1 mm Cu box: leading tau per direction vs
-the analytic interior-PEC TE mode tau = mu sigma / (pi^2 (1/La^2 + 1/Lb^2))
--> <2.4% at h=0.18 mm (x -1.4%, y -0.3%, z +2.4%).
-"""
+"""Interior conductor curl-curl modes and uniform-field Foster residues."""
 from __future__ import annotations
-
-import math
-from collections import deque
 
 import numpy as np
 
 
-def _bbox(mesh):
-    """(lo, hi, center, extent) of the mesh vertex coordinates (3-vectors)."""
-    pts = np.array([list(v.point) for v in mesh.vertices], dtype=float)
-    lo, hi = pts.min(axis=0), pts.max(axis=0)
-    return lo, hi, 0.5 * (lo + hi), (hi - lo)
+_POLE_RTOL = 1e-7
 
 
-def _te_target_lambda(extent, sigma, mu):
-    """Per-direction interior-PEC TE-mode lam = 1/tau estimate from the bbox.
+def _csr(matrix):
+    from scipy.sparse import csr_matrix
 
-    tau_k = mu sigma / (pi^2 (1/Lb^2 + 1/Lc^2)) with {Lb, Lc} the two
-    transverse extents for field direction k.  Returns {0:lx, 1:ly, 2:lz}.
-    """
-    L = extent
-    lam = {}
-    for k in range(3):
-        b, c = [L[j] for j in range(3) if j != k]
-        tau = mu * sigma / (math.pi**2 * (1.0 / b**2 + 1.0 / c**2))
-        lam[k] = 1.0 / tau
-    return lam
+    rows, cols, values = matrix.COO()
+    return csr_matrix((np.asarray(values), (np.asarray(rows), np.asarray(cols))),
+                      shape=(matrix.height, matrix.width))
 
 
-def _interior_tree_edges(mesh, BND):
-    """Spanning tree over edges whose BOTH vertices are interior (not on the
-    Dirichlet boundary).  Masking one HCurl dof per tree edge removes the
-    discrete-gradient kernel that HCurl(nograds=True) leaves behind."""
-    boundary_v = set()
-    for el in mesh.Elements(BND):
-        for v in el.vertices:
-            boundary_v.add(v.nr)
-    interior = set(range(mesh.nv)) - boundary_v
-    visited = [v not in interior for v in range(mesh.nv)]
-    adj = [[] for _ in range(mesh.nv)]
-    for ed in mesh.edges:
-        v0, v1 = ed.vertices[0].nr, ed.vertices[1].nr
-        if v0 in interior and v1 in interior:
-            adj[v0].append((v1, ed.nr))
-            adj[v1].append((v0, ed.nr))
-    tree = []
-    for start in interior:
-        if visited[start]:
-            continue
-        visited[start] = True
-        q = deque([start])
-        while q:
-            v = q.popleft()
-            for vn, en in adj[v]:
-                if not visited[vn]:
-                    visited[vn] = True
-                    tree.append(en)
-                    q.append(vn)
-    return tree
-
-
-def _to_csr(mat, free_mask):
-    """NGSolve matrix -> scipy CSR restricted to the active (free) dofs."""
-    import scipy.sparse as sp
-    rows, cols, vals = mat.COO()
-    n = mat.height
-    full = sp.csr_matrix((np.asarray(vals), (np.asarray(rows), np.asarray(cols))),
-                         shape=(n, n))
-    keep = np.array([free_mask[i] for i in range(n)], dtype=bool)
-    return full[keep][:, keep], keep
+def _mask(dofs):
+    return np.array(list(dofs), dtype=bool)
 
 
 def BulkFosterVectorViaEigen(mesh, sigma: float, mu: float,
-                                 n_per_dir: int = 12, order: int = 2,
-                                 conductor_bnd: str = "conductor_surface",
-                                 targets=None):
-    """Vector (HCurl) eddy-current Foster spectrum of the conductor.
+                            n_per_dir: int = 12, order: int = 2,
+                            conductor_bnd: str = "conductor_surface",
+                            targets=None, *, return_capture=False, max_modes=96):
+    """Compute the slowest positive decay modes of a homogeneous conductor.
 
-    Solves S w = lam M w (S = curl-curl/mu, M = sigma mass) on
-    HCurl(order, nograds=True, dirichlet=conductor_bnd) with an interior
-    tree-cotree gauge, shift-inverted near a per-direction target lam.  The
-    three uniform-field drives A_ext_k = (1/2) e_k x (r - r_c) are projected
-    onto the M-normalised modes.
+    The tangential vector potential vanishes on the entire boundary.
+    The model excludes the exterior reaction field. It assumes a
+    simply connected conductor with connected boundary. The eigenproblem
+    uses curl-curl stiffness divided by mu and mass weighted by sigma.
+    Gradients are retained in the finite element space and projected out
+    in the mass inner product.
 
-    Parameters
-    ----------
-    mesh : ngsolve.Mesh
-        Conductor mesh with the boundary labelled `conductor_bnd`.
-    sigma, mu : float
-        Conductivity (S/m), permeability (H/m).
-    n_per_dir : int
-        Eigenpairs requested per direction in the shift-invert.
-    order : int
-        HCurl polynomial order (2 recommended).
-    conductor_bnd : str
-        Dirichlet (A x n = 0) boundary label.
-    targets : dict or None
-        Optional {0: lam_x, 1: lam_y, 2: lam_z} shift targets; if None they
-        are estimated from the mesh bounding box (interior-PEC TE formula).
+    Returns (lam, tau, G, volume, leading_tau). Returns at least the
+    starting count up to the positive dimension, with complete clusters
+    at the cutoff. Each mode has tau = 1/lam and G = b b.T, where b contains the
+    mass inner products of the normalized mode with the three uniform-field
+    vector potentials. Sum the residues of a degenerate eigenspace to
+    obtain its basis-independent residue. Mesh error can split a
+    degenerate eigenvalue into nearby distinct poles.
 
-    Returns
-    -------
-    lam : ndarray (Nmodes,)
-        Generalized eigenvalues lam_n (ascending), Nmodes <= 3*n_per_dir
-        after de-duplication across the three direction solves.
-    tau_n : ndarray (Nmodes,)
-        Foster pole times tau_n = 1/lam_n.
-    G_n : ndarray (Nmodes, 3, 3)
-        Per-mode residue matrix b_n b_n^T (symmetric PSD, rank 1),
-        b_n,k = <A_ext_k, w_n>_M.
-    V : float
-        Conductor volume.
-    leading_tau : dict {0:tau_x, 1:tau_y, 2:tau_z}
-        Dominant eddy time constant per field direction, selected as the
-        max-residue mode WITHIN that direction's own shift-invert run (robust;
-        a unified-set argmax mis-picks because a high-tau transverse mode can
-        carry a spurious off-direction residue).
+    leading_tau[k] summarizes the cluster with the largest summed
+    directional residue among the computed poles. Clusters group
+    numerically coincident eigenvalues (relative separation at most
+    1e-7 from the first eigenvalue). The reported time is the cluster's
+    residue-weighted mean and ties favor the slower cluster. Mesh
+    splitting beyond the coincidence tolerance remains visible in the
+    spectrum. The summary can switch when clusters exchange dominance.
+    Use the full poles and residues for response fitting.
+    n_per_dir starts the search, capped by the positive dimension.
+    Double the count until each winning
+    cluster carries at least as much residue as all omitted modes can
+    carry together. The search stops at the greater of the starting
+    count and max_modes (default 96), or at the positive dimension.
+    It raises if a direction remains uncertified.
+    Completing a coincident cluster can add modes at the cutoff.
+    With return_capture, append the three fractions of the discrete
+    positive-mode residue represented by the returned modes.
+    The former targets argument is deprecated and has no effect on mode
+    selection.
     """
-    from ngsolve import (HCurl, BilinearForm, GridFunction, CoefficientFunction,
-                         curl, dx, x, y, z, BND, Integrate)
-    import scipy.sparse.linalg as spla
+    from warnings import warn
 
-    lo, hi, ctr, ext = _bbox(mesh)
-    if targets is None:
-        targets = _te_target_lambda(ext, sigma, mu)
+    from ngsolve import (BilinearForm, CoefficientFunction, HCurl,
+                         Integrate, LinearForm, curl, dx, x, y, z)
+    from scipy.sparse.linalg import LinearOperator, eigsh, splu
 
-    fes = HCurl(mesh, order=order, nograds=True, dirichlet=conductor_bnd)
-    free = fes.FreeDofs()
-    for en in _interior_tree_edges(mesh, BND):
-        dofs = fes.GetDofNrs(mesh.edges[en])
-        if dofs and free[dofs[0]]:
-            free[dofs[0]] = False
+    if targets is not None:
+        warn("targets is deprecated and ignored", DeprecationWarning, stacklevel=2)
+    if not (np.isfinite(sigma) and np.isfinite(mu) and sigma > 0 and mu > 0):
+        raise ValueError("sigma and mu must be finite and positive")
+    if n_per_dir < 1 or max_modes < 1:
+        raise ValueError("mode counts must be positive")
+    if not all(mesh.Boundaries(conductor_bnd).Mask()):
+        raise ValueError("conductor_bnd must select the entire conductor boundary")
 
+    points = np.array([list(vertex.point) for vertex in mesh.vertices])
+    lo, hi = points.min(axis=0), points.max(axis=0)
+    cx, cy, cz = (lo + hi) / 2
+    shift = np.pi**2 / (mu * sigma * np.max(hi - lo)**2)
+    fes = HCurl(mesh, order=order, dirichlet=conductor_bnd)
+    free = _mask(fes.FreeDofs())
     u, v = fes.TnT()
-    a = BilinearForm(fes)
-    a += (1.0 / mu) * curl(u) * curl(v) * dx
-    m = BilinearForm(fes)
-    m += sigma * u * v * dx
-    a.Assemble()
-    m.Assemble()
-    S, keep = _to_csr(a.mat, free)
-    M, _ = _to_csr(m.mat, free)
-    S = (S + S.T) * 0.5
-    M = (M + M.T) * 0.5
+    stiffness = BilinearForm(fes)
+    stiffness += curl(u) * curl(v) / mu * dx
+    mass = BilinearForm(fes)
+    mass += sigma * u * v * dx
+    stiffness.Assemble()
+    mass.Assemble()
+    S = _csr(stiffness.mat)[free][:, free]
+    M = _csr(mass.mat)[free][:, free]
+    S = ((S + S.T) * 0.5).tocsc()
+    M = ((M + M.T) * 0.5).tocsc()
 
-    cx, cy, cz = ctr
-    r = CoefficientFunction((x - cx, y - cy, z - cz))
-    A_ext = [
-        CoefficientFunction((0, -r[2] / 2, r[1] / 2)),    # e_x x r
-        CoefficientFunction((r[2] / 2, 0, -r[0] / 2)),    # e_y x r
-        CoefficientFunction((-r[1] / 2, r[0] / 2, 0)),    # e_z x r
-    ]
-    V = float(Integrate(CoefficientFunction(1.0), mesh))
+    gradient, h1 = fes.CreateGradient()
+    D = _csr(gradient)[free][:, _mask(h1.FreeDofs())].tocsc()
+    limit = S.shape[0] - D.shape[1]
+    if limit < 1:
+        raise RuntimeError("no positive finite element modes")
+    count = min(n_per_dir, limit)
 
-    seen, lam_list, G_list = [], [], []
-    leading_tau = {}
-    for kdir in range(3):
-        evals, evecs = spla.eigsh(S, k=n_per_dir, M=M, sigma=targets[kdir],
-                                  which="LM", tol=1e-9, maxiter=5000)
-        run_best_b2, run_best_tau = -1.0, None
-        for j in np.argsort(evals):
-            ev = float(evals[j])
-            if ev < 1e-3:
-                continue
-            full = np.zeros(fes.ndof)
-            full[keep] = evecs[:, j]
-            gf = GridFunction(fes)
-            gf.vec.FV().NumPy()[:] = full
-            nrm2 = float(Integrate(sigma * gf * gf * dx, mesh))
-            if nrm2 < 1e-30:
-                continue
-            gf.vec.FV().NumPy()[:] /= math.sqrt(nrm2)
-            b = np.array([float(Integrate(sigma * gf * A_ext[kk] * dx, mesh))
-                          for kk in range(3)])
-            # robust leading selection: max residue in THIS run (near target k)
-            if b[kdir] ** 2 > run_best_b2:
-                run_best_b2, run_best_tau = b[kdir] ** 2, 1.0 / ev
-            # add to the unified Foster set once (dedup across direction runs)
-            if not any(abs(ev - s0) < 1e-6 * max(ev, s0) for s0 in seen):
-                seen.append(ev)
-                lam_list.append(ev)
-                G_list.append(np.outer(b, b))
-        leading_tau[kdir] = run_best_tau
+    inverse = splu(S + shift * M)
+    if D.shape[1]:
+        MD = M @ D
+        poisson = splu((D.T @ MD).tocsc())
 
-    order_idx = np.argsort(lam_list)
-    lam = np.array(lam_list)[order_idx]
-    G_n = np.array(G_list)[order_idx]
-    tau_n = 1.0 / lam
-    return lam, tau_n, G_n, V, leading_tau
+        def solve(rhs):
+            return inverse.solve(rhs) - D @ poisson.solve(D.T @ rhs) / shift
+    else:
+        solve = inverse.solve
+
+    # On positive modes this has eigenvalues 1/(lambda + shift); it
+    # annihilates the gradient kernel rather than returning zero-curl poles.
+    op = LinearOperator(S.shape, matvec=solve, dtype=float)
+    rx, ry, rz = x - cx, y - cy, z - cz
+    drives = [CoefficientFunction(components) / 2 for components in
+              ((0, -rz, ry), (rz, 0, -rx), (-ry, rx, 0))]
+    loads = []
+    for drive in drives:
+        load = LinearForm(fes)
+        load += sigma * drive * v * dx
+        load.Assemble()
+        loads.append(load.vec.FV().NumPy()[free])
+    loads = np.array(loads).T
+    # Parseval in the mass-orthonormal positive eigenspace. Project the
+    # Riesz representative of each drive off the discrete gradients.
+    representatives = splu(M).solve(loads)
+    if D.shape[1]:
+        representatives -= D @ poisson.solve(D.T @ loads)
+    total = np.sum(representatives * (M @ representatives), axis=0)
+
+    count_limit = min(max(count, max_modes), limit)
+    requested = min(count + 4, limit)
+    while True:
+        if requested == S.shape[0]:
+            from scipy.linalg import eigh
+            lam, modes = eigh(S.toarray(), M.toarray())
+        else:
+            lam, modes = eigsh(S, k=requested, M=M, sigma=-shift, OPinv=op, which="LM",
+                               ncv=min(S.shape[0], max(2 * requested + 1, 32)), tol=1e-10)
+            order_idx = np.argsort(lam)
+            lam, modes = lam[order_idx], modes[:, order_idx]
+        clusters = _complete_pole_clusters(lam, count, requested == limit)
+        if not clusters or clusters[-1].stop < count:
+            requested = min(2 * requested, limit)
+            continue
+        end = clusters[-1].stop
+        lam, modes = lam[:end], modes[:, :end]
+        sv, mv = S @ modes, M @ modes
+        residual = np.linalg.norm(sv - mv * lam, axis=0) / np.linalg.norm(sv, axis=0)
+        if np.any(lam <= 0) or np.any(~np.isfinite(residual) | (residual > 1e-6)):
+            raise RuntimeError("positive curl-curl eigenmodes did not converge")
+
+        b = modes.T @ loads
+        tau = 1 / lam
+        directional_residue = b**2
+        kept = directional_residue.sum(axis=0)
+        capture = np.divide(kept, total, out=np.zeros_like(total), where=total > 0)
+        leading_tau, winning = _dominant_pole_times(tau, directional_residue, clusters)
+        missing = np.flatnonzero((winning <= 0) | (winning < total - kept))
+        if not missing.size:
+            break
+        if count == count_limit:
+            details = ", ".join(f"{'xyz'[k]} (kept fraction {capture[k]:.3e})" for k in missing)
+            remedy = "increase max_modes" if max_modes < limit else "use a larger eigenspace"
+            raise RuntimeError(
+                f"uncertified dominant pole after {end} kept modes for direction(s) {details}; {remedy}")
+        count = min(2 * count, count_limit)
+        requested = min(count + 4, limit)
+
+    result = (lam, tau, b[:, :, None] * b[:, None, :], float(Integrate(1, mesh)), leading_tau)
+    return (*result, capture) if return_capture else result
+
+
+def _complete_pole_clusters(lam, count, full_spectrum):
+    # The first eigenvalue fixes a cluster's boundary. An incomplete
+    # trailing cluster stays entirely in the unseen residue budget.
+    clusters = []
+    start = 0
+    while start < count and start < len(lam):
+        stop = np.searchsorted(lam, lam[start] * (1 + _POLE_RTOL), side="right")
+        if stop == len(lam) and not full_spectrum:
+            break
+        clusters.append(slice(start, stop))
+        start = stop
+    return clusters
+
+
+def _dominant_pole_times(tau, directional_residue, clusters):
+    """Select by eigenspace residue, independently of the modal basis."""
+    shares = np.array([directional_residue[c].sum(axis=0) for c in clusters])
+    leading = {}
+    for k, winner in enumerate(np.argmax(shares, axis=0)):
+        share = shares[winner, k]
+        cluster = clusters[winner]
+        if share > 0:
+            leading[k] = tau[cluster] @ directional_residue[cluster, k] / share
+    return leading, shares.max(axis=0)
