@@ -325,7 +325,7 @@ def test_operator_and_solve_equal_the_folded_cpu_equation(meshes, request, prepa
     request.node.user_properties += [("dofs", nd), ("operator_relative", worst), ("solve_relative", relative), ("aca_relative", aca), ("iterations", int(solved["iterations"]))]
     assert worst <= OPERATOR_REL, f"order={order} alternating={alternating} operator relative={worst:.3e} limit={OPERATOR_REL:.0e}"
     assert relative <= SOLVE_REL, f"order={order} alternating={alternating} solve relative={relative:.3e} limit={SOLVE_REL:.0e}"
-    assert arithmetic == dict(pair_product_request="fp64", matrix="fp64"), arithmetic
+    assert arithmetic == dict(pair_products="fp64", matrix="fp64"), arithmetic
     assert aca <= 1e-4, f"order={order} alternating={alternating} ACA FP64 relative={aca:.3e} limit=1e-04"
 
 
@@ -418,7 +418,7 @@ def test_fp64_matches_the_explicit_copies(meshes, request, prepared, cuda, name,
     reference, spread = _cpu_means(meshes[name + "_copies"], len(means), order, applied, images, **material)
     relative, limit = float(np.linalg.norm(means - reference)/np.linalg.norm(reference)), 1e-3 if nonlinear else 1e-4
     request.node.user_properties += [("solve_relative", relative), ("reference_spread", spread)]
-    assert arithmetic == dict(pair_product_request="fp64", matrix="fp64"), arithmetic
+    assert arithmetic == dict(pair_products="fp64", matrix="fp64"), arithmetic
     assert spread <= 0.1*limit, f"{name} order={order} {images} reference spread={spread:.3e} limit={limit:.0e}"
     assert relative <= limit, f"{name} order={order} {images} nonlinear={nonlinear} relative={relative:.3e} limit={limit:.0e}"
 
